@@ -18,6 +18,7 @@
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
+import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -791,9 +792,7 @@ function EventBody({
           {/* whitespace-pre-line: абзацы организатора остаются абзацами, а не
               сливаются в один кирпич текста. Обрезки здесь нет намеренно —
               страница затем и нужна, чтобы описание было целиком. */}
-          <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink-700">
-            {event.description}
-          </p>
+          <LinkifiedText text={event.description} className="mt-3 text-[15px] leading-relaxed text-ink-700" />
         </section>
       )}
 

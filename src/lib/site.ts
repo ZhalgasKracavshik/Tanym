@@ -10,14 +10,14 @@ import { createClient } from '@supabase/supabase-js';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tanym-alpha.vercel.app').replace(/\/+$/, '');
 
-export const SITE_NAME = 'Taným';
+export const SITE_NAME = 'AltynJol';
 
 /**
- * Все написания, которыми название ищут: с «ý», без, кириллицей и
- * по-казахски. Google склеивает их не всегда, поэтому они есть в тексте
+ * Все написания, которыми название ищут: слитно и раздельно, через J и Zh,
+ * кириллицей. Google склеивает их не всегда, поэтому они есть в тексте
  * страниц и в alternateName разметки.
  */
-export const SITE_ALIASES = ['Taným', 'Tanym', 'Таным', 'Таным афиша', 'Tanym афиша'];
+export const SITE_ALIASES = ['AltynJol', 'Altyn Jol', 'Altyn Zhol', 'AltynZhol', 'Алтын жол', 'Алтынжол', 'AltynJol афиша'];
 
 /**
  * Клиент Supabase без кук — для sitemap и метаданных на сервере.

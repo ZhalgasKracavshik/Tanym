@@ -100,9 +100,18 @@ export function MobileTabBar({ onMore }: { onMore: () => void }) {
       фильтр ниже всё равно снял бы — поэтому их здесь просто нет.
     */
     // Родителю вместо «Моего пути» — его страница с детьми.
-    profile?.role === 'parent'
-      ? { href: '/family', label: t.family, icon: 'users' }
-      : { href: '/dashboard', label: t.dashboard, icon: 'columns' },
+    /*
+      Пять пунктов максимум: на шести подписи переносятся в две строки.
+      Модератору и админу вместо «Моего пути» — панель (ниже), сохранённые
+      события у них остаются в меню «Ещё».
+    */
+    ...(isStaff(profile?.role)
+      ? []
+      : [
+          profile?.role === 'parent'
+            ? { href: '/family', label: t.family, icon: 'users' as IconName }
+            : { href: '/dashboard', label: t.dashboard, icon: 'columns' as IconName },
+        ]),
     { href: '/events', label: t.events, icon: 'calendar' },
     { href: '/archive', label: t.archive, icon: 'folder' },
     ...(isStaff(profile?.role) ? [{ href: '/admin', label: t.admin, icon: 'building' as IconName }] : []),

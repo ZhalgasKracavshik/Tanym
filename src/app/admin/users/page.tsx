@@ -209,7 +209,7 @@ export default function AdminUsersPage() {
   const { state } = useStore();
 
   return (
-    <AdminShell title="Люди" description="Участники и роли. Учителя и модератора назначает только админ.">
+    <AdminShell adminOnly title="Люди" description="Участники и роли. Учителя и модератора назначает только админ.">
       <Suspense fallback={null}>
         <SchoolAuthGate requireRole="admin" language={state.language}>
           {() => <UsersPanel />}

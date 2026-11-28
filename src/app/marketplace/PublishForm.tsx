@@ -201,7 +201,7 @@ export function PublishForm({ language, profile, defaultContact }: {
       /*
         Ссылка нормализуется здесь, а не на странице объявления: адрес без
         схемы («centr.kz») браузер считает относительным путём и уводит
-        внутрь Tanym вместо сайта центра.
+        внутрь AltynJol вместо сайта центра.
       */
       registration_url: link.trim() === '' ? null : normalizeSocialUrl(link.trim()),
       spots: spots.trim() === '' ? null : Number(spots),

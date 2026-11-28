@@ -36,7 +36,7 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
       <defs>
         {/*
           Градиент идёт сверху-справа вниз-влево, повторяя наклон самого
-          знака: так переход от светлого индиго к тёмному читается вдоль
+          знака: так переход цвета читается вдоль
           штриха, а не поперёк него.
         */}
         <linearGradient id="tanym-mark-back" x1="72%" y1="0%" x2="18%" y2="100%">
@@ -44,9 +44,11 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
           <stop offset="52%" stopColor="#4F46E5" />
           <stop offset="100%" stopColor="#3730A3" />
         </linearGradient>
+        {/* Золото — «Altyn» в названии: индиго держит палитру, золото даёт акцент. */}
         <linearGradient id="tanym-mark-front" x1="65%" y1="0%" x2="25%" y2="100%">
-          <stop offset="0%" stopColor="#A5B4FC" />
-          <stop offset="100%" stopColor="#6366F1" />
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="55%" stopColor="#FBBF24" />
+          <stop offset="100%" stopColor="#D97706" />
         </linearGradient>
       </defs>
 

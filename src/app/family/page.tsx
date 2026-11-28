@@ -10,7 +10,8 @@
  */
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { formatParentCode, redeemParentInvite, useFamily, type ChildSave } from '@/lib/supabase/family';
 import { describeRoleError, normalizeParentCode } from '@/lib/supabase/roleErrors';
@@ -188,8 +189,14 @@ export default function FamilyPage() {
   const t = TEXT[lang];
   const { profile, loading } = useSchoolAuth();
   const { members, saves, reload, unlink } = useFamily();
+  const router = useRouter();
+  // Ученику его сторона связи — в профиле: там код для родителя.
+  const isStudent = profile?.role === 'student';
+  useEffect(() => {
+    if (isStudent) router.replace('/profile?tab=family');
+  }, [isStudent, router]);
 
-  if (loading) return null;
+  if (loading || isStudent) return null;
 
   if (profile?.role !== 'parent') {
     return (

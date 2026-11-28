@@ -9,6 +9,7 @@
  * 3. Настройки — пароль, язык, письма о дедлайнах, выход.
  */
 
+import { ROLE_LABELS } from '@/lib/roles';
 import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CenterProfile } from '@/components/CenterProfile';
@@ -93,11 +94,9 @@ function tabsForRole(role: string): { id: ProfileTab; label: string; icon: IconN
   return [personal, settings];
 }
 
-const ROLE_TITLE: Record<string, string> = {
-  student: 'Ученик',
-  teacher: 'Учитель',
-  admin: 'Администратор',
-};
+const ROLE_TITLE: Record<string, string> = Object.fromEntries(
+  Object.entries(ROLE_LABELS).map(([id, label]) => [id, label.ru]),
+);
 
 function StatCard({ icon, value, label }: { icon: IconName; value: number | string; label: string }) {
   return (
@@ -821,7 +820,8 @@ function ProfileContent() {
               </Card>
             )}
 
-            {/* О себе / Биография */}
+            {/* О себе — про учёбу и интересы: родителю и персоналу не нужно. */}
+            {(isStudent || role === 'teacher') && (
             <Card>
               <h2 className="text-base font-medium text-ink-900">О себе</h2>
               <p className="mt-1 text-xs text-ink-500">
@@ -847,6 +847,7 @@ function ProfileContent() {
                 )}
               </div>
             </Card>
+            )}
 
             {/* Контакты и связь */}
             <Card className="space-y-4">

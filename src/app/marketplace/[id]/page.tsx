@@ -15,6 +15,7 @@
  * можно.
  */
 
+import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -312,7 +313,7 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
 
       {row.description && (
         <section className="mt-8">
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-700">{row.description}</p>
+          <LinkifiedText text={row.description} className="text-[15px] leading-relaxed text-ink-700" />
         </section>
       )}
 

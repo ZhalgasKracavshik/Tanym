@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     : undefined,
 };
 
-/** schema.org: имя сайта и его написания — чтобы Google связал «Таным», «Tanym» и «Taným» с этим сайтом. */
+/** schema.org: имя сайта и его написания — чтобы Google связал все написания названия с этим сайтом. */
 const SITE_JSON_LD = JSON.stringify({
   '@context': 'https://schema.org',
   '@graph': [

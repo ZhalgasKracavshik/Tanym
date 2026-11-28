@@ -460,7 +460,7 @@ export function AchievementForm({
       organizer: organizer.trim() === '' ? null : organizer.trim(),
       /*
         Ссылка нормализуется при сохранении: «olympiad.kz» без схемы
-        браузер считает путём внутри Tanym, а чужая схема в href — это
+        браузер считает путём внутри AltynJol, а чужая схема в href — это
         исполняемый код на странице проверяющего.
       */
       proof_url: proofUrl.trim() === '' ? null : normalizeSocialUrl(proofUrl.trim()),

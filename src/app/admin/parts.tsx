@@ -18,7 +18,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
-import { Kicker, Panel } from '@/components/ui';
+import { ButtonLink, EmptyState, Kicker, Panel } from '@/components/ui';
+import { isStaff } from '@/lib/roles';
 
 export interface DataRow {
   id: string;
@@ -185,7 +186,42 @@ export function AdminTabs() {
  * из них можно прийти по прямой ссылке. Настоящая защита — в политиках
  * базы, здесь только про то, что показывать.
  */
-export function AdminShell({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function AdminShell({
+  title,
+  description,
+  adminOnly = false,
+  children,
+}: {
+  title: string;
+  description?: string;
+  /** Раздел только для админа (роли); модератор его не видит. */
+  adminOnly?: boolean;
+  children: ReactNode;
+}) {
+  const { profile, loading } = useSchoolAuth();
+  if (loading) return null;
+  /*
+    Без прав — не каркас админки с пустотой внутри, а честное «не для вас».
+    Раньше ученик по прямой ссылке видел заголовок «Панель модерации» и
+    вкладки разделов, а под ними ничего.
+  */
+  const allowed = adminOnly ? profile?.role === 'admin' : isStaff(profile?.role);
+  if (!allowed) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <EmptyState
+          icon="lock"
+          title={adminOnly ? 'Раздел для администратора' : 'Раздел для модераторов'}
+          description={
+            adminOnly
+              ? 'Роли учителя, модератора и администратора раздаёт только администратор.'
+              : 'Здесь проверяют события и материалы. Модераторов назначает администратор.'
+          }
+          action={<ButtonLink href="/events">Открыть афишу</ButtonLink>}
+        />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
       <Kicker>Модерация</Kicker>
