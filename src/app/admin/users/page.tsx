@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Люди школы: кто есть и с какой ролью.
+ * Люди платформы: кто есть и с какой ролью.
  *
  * Роль меняется не обычным UPDATE, а вызовом admin_set_role в базе. Право
  * писать в колонку role не выдано никому из вошедших намеренно: иначе
@@ -23,21 +23,25 @@ import { createClient } from '@/lib/supabase/client';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { Avatar } from '@/components/Avatar';
 import { Alert, Badge, Skeleton } from '@/components/ui';
-import { AdminShell, Section, useRows, type DataRow } from '../parts';
+import { AdminShell, Section, type DataRow } from '../parts';
+import { ASSIGNABLE_ROLES, ROLE_LABELS } from '@/lib/roles';
 
-const ROLE_LABEL: Record<string, string> = {
-  student: 'Ученик',
-  teacher: 'Учитель',
-  admin: 'Администратор',
-  center: 'Учебный центр',
-};
+const ROLE_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(ROLE_LABELS).map(([role, label]) => [role, label.ru]),
+);
 
 /*
-  Роль центра в переключателе есть, но менять её вручную незачем — она
-  назначается своей формой регистрации. Показывается она затем, чтобы
-  администратор понимал, кто перед ним, а не видел сырое «center».
+  Родитель и центр здесь не назначаются: родитель связывается с ребёнком
+  кодом, центры на пилоте выключены, и admin_set_role их не принимает.
 */
-const ROLES = ['student', 'teacher', 'admin', 'center'] as const;
+const ROLES = ASSIGNABLE_ROLES;
+
+const ROLE_HINT: Record<(typeof ASSIGNABLE_ROLES)[number], string> = {
+  student: '',
+  teacher: 'Учитель предлагает события и материалы в архив — их проверяет модератор.',
+  moderator: 'Модератор проверяет события, объявления и материалы. Вход только с 2FA.',
+  admin: '',
+};
 
 function UsersPanel() {
   const { profile: me } = useSchoolAuth();
@@ -46,11 +50,6 @@ function UsersPanel() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  /*
-    Класс подтягивается связью, а не вторым запросом: подпись раздела в
-    навигации обещает «роли, классы и участники», а класс — то, по чему
-    администратор ищет человека в первую очередь («кто у нас в 10Б»).
-  */
   /*
     Список берётся функцией admin_list_users, а не обычным select.
 
@@ -75,6 +74,11 @@ function UsersPanel() {
   }, [refreshKey]);
 
   async function setRole(id: string, role: string) {
+    // Админ видит почты всех детей и публикует всем — такое не выдают одним случайным нажатием.
+    if (role === 'admin' && !window.confirm('Сделать этого человека администратором? Он получит доступ ко всем данным и модерации.')) {
+      return;
+    }
+    if (role === 'moderator' && !window.confirm(`${ROLE_HINT.moderator} Назначить?`)) return;
     setBusyId(id);
     setError(null);
     const { error: rpcError } = await createClient().rpc('admin_set_role', {
@@ -83,24 +87,23 @@ function UsersPanel() {
     });
     setBusyId(null);
     if (rpcError) {
-      setError(rpcError.message);
+      setError(
+        /mfa_required/.test(rpcError.message)
+          ? 'Нужен код второго фактора — обновите страницу и введите его.'
+          : /последнего администратора/.test(rpcError.message)
+            ? 'Нельзя снять роль с последнего администратора.'
+            : 'Роль не изменилась. Попробуйте ещё раз.',
+      );
       return;
     }
     setRefreshKey((key) => key + 1);
   }
 
-  /*
-    Поиск идёт и по имени, и по классу: администратор чаще ищет «весь 10Б»,
-    чем конкретного человека по фамилии.
-  */
+  /* Поиск по имени, почте и роли. */
   const needle = query.trim().toLowerCase();
   const filtered = (users ?? []).filter((row) => {
     // Ищем и по почте: она единственная не повторяется у тёзок.
-    const haystack = [
-      String(row.name ?? ''),
-      String(row.email ?? ''),
-      String(row.class_name ?? ''),
-    ]
+    const haystack = [String(row.name ?? ''), String(row.email ?? ''), ROLE_LABEL[String(row.role)] ?? '']
       .join(' ')
       .toLowerCase();
     return haystack.includes(needle);
@@ -119,7 +122,7 @@ function UsersPanel() {
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Имя или класс"
+          placeholder="Имя, почта или роль"
           className="mt-2 w-full rounded-[var(--radius-control)] border border-ink-200 px-4 py-2.5 text-sm outline-none transition-colors duration-150 focus:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500"
         />
       </label>
@@ -134,7 +137,6 @@ function UsersPanel() {
             {filtered.map((row) => {
               const role = String(row.role);
               const isMe = row.id === me?.id;
-              const className = String(row.class_name ?? '');
 
               return (
                 <li key={row.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -163,7 +165,6 @@ function UsersPanel() {
                     <p className="text-xs text-ink-400">
                       {ROLE_LABEL[role] ?? role}
                       {row.grade ? ` · ${String(row.grade)} класс` : ''}
-                      {className ? ` · ${className}` : ''}
                     </p>
                   </div>
 
@@ -174,6 +175,8 @@ function UsersPanel() {
                   */}
                   {isMe ? (
                     <span className="text-xs text-ink-400">свою роль менять нельзя</span>
+                  ) : role === 'parent' || role === 'center' ? (
+                    <span className="text-xs text-ink-400">{role === 'parent' ? 'связан с ребёнком по коду' : 'роль больше не выдаётся'}</span>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {ROLES.map((option) => (
@@ -206,7 +209,7 @@ export default function AdminUsersPage() {
   const { state } = useStore();
 
   return (
-    <AdminShell title="Люди" description="Участники школы и их роли.">
+    <AdminShell adminOnly title="Люди" description="Участники и роли. Учителя и модератора назначает только админ.">
       <Suspense fallback={null}>
         <SchoolAuthGate requireRole="admin" language={state.language}>
           {() => <UsersPanel />}

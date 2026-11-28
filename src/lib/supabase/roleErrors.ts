@@ -3,50 +3,49 @@
 /**
  * Коды ошибок создания профиля → текст для человека.
  *
- * Раньше каждый экран, вызывающий chooseRole, показывал то, что пришло от
- * сервера, как есть: на форме регистрации был разобран только код класса,
- * а баннер выбора роли и вовсе печатал сырую строку. Из-за этого
- * пользователь мог увидеть на экране «class_not_found» или дословный
- * текст Postgres про row-level security.
- *
- * Список общий, потому что экранов с выбором роли три (регистрация,
- * баннер на лендинге и ворота публикации), и расходиться в формулировках
- * им незачем.
+ * Сервер отвечает устойчивыми кодами (см. POST /api/profile), а показывать
+ * человеку сырой код или текст Postgres нельзя: это выглядит как поломка
+ * сайта и ничего не объясняет.
  */
 
-import { domainRejectionMessage, formatDomains } from './allowedDomains';
-
 const MESSAGES: Record<string, string> = {
-  class_not_found: 'Класс с таким кодом не найден. Проверьте код у учителя.',
-  class_code_required: 'Введите код класса — его даёт учитель.',
-  class_code_collision: 'Не удалось выдать код класса. Попробуйте ещё раз.',
-  invalid_role: 'Выберите, кто вы: ученик или учитель.',
+  invite_invalid: 'Код не подошёл: он неверный, уже использован или прошло больше суток. Попросите у ребёнка новый в его профиле.',
+  invite_own: 'Это ваш собственный код — его нужно отдать родителю.',
+  parents_only: 'Этот аккаунт уже ученический. Родителю нужен отдельный аккаунт со своей почтой.',
+  invalid_role: 'Выберите, кто вы: ученик или родитель.',
   not_authenticated: 'Сессия истекла — войдите заново.',
-  invalid_body: 'Не удалось отправить данные. Обновите страницу и попробуйте снова.',
+  network_error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
+  profile_create_failed: 'Не удалось создать профиль. Попробуйте ещё раз через минуту.',
 };
 
-export function describeRoleError(error?: string, domains?: string[]): string {
-  if (!error) return 'Не удалось создать профиль.';
-  if (error === 'domain_not_allowed') return domainRejectionMessage(domains ?? []);
-  /*
-    Отдельно от domain_not_allowed: домен разрешён, закрыта именно роль
-    учителя. Сообщение «зарегистрируйтесь с почты на gmail.com» человеку,
-    который пришёл как раз с gmail, ничего не объяснило бы.
-  */
-  if (error === 'teacher_domain_required') {
-    const list = formatDomains(domains ?? []);
-    return list
-      ? `Учителем можно зарегистрироваться только со школьной почты на ${list}. С личной почты доступна регистрация ученика.`
-      : 'Учителем можно зарегистрироваться только со школьной почты.';
-  }
+export function describeRoleError(error?: string): string {
+  if (!error) return MESSAGES.profile_create_failed;
   if (MESSAGES[error]) return MESSAGES[error];
-  /*
-    Страховка на случай, если база ответит текстом, а не кодом: показывать
-    человеку формулировки Postgres нельзя ни при каких обстоятельствах —
-    они выглядят как поломка сайта и ничего не объясняют.
-  */
-  if (/row-level security|violates|constraint/i.test(error)) {
-    return 'С этой почтой создать профиль нельзя — домен не разрешён администратором.';
-  }
+  if (/row-level security|violates|constraint|permission/i.test(error)) return MESSAGES.profile_create_failed;
   return error;
+}
+
+/** Код родителя, отложенный перед входом через Google: метаданные туда не передать. */
+export const PENDING_PARENT_CODE_KEY = 'pending-parent-code';
+
+export function readPendingParentCode(): string {
+  try {
+    return window.localStorage.getItem(PENDING_PARENT_CODE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function writePendingParentCode(code: string | null) {
+  try {
+    if (code) window.localStorage.setItem(PENDING_PARENT_CODE_KEY, code);
+    else window.localStorage.removeItem(PENDING_PARENT_CODE_KEY);
+  } catch {
+    // Приватный режим: код спросим ещё раз на экране создания профиля.
+  }
+}
+
+/** Код родителя: 8 символов, буквы и цифры. Пробелы и дефисы при вводе прощаем. */
+export function normalizeParentCode(raw: string): string {
+  return raw.replace(/[\s-]/g, '').toUpperCase();
 }

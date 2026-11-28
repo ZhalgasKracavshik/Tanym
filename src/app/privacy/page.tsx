@@ -1,5 +1,5 @@
 /**
- * Что Tanym собирает и что с этим делает.
+ * Что AltynJol собирает и что с этим делает.
  *
  * Страница написана буквально по тому, что лежит в базе, а не по
  * шаблону политики конфиденциальности. Причина простая: продуктом
@@ -13,10 +13,11 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_NAME } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'Данные учеников — Tanym',
-  description: 'Что Tanym хранит об ученике, что не хранит и кто это видит.',
+  title: `Данные учеников — ${SITE_NAME}`,
+  description: `Что ${SITE_NAME} хранит об ученике, что не хранит и кто это видит.`,
 };
 
 const COLLECTED = [
@@ -53,7 +54,7 @@ export default function PrivacyPage() {
         Что мы храним и что нет
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-600">
-        Tanym пользуются школьники, поэтому здесь написано конкретно, а не общими словами.
+        {SITE_NAME} пользуются школьники, поэтому здесь написано конкретно, а не общими словами.
         Каждый пункт соответствует тому, что действительно лежит в базе.
       </p>
 
@@ -106,16 +107,16 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-medium text-ink-900">Если ученику нет 18 лет</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-600">
           Регистрируясь, ученик подтверждает, что родители или законные представители знают о его занятиях
-          в Tanym и не возражают против хранения перечисленного выше.
+          в {SITE_NAME} и не возражают против хранения перечисленного выше.
         </p>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-600">
           Родитель может попросить удалить аккаунт вместе со всеми данными — напишите на почту школы или
-          администратору Tanym, и аккаунт будет удалён.
+          администратору {SITE_NAME}, и аккаунт будет удалён.
         </p>
       </section>
 
       <div className="mt-12">
-        <Link href="/" className="text-sm font-medium text-ink-900 underline underline-offset-4">
+        <Link href="/" className="tap text-sm font-medium text-ink-900 underline underline-offset-4">
           На главную
         </Link>
       </div>

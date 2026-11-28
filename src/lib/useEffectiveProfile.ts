@@ -35,7 +35,7 @@ export function useEffectiveProfile(): Profile | null {
       класса, предметов и плана; центр вообще не участник школы. Их
       страницы другие, кабинет и план им показывать нечем.
     */
-    if (schoolProfile.role === 'admin' || schoolProfile.role === 'center') return local;
+    if (schoolProfile.role !== 'student' && schoolProfile.role !== 'teacher') return local;
 
     /*
       Класс и предметы — минимум, без которого движок персонализации не

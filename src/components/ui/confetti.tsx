@@ -21,7 +21,7 @@ import confetti from 'canvas-confetti';
 import type { Options as ConfettiOptions } from 'canvas-confetti';
 
 /** Терракота, янтарь и зелень успеха — те же токены, что и в интерфейсе. */
-const BRAND_COLORS = ['#d85f2e', '#e57545', '#ffa62b', '#ffd88e', '#12a05c'];
+const BRAND_COLORS = ['#4f46e5', '#818cf8', '#fbbf24', '#c7d2fe', '#10b981'];
 
 /**
  * Залп из двух точек по краям экрана.

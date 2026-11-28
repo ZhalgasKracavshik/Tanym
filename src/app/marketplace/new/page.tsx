@@ -13,6 +13,7 @@
  * центр, — и она появляется сразу проверенной.
  */
 
+import { isStaff } from '@/lib/roles';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
 import { CreatePageShell } from '@/components/CreatePageShell';
@@ -29,10 +30,10 @@ export default function NewListingPage() {
       backLabel="К возможностям"
       kicker="Возможности"
       title="Разместить карточку"
-      requireRole={['student', 'teacher', 'admin', 'center']}
+      requireRole={['student', 'teacher', 'moderator', 'admin']}
     >
       {(profile) =>
-        profile.role === 'admin' ? (
+        isStaff(profile.role) ? (
           <ListingPublishForm
             language={state.language}
             adminId={profile.id}

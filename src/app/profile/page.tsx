@@ -1,19 +1,20 @@
 'use client';
 
 /**
- * Профиль пользователя Tanym.
+ * Профиль пользователя.
  *
- * Полный личный кабинет со структурированными вкладками:
- * 1. Личные данные и «О себе» (биография, телефон, соцсети, уровень, интересы).
- * 2. Учёба и класс (класс 7-12, предметы, цели, дата экзамена, карточка класса с кодом).
- * 3. Активность и портфолио (достижения, олимпиады, освоенные темы, баллы).
- * 4. Настройки и безопасность (пароль, язык, приватность, уведомления, выход).
+ * Вкладки:
+ * 1. Профиль — класс (по нему фильтруется афиша), «О себе», телефон, соцсети, интересы.
+ * 2. Родителям (только ученик) — одноразовый код для родителя и связанные аккаунты.
+ * 3. Настройки — пароль, язык, письма о дедлайнах, выход.
  */
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { ROLE_LABELS } from '@/lib/roles';
+import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CenterProfile } from '@/components/CenterProfile';
 import { useStore } from '@/components/StoreProvider';
+import { checkNewPassword, MIN_PASSWORD_LENGTH } from '@/lib/security/password';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useOwnStreakPoints, useSchoolLeaderboard } from '@/lib/supabase/leaderboard';
 import { rankEntries } from '@/lib/leaderboard';
@@ -28,14 +29,15 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Reveal } from '@/components/motion';
 import { SuccessCheckMark } from '@/components/SuccessCheckMark';
 import { TIER_LABEL, levelFromPoints, pointsWord } from '@/lib/level';
-import { Button, ButtonLink, Card, Kicker, Skeleton } from '@/components/ui';
+import { Button, Card, Skeleton } from '@/components/ui';
+import { ParentLinkCard } from '@/components/ParentLinkCard';
 import { PasswordField, SubmitButton } from '@/components/auth-ui';
 import { COVER_TYPES, coverError } from '@/components/ImageField';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { createClient } from '@/lib/supabase/client';
-import { CUSTOM_GOAL_MAX, GRADES, LEARNING_GOALS } from '@/lib/types';
+import { GRADES } from '@/lib/types';
 import type { Grade, LearningGoal } from '@/lib/types';
-import { SUBJECTS } from '@/data';
+import { LEARNING_ENABLED } from '@/lib/pilot';
 import {
   INTERESTS,
   KNOWLEDGE_LEVELS,
@@ -51,7 +53,8 @@ const LANGUAGE_OPTIONS: { id: 'ru' | 'kk' | 'en'; title: string }[] = [
   { id: 'en', title: 'English' },
 ];
 
-type ProfileTab = 'personal' | 'study' | 'activity' | 'settings';
+type ProfileTab = 'personal' | 'family' | 'settings';
+const PROFILE_TABS: ProfileTab[] = ['personal', 'family', 'settings'];
 
 /**
  * Накопленные, но ещё не отправленные учебные настройки.
@@ -71,22 +74,6 @@ interface StudyDraft {
 }
 
 /**
- * «1 достижение», «2 достижения», «5 достижений».
- *
- * Отдельной функцией, а не через pointsWord: та склоняет именно «балл» и
- * подстановка другого слова в неё сделала бы её общей ровно наполовину —
- * правила совпадают, а слова нет.
- */
-function achievementsWord(n: number): string {
-  const abs = Math.abs(n) % 100;
-  if (abs >= 11 && abs <= 14) return 'достижений';
-  const last = abs % 10;
-  if (last === 1) return 'достижение';
-  if (last >= 2 && last <= 4) return 'достижения';
-  return 'достижений';
-}
-
-/**
  * Вкладки профиля собираются под роль, а не показываются всем подряд.
  *
  * Администратору здесь предлагали выбрать «класс обучения» и предметы, по
@@ -100,29 +87,16 @@ function achievementsWord(n: number): string {
  * другое.
  */
 function tabsForRole(role: string): { id: ProfileTab; label: string; icon: IconName }[] {
-  const personal = { id: 'personal' as const, label: 'Личные данные', icon: 'sparkles' as IconName };
-  const settings = { id: 'settings' as const, label: 'Настройки и безопасность', icon: 'settings' as IconName };
-
-  if (role === 'teacher') {
-    return [personal, { id: 'study', label: 'Мой класс', icon: 'cap' }, settings];
-  }
-  if (role === 'admin') {
-    return [personal, settings];
-  }
-  return [
-    personal,
-    { id: 'study', label: 'Учёба и класс', icon: 'cap' },
-    { id: 'activity', label: 'Активность и достижения', icon: 'trophy' },
-    settings,
-  ];
+  // Короткие подписи: три вкладки должны помещаться на экране 360px целиком.
+  const personal = { id: 'personal' as const, label: 'Профиль', icon: 'user' as IconName };
+  const settings = { id: 'settings' as const, label: 'Настройки', icon: 'settings' as IconName };
+  if (role === 'student') return [personal, { id: 'family', label: 'Родителям', icon: 'users' }, settings];
+  return [personal, settings];
 }
 
-
-const ROLE_TITLE: Record<string, string> = {
-  student: 'Ученик',
-  teacher: 'Учитель',
-  admin: 'Администратор',
-};
+const ROLE_TITLE: Record<string, string> = Object.fromEntries(
+  Object.entries(ROLE_LABELS).map(([id, label]) => [id, label.ru]),
+);
 
 function StatCard({ icon, value, label }: { icon: IconName; value: number | string; label: string }) {
   return (
@@ -180,7 +154,7 @@ function ProfileContent() {
   } = useSchoolAuth();
 
   const [rawActiveTab, setActiveTab] = useState<ProfileTab>(
-    tabParam && ['personal', 'study', 'activity', 'settings'].includes(tabParam)
+    tabParam && PROFILE_TABS.includes(tabParam)
       ? tabParam
       : 'personal',
   );
@@ -198,7 +172,7 @@ function ProfileContent() {
   const [syncedTab, setSyncedTab] = useState(tabParam);
   if (syncedTab !== tabParam) {
     setSyncedTab(tabParam);
-    if (tabParam && ['personal', 'study', 'activity', 'settings'].includes(tabParam)) {
+    if (tabParam && PROFILE_TABS.includes(tabParam)) {
       setActiveTab(tabParam);
     }
   }
@@ -267,31 +241,14 @@ function ProfileContent() {
   const [passwordStatus, setPasswordStatus] = useState<'idle' | 'loading' | 'success'>('idle');
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  // Копирование кода класса
-  const [copiedCode, setCopiedCode] = useState(false);
-
   /*
-    Подпись к сроку правится черновиком: поле текстовое, и сохранять его
-    нужно по уходу с фокуса, а не на каждое нажатие клавиши.
+    Баллы, серия и рейтинг нужны только учебному модулю. На пилоте он
+    выключен — и хуки получают null, чтобы не ходить в базу впустую.
   */
-  const [targetLabelDraft, setTargetLabelDraft] = useState<string>('');
-  const loadedLabelFor = useRef<string | null>(null);
-
-  /*
-    Подтягиваем сохранённое значение ровно один раз на пользователя.
-    Синхронизировать черновик с профилем на каждый рендер нельзя: ответ
-    PATCH возвращается позже нажатий, и текст прыгал бы под курсором.
-  */
-  useEffect(() => {
-    if (!schoolProfile) return;
-    if (loadedLabelFor.current === schoolProfile.id) return;
-    loadedLabelFor.current = schoolProfile.id;
-    setTargetLabelDraft(schoolProfile.target_label ?? '');
-  }, [schoolProfile]);
-
-  const achievements = usePortfolio(schoolProfile?.id ?? null, refreshKey);
-  const streakPoints = useOwnStreakPoints(schoolProfile?.id ?? null);
-  const others = useSchoolLeaderboard(schoolProfile?.id ?? null);
+  const learningId = LEARNING_ENABLED ? (schoolProfile?.id ?? null) : null;
+  const achievements = usePortfolio(learningId, refreshKey);
+  const streakPoints = useOwnStreakPoints(learningId);
+  const others = useSchoolLeaderboard(learningId);
 
   if (!hydrated || loading) {
     return (
@@ -333,11 +290,6 @@ function ProfileContent() {
   const socialLinks = socialDraft ?? parseSocialLinks(schoolProfile?.social_links);
   /* Видимое значение — из черновика, если его трогали, иначе из профиля. */
   const currentGrade = (studyDraft.grade ?? schoolProfile?.grade ?? state.profile?.grade ?? 10) as Grade;
-  const currentSubjects =
-    studyDraft.subjectIds ?? schoolProfile?.subject_ids ?? state.profile?.subjectIds ?? ['math'];
-  const currentGoal = (studyDraft.goal ?? schoolProfile?.goal ?? state.profile?.goal ?? 'ent') as LearningGoal;
-  const currentGoalCustom =
-    studyDraft.goalCustom ?? schoolProfile?.goal_custom ?? state.profile?.goalCustom ?? '';
   const currentInterests = studyDraft.interests ?? schoolProfile?.interests ?? [];
   /*
     Уровень подготовки проверяется через «есть ли ключ», а не через ??:
@@ -348,7 +300,6 @@ function ProfileContent() {
     'knowledgeLevel' in studyDraft ? studyDraft.knowledgeLevel : (schoolProfile?.knowledge_level ?? null);
 
   const studyDirty = Object.keys(studyDraft).length > 0;
-  const currentTargetDate = schoolProfile?.target_date ?? state.profile?.targetDate ?? '';
 
   // Текущая фотография (локальная Data URL или URL из Supabase)
   const currentPhotoUrl =
@@ -544,23 +495,6 @@ function ProfileContent() {
     save({}, { socialLinks: next });
   }
 
-  /*
-    Переключатели учебных настроек только правят черновик.
-
-    Обновление идёт функцией от предыдущего значения, поэтому два быстрых
-    клика в одном такте больше не затирают друг друга: второй считает от
-    результата первого, а не от замыкания прошлого рендера.
-  */
-  function toggleSubject(id: string) {
-    setStudyDraft((prev) => {
-      const base = prev.subjectIds ?? currentSubjects;
-      const updated = base.includes(id) ? base.filter((item) => item !== id) : [...base, id];
-      // Хотя бы один предмет обязателен: без них план строить не из чего.
-      if (updated.length === 0) return prev;
-      return { ...prev, subjectIds: updated };
-    });
-  }
-
   function toggleInterest(id: string) {
     setStudyDraft((prev) => {
       const base = prev.interests ?? schoolProfile?.interests ?? [];
@@ -592,11 +526,13 @@ function ProfileContent() {
 
   async function changePassword() {
     setPasswordError(null);
-    if (password.length < 6) {
-      setPasswordError('Пароль должен быть не короче 6 символов.');
+    setPasswordStatus('loading');
+    const passwordIssue = await checkNewPassword(password, state.language, email ?? '');
+    if (passwordIssue) {
+      setPasswordStatus('idle');
+      setPasswordError(passwordIssue);
       return;
     }
-    setPasswordStatus('loading');
     const result = await updatePassword(password);
     if (!result.ok) {
       setPasswordStatus('idle');
@@ -608,38 +544,12 @@ function ProfileContent() {
     triggerSaveFeedback();
   }
 
-  function copyClassCode(code: string) {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  }
-
-  // Сколько дней осталось до срока, который ученик поставил себе сам.
-  const daysUntilTarget = currentTargetDate
-    ? Math.max(0, Math.ceil((new Date(currentTargetDate).getTime() - new Date().setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24)))
-    : null;
-
-  /*
-    Склонение «день/дня/дней»: «Осталось 2 дней» в интерфейсе, который
-    читают школьники, выглядит как недоделка. Правило стандартное —
-    11–14 всегда «дней», дальше по последней цифре.
-  */
-  function daysWord(count: number): string {
-    const lastTwo = count % 100;
-    if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
-    const last = count % 10;
-    if (last === 1) return 'день';
-    if (last >= 2 && last <= 4) return 'дня';
-    return 'дней';
-  }
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       {/* Шапка профиля */}
       <Reveal immediate>
         <div
-          className="relative overflow-hidden rounded-[var(--radius-card)] p-6 text-white shadow-[var(--shadow-float)] sm:p-8"
-          style={{ background: 'var(--color-ink-900)' }}
+          className="relative overflow-hidden rounded-[var(--radius-card)] bg-brand-50 p-6 text-ink-900 sm:p-8"
         >
 
           <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -650,7 +560,7 @@ function ProfileContent() {
                 colorId={schoolProfile?.avatar_color}
                 photoUrl={currentPhotoUrl}
                 size={84}
-                className="border-2 border-white/20 shadow-md"
+                className="border-2 border-white shadow-md"
               />
               <label
                 title="Загрузить фото"
@@ -681,7 +591,7 @@ function ProfileContent() {
                     placeholder="Ваше имя или никнейм"
                     maxLength={60}
                     autoFocus
-                    className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xl font-medium text-white outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/40"
+                    className="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xl font-medium text-ink-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/40"
                   />
                   <Button size="sm" onClick={saveName}>
                     Сохранить
@@ -692,26 +602,27 @@ function ProfileContent() {
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <h1 className="truncate text-2xl font-medium text-white sm:text-3xl">{displayName}</h1>
+                  <h1 className="truncate text-2xl font-medium text-ink-900 sm:text-3xl">{displayName}</h1>
                   <button
                     onClick={() => {
                       setNameDraft(displayName);
                       setEditingName(true);
                     }}
                     title="Изменить имя"
-                    className="rounded p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+                    aria-label="Изменить имя"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-400 transition-colors hover:bg-white hover:text-ink-700"
                   >
                     <Icon name="edit" size={16} />
                   </button>
                 </div>
               )}
 
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-white/70">
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-ink-500">
+                <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-ink-700">
                   {ROLE_TITLE[role]}
                 </span>
                 {isStudent && (
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5">
+                  <span className="rounded-full bg-white px-2.5 py-0.5">
                     {currentGrade} класс
                   </span>
                 )}
@@ -722,16 +633,16 @@ function ProfileContent() {
                   администратора, никогда ни в каком классе не состоявшего.
                 */}
                 {schoolClass && (
-                  <span className="rounded-full bg-brand-500/30 px-2.5 py-0.5 text-brand-200">
+                  <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-brand-700">
                     «{schoolClass.name}»
                   </span>
                 )}
-                {email && <span className="truncate text-white/50">{email}</span>}
+                {email && <span className="truncate text-ink-400">{email}</span>}
               </div>
 
               {/* Кнопки управления фото */}
-              <div className="mt-3 flex items-center gap-3 text-xs text-white/60">
-                <label className="cursor-pointer font-semibold text-brand-300 transition-colors hover:text-brand-200 hover:underline">
+              <div className="mt-3 flex items-center gap-3 text-xs text-ink-500">
+                <label className="cursor-pointer font-semibold text-brand-600 transition-colors hover:text-brand-700 hover:underline">
                   {photoStatus === 'uploading' ? 'Загрузка…' : 'Загрузить фото'}
                   <input
                     type="file"
@@ -750,19 +661,21 @@ function ProfileContent() {
                     <span>·</span>
                     <button
                       onClick={handleRemovePhoto}
-                      className="text-white/50 transition-colors hover:text-danger-300 hover:underline"
+                      className="text-ink-400 transition-colors hover:text-danger-600 hover:underline"
                     >
                       Удалить фото
                     </button>
                   </>
                 )}
               </div>
-              {photoError && <p className="mt-1 text-xs text-danger-300">{photoError}</p>}
+              {photoError && <p className="mt-1 text-xs text-danger-600">{photoError}</p>}
             </div>
           </div>
 
-          {/* Статистика */}
-          {isStudent && (
+          {/* Статистика — баллы, серия, место и уровень. На пилоте их нет:
+              учебный модуль и рейтинг выключены, и ряд нулей у новичка
+              читался бы как отчёт о несделанном (см. lib/pilot.ts). */}
+          {isStudent && LEARNING_ENABLED && (
             <>
               <div className="relative mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <StatCard icon="trophy" value={totalPoints} label="всего баллов" />
@@ -861,13 +774,14 @@ function ProfileContent() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                className={`inline-flex flex-1 items-center justify-center gap-2 border-b-2 px-2 py-3 text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:flex-none sm:px-4 ${
                   active
                     ? 'border-brand-500 text-brand-700 bg-brand-50/40 rounded-t-lg'
                     : 'border-transparent text-ink-500 hover:border-ink-300 hover:text-ink-800'
                 }`}
               >
-                <Icon name={tab.icon} size={17} className={active ? 'text-brand-600' : 'text-ink-400'} />
+                {/* На телефоне без иконок: три вкладки целиком помещаются в 360px. */}
+                <Icon name={tab.icon} size={17} className={`hidden sm:block ${active ? 'text-brand-600' : 'text-ink-400'}`} />
                 {tab.label}
               </button>
             );
@@ -880,7 +794,34 @@ function ProfileContent() {
         {/* ВКЛАДКА 1: ЛИЧНЫЕ ДАННЫЕ */}
         {activeTab === 'personal' && (
           <div className="space-y-6">
-            {/* О себе / Биография */}
+            {isStudent && (
+            <Card>
+                <h2 className="text-base font-medium text-ink-900">Класс</h2>
+                <p className="mt-1 text-xs text-ink-500">По классу афиша показывает подходящие олимпиады и конкурсы.</p>
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {GRADES.map((grade: Grade) => {
+                    const active = currentGrade === grade;
+                    return (
+                      <button
+                        key={grade}
+                        onClick={() => setStudyDraft((prev) => ({ ...prev, grade }))}
+                        className={`rounded-xl border-2 py-3 text-base font-medium tabular-nums transition-all ${
+                          active
+                            ? 'border-brand-500 bg-brand-500 text-white shadow-sm'
+                            : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300'
+                        }`}
+                      >
+                        {grade} класс
+                      </button>
+                    );
+                  })}
+                </div>
+  
+              </Card>
+            )}
+
+            {/* О себе — про учёбу и интересы: родителю и персоналу не нужно. */}
+            {(isStudent || role === 'teacher') && (
             <Card>
               <h2 className="text-base font-medium text-ink-900">О себе</h2>
               <p className="mt-1 text-xs text-ink-500">
@@ -906,19 +847,20 @@ function ProfileContent() {
                 )}
               </div>
             </Card>
+            )}
 
             {/* Контакты и связь */}
             <Card className="space-y-4">
               <h2 className="text-base font-medium text-ink-900">Контакты</h2>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                 {/* Почта */}
                 <div>
                   <span className="text-xs font-semibold uppercase tracking-wider text-ink-400">Почта</span>
-                  <div className="mt-1.5 flex items-center justify-between rounded-xl border border-ink-200 bg-ink-50/70 px-3.5 py-2.5 text-sm">
+                  <div className="mt-1.5 flex min-w-0 items-center justify-between gap-2 rounded-xl border border-ink-200 bg-ink-50/70 px-3.5 py-2.5 text-sm">
                     <span className="truncate text-ink-700 font-medium">{email ?? 'Без почты'}</span>
                     {emailConfirmed ? (
-                      <span className="flex items-center gap-1 text-xs font-semibold text-success-600">
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-success-600">
                         <Icon name="check" size={14} /> Подтверждена
                       </span>
                     ) : (
@@ -963,6 +905,8 @@ function ProfileContent() {
             {/* Уровень подготовки и интересы */}
             {isStudent && (
               <Card className="space-y-6">
+                {/* Самооценка уровня нужна была плану обучения — на пилоте его нет. */}
+                {LEARNING_ENABLED && (
                 <div>
                   <h2 className="text-base font-medium text-ink-900">Уровень подготовки</h2>
                   <p className="mt-1 text-xs text-ink-500">Ваша текущая самооценка владения школьной программой.</p>
@@ -988,8 +932,9 @@ function ProfileContent() {
                     })}
                   </div>
                 </div>
+                )}
 
-                <div className="border-t border-ink-100 pt-5">
+                <div className={LEARNING_ENABLED ? 'border-t border-ink-100 pt-5' : ''}>
                   <h2 className="text-base font-medium text-ink-900">Интересы</h2>
                   <p className="mt-1 text-xs text-ink-500">По ним подбираются конкурсы, кружки и дополнительные темы.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -999,7 +944,7 @@ function ProfileContent() {
                         <button
                           key={interest.id}
                           onClick={() => toggleInterest(interest.id)}
-                          className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                          className={`min-h-9 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all ${
                             active
                               ? 'border-brand-400 bg-brand-50 text-brand-700 font-medium'
                               : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200'
@@ -1016,319 +961,8 @@ function ProfileContent() {
           </div>
         )}
 
-        {/* ВКЛАДКА 2: УЧЁБА И КЛАСС */}
-        {activeTab === 'study' && (
-          <div className="space-y-6">
-            {/*
-              Класс обучения, предметы, цель и дата экзамена — это входные
-              данные движка персонализации. У учителя своего плана нет, и
-              выбирать «свой 10 класс» ему незачем: у него остаётся только
-              карточка класса с кодом, который он раздаёт ученикам.
-            */}
-            {isStudent && (
-              <>
-            <Card>
-              <h2 className="text-base font-medium text-ink-900">Класс обучения</h2>
-              <p className="mt-1 text-xs text-ink-500">Выберите текущий класс для калибровки учебной программы.</p>
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
-                {GRADES.map((grade: Grade) => {
-                  const active = currentGrade === grade;
-                  return (
-                    <button
-                      key={grade}
-                      onClick={() => setStudyDraft((prev) => ({ ...prev, grade }))}
-                      className={`rounded-xl border-2 py-3 text-base font-medium tabular-nums transition-all ${
-                        active
-                          ? 'border-brand-500 bg-brand-500 text-white shadow-sm'
-                          : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300'
-                      }`}
-                    >
-                      {grade} класс
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Поле открывается только под выбранной «Своей целью». */}
-              {currentGoal === 'custom' && (
-                <div className="mt-4">
-                  <label className="block text-sm font-semibold text-ink-800" htmlFor="own-goal-profile">
-                    К чему готовитесь?
-                  </label>
-                  <input
-                    id="own-goal-profile"
-                    type="text"
-                    value={currentGoalCustom}
-                    maxLength={CUSTOM_GOAL_MAX}
-                    onChange={(event) =>
-                      setStudyDraft((prev) => ({ ...prev, goalCustom: event.target.value }))
-                    }
-                    placeholder="Например: пересдать геометрию за 9 класс"
-                    className="t-input mt-2 w-full rounded-[var(--radius-control)] border border-ink-200 bg-white px-3.5 py-2.5 text-[15px] text-ink-900 outline-none"
-                  />
-                  <p className="mt-2 text-xs text-ink-400">
-                    Наставник будет опираться на эту формулировку.
-                  </p>
-                </div>
-              )}
-            </Card>
-
-            {/* Предметы */}
-            <Card>
-              <h2 className="text-base font-medium text-ink-900">Изучаемые предметы</h2>
-              <p className="mt-1 text-xs text-ink-500">Выберите предметы, по которым строится персональный план.</p>
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
-                {SUBJECTS.map((subject) => {
-                  const active = currentSubjects.includes(subject.id);
-                  return (
-                    <button
-                      key={subject.id}
-                      onClick={() => toggleSubject(subject.id)}
-                      className={`flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-all ${
-                        active
-                          ? 'border-brand-500 bg-brand-50/70 shadow-xs'
-                          : 'border-ink-200 bg-white hover:border-brand-300'
-                      }`}
-                    >
-                      <span
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-white shrink-0"
-                        style={{ backgroundColor: subject.accent }}
-                      >
-                        <Icon name={subject.icon} size={18} />
-                      </span>
-                      <div>
-                        <span className="block text-sm font-medium text-ink-900">{subject.title}</span>
-                        <span className="block text-xs text-ink-500">{active ? 'Изучается' : 'Не выбран'}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-
-            {/* Цель обучения */}
-            <Card>
-              <h2 className="text-base font-medium text-ink-900">Цель обучения</h2>
-              <p className="mt-1 text-xs text-ink-500">Определяет темп и уровень сложности подбираемых заданий.</p>
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                {LEARNING_GOALS.map((goal) => {
-                  const active = currentGoal === goal.id;
-                  return (
-                    <button
-                      key={goal.id}
-                      onClick={() => setStudyDraft((prev) => ({ ...prev, goal: goal.id as LearningGoal }))}
-                      className={`flex items-start gap-3 rounded-xl border-2 p-3.5 text-left transition-all ${
-                        active
-                          ? 'border-brand-500 bg-brand-50/70 shadow-xs'
-                          : 'border-ink-200 bg-white hover:border-brand-300'
-                      }`}
-                    >
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-100 text-brand-700 shrink-0 mt-0.5">
-                        <Icon name={goal.icon} size={18} />
-                      </span>
-                      <div>
-                        <span className="block text-sm font-medium text-ink-900">{goal.title}</span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-ink-500">{goal.description}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-
-            {/*
-              Свой срок под свою цель.
-
-              Раньше здесь стояла «Дата экзамена или олимпиады» — одна дата
-              без подписи. Но цель у каждого своя: подтянуть тему к четверти,
-              сдать пробник, дойти до районного этапа. Дата без названия не
-              отвечает, срок чего это, а подставлять всем «экзамен» — значит
-              решать за человека, к чему он готовится.
-            */}
-            <Card>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-medium text-ink-900">Мой дедлайн</h2>
-                  <p className="mt-1 text-xs text-ink-500">
-                    Напишите, к чему готовитесь, и поставьте срок — система рассчитает
-                    ежедневную норму заданий до этой даты.
-                  </p>
-                </div>
-                {daysUntilTarget !== null && (
-                  <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
-                    Осталось {daysUntilTarget} {daysWord(daysUntilTarget)}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto]">
-                <div>
-                  <label
-                    htmlFor="target-label"
-                    className="block text-xs font-semibold text-ink-500"
-                  >
-                    К чему готовитесь
-                  </label>
-                  <input
-                    id="target-label"
-                    type="text"
-                    maxLength={120}
-                    value={targetLabelDraft}
-                    onChange={(event) => setTargetLabelDraft(event.target.value)}
-                    /*
-                      Сохраняем по уходу с поля, а не на каждую букву: иначе
-                      PATCH улетал бы на каждое нажатие, а плашка «Сохранено»
-                      мигала бы всю дорогу, пока человек печатает.
-
-                      Значение читаем из самого поля, а не из состояния:
-                      состояние приходит из замыкания того рендера, в котором
-                      повесили обработчик, и если ввод и уход с поля попали в
-                      один тик (автозаполнение, вставка с последующим кликом),
-                      в замыкании осталась бы прошлая, пустая строка — и
-                      сохранение молча не произошло бы.
-                    */
-                    onBlur={(event) => {
-                      const value = event.target.value.trim();
-                      if (value === (schoolProfile?.target_label ?? '')) return;
-                      save({}, { targetLabel: value || null });
-                    }}
-                    // Enter — привычный способ подтвердить строку; без него
-                    // приходится угадывать, что нужно щёлкнуть мимо поля.
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') event.currentTarget.blur();
-                    }}
-                    placeholder="Например: сдать ЕНТ на 120+"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-ink-200 px-4 text-sm outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="target-date" className="block text-xs font-semibold text-ink-500">
-                    Срок
-                  </label>
-                  <input
-                    id="target-date"
-                    type="date"
-                    value={currentTargetDate}
-                    onChange={(event) =>
-                      save(
-                        { targetDate: event.target.value || undefined },
-                        { targetDate: event.target.value || null },
-                      )
-                    }
-                    className="mt-1.5 h-11 w-full sm:w-52 rounded-xl border border-ink-200 px-4 text-sm tabular-nums outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
-                  />
-                </div>
-              </div>
-            </Card>
-
-              </>
-            )}
-
-            {/*
-              Код класса показывается, только когда класс есть.
-
-              Здесь стояло «VNMBCD» запасным значением — код, который
-              выглядел как настоящий и который учитель мог бы честно
-              раздать ученикам. По нему никто бы никуда не подключился.
-            */}
-            {schoolClass ? (
-              <Card className="bg-brand-50 border-brand-200">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-600">
-                      <Icon name="school" size={14} />
-                      Школьный класс
-                    </span>
-                    <h2 className="mt-1 text-lg font-medium text-ink-900">
-                      {isStudent
-                        ? `Вы состоите в классе «${schoolClass.name}»`
-                        : `Ваш класс — «${schoolClass.name}»`}
-                    </h2>
-                    <p className="mt-1 text-xs text-ink-600">
-                      {isStudent
-                        ? 'Ваш учитель видит результаты выполненных заданий и прогресс.'
-                        : 'Раздайте код ученикам, чтобы подключить их к вашей панели.'}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="rounded-xl border border-brand-300 bg-white px-4 py-2 text-center shadow-xs">
-                      <span className="block text-[10px] font-medium uppercase tracking-wider text-ink-400">Код класса</span>
-                      <span className="font-mono text-lg font-medium tracking-widest text-brand-600">
-                        {schoolClass.code}
-                      </span>
-                    </div>
-                    <Button variant="secondary" size="sm" onClick={() => copyClassCode(schoolClass.code)}>
-                      <Icon name={copiedCode ? 'check' : 'copy'} size={15} />
-                      {copiedCode ? 'Скопировано!' : 'Копировать'}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            ) : (
-              <Card className="bg-ink-50">
-                <h2 className="text-base font-medium text-ink-900">Класс не подключён</h2>
-                <p className="mt-1 text-sm text-ink-600">
-                  {isStudent
-                    ? 'Попросите у учителя код класса — он откроет ему ваш прогресс.'
-                    : 'Класс создаёт администрация школы. После этого здесь появится код для учеников.'}
-                </p>
-              </Card>
-            )}
-          </div>
-        )}
-
-        {/* ВКЛАДКА 3: АКТИВНОСТЬ И ДОСТИЖЕНИЯ */}
-        {activeTab === 'activity' && (
-          <div className="space-y-6">
-            {/* Обзор активности */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Card className="text-center p-5">
-                <p className="text-3xl font-medium text-brand-600">{summary.topicsMastered}</p>
-                <p className="mt-1 text-xs font-semibold text-ink-500">Освоено тем</p>
-              </Card>
-              <Card className="text-center p-5">
-                <p className="text-3xl font-medium text-ink-800">{state.attempts.length}</p>
-                <p className="mt-1 text-xs font-semibold text-ink-500">Решено заданий</p>
-              </Card>
-              <Card className="text-center p-5">
-                <p className="text-3xl font-medium text-accent-600">{state.streak.current} дн.</p>
-                <p className="mt-1 text-xs font-semibold text-ink-500">Серия занятий</p>
-              </Card>
-            </div>
-
-            {/*
-              Портфолио живёт на своей странице, а не здесь.
-
-              Одна и та же форма подачи с той же сеткой карточек стояла в
-              трёх местах: на странице достижений, в её разделе «моё» и
-              тут. Три копии одного экрана расходятся при первом же новом
-              поле, а ученик, добавив достижение в одной из них, шёл
-              искать его в другой.
-
-              Осталась ссылка и число — чтобы из профиля было видно, что
-              портфолио вообще есть, и куда за ним идти.
-            */}
-            <Card className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <Kicker>Портфолио</Kicker>
-                <h2 className="mt-1 text-lg font-medium text-ink-900">
-                  {achievements === null
-                    ? 'Достижения и олимпиады'
-                    : `${achievements.length} ${achievementsWord(achievements.length)}`}
-                </h2>
-                <p className="mt-1 text-xs text-ink-500">
-                  Грамоты, сертификаты и участие в олимпиадах приносят баллы в рейтинг школы.
-                </p>
-              </div>
-              <ButtonLink href="/achievements/my" variant="secondary">
-                Открыть портфолио
-                <Icon name="arrow-right" size={15} />
-              </ButtonLink>
-            </Card>
-          </div>
-        )}
+        {/* ВКЛАДКА 2: РОДИТЕЛЯМ — код для родителя и связанные аккаунты */}
+        {activeTab === 'family' && <ParentLinkCard />}
 
         {/* ВКЛАДКА 4: НАСТРОЙКИ И БЕЗОПАСНОСТЬ */}
         {activeTab === 'settings' && (
@@ -1344,7 +978,7 @@ function ProfileContent() {
                   <PasswordField
                     label="Новый пароль"
                     autoComplete="new-password"
-                    placeholder="Не менее 6 символов"
+                    placeholder={`Не менее ${MIN_PASSWORD_LENGTH} символов`}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -1381,10 +1015,12 @@ function ProfileContent() {
               </div>
             </Card>
 
-            {/* Параметры приватности */}
-            {isStudent && (
+            {/* Параметры приватности: все про рейтинг и оценки, на пилоте их нет. */}
+            {isStudent && LEARNING_ENABLED && (
               <Card className="space-y-3">
                 <h2 className="text-base font-medium text-ink-900">Приватность</h2>
+                {/* Рейтинг и оценки на пилоте выключены — переключатели к ним тоже. */}
+                {LEARNING_ENABLED && (
                 <Toggle
                   checked={schoolProfile?.leaderboard_anonymous ?? state.leaderboardAnonymous ?? false}
                   onChange={(val) => {
@@ -1394,18 +1030,15 @@ function ProfileContent() {
                   title="Скрыть моё имя в рейтинге (Анонимный режим)"
                   hint="Одноклассники увидят псевдоним. Ваши баллы и место сохраняются."
                 />
-                <Toggle
-                  checked={schoolProfile?.profile_visible ?? true}
-                  onChange={(val) => save({}, { profileVisible: val })}
-                  title="Показывать профиль другим ученикам"
-                  hint="Разрешить одноклассникам просматривать ваше портфолио."
-                />
+                )}
+                {LEARNING_ENABLED && (
                 <Toggle
                   checked={schoolProfile?.progress_visible ?? false}
                   onChange={(val) => save({}, { progressVisible: val })}
                   title="Показывать оценки и решённые темы"
                   hint="Открыть доступ к вашей детальной успеваемости для одноклассников."
                 />
+                )}
               </Card>
             )}
 
@@ -1415,19 +1048,13 @@ function ProfileContent() {
               <Toggle
                 checked={schoolProfile?.notify_learning ?? true}
                 onChange={(val) => save({}, { notifyLearning: val })}
-                title="Учебные напоминания"
-                hint="Напоминания о ежедневных уроках, проверенных заданиях и дедлайнах."
-              />
-              <Toggle
-                checked={schoolProfile?.notify_org ?? true}
-                onChange={(val) => save({}, { notifyOrg: val })}
-                title="Организационные уведомления"
-                hint="Сообщения от учителя, расписание и важные школьные новости."
+                title="Письма о дедлайнах"
+                hint="За 7 дней и за день до конца регистрации сохранённых событий, плюс подборка новых раз в неделю."
               />
             </Card>
 
-            {/* Расписание занятий */}
-            {isStudent && (
+            {/* Расписание занятий — для учебного плана; на пилоте его нет. */}
+            {isStudent && LEARNING_ENABLED && (
               <Card className="space-y-4">
                 <div>
                   <h2 className="text-base font-medium text-ink-900">Расписание и напоминания</h2>
@@ -1535,3 +1162,5 @@ export default function ProfilePage() {
     </Suspense>
   );
 }
+
+

@@ -1,14 +1,9 @@
 /**
- * Создаёт запись профиля (роль ученика или учителя) после первого входа
- * через Google. До этого момента у пользователя есть сессия, но нет строки
- * в profiles, а значит и права публиковать — все политики публикации
- * ссылаются на неё.
+ * Профиль пользователя: чтение (GET), создание при первом входе (POST) и
+ * правка полей персонализации (PATCH).
  *
- * У роли есть побочный эффект с классом:
- *  - учитель получает новый класс с сгенерированным кодом (создаётся здесь,
- *    а не заранее — код должен принадлежать именно этому учителю);
- *  - ученик обязан указать код существующего класса, иначе профиль не
- *    создаётся — ученик без класса некому мониторить.
+ * POST выбирает роль один раз: ученик — сразу, родитель — по одноразовому
+ * коду от ребёнка. Учителя и модератора назначает админ.
  */
 
 import { NextResponse } from 'next/server';
@@ -27,63 +22,6 @@ import type { Grade } from '@/lib/types';
 import { checkPersonName } from '@/lib/personName';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { SUBJECTS } from '@/data';
-
-function randomClassCode(): string {
-  // Без похожих символов (0/O, 1/I) — код читают и вводят руками с доски.
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
-  return code;
-}
-
-/**
- * Ошибка вставки профиля → устойчивый код вместо текста Postgres.
- *
- * RLS на profiles разрешает создать профиль только с почтой из
- * allowed_school_domains. Пока это правило срабатывало, наружу улетал
- * дословный текст базы — «new row violates row-level security policy for
- * table "profiles"» — и человек видел его прямо на экране регистрации.
- * Догадаться по нему, что дело в домене почты, а не в поломке сайта,
- * невозможно: в проде на этом уже застрял живой пользователь с адресом
- * школьного домена, которого нет в списке.
- *
- * Возвращаем код и сам список доменов: интерфейсу нужно назвать человеку
- * подходящие адреса, а держать этот список второй копией в клиенте —
- * значит гарантированно разойтись с базой при первом же изменении.
- */
-async function describeInsertError(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  error: { code?: string; message: string },
-  context: { role: string; email: string },
-): Promise<{ error: string; domains?: string[] }> {
-  // 42501 — insufficient_privilege, то есть отказ именно политики RLS.
-  if (error.code !== '42501') return { error: error.message };
-
-  const { data } = await supabase
-    .from('allowed_school_domains')
-    .select('domain, allows_teacher');
-  const rows = (data ?? []) as { domain: string; allows_teacher: boolean }[];
-  const address = context.email.toLowerCase();
-  const matched = rows.find((row) => address.endsWith(`@${row.domain.toLowerCase()}`));
-
-  /*
-    Два разных отказа, и путать их нельзя. Домен может быть разрешён
-    вообще, но закрыт для роли учителя — тогда сообщение «зарегистрируйтесь
-    с почты на gmail.com» звучало бы издевательски: человек как раз с неё и
-    пришёл. Разводим случаи по тому, нашёлся ли домен в списке.
-  */
-  if (matched && context.role === 'teacher' && !matched.allows_teacher) {
-    return {
-      error: 'teacher_domain_required',
-      domains: rows.filter((row) => row.allows_teacher).map((row) => row.domain),
-    };
-  }
-
-  return {
-    error: 'domain_not_allowed',
-    domains: rows.map((row) => row.domain),
-  };
-}
 
 export async function GET() {
   // Та же функция, что вызывает layout при серверном рендере — иначе две
@@ -322,7 +260,7 @@ export async function PATCH(request: Request) {
       одном недостающем гранте. В логе видно сразу.
     */
     console.error('Профиль не сохранён', { patch: Object.keys(patch), message: error.message });
-    return NextResponse.json({ error: error.message }, { status: 403 });
+    return NextResponse.json({ error: 'profile_update_failed' }, { status: 403 });
   }
 
   /*
@@ -344,168 +282,65 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
   const body = await request.json().catch(() => null);
-  const role = body?.role;
-  if (role !== 'student' && role !== 'teacher' && role !== 'center') {
+  let role = body?.role;
+  let inviteCode: string = typeof body?.inviteCode === 'string' ? body.inviteCode : '';
+
+  /*
+    'auto' — первый вход после регистрации. Родитель, подтвердивший почту
+    по письму, приходит сюда без формы: его выбор и код ребёнка лежат в
+    метаданных пользователя с момента signUp. Метаданные человек может
+    переписать сам — это не страшно, код всё равно проверяет база.
+  */
+  if (role === 'auto') {
+    const meta = user.user_metadata ?? {};
+    const savedCode = typeof meta.parent_code === 'string' ? meta.parent_code : '';
+    if (inviteCode || (meta.signup_role === 'parent' && savedCode)) {
+      role = 'parent';
+      inviteCode = inviteCode || savedCode;
+    } else {
+      role = 'student';
+    }
+  }
+
+  /*
+    Сам себе человек выбирает только две роли: ученик или родитель.
+    Учителя и модератора назначает админ (admin_set_role), центры на пилоте
+    выключены. Любая другая роль в запросе — отказ, а не тихий «ученик».
+  */
+  if (role !== 'student' && role !== 'parent') {
     return NextResponse.json({ error: 'invalid_role' }, { status: 400 });
   }
 
   const name: string = user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Без имени';
 
-  /*
-    Внешний учебный центр — не участник школы.
-
-    У него нет класса, предметов и цели обучения, зато есть название
-    организации и контакт: по ним школа решает, пускать ли его
-    объявления. Имя профиля берём названием организации — в списке
-    объявлений подписывается именно оно, а не почта директора.
-  */
-  if (role === 'center') {
-    const orgName = typeof body?.orgName === 'string' ? body.orgName.trim() : '';
-    const orgContact = typeof body?.orgContact === 'string' ? body.orgContact.trim() : '';
-    if (orgName.length < 2 || orgName.length > 120) {
-      return NextResponse.json({ error: 'invalid_org_name' }, { status: 400 });
+  if (role === 'parent') {
+    /*
+      Родитель приходит с одноразовым кодом от ребёнка. Профиль с ролью
+      parent создаёт сама функция в базе: обычной политики на вставку
+      родителя нет, иначе любой назвал бы себя родителем без кода.
+    */
+    const code = inviteCode.trim();
+    if (!/^[0-9a-zA-Z]{8}$/.test(code)) {
+      return NextResponse.json({ error: 'invite_invalid' }, { status: 400 });
     }
-    if (orgContact.length < 5 || orgContact.length > 200) {
-      return NextResponse.json({ error: 'invalid_org_contact' }, { status: 400 });
-    }
-
-    const orgSite = typeof body?.orgSite === 'string' ? safeExternalUrl(body.orgSite.trim()) : null;
-
-    const { error } = await supabase.from('profiles').insert({
-      id: user.id,
-      role,
-      name: orgName,
-      org_name: orgName,
-      org_contact: orgContact,
-      org_site: orgSite,
-    });
+    const { data: childName, error } = await supabase.rpc('redeem_parent_invite', { p_code: code, p_name: name });
     if (error) {
-      return NextResponse.json(
-        await describeInsertError(supabase, error, { role, email: user.email ?? '' }),
-        { status: 403 },
-      );
+      const known = ['invite_invalid', 'invite_own', 'parents_only'].find((key) => error.message.includes(key));
+      if (!known) console.error('Код родителя не принят', { code: error.code, message: error.message });
+      return NextResponse.json({ error: known ?? 'profile_create_failed' }, { status: known ? 400 : 500 });
     }
-    return NextResponse.json({ ok: true, role });
+    const { data: created } = await supabase.rpc('get_own_profile').maybeSingle();
+    return NextResponse.json({ profile: created ?? null, childName: childName ?? null });
   }
 
-  if (role === 'teacher') {
-    // Профиль сначала без класса: политика на INSERT в classes проверяет,
-    // что у auth.uid() уже есть строка profiles с role='teacher'.
-    const { error: profileError } = await supabase.from('profiles').insert({ id: user.id, role, name });
-    if (profileError) {
-      return NextResponse.json(await describeInsertError(supabase, profileError, { role, email: user.email ?? "" }), { status: 403 });
-    }
-
-    /*
-      Класс создаётся функцией в базе, а не двумя запросами отсюда.
-
-      Раньше здесь был insert в classes, а следом обычный update
-      profiles.class_id. Но UPDATE на profiles выдан поколоночно, и class_id
-      в него намеренно не входит — иначе ученик переписал бы себе класс в
-      обход кода. Этот update падал с 42501, его ошибку никто не проверял
-      (данные деструктурировались без error), и роут отвечал 200 с
-      profile: null. В итоге ни один учитель не был привязан к своему
-      классу: панель не показывала ни кода для учеников, ни списка, а
-      повторно зарегистрироваться было нельзя — профиль-то уже создан.
-
-      Функция делает обе операции разом и под своими правами, а повторный
-      вызов возвращает уже существующий класс вместо второго.
-    */
-    let classRow: { id: string; name: string; code: string } | null = null;
-    let classError: { code?: string; message: string } | null = null;
-
-    for (let attempt = 0; attempt < 5 && !classRow; attempt++) {
-      const { data, error } = await supabase
-        .rpc('create_own_class', { p_code: randomClassCode() })
-        .single();
-      if (!error) {
-        classRow = data as { id: string; name: string; code: string };
-        break;
-      }
-      classError = error;
-      // unique_violation по коду — берём другой и пробуем ещё раз.
-      if (error.code !== '23505') break;
-    }
-
-    if (!classRow) {
-      return NextResponse.json(
-        { error: classError?.code === '23505' ? 'class_code_collision' : (classError?.message ?? 'class_create_failed') },
-        { status: 500 },
-      );
-    }
-
-    // Профиль перечитываем после привязки, иначе вернём его без class_id.
-    // Та же причина, что и выше: свою строку читаем функцией.
-    const { data: finalProfile } = await supabase.rpc('get_own_profile').maybeSingle();
-
-    return NextResponse.json({ profile: finalProfile, class: { name: classRow.name, code: classRow.code } });
-  }
-
-  /*
-    Ученик: код класса необязателен.
-
-    Раньше без кода профиль не создавался вовсе — «ученик, которого никто
-    не мониторит». Но на практике это упирало в тупик тех, у кого кода
-    сейчас нет: зарегистрироваться они не могли, а значит не могли и
-    ничего другого. Теперь профиль создаётся без класса, а код спрашивают
-    в онбординге, где от него можно отказаться и ввести позже
-    (join_class_by_code).
-
-    Неверный код по-прежнему ошибка, а не молчаливое «ну и ладно»: человек
-    что-то ввёл, и он должен узнать, что это не сработало.
-  */
-  const classCode: string = (body?.classCode ?? '').trim().toUpperCase();
-
-  /*
-    Профиль создаётся первым, класс подключается вторым — и только
-    функцией join_class_by_code.
-
-    Раньше здесь стоял обычный select по коду, и он не находил НИ ОДИН
-    код, ни у кого. Политика на classes называется «authenticated users
-    can look up classes», но искать по коду не даёт: читать разрешено
-    только свой класс или тот, где ты учитель. У человека, который прямо
-    сейчас регистрируется, класса ещё нет — поэтому запрос возвращал ноль
-    строк, а роут отвечал «класс с таким кодом не найден» на совершенно
-    правильный код.
-
-    Открыть таблицу на чтение было бы неверным лекарством: код класса —
-    это и есть пропуск в него, и общий select позволил бы выписать все
-    коды школы и подключиться к любому классу. Функция принимает код и
-    возвращает не больше одной строки, так что перебирать нечего.
-
-    Порядок именно такой: функция подключает класс тому, кто уже
-    существует и является учеником. До вставки профиля подключать некого.
-  */
-  const { error } = await supabase
-    .from('profiles')
-    .insert({ id: user.id, role, name, class_id: null });
-
-  if (error) return NextResponse.json(await describeInsertError(supabase, error, { role, email: user.email ?? "" }), { status: 403 });
-
-  let cls: { name: string; code: string } | null = null;
-  if (classCode) {
-    const { data: joined, error: joinError } = await supabase
-      .rpc('join_class_by_code', { p_code: classCode })
-      .maybeSingle();
-
-    /*
-      Неверный код — ошибка, но профиль уже создан и остаётся. Иначе
-      человек с опечаткой в коде оказывался бы вообще без аккаунта, хотя
-      всё остальное он ввёл верно; код можно подключить позже в
-      онбординге, там та же функция.
-    */
-    if (joinError) {
-      return NextResponse.json({ error: 'class_not_found' }, { status: 404 });
-    }
-    const row = joined as { class_name: string; class_code: string } | null;
-    cls = row ? { name: row.class_name, code: row.class_code } : null;
+  const { error } = await supabase.from('profiles').insert({ id: user.id, role, name, class_id: null });
+  if (error) {
+    console.error('Профиль не создан', { code: error.code, message: error.message });
+    return NextResponse.json({ error: 'profile_create_failed' }, { status: 403 });
   }
 
   // Созданную строку читаем функцией: RETURNING не проходит, потому что
   // телефон закрыт правом на колонку (см. get_own_profile).
   const { data: created } = await supabase.rpc('get_own_profile').maybeSingle();
-  return NextResponse.json({
-    profile: created ?? null,
-    class: cls,
-  });
+  return NextResponse.json({ profile: created ?? null });
 }

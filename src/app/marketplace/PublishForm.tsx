@@ -10,6 +10,7 @@
  * потому что проверять было некому.
  */
 
+import type { SchoolRole } from '@/lib/roles';
 import { useState } from 'react';
 import { LISTING_TYPES } from '@/lib/listings';
 import { normalizeSocialUrl } from '@/lib/social';
@@ -19,6 +20,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Icon } from '@/components/Icon';
 import { ImageField } from '@/components/ImageField';
 import { Alert, Button, Panel } from '@/components/ui';
+import { coverExtension } from '@/lib/storageKey';
 
 const TEXT = {
   ru: {
@@ -73,7 +75,7 @@ interface Profile {
   // SchoolAuthGate типизирует роль как student|teacher|admin в общем случае,
   // хотя сюда admin никогда не попадёт — requireRole на странице это
   // гарантирует раньше, чем этот компонент вообще отрендерится.
-  role: 'student' | 'teacher' | 'admin' | 'center';
+  role: SchoolRole;
   grade: number | null;
 }
 
@@ -153,8 +155,8 @@ export function PublishForm({ language, profile, defaultContact }: {
    */
   async function uploadCover(supabase: ReturnType<typeof createClient>) {
     if (!cover) return null;
-    const extension = cover.name.split('.').pop()?.toLowerCase() ?? 'jpg';
-    const path = `${Date.now()}-${Math.round(Math.random() * 1e6)}.${extension}`;
+    const extension = coverExtension(cover.name);
+    const path = `${profile.id}/${Date.now()}-${Math.round(Math.random() * 1e6)}.${extension}`;
     const { error: uploadError } = await supabase.storage.from('card-covers').upload(path, cover);
     return uploadError ? undefined : path;
   }
@@ -199,7 +201,7 @@ export function PublishForm({ language, profile, defaultContact }: {
       /*
         Ссылка нормализуется здесь, а не на странице объявления: адрес без
         схемы («centr.kz») браузер считает относительным путём и уводит
-        внутрь Tanym вместо сайта центра.
+        внутрь AltynJol вместо сайта центра.
       */
       registration_url: link.trim() === '' ? null : normalizeSocialUrl(link.trim()),
       spots: spots.trim() === '' ? null : Number(spots),

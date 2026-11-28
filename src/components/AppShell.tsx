@@ -8,14 +8,16 @@
  * десять и вертикальный список читается без прокрутки.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SiteHeader } from './SiteHeader';
 import { SiteSidebar } from './SiteSidebar';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
-import { LandingAuthBanner } from './LandingAuthBanner';
+import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
+import { Button } from './ui';
 import { MatrixLoader } from './MatrixLoader';
+import { LEARNING_ENABLED } from '@/lib/pilot';
 
 /**
  * Экраны без навигации приложения вообще.
@@ -24,7 +26,7 @@ import { MatrixLoader } from './MatrixLoader';
  * потребуют аккаунта, а шапка лендинга уводит обратно на продажу продукта —
  * и то и другое мешает единственному действию на экране.
  *
- * B2B-лендинги для школ и центров (/for-schools, /for-centers): та же
+ * B2B-лендинг для центров (/for-centers, на пилоте выключен): та же
  * логика, и вдобавок у них уже есть собственная мини-шапка внутри
  * PartnerPage, так что шапка продукта здесь была бы третьей подряд.
  */
@@ -42,7 +44,8 @@ const SHELLESS_ROUTES = [
   '/register',
   '/forgot-password',
   '/reset-password',
-  '/for-schools',
+  // Второй фактор админа — экран входа, а не страница приложения.
+  '/mfa',
   '/for-centers',
   '/privacy',
 ];
@@ -66,9 +69,11 @@ function needsOnboarding(profile: { role: string; grade: number | null; subject_
     класса открывается на первом предмете из общего списка, а не на его
     собственном. Класс обучения и цель у него не спрашиваются вовсе.
   */
-  if (profile.role === 'teacher') return !profile.subject_ids?.length;
+  if (profile.role === 'teacher') return LEARNING_ENABLED && !profile.subject_ids?.length;
 
   if (profile.role !== 'student') return false;
+  // Пилот: учебный модуль выключен, предметы не спрашиваются — хватит класса.
+  if (!LEARNING_ENABLED) return profile.grade == null;
   return profile.grade == null || !profile.subject_ids?.length;
 }
 
@@ -76,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { loading, isSignedIn, profile } = useSchoolAuth();
-  const { state, hydrated } = useStore();
+  const { hydrated } = useStore();
   const isLanding = pathname === '/';
 
   /*
@@ -98,16 +103,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   */
   useEffect(() => {
     if (loading || !hydrated) return;
+    // Экраны без оболочки (сброс пароля, второй фактор, политика) не
+    // перехватываем: иначе ссылка из письма для сброса пароля сразу
+    // уводила в онбординг, и пароль так и не менялся.
+    if (isShellless) return;
     if (onboardingPending && pathname !== '/onboarding') {
       router.replace('/onboarding');
     }
-  }, [loading, hydrated, onboardingPending, pathname, router]);
+  }, [loading, hydrated, isShellless, onboardingPending, pathname, router]);
 
   if (isShellless) {
     return <main className="flex-1">{children}</main>;
   }
 
-  if (isLanding) {
+  /*
+    Гость на открытой афише — без бокового меню приложения: в нём одни
+    разделы, закрытые для него входом. Вместо меню — шапка лендинга с
+    кнопками «Войти» и «Регистрация».
+  */
+  const guestOnPublicPage = !loading && !isSignedIn && pathname.startsWith('/events');
+
+  if (isLanding || guestOnPublicPage) {
     return (
       <>
         <SiteHeader />
@@ -152,8 +168,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   */
   if (pendingRoleChoice) {
     return (
-      <main className="flex-1">
-        <LandingAuthBanner language={state.language} />
+      <main className="flex flex-1 items-center justify-center px-6 py-24">
+        <AutoStudentProfile />
       </main>
     );
   }
@@ -193,4 +209,92 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Вошёл, а профиля ещё нет (первый вход через Google или по ссылке из письма).
+ *
+ * Профиль создаётся сам: ученик — сразу, родитель — по коду ребёнка,
+ * который ждёт в метаданных (регистрация по почте) или в localStorage
+ * (перед входом через Google). Если код уже не подходит, спрашиваем новый,
+ * а не молча записываем родителя учеником.
+ */
+function AutoStudentProfile() {
+  const { chooseRole, signOut } = useSchoolAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [parentRetry, setParentRetry] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const started = useRef(false);
+
+  async function create(role: 'auto' | 'student' | 'parent', inviteCode?: string) {
+    setError(null);
+    setBusy(true);
+    const result = await chooseRole(role, inviteCode || undefined);
+    setBusy(false);
+    if (result.ok) {
+      writePendingParentCode(null);
+      return;
+    }
+    if (result.error === 'invite_invalid' || result.error === 'invite_own') setParentRetry(true);
+    setError(describeRoleError(result.error));
+  }
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void create('auto', readPendingParentCode());
+    // create стабилен по смыслу: вызывается ровно один раз при монтировании.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (parentRetry) {
+    return (
+      <form
+        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-white p-6 shadow-[var(--shadow-rest)]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void create('parent', normalizeParentCode(code));
+        }}
+      >
+        <div>
+          <h1 className="text-lg font-bold text-ink-900">Код от ребёнка</h1>
+          <p className="mt-1 text-sm text-ink-500">Ребёнок создаёт его в своём профиле: «Профиль → Родителям».</p>
+        </div>
+        <input
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          placeholder="Например, 7FAF FC61"
+          autoComplete="off"
+          aria-label="Код от ребёнка"
+          className="w-full rounded-xl border border-ink-200 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        />
+        {error && <p className="text-sm text-danger-600">{error}</p>}
+        <Button type="submit" className="w-full" disabled={busy || normalizeParentCode(code).length !== 8}>
+          {busy ? 'Проверяем…' : 'Связать аккаунты'}
+        </Button>
+        <div className="flex items-center justify-between text-sm">
+          <button type="button" onClick={() => void create('student')} className="font-semibold text-brand-600 hover:underline">
+            Я ученик
+          </button>
+          <button type="button" onClick={() => void signOut()} className="text-ink-500 hover:text-ink-800">
+            Выйти
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-sm text-center">
+        <p className="text-sm text-danger-600">{error}</p>
+        <Button className="mt-4" onClick={() => void create('auto', readPendingParentCode())}>
+          Попробовать ещё раз
+        </Button>
+      </div>
+    );
+  }
+
+  return <MatrixLoader variant="scan" rounded />;
 }

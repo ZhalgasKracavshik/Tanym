@@ -13,6 +13,7 @@
  * контента.
  */
 
+import type { SchoolRole } from '@/lib/roles';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -24,10 +25,12 @@ import type { IconName } from './Icon';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
+import { ProfileMenu } from './ProfileMenu';
 import { useSidebarCollapsed } from '@/lib/localSetting';
 import { MobileTabBar } from './MobileTabBar';
 import { useSlidingPill } from './useSlidingPill';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { isDisabledPath } from '@/lib/pilot';
 
 /**
  * Пункты, скрытые от роли.
@@ -37,19 +40,23 @@ import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
  * не нужны инструменты ученика (план, кабинет, наставник), ученику не нужна
  * панель мониторинга класса.
  */
-const HIDDEN_FOR_ROLE: Record<'student' | 'teacher' | 'admin' | 'center', string[]> = {
-  student: ['/teacher', '/admin', '/center'],
-  teacher: ['/plan', '/dashboard', '/chat', '/admin', '/center'],
-  admin: ['/plan', '/dashboard', '/chat', '/teacher', '/center'],
+const HIDDEN_FOR_ROLE: Record<SchoolRole, string[]> = {
+  student: ['/teacher', '/admin', '/center', '/family'],
+  /*
+    Родителю — его страница и афиша: «Мой путь», рейтинг и достижения
+    строятся вокруг ученика, а у родителя своих событий нет.
+  */
+  parent: ['/plan', '/chat', '/dashboard', '/achievements', '/leaderboard', '/teacher', '/admin', '/center'],
+  // «Мой путь» на пилоте — это сохранённые события и дедлайны, он нужен всем.
+  teacher: ['/plan', '/chat', '/admin', '/center', '/family'],
+  moderator: ['/plan', '/chat', '/teacher', '/center', '/family'],
+  admin: ['/plan', '/chat', '/teacher', '/center', '/family'],
   /*
     Внешнему центру оставлен один раздел — «Возможности», где живут его
-    объявления. Остальное закрыто не только в меню, но и в самой базе
-    (см. is_school_member), и показывать ссылки на страницы, которые
-    всё равно ничего ему не покажут, незачем: пустая страница выглядит
-    как поломка, а не как запрет.
+    объявления. Остальное закрыто и в самой базе.
   */
   center: [
-    '/plan', '/dashboard', '/chat', '/teacher', '/admin',
+    '/plan', '/dashboard', '/chat', '/teacher', '/admin', '/family',
     '/archive', '/achievements', '/leaderboard', '/events', '/announcements',
   ],
 };
@@ -58,6 +65,7 @@ const TEXT: Dict<{
   plan: string;
   more: string;
   dashboard: string;
+  family: string;
   achievements: string;
   archive: string;
   events: string;
@@ -79,7 +87,8 @@ const TEXT: Dict<{
   ru: {
     plan: 'Мой план',
     more: 'Ещё',
-    dashboard: 'Кабинет',
+    dashboard: 'Мой путь',
+    family: 'Дети',
     achievements: 'Достижения',
     archive: 'Архив',
     events: 'Афиша',
@@ -101,7 +110,8 @@ const TEXT: Dict<{
   kk: {
     plan: 'Жоспарым',
     more: 'Тағы',
-    dashboard: 'Кабинет',
+    dashboard: 'Менің жолым',
+    family: 'Балалар',
     achievements: 'Жетістіктер',
     archive: 'Мұрағат',
     events: 'Афиша',
@@ -123,7 +133,8 @@ const TEXT: Dict<{
   en: {
     plan: 'My plan',
     more: 'More',
-    dashboard: 'Dashboard',
+    dashboard: 'My path',
+    family: 'Children',
     achievements: 'Achievements',
     archive: 'Archive',
     events: 'Events',
@@ -271,14 +282,16 @@ export function SiteSidebar() {
     /* Плана отдельным пунктом больше нет: он живёт внутри кабинета,
        потому что отвечает на вторую половину того же вопроса. */
     { href: '/dashboard', label: t.dashboard, icon: 'columns', section: 'study' },
-    { href: '/chat', label: t.mentor, icon: 'chat', section: 'study' },
+    { href: '/family', label: t.family, icon: 'users', section: 'study' },
+    /* Афиша — главный раздел пилота, поэтому сразу после «Моего пути». */
+    { href: '/events', label: t.events, icon: 'calendar', section: 'study' },
     { href: '/archive', label: t.archive, icon: 'folder', section: 'study' },
+    { href: '/chat', label: t.mentor, icon: 'chat', section: 'study' },
     { href: '/achievements', label: t.achievements, icon: 'trophy', section: 'study' },
     { href: '/leaderboard', label: t.leaderboard, icon: 'medal', section: 'study' },
     { href: '/teacher', label: t.teacher, icon: 'cap', section: 'study' },
     { href: '/admin', label: t.admin, icon: 'building', section: 'study' },
     { href: '/announcements', label: t.announcements, icon: 'megaphone', section: 'more' },
-    { href: '/events', label: t.events, icon: 'calendar', section: 'more' },
     { href: '/marketplace', label: t.marketplace, icon: 'backpack', section: 'more' },
     { href: '/center', label: t.myServices, icon: 'building', section: 'study' },
   ];
@@ -296,7 +309,8 @@ export function SiteSidebar() {
     меню несравнимо лучше, чем не показать ничего.
   */
   const hidden = schoolProfile ? (HIDDEN_FOR_ROLE[schoolProfile.role] ?? []) : [];
-  const NAV = ALL_NAV.filter((item) => !hidden.includes(item.href));
+  // Разделы, выключенные на пилот, не показываются никому (см. lib/pilot.ts).
+  const NAV = ALL_NAV.filter((item) => !hidden.includes(item.href) && !isDisabledPath(item.href));
 
   /*
     Отдельным компонентом, а не общей переменной с разметкой: список
@@ -410,20 +424,7 @@ export function SiteSidebar() {
           <Logo size={26} className="min-w-0 text-ink-900" />
         </Link>
 
-        {displayName && (
-          <Link
-            href="/profile"
-            aria-label={t.settings}
-            className="shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-          >
-            <Avatar
-          name={displayName}
-          colorId={schoolProfile?.avatar_color}
-          photoUrl={state.profile?.avatarPhotoUrl || avatarPhotoUrl(schoolProfile?.avatar_photo_path)}
-          size={32}
-        />
-          </Link>
-        )}
+        {displayName && <ProfileMenu size={32} />}
       </div>
 
       {/* Нижняя панель под палец — заменила выезжающее меню как основной путь */}

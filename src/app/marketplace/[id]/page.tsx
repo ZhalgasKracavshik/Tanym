@@ -15,6 +15,8 @@
  * можно.
  */
 
+import { LinkifiedText } from '@/components/LinkifiedText';
+import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -213,7 +215,7 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
     ? createClient().storage.from('card-covers').getPublicUrl(row.cover_path).data.publicUrl
     : null;
   const signUpUrl = row.registration_url ? normalizeSocialUrl(row.registration_url) : null;
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = isStaff(profile?.role);
   const formatLabel = { online: t.online, offline: t.offline, both: t.both };
   const verified = verifiedDraft ?? row.verified;
 
@@ -311,7 +313,7 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
 
       {row.description && (
         <section className="mt-8">
-          <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink-700">{row.description}</p>
+          <LinkifiedText text={row.description} className="text-[15px] leading-relaxed text-ink-700" />
         </section>
       )}
 
