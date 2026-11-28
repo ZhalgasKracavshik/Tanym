@@ -13,6 +13,7 @@
  * перечислены явным списком ниже.
  */
 
+import { isStaff } from '@/lib/roles';
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { isDisabledPath } from '@/lib/pilot';
@@ -33,7 +34,6 @@ const PUBLIC_PATHS = new Set([
   '/register',
   '/forgot-password',
   '/reset-password',
-  '/for-schools',
   // Что хранится об ученике — читают до регистрации, значит без сессии.
   '/privacy',
 ]);
@@ -170,7 +170,7 @@ export async function proxy(request: NextRequest) {
       let needsCode = level.nextLevel === 'aal2';
       if (!needsCode && adminPath) {
         const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-        needsCode = profile?.role === 'admin';
+        needsCode = isStaff(profile?.role);
       }
       if (needsCode) {
         const mfaUrl = new URL('/mfa', request.url);

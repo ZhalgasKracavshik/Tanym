@@ -10,6 +10,7 @@
  * потому что проверять было некому.
  */
 
+import type { SchoolRole } from '@/lib/roles';
 import { useState } from 'react';
 import { LISTING_TYPES } from '@/lib/listings';
 import { normalizeSocialUrl } from '@/lib/social';
@@ -74,7 +75,7 @@ interface Profile {
   // SchoolAuthGate типизирует роль как student|teacher|admin в общем случае,
   // хотя сюда admin никогда не попадёт — requireRole на странице это
   // гарантирует раньше, чем этот компонент вообще отрендерится.
-  role: 'student' | 'teacher' | 'admin' | 'center';
+  role: SchoolRole;
   grade: number | null;
 }
 

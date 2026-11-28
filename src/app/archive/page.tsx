@@ -96,13 +96,6 @@ const TEXT: Dict<{
  * список читается сканированием по левому краю. Цвет при этом ничего не решает
  * сам по себе: название категории стоит словами в первой же строке.
  */
-const CATEGORY_TONE: Record<ArchiveCategory, 'brand' | 'accent' | 'success' | 'danger' | 'neutral'> = {
-  ent: 'brand',
-  olympiad: 'accent',
-  ielts: 'success',
-  sat: 'danger',
-  'sor-soch': 'neutral',
-};
 
 /** Строка материала учителя из базы. */
 interface PublishedRow {
@@ -164,6 +157,7 @@ export default function ArchivePage() {
       const { data } = await supabase
         .from('archive_materials')
         .select('id, title, subject, category, description, file_path, tasks, created_at, teacher_id, difficulty, year, grades, source')
+        .eq('status', 'approved')
         .order('created_at', { ascending: false })
         .limit(100);
       if (cancelled) return;
@@ -231,32 +225,25 @@ export default function ArchivePage() {
           <Kicker>{t.kicker}</Kicker>
           <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
         </div>
-        <PublishAction href="/archive/community/new" label={t.publish} requireRole={['teacher', 'admin']} />
+        <PublishAction href="/archive/community/new" label={t.publish} requireRole={['teacher', 'moderator', 'admin']} />
       </div>
       <p className="mt-2 max-w-2xl text-sm text-ink-500">{t.subtitle}</p>
 
 
       {/*
-        Главный элемент экрана.
-
-        Метод Сократа это единственное, чем архив отличается от папки с PDF,
-        и раньше объяснение лежало в цветной коробке между заголовком и фильтром,
-        то есть ровно там, куда взгляд не попадает. Теперь оно набрано крупнее
-        всего остального и стоит на голом фоне между двумя волосяными линиями:
-        без коробки фраза читается как утверждение продукта, а не как сноска.
+        Метод Сократа — одной строкой с иконкой. Раньше фраза была набрана
+        крупнее заголовка страницы и занимала половину первого экрана на
+        телефоне: до самих заданий приходилось листать.
       */}
-      <section className="mt-10 border-y border-ink-200 py-8">
-        <p className="flex items-center gap-2 text-[13px] font-medium text-ink-500">
-          <Icon name="columns" size={14} />
-          {t.socratic}
-        </p>
-        <p className="mt-4 max-w-3xl text-2xl font-medium leading-snug text-ink-900 sm:text-4xl">
-          {t.socraticHint}
-        </p>
-      </section>
+      <p className="mt-6 flex max-w-2xl items-start gap-3 rounded-xl bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800">
+        <Icon name="chat" size={18} className="mt-0.5 shrink-0 text-brand-600" />
+        <span>
+          <span className="font-semibold">{t.socratic}.</span> {t.socraticHint}
+        </span>
+      </p>
 
       {/* Фильтр по категориям: голый фон, снизу волосяная линия */}
-      <div className="mt-10 flex flex-wrap gap-2 border-b border-ink-200 pb-4">
+      <div className="mt-6 flex flex-wrap gap-2 border-b border-ink-200 pb-4">
         <button onClick={() => setCategory('all')} className={chip(category === 'all')}>
           {t.all}
         </button>
@@ -284,7 +271,9 @@ export default function ArchivePage() {
             const meta = ARCHIVE_CATEGORIES.find((item) => item.id === material.category);
             return (
               <li key={material.id}>
-                <RailRow tone={CATEGORY_TONE[material.category]}>
+                {/* Рамка одна на всех: категорию уже называет плашка, а пять цветных
+                    рамок подряд превращали список в радугу. */}
+                <RailRow tone="neutral">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                     <div className="min-w-0 flex-1">
                       {/* В шапке строки не больше двух плашек. Год, источник

@@ -92,6 +92,7 @@ const TEXT = {
     publish: 'Опубликовать',
     publishing: 'Публикуем…',
     done: 'Материал опубликован и виден в архиве.',
+    submitted: 'Отправлено на проверку. Материал появится в архиве, когда модератор его одобрит.',
     error: 'Не получилось опубликовать. Проверьте поля.',
     needTask: 'Заполните хотя бы одно задание полностью или приложите файл.',
     withTasks: 'С заданиями',
@@ -111,10 +112,13 @@ const TEXT = {
 export function ArchiveMaterialPublishForm({
   language,
   userId,
+  needsReview = false,
   onPublished,
 }: {
   language: Language;
   userId: string;
+  /** Учитель отправляет на проверку модератору; модератор и админ публикуют сразу. */
+  needsReview?: boolean;
   onPublished: () => void;
 }) {
   const t = TEXT.ru;
@@ -172,6 +176,7 @@ export function ArchiveMaterialPublishForm({
 
     const { error } = await supabase.from('archive_materials').insert({
       teacher_id: userId,
+      status: needsReview ? 'pending' : 'approved',
       title,
       category,
       subject: subjectId,
@@ -318,7 +323,7 @@ export function ArchiveMaterialPublishForm({
         )}
       </div>
 
-      {status === 'done' && <p className="text-sm font-semibold text-success-700">{t.done}</p>}
+      {status === 'done' && <p className="text-sm font-semibold text-success-700">{needsReview ? t.submitted : t.done}</p>}
       {status === 'error' && <p className="text-sm font-semibold text-danger-600">{t.error}</p>}
       {status === 'need-task' && <p className="text-sm font-semibold text-danger-600">{t.needTask}</p>}
 

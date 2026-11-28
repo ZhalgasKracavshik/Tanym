@@ -21,6 +21,7 @@
  * трафика за перестановку двух кадров.
  */
 
+import { isStaff } from '@/lib/roles';
 import { useMemo, useState } from 'react';
 import { EVENT_TYPES, parseGrades } from '@/lib/events';
 import type { EventType } from '@/lib/events';
@@ -108,7 +109,7 @@ export function EventEditForm({
   const t = TEXT.ru;
   const { profile } = useSchoolAuth();
   const editorId = profile?.id ?? '';
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = isStaff(profile?.role);
 
   const [type, setType] = useState<EventType>(initial.type);
   const [title, setTitle] = useState(initial.title);

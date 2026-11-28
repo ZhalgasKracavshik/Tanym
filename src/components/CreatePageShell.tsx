@@ -23,7 +23,7 @@ import { Icon } from './Icon';
 import { EmptyState, Kicker, Skeleton } from './ui';
 import { Reveal } from './motion';
 
-type SchoolRole = 'student' | 'teacher' | 'admin' | 'center';
+import type { SchoolRole } from '@/lib/roles';
 
 export function CreatePageShell({
   backHref,

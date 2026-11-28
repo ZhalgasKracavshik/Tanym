@@ -3,17 +3,13 @@
 /**
  * Регистрация: одна форма, а не мастер из шагов.
  *
- * Роль выбирается здесь же и переключает следующее поле: ученику нужен код
- * класса, учителю — ничего. Мастер из трёх экранов на такой объём данных
- * только добавил бы кликов.
- *
- * Профиль (роль и класс) создаётся отдельным запросом после того, как
- * появилась сессия: роль хранится в нашей таблице profiles, а не в
- * учётной записи Supabase, и до входа записать её некуда.
+ * Роль выбирается здесь же: ученик или родитель (родителю нужен код от
+ * ребёнка). Профиль создаётся отдельным запросом, когда появилась сессия;
+ * если почту нужно подтвердить, выбор и код ждут в метаданных пользователя.
  */
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   AuthLink,
   AuthShell,
@@ -29,14 +25,15 @@ import { checkPersonName } from '@/lib/personName';
 import { checkNewPassword, PASSWORD_TEXT } from '@/lib/security/password';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
-import { domainRejectionMessage, fetchAllowedDomainRows } from '@/lib/supabase/allowedDomains';
+import { describeRoleError, normalizeParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
+import { SITE_NAME } from '@/lib/site';
 
 /*
   Значки фактов о продукте не зависят от языка — меняется только текст,
   который лежит в TEXT ниже. Порядок здесь и в heroFeatures в TEXT должен
   совпадать: массивы соединяются по индексу при отрисовке.
 */
-const HERO_ICONS: IconName[] = ['compass', 'sparkles', 'trophy'];
+const HERO_ICONS: IconName[] = ['calendar', 'bell', 'users'];
 
 const TEXT: Dict<{
   heroTitle: string;
@@ -48,10 +45,11 @@ const TEXT: Dict<{
   nameHint: string;
   roleLabel: string;
   student: string;
-  teacher: string;
-  classCode: string;
-  classCodeHint: string;
-  teacherBanner: string;
+  parent: string;
+  parentCode: string;
+  parentCodeHint: string;
+  parentNameHint: string;
+  parentAgree: string;
   email: string;
   password: string;
   passwordHint: string;
@@ -64,8 +62,7 @@ const TEXT: Dict<{
   domainBlocked: string;
   genericSignUpError: string;
   confirmEmailNotice: string;
-  classNotFound: string;
-  classCodeRequired: string;
+  parentCodeRequired: string;
   genericProfileError: string;
   submit: string;
   or: string;
@@ -80,9 +77,9 @@ const TEXT: Dict<{
   ru: {
     heroTitle: 'Готовы начать?',
     heroFeatures: [
-      'Движок сам решает, что учить дальше',
-      'ИИ объясняет решение, не выдумывая ответ',
-      'Достижения и рейтинг школы',
+      'Олимпиады и конкурсы с датой окончания регистрации',
+      'Напоминание за несколько дней до дедлайна',
+      'Родители видят, куда вы собираетесь',
     ],
     title: 'Создать аккаунт',
     subtitle: 'Заполните несколько полей — дальше система сделает остальное.',
@@ -91,10 +88,11 @@ const TEXT: Dict<{
     nameHint: 'Настоящие имя и фамилия: так вас увидят одноклассники в рейтинге.',
     roleLabel: 'Я',
     student: 'Ученик',
-    teacher: 'Учитель',
-    classCode: 'Код класса',
-    classCodeHint: 'Возьмите код класса у классного руководителя. Не под рукой — можно ввести позже.',
-    teacherBanner: 'После регистрации вы получите код класса — раздайте его ученикам.',
+    parent: 'Родитель',
+    parentCode: 'Код от ребёнка',
+    parentCodeHint: 'Ребёнок создаёт код в своём профиле: «Профиль → Родителям». Код действует сутки.',
+    parentNameHint: 'Так вас увидит ребёнок в списке связанных аккаунтов.',
+    parentAgree: 'Я согласен с обработкой моих данных.',
     email: 'Почта',
     password: 'Пароль',
     passwordHint: PASSWORD_TEXT.ru.hint,
@@ -106,17 +104,15 @@ const TEXT: Dict<{
     rateLimit: 'Слишком много попыток. Подождите минуту.',
     domainBlocked: 'С этой почтой зарегистрироваться нельзя — домен не разрешён администратором.',
     genericSignUpError: 'Не удалось зарегистрироваться.',
-    confirmEmailNotice:
-      'Мы отправили письмо для подтверждения. Откройте ссылку из него, затем войдите — и мы спросим роль.',
-    classNotFound: 'Класс с таким кодом не найден. Проверьте код у учителя.',
-    classCodeRequired: 'Введите код класса.',
+    confirmEmailNotice: 'Мы отправили письмо для подтверждения. Откройте ссылку из него — и аккаунт будет готов.',
+    parentCodeRequired: 'Введите код от ребёнка — 8 символов.',
     genericProfileError: 'Не удалось создать профиль.',
     submit: 'Зарегистрироваться',
     or: 'или',
     haveAccount: 'Уже есть аккаунт?',
-    dataNote: 'Регистрируясь, вы подтверждаете, что родители знают о ваших занятиях в Tanym.',
+    dataNote: `Регистрируясь, вы подтверждаете, что родители знают о ваших занятиях в ${SITE_NAME}.`,
     dataLink: 'Что мы храним',
-    agree: 'Я согласен с обработкой данных и подтверждаю, что родители знают о моих занятиях в Tanym.',
+    agree: `Я согласен с обработкой данных и подтверждаю, что родители знают о моих занятиях в ${SITE_NAME}.`,
     agreeLink: 'Что именно хранится',
     agreeRequired: 'Без согласия зарегистрироваться нельзя.',
     login: 'Войти',
@@ -124,9 +120,9 @@ const TEXT: Dict<{
   kk: {
     heroTitle: 'Бастауға дайынсыз ба?',
     heroFeatures: [
-      'Не оқу керегін жүйе өзі шешеді',
-      'ЖИ жауапты ойдан шығармай, есептелгенді түсіндіреді',
-      'Жетістіктер мен мектеп рейтингі',
+      'Тіркелу мерзімі көрсетілген олимпиадалар мен байқаулар',
+      'Дедлайнға бірнеше күн қалғанда еске салу',
+      'Ата-ана қайда баратыныңызды көреді',
     ],
     title: 'Аккаунт құру',
     subtitle: 'Бірнеше өрісті толтырыңыз — қалғанын жүйе өзі жасайды.',
@@ -135,10 +131,11 @@ const TEXT: Dict<{
     nameHint: 'Нақты аты-жөні: сыныптастарыңыз сізді рейтингте осылай көреді.',
     roleLabel: 'Мен',
     student: 'Оқушы',
-    teacher: 'Мұғалім',
-    classCode: 'Сынып коды',
-    classCodeHint: 'Сынып кодын сынып жетекшісінен алыңыз. Қолыңызда жоқ болса, кейінірек енгізуге болады.',
-    teacherBanner: 'Тіркелгеннен кейін сынып кодын аласыз — оны оқушыларға таратыңыз.',
+    parent: 'Ата-ана',
+    parentCode: 'Баладан алған код',
+    parentCodeHint: 'Бала кодты өз профилінде жасайды: «Профиль → Ата-аналарға». Код бір тәулік жарамды.',
+    parentNameHint: 'Бала сізді байланысқан аккаунттар тізімінде осылай көреді.',
+    parentAgree: 'Деректерімді өңдеуге келісемін.',
     email: 'Электрондық пошта',
     password: 'Құпия сөз',
     passwordHint: PASSWORD_TEXT.kk.hint,
@@ -150,17 +147,15 @@ const TEXT: Dict<{
     rateLimit: 'Тым көп әрекет. Бір минуттан кейін қайталаңыз.',
     domainBlocked: 'Бұл поштамен тіркелу мүмкін емес — доменге әкімші рұқсат бермеген.',
     genericSignUpError: 'Тіркелу мүмкін болмады.',
-    confirmEmailNotice:
-      'Растау хатын жібердік. Хаттағы сілтемені ашып, содан кейін кіріңіз — рөліңізді сұраймыз.',
-    classNotFound: 'Мұндай код бойынша сынып табылмады. Кодты мұғалімнен тексеріңіз.',
-    classCodeRequired: 'Сынып кодын енгізіңіз.',
+    confirmEmailNotice: 'Растау хатын жібердік. Хаттағы сілтемені ашыңыз — аккаунт дайын болады.',
+    parentCodeRequired: 'Баладан алған кодты енгізіңіз — 8 таңба.',
     genericProfileError: 'Профиль құру мүмкін болмады.',
     submit: 'Тіркелу',
     or: 'немесе',
     haveAccount: 'Аккаунтыңыз бар ма?',
-    dataNote: 'Тіркелу арқылы ата-анаңыз Tanym-дегі сабақтарыңыз туралы білетінін растайсыз.',
+    dataNote: `Тіркелу арқылы ата-анаңыз ${SITE_NAME}-дегі сабақтарыңыз туралы білетінін растайсыз.`,
     dataLink: 'Не сақтаймыз',
-    agree: 'Деректерді өңдеуге келісемін және ата-анам Tanym-дегі сабақтарым туралы білетінін растаймын.',
+    agree: `Деректерді өңдеуге келісемін және ата-анам ${SITE_NAME}-дегі сабақтарым туралы білетінін растаймын.`,
     agreeLink: 'Нақты не сақталады',
     agreeRequired: 'Келісімсіз тіркелу мүмкін емес.',
     login: 'Кіру',
@@ -168,9 +163,9 @@ const TEXT: Dict<{
   en: {
     heroTitle: 'Ready to start?',
     heroFeatures: [
-      'The engine decides what to study next',
-      'AI explains the solution instead of inventing one',
-      'Achievements and a school leaderboard',
+      'Olympiads and contests with registration deadlines',
+      'A reminder a few days before the deadline',
+      'Parents see what you plan to enter',
     ],
     title: 'Create an account',
     subtitle: 'Fill in a few fields — the system handles the rest.',
@@ -179,10 +174,11 @@ const TEXT: Dict<{
     nameHint: 'Your real name: classmates will see it on the leaderboard.',
     roleLabel: 'I am a',
     student: 'Student',
-    teacher: 'Teacher',
-    classCode: 'Class code',
-    classCodeHint: "Get the class code from your homeroom teacher. Don't have it yet? You can add it later.",
-    teacherBanner: "After signing up you'll get a class code — hand it out to your students.",
+    parent: 'Parent',
+    parentCode: 'Code from your child',
+    parentCodeHint: 'Your child creates it in their profile: “Profile → For parents”. It is valid for 24 hours.',
+    parentNameHint: 'This is how your child will see you in linked accounts.',
+    parentAgree: 'I agree to the processing of my data.',
     email: 'Email',
     password: 'Password',
     passwordHint: PASSWORD_TEXT.en.hint,
@@ -194,23 +190,22 @@ const TEXT: Dict<{
     rateLimit: 'Too many attempts. Wait a minute.',
     domainBlocked: "You can't sign up with this email — the domain isn't allowed.",
     genericSignUpError: 'Could not sign up.',
-    confirmEmailNotice: "We've sent a confirmation email. Open the link in it, then log in — we'll ask for your role.",
-    classNotFound: 'No class found with that code. Check it with your teacher.',
-    classCodeRequired: 'Enter the class code.',
+    confirmEmailNotice: 'We\'ve sent a confirmation email. Open the link in it and your account will be ready.',
+    parentCodeRequired: 'Enter the 8-character code from your child.',
     genericProfileError: 'Could not create the profile.',
     submit: 'Sign up',
     or: 'or',
     haveAccount: 'Already have an account?',
-    dataNote: 'By signing up you confirm your parents know you study on Tanym.',
+    dataNote: `By signing up you confirm your parents know you study on ${SITE_NAME}.`,
     dataLink: 'What we store',
-    agree: 'I agree to the processing of my data and confirm my parents know I study on Tanym.',
+    agree: `I agree to the processing of my data and confirm my parents know I study on ${SITE_NAME}.`,
     agreeLink: 'What exactly is stored',
     agreeRequired: 'You cannot sign up without agreeing.',
     login: 'Log in',
   },
 };
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
   const { signUpWithPassword, chooseRole, signInWithProvider } = useSchoolAuth();
   const lang = useLang();
@@ -219,14 +214,16 @@ export default function RegisterPage() {
 
   const [name, setName] = useState('');
   /*
-    Роль на регистрации больше не спрашивается: все входят учениками.
-    Выбор «ученик / учитель» на первом экране путал (зачем меня спрашивают?),
-    а проверка учителя по домену почты отсекала настоящих учителей с gmail.
-    Учителем становятся позже, заявкой из профиля, — её одобряет админ.
-    Код класса тоже переехал: его вводят в профиле, когда он появится.
+    Две роли на выбор, как в Ulagat: ученик или родитель. Родителю нужен
+    код от ребёнка — без него аккаунт родителя ни к кому не привязан и
+    смотреть ему нечего. Учителя и модератора назначает админ.
   */
-  const role = 'student' as const;
-  const classCode = '';
+  // Ссылка «Аккаунт родителя» с лендинга открывает форму сразу на родителе.
+  const searchParams = useSearchParams();
+  const [role, setRole] = useState<'student' | 'parent'>(searchParams.get('role') === 'parent' ? 'parent' : 'student');
+  const [parentCode, setParentCode] = useState('');
+  const [parentCodeError, setParentCodeError] = useState<string | undefined>();
+  const isParent = role === 'parent';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -264,18 +261,13 @@ export default function RegisterPage() {
     return message;
   }
 
-  function classCodeErrorText(code: string | undefined): string | undefined {
-    if (code === 'class_not_found') return t.classNotFound;
-    if (code === 'class_code_required') return t.classCodeRequired;
-    return undefined;
-  }
-
   function resetFieldErrors() {
     setFormError(null);
     setNotice(null);
     setNameError(undefined);
     setEmailError(undefined);
     setPasswordError(undefined);
+    setParentCodeError(undefined);
   }
 
   async function submit() {
@@ -301,6 +293,11 @@ export default function RegisterPage() {
       setPasswordError(t.passwordRequired);
       hasError = true;
     }
+    const code = normalizeParentCode(parentCode);
+    if (isParent && code.length !== 8) {
+      setParentCodeError(t.parentCodeRequired);
+      hasError = true;
+    }
     if (!agreed) {
       setAgreeError(t.agreeRequired);
       hasError = true;
@@ -315,44 +312,17 @@ export default function RegisterPage() {
       setPasswordError(passwordIssue);
       return;
     }
-    /*
-      Код класса больше не обязателен здесь: его спросят в онбординге, где
-      от него можно отказаться кнопкой «Позже». Требовать код прямо на
-      регистрации значило упереться в него тем, у кого его сейчас нет под
-      рукой, — а без регистрации они не могут вообще ничего.
-    */
-
     setStatus('loading');
-
-    /*
-      Домен проверяем до signUp, а не после.
-
-      Ограничение живёт в RLS на profiles, то есть срабатывает на втором
-      шаге регистрации — когда учётная запись в Supabase уже создана.
-      Раньше человек с неподходящим адресом получал аккаунт без профиля:
-      войти может, пользоваться ничем не может, а повторная регистрация
-      отвечает ему «почта уже зарегистрирована». Выбраться из этого
-      состояния самостоятельно нельзя — в базе такой пользователь уже есть.
-
-      На пилоте ученик регистрируется с любой почтой (миграция
-      pilot_open_student_registration), поэтому домен важен только учителю.
-    */
-    const domainRows = await fetchAllowedDomainRows();
-    const allowedDomains = domainRows.map((row) => row.domain);
-
-    /*
-      Роль учителя открывает панель класса и данные детей, поэтому её
-      выдаём только со школьной почты. Проверяем до signUp по той же
-      причине, что и домен вообще: иначе учётная запись создалась бы, а
-      профиль — нет, и человек остался бы ни с чем.
-
-      Настоящая проверка всё равно стоит в политике базы: эта нужна, чтобы
-      объяснить причину, а не чтобы защитить.
-    */
 
     // Гость пришёл сохранить событие — после онбординга вернём его туда же.
     const returnTo = safeNextPath(new URLSearchParams(window.location.search).get('next'), '');
-    const signUp = await signUpWithPassword(email.trim(), password, checkedName.value, returnTo || undefined);
+    const signUp = await signUpWithPassword(
+      email.trim(),
+      password,
+      checkedName.value,
+      returnTo || undefined,
+      isParent ? code : undefined,
+    );
 
     if (!signUp.ok) {
       setStatus('idle');
@@ -392,30 +362,19 @@ export default function RegisterPage() {
       return;
     }
 
-    const profile = await chooseRole(role, classCode.trim());
+    const profile = await chooseRole(role, isParent ? code : undefined);
     if (!profile.ok) {
       setStatus('idle');
-      if (profile.error === 'domain_not_allowed') {
-        setEmailError(domainRejectionMessage(profile.domains ?? allowedDomains));
-        setShakeKey((k) => k + 1);
-        return;
-      }
-      setFormError(
-        classCodeErrorText(profile.error) ?? translateSignUpError(profile.error ?? t.genericProfileError),
-      );
+      if (isParent && profile.error?.startsWith('invite')) setParentCodeError(describeRoleError(profile.error));
+      else setFormError(describeRoleError(profile.error ?? t.genericProfileError));
       setShakeKey((k) => k + 1);
       return;
     }
 
     setStatus('success');
-    /*
-      Ученика ведём в онбординг, учителя — сразу в панель.
-      chooseRole создал профиль с ролью и классом, но не с классом обучения,
-      предметами и целью: без них кабинет и план показывают «Профиль ещё не
-      создан». Раньше редирект шёл прямо в кабинет, и первым, что видел
-      новый ученик, была именно эта заглушка. Учителю те же поля не нужны.
-    */
-    router.replace(returnTo ? `/onboarding?next=${encodeURIComponent(returnTo)}` : '/onboarding');
+    // Ученику — короткий мастер (класс и интересы), родителю — сразу его страница.
+    const nextPage = isParent ? '/family' : returnTo ? `/onboarding?next=${encodeURIComponent(returnTo)}` : '/onboarding';
+    router.replace(nextPage);
     router.refresh();
   }
 
@@ -434,9 +393,12 @@ export default function RegisterPage() {
             значит; ссылка на страницу, где написано конкретно, что
             хранится и кто это видит, — значит.
           */}
-          <span className="mt-2 block text-xs leading-relaxed text-ink-400">
-            {t.dataNote} <AuthLink href="/privacy">{t.dataLink}</AuthLink>
-          </span>
+          {/* Про «родители знают» — только ученику: родителю это не к чему. */}
+          {!isParent && (
+            <span className="mt-2 block text-xs leading-relaxed text-ink-400">
+              {t.dataNote} <AuthLink href="/privacy">{t.dataLink}</AuthLink>
+            </span>
+          )}
         </>
       }
     >
@@ -457,10 +419,50 @@ export default function RegisterPage() {
             setName(event.target.value);
             if (nameError) setNameError(undefined);
           }}
-          hint={t.nameHint}
+          hint={isParent ? t.parentNameHint : t.nameHint}
           error={nameError}
           shakeKey={shakeKey}
         />
+
+        <div>
+          <p className="mb-2 text-sm font-semibold text-ink-700">{t.roleLabel}</p>
+          <div role="radiogroup" aria-label={t.roleLabel} className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1">
+            {(['student', 'parent'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={role === option}
+                onClick={() => {
+                  setRole(option);
+                  setParentCodeError(undefined);
+                }}
+                className={`tap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  role === option ? 'bg-white text-ink-900 shadow-[var(--shadow-rest)]' : 'text-ink-500 hover:text-ink-800'
+                }`}
+              >
+                {option === 'student' ? t.student : t.parent}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isParent && (
+          <Field
+            label={t.parentCode}
+            autoComplete="off"
+            placeholder="7FAF FC61"
+            value={parentCode}
+            onChange={(event) => {
+              setParentCode(event.target.value);
+              if (parentCodeError) setParentCodeError(undefined);
+            }}
+            hint={t.parentCodeHint}
+            error={parentCodeError}
+            shakeKey={shakeKey}
+            className="font-mono uppercase tracking-widest"
+          />
+        )}
 
 
         <Field
@@ -505,7 +507,7 @@ export default function RegisterPage() {
             className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand-600)]"
           />
           <span className="text-xs leading-relaxed text-ink-500">
-            {t.agree} <AuthLink href="/privacy">{t.agreeLink}</AuthLink>
+            {isParent ? t.parentAgree : t.agree} <AuthLink href="/privacy">{t.agreeLink}</AuthLink>
           </span>
         </label>
         {agreeError && <FormMessage tone="error">{agreeError}</FormMessage>}
@@ -516,8 +518,29 @@ export default function RegisterPage() {
       </form>
 
       <div className="mt-7">
-        <ProviderButtons dividerLabel={t.or} onGoogle={() => signInWithProvider('google', '/dashboard')} />
+        <ProviderButtons
+          dividerLabel={t.or}
+          onGoogle={() => {
+            // Родителю через Google: код ждёт в браузере до первого входа (см. AppShell).
+            const code = normalizeParentCode(parentCode);
+            if (isParent && code.length !== 8) {
+              setParentCodeError(t.parentCodeRequired);
+              setShakeKey((k) => k + 1);
+              return;
+            }
+            writePendingParentCode(isParent ? code : null);
+            void signInWithProvider('google', isParent ? '/family' : '/dashboard');
+          }}
+        />
       </div>
     </AuthShell>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
   );
 }

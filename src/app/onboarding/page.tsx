@@ -21,6 +21,7 @@
  * читаются как знакомство, а длинная анкета на входе — как препятствие.
  */
 
+import { isStaff } from '@/lib/roles';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -155,10 +156,12 @@ export default function OnboardingPage() {
       finish(), а не эффект.
     */
     if (done) return;
-    if (profile?.role === 'teacher' && profile.subject_ids?.length) {
+    // Мастер — ученический. Остальные роли сразу уходят на свою страницу.
+    if (profile?.role === 'parent') router.replace('/family');
+    else if (isStaff(profile?.role)) router.replace('/admin');
+    else if (profile?.role === 'teacher' && (!LEARNING_ENABLED || profile.subject_ids?.length)) {
       router.replace(LEARNING_ENABLED ? '/teacher' : '/events');
     }
-    if (profile?.role === 'admin') router.replace('/admin');
   }, [loading, isSignedIn, done, profile?.role, profile?.subject_ids?.length, router]);
 
   /*
@@ -406,8 +409,8 @@ export default function OnboardingPage() {
     гостю, администратору и учителю, который настройку уже прошёл (его в этот
     момент уводит эффект выше). Учитель без предметов остаётся на своих шагах.
   */
-  const teacherDone = isTeacher && !!profile?.subject_ids?.length;
-  if (loading || !isSignedIn || profile?.role === 'admin' || teacherDone) {
+  const teacherDone = isTeacher && (!LEARNING_ENABLED || !!profile?.subject_ids?.length);
+  if (loading || !isSignedIn || (profile && profile.role !== 'student' && profile.role !== 'teacher') || teacherDone) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Spinner />

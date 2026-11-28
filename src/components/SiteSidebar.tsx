@@ -13,6 +13,7 @@
  * контента.
  */
 
+import type { SchoolRole } from '@/lib/roles';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -39,20 +40,23 @@ import { isDisabledPath } from '@/lib/pilot';
  * не нужны инструменты ученика (план, кабинет, наставник), ученику не нужна
  * панель мониторинга класса.
  */
-const HIDDEN_FOR_ROLE: Record<'student' | 'teacher' | 'admin' | 'center', string[]> = {
-  student: ['/teacher', '/admin', '/center'],
+const HIDDEN_FOR_ROLE: Record<SchoolRole, string[]> = {
+  student: ['/teacher', '/admin', '/center', '/family'],
+  /*
+    Родителю — его страница и афиша: «Мой путь», рейтинг и достижения
+    строятся вокруг ученика, а у родителя своих событий нет.
+  */
+  parent: ['/plan', '/chat', '/dashboard', '/achievements', '/leaderboard', '/teacher', '/admin', '/center'],
   // «Мой путь» на пилоте — это сохранённые события и дедлайны, он нужен всем.
-  teacher: ['/plan', '/chat', '/admin', '/center'],
-  admin: ['/plan', '/chat', '/teacher', '/center'],
+  teacher: ['/plan', '/chat', '/admin', '/center', '/family'],
+  moderator: ['/plan', '/chat', '/teacher', '/center', '/family'],
+  admin: ['/plan', '/chat', '/teacher', '/center', '/family'],
   /*
     Внешнему центру оставлен один раздел — «Возможности», где живут его
-    объявления. Остальное закрыто не только в меню, но и в самой базе
-    (см. is_school_member), и показывать ссылки на страницы, которые
-    всё равно ничего ему не покажут, незачем: пустая страница выглядит
-    как поломка, а не как запрет.
+    объявления. Остальное закрыто и в самой базе.
   */
   center: [
-    '/plan', '/dashboard', '/chat', '/teacher', '/admin',
+    '/plan', '/dashboard', '/chat', '/teacher', '/admin', '/family',
     '/archive', '/achievements', '/leaderboard', '/events', '/announcements',
   ],
 };
@@ -61,6 +65,7 @@ const TEXT: Dict<{
   plan: string;
   more: string;
   dashboard: string;
+  family: string;
   achievements: string;
   archive: string;
   events: string;
@@ -83,6 +88,7 @@ const TEXT: Dict<{
     plan: 'Мой план',
     more: 'Ещё',
     dashboard: 'Мой путь',
+    family: 'Дети',
     achievements: 'Достижения',
     archive: 'Архив',
     events: 'Афиша',
@@ -105,6 +111,7 @@ const TEXT: Dict<{
     plan: 'Жоспарым',
     more: 'Тағы',
     dashboard: 'Менің жолым',
+    family: 'Балалар',
     achievements: 'Жетістіктер',
     archive: 'Мұрағат',
     events: 'Афиша',
@@ -127,6 +134,7 @@ const TEXT: Dict<{
     plan: 'My plan',
     more: 'More',
     dashboard: 'My path',
+    family: 'Children',
     achievements: 'Achievements',
     archive: 'Archive',
     events: 'Events',
@@ -274,6 +282,7 @@ export function SiteSidebar() {
     /* Плана отдельным пунктом больше нет: он живёт внутри кабинета,
        потому что отвечает на вторую половину того же вопроса. */
     { href: '/dashboard', label: t.dashboard, icon: 'columns', section: 'study' },
+    { href: '/family', label: t.family, icon: 'users', section: 'study' },
     /* Афиша — главный раздел пилота, поэтому сразу после «Моего пути». */
     { href: '/events', label: t.events, icon: 'calendar', section: 'study' },
     { href: '/archive', label: t.archive, icon: 'folder', section: 'study' },

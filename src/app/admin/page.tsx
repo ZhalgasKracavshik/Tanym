@@ -18,20 +18,21 @@ import { useStore } from '@/components/StoreProvider';
 import { SchoolAuthGate } from '@/components/SchoolAuthGate';
 import { Icon } from '@/components/Icon';
 import { Card, Skeleton } from '@/components/ui';
-import { ADMIN_SECTIONS, AdminShell, useCount } from './parts';
+import { AdminShell, useAdminSections, useCount } from './parts';
 import { pluralRu } from '@/lib/plural';
 
 function Overview() {
   const [refreshKey] = useState(0);
 
-  const pendingAchievements = useCount('portfolio_achievements', refreshKey, ['status', 'pending']);
-  const pendingListings = useCount('published_listings', refreshKey, ['status', 'pending']);
-  // Предложенные события — главная очередь пилота: без них «Всё проверено» врало.
+  // Предложенные события — главная очередь пилота.
   const pendingEvents = useCount('published_events', refreshKey, ['status', 'pending']);
+  const pendingListings = useCount('published_listings', refreshKey, ['status', 'pending']);
+  const pendingMaterials = useCount('archive_materials', refreshKey, ['status', 'pending']);
   const students = useCount('profiles', refreshKey, ['role', 'student']);
   const events = useCount('published_events', refreshKey);
+  const sections = useAdminSections();
 
-  const waiting = (pendingAchievements ?? 0) + (pendingListings ?? 0) + (pendingEvents ?? 0);
+  const waiting = (pendingEvents ?? 0) + (pendingListings ?? 0) + (pendingMaterials ?? 0);
 
   return (
     <div>
@@ -48,7 +49,7 @@ function Overview() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
               Требует внимания
             </p>
-            {pendingAchievements === null || pendingListings === null || pendingEvents === null ? (
+            {pendingEvents === null || pendingListings === null || pendingMaterials === null ? (
               <Skeleton className="mt-2 h-9 w-40" />
             ) : waiting > 0 ? (
               <p className="mt-1 text-3xl font-medium text-ink-900">
@@ -75,13 +76,13 @@ function Overview() {
       </Card>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Достижения на проверке" value={pendingAchievements} />
-        <Stat label="Объявления на модерации" value={pendingListings} />
-        <Stat label="Учеников в школе" value={students} />
+        <Stat label="События на проверке" value={pendingEvents} />
+        <Stat label="Объявления на проверке" value={pendingListings} />
+        <Stat label="Материалы на проверке" value={pendingMaterials} />
       </div>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
-        {ADMIN_SECTIONS.filter((section) => section.href !== '/admin').map((section) => (
+        {sections.filter((section) => section.href !== '/admin').map((section) => (
           <Link key={section.href} href={section.href} className="group">
             <Card className="h-full transition-all duration-150 group-hover:border-brand-300 group-hover:shadow-[var(--shadow-lift)]">
               <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] bg-brand-50 text-brand-600">
@@ -95,7 +96,7 @@ function Overview() {
       </div>
 
       <p className="mt-8 text-xs text-ink-400">
-        События в афише: {events ?? '—'}. Удалить или отредактировать их можно в разделе «Контент».
+        Учеников: {students ?? '—'} · событий в афише: {events ?? '—'}. Удалить или отредактировать их можно в разделе «Контент».
       </p>
     </div>
   );
@@ -118,9 +119,9 @@ export default function AdminPage() {
   const { state } = useStore();
 
   return (
-    <AdminShell title="Панель администратора" description="Что происходит в школе и что требует решения.">
+    <AdminShell title="Панель модерации" description="Что ждёт проверки и что происходит на платформе.">
       <Suspense fallback={null}>
-        <SchoolAuthGate requireRole="admin" language={state.language}>
+        <SchoolAuthGate requireRole={['admin', 'moderator']} language={state.language}>
           {() => <Overview />}
         </SchoolAuthGate>
       </Suspense>

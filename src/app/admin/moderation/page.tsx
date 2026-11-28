@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Модерация: то, что ждёт решения администратора.
+ * Модерация: то, что ждёт решения модератора или администратора.
  *
  * Отделено от опубликованного контента намеренно. Проверка заявок —
  * работа с очередью, у неё есть конец: разобрал и ушёл. Управление
@@ -29,6 +29,7 @@ import { ADMIN_TEXT, AdminShell, Row, Section, useRows } from '../parts';
 import { useProofUrl } from '@/lib/supabase/proofUrl';
 import { formatEventDate } from '@/lib/events';
 import { almatyDateIso } from '@/lib/date';
+import { isDisabledPath } from '@/lib/pilot';
 
 const TEXT = {
   pendingAchievements: 'Достижения на проверке',
@@ -43,6 +44,9 @@ const TEXT = {
   eventHint:
     'Проверьте даты и ссылку на регистрацию: после одобрения событие увидят все, и оно может стать «ближайшим дедлайном» у учеников.',
   pendingListings: 'Объявления на модерации',
+  pendingMaterials: 'Материалы архива от учителей',
+  noPendingMaterials: 'Новых материалов на проверке нет.',
+  materialHint: 'Откройте материал и проверьте задания и ответы: после одобрения его увидят все ученики.',
   noPending: 'Заявок на модерации нет.',
   /*
     Открывает саму заявку — карточку достижения или страницу объявления
@@ -195,6 +199,18 @@ function ModerationPanel({ language, reviewerId }: { language: Language; reviewe
     ['status', 'pending'],
   );
 
+  const pendingMaterials = useRows(
+    'archive_materials',
+    'id, title, subject, category',
+    refreshKey,
+    ['status', 'pending'],
+  );
+
+  async function reviewMaterial(id: string, decision: 'approved' | 'rejected') {
+    await createClient().from('archive_materials').update({ status: decision }).eq('id', id);
+    bump();
+  }
+
   async function approveListing(id: string) {
     await createClient().from('published_listings').update({ status: 'approved' }).eq('id', id);
     bump();
@@ -226,6 +242,8 @@ function ModerationPanel({ language, reviewerId }: { language: Language; reviewe
 
   return (
     <div>
+      {/* Достижения на пилоте выключены — и очередь к ним тоже. */}
+      {!isDisabledPath('/achievements') && (
       <Section title={TEXT.pendingAchievements}>
         <p className="mb-4 text-xs text-ink-400">{TEXT.achievementHint}</p>
 
@@ -272,6 +290,7 @@ function ModerationPanel({ language, reviewerId }: { language: Language; reviewe
           })
         )}
       </Section>
+      )}
 
       <Section title={TEXT.pendingEvents}>
         <p className="mb-4 text-xs text-ink-400">{TEXT.eventHint}</p>
@@ -322,6 +341,34 @@ function ModerationPanel({ language, reviewerId }: { language: Language; reviewe
           ))
         )}
       </Section>
+
+      <Section title={TEXT.pendingMaterials}>
+        <p className="mb-4 text-xs text-ink-400">{TEXT.materialHint}</p>
+        {pendingMaterials === null ? (
+          <Skeleton className="h-10 w-full" />
+        ) : pendingMaterials.length === 0 ? (
+          <p className="text-sm text-ink-500">{TEXT.noPendingMaterials}</p>
+        ) : (
+          pendingMaterials.map((row) => (
+            <Row key={row.id} title={String(row.title)} meta={`${String(row.category ?? '')} · ${String(row.subject ?? '')}`}>
+              <Link
+                href={`/archive/community/${row.id}`}
+                className="flex items-center gap-1 text-xs font-semibold text-ink-600 hover:underline"
+              >
+                {TEXT.open}
+                <Icon name="arrow-right" size={12} />
+              </Link>
+              <Button size="sm" onClick={() => reviewMaterial(row.id, 'approved')}>
+                <Icon name="check" size={14} />
+                {ADMIN_TEXT.approve}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => reviewMaterial(row.id, 'rejected')}>
+                {ADMIN_TEXT.reject}
+              </Button>
+            </Row>
+          ))
+        )}
+      </Section>
     </div>
   );
 }
@@ -332,7 +379,7 @@ export default function AdminModerationPage() {
   return (
     <AdminShell title="Модерация" description="Заявки, которые ждут решения. Разобрали — очередь пуста.">
       <Suspense fallback={null}>
-        <SchoolAuthGate requireRole="admin" language={state.language}>
+        <SchoolAuthGate requireRole={['admin', 'moderator']} language={state.language}>
           {(profile) => <ModerationPanel language={state.language} reviewerId={profile.id} />}
         </SchoolAuthGate>
       </Suspense>

@@ -22,21 +22,21 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#faf9f7',
-          color: '#1d1b19',
+          background: '#f8fafc',
+          color: '#0f172a',
           fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
           padding: 16,
         }}
       >
         <div style={{ maxWidth: 420, textAlign: 'center' }}>
           <h1 style={{ fontSize: 24, margin: '0 0 8px' }}>Сайт временно недоступен</h1>
-          <p style={{ fontSize: 15, lineHeight: 1.5, color: '#6b655e', margin: '0 0 24px' }}>
+          <p style={{ fontSize: 15, lineHeight: 1.5, color: '#64748b', margin: '0 0 24px' }}>
             Мы уже видим ошибку. Попробуйте обновить страницу через минуту.
           </p>
           <button
             onClick={() => reset()}
             style={{
-              background: '#1d1b19',
+              background: '#0f172a',
               color: '#fff',
               border: 0,
               borderRadius: 999,

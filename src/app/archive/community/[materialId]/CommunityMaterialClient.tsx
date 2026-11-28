@@ -234,7 +234,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         <EmptyState
           title={t.notFound}
           description={t.notFoundText}
-          action={<ButtonLink href="/archive/community">{t.back}</ButtonLink>}
+          action={<ButtonLink href="/archive">{t.back}</ButtonLink>}
         />
       </div>
     );

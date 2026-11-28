@@ -72,9 +72,9 @@ const TEXT: Dict<{
     suggestTitle: 'Знаешь олимпиаду, которой нет в афише?',
     suggestText: 'Расскажи — после проверки её увидят все, кто иначе узнал бы слишком поздно.',
     suggestCta: 'Предложить событие',
-    schoolsTitle: 'Учителям и школам',
-    schoolsText: 'Предлагайте события и материалы — после проверки их увидят ученики по всей стране.',
-    schoolsCta: 'Подробнее для школ',
+    schoolsTitle: 'Родителям',
+    schoolsText: 'Ребёнок даёт вам код из профиля — и вы видите, куда он собирается и когда закрывается регистрация.',
+    schoolsCta: 'Аккаунт родителя',
     finalTitle: 'Следующая олимпиада уже открыла регистрацию',
     finalText: 'Аккаунт бесплатный и нужен только для того, чтобы сохранять события.',
     finalCta: 'Начать',
@@ -104,9 +104,9 @@ const TEXT: Dict<{
     suggestTitle: 'Афишада жоқ олимпиаданы білесің бе?',
     suggestText: 'Айт — тексерілген соң оны кеш білетін еді деген бәрі көреді.',
     suggestCta: 'Іс-шара ұсыну',
-    schoolsTitle: 'Мұғалімдер мен мектептерге',
-    schoolsText: 'Іс-шаралар мен материалдарды ұсыныңыз — тексерілген соң оларды бүкіл елдегі оқушылар көреді.',
-    schoolsCta: 'Мектептерге толығырақ',
+    schoolsTitle: 'Ата-аналарға',
+    schoolsText: 'Бала профиліндегі кодты береді — сіз оның қайда баратынын және тіркелу қашан жабылатынын көресіз.',
+    schoolsCta: 'Ата-ана аккаунты',
     finalTitle: 'Келесі олимпиаданың тіркеуі ашылды',
     finalText: 'Аккаунт тегін және тек іс-шараларды сақтау үшін керек.',
     finalCta: 'Бастау',
@@ -136,9 +136,9 @@ const TEXT: Dict<{
     suggestTitle: 'Know an olympiad that is not listed?',
     suggestText: 'Tell us — once checked, everyone who would have found out too late will see it.',
     suggestCta: 'Suggest an event',
-    schoolsTitle: 'For teachers and schools',
-    schoolsText: 'Suggest events and materials — once checked, students across the country will see them.',
-    schoolsCta: 'More for schools',
+    schoolsTitle: 'For parents',
+    schoolsText: 'Your child shares a code from their profile, and you see what they plan to enter and when registration closes.',
+    schoolsCta: 'Parent account',
     finalTitle: 'The next olympiad has already opened registration',
     finalText: 'The account is free and only needed to save events.',
     finalCta: 'Get started',
@@ -160,8 +160,10 @@ export default function HomePage() {
     <div className="overflow-x-hidden">
       {/* Первый экран: обещание слева, живые сроки справа (Z-раскладка). */}
       <section className="border-b border-ink-200/70 bg-white">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center">
-          <div>
+        {/* grid-cols-1 и min-w-0: без них колонка растягивается по самой
+            длинной строке, и на телефоне заголовок уезжал за край. */}
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+          <div className="min-w-0">
             <Reveal immediate>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-600">{t.kicker}</p>
               <h1 className="mt-4 text-[2.4rem] font-medium leading-[1.05] tracking-tight text-balance text-ink-900 sm:text-6xl">
@@ -276,7 +278,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Школам — одной строкой: на пилоте продукт обращён к ученику. */}
+      {/* Родителям — одной строкой: продукт обращён к ученику, родитель смотрит. */}
       <section className="border-b border-ink-200/70 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-14 sm:px-6">
           <div className="max-w-2xl">
@@ -284,7 +286,7 @@ export default function HomePage() {
             <p className="mt-2 text-sm leading-relaxed text-ink-500">{t.schoolsText}</p>
           </div>
           <Link
-            href="/for-schools"
+            href="/register?role=parent"
             className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:underline"
           >
             {t.schoolsCta}

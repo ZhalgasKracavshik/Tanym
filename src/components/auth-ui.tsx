@@ -117,7 +117,7 @@ export function AuthShell({
         --surface-ink внутри светлого макета).
       */}
       <div className="relative hidden h-full w-[43%] shrink-0 overflow-hidden rounded-[var(--radius-card)] shadow-[var(--shadow-float)] lg:flex lg:flex-col lg:justify-between">
-        <SmokeyBackground color="#d85f2e" />
+        <SmokeyBackground color="#4f46e5" />
 
         <Link
           href="/"

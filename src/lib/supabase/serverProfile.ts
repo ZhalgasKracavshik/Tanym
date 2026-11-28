@@ -14,10 +14,11 @@ import 'server-only';
  */
 
 import { createClient } from './server';
+import type { SchoolRole } from '@/lib/roles';
 
 export interface ServerProfile {
   id: string;
-  role: 'student' | 'teacher' | 'admin' | 'center';
+  role: SchoolRole;
   name: string;
   grade: number | null;
   class_id: string | null;

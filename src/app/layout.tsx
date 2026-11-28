@@ -37,12 +37,12 @@ const golos = Golos_Text({
 });
 
 const DESCRIPTION =
-  'Taným (Таным) — афиша олимпиад, конкурсов и курсов для школьников Казахстана с датой, до которой нужно подать заявку. Сохраняй события и получай напоминания о дедлайнах.';
+  `${SITE_NAME} — афиша олимпиад, конкурсов и курсов для школьников Казахстана с датой, до которой нужно подать заявку. Сохраняй события и получай напоминания о дедлайнах.`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Taným — олимпиады, конкурсы и дедлайны для школьников Казахстана',
+    default: `${SITE_NAME} — олимпиады, конкурсы и дедлайны для школьников Казахстана`,
     template: '%s',
   },
   description: DESCRIPTION,
@@ -60,10 +60,10 @@ export const metadata: Metadata = {
     type: 'website',
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: 'Taným — не пропусти олимпиаду из-за дедлайна',
+    title: `${SITE_NAME} — не пропусти олимпиаду из-за дедлайна`,
     description: DESCRIPTION,
     locale: 'ru_KZ',
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'Taným — афиша олимпиад и конкурсов' }],
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: `${SITE_NAME} — афиша олимпиад и конкурсов` }],
   },
   twitter: { card: 'summary_large_image', images: ['/og.png'] },
   icons: { icon: [{ url: '/favicon.ico' }, { url: '/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-icon.png' },
@@ -96,7 +96,7 @@ const SITE_JSON_LD = JSON.stringify({
 }).replace(/</g, '\\u003c');
 
 export const viewport: Viewport = {
-  themeColor: '#d85f2e',
+  themeColor: '#4f46e5',
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {

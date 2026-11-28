@@ -16,7 +16,7 @@ import type { EventType, SchoolEvent } from '@/lib/events';
 import { almatyDateIso } from '@/lib/date';
 import { addDaysIso } from '@/lib/notifications/deadlineReminder';
 
-interface PublishedEventRow {
+export interface PublishedEventRow {
   id: string;
   type: EventType;
   title: string;
@@ -35,7 +35,7 @@ interface PublishedEventRow {
   registration_url: string | null;
 }
 
-function rowToEvent(row: PublishedEventRow): SchoolEvent {
+export function rowToEvent(row: PublishedEventRow): SchoolEvent {
   return {
     id: row.id,
     type: row.type,
@@ -151,7 +151,11 @@ function useSavedEventsState() {
         pilot_event_sources_applications_reminders, и до её применения
         запрос с явным status упал бы целиком — вместе со списком сохранённых.
       */
-      const { data } = await supabase.from('event_saves').select('*');
+      /*
+        Только свои: родителю политика отдаёт ещё и сохранения детей
+        (страница /family), и без фильтра они стали бы его «Моими событиями».
+      */
+      const { data } = await supabase.from('event_saves').select('*').eq('user_id', userId!);
       if (!cancelled) {
         const rows = (data ?? []) as { event_id: string; status?: SaveStatus }[];
         setLoaded({

@@ -8,6 +8,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { SITE_NAME } from '@/lib/site';
 export { SITE_URL } from '@/lib/site';
 
 /** Authorization: Bearer <CRON_SECRET>, сравнение без утечки по времени. */
@@ -50,7 +51,7 @@ export async function sendEmailBatches<T extends OutgoingEmail>(
 ): Promise<number> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return 0;
-  const from = process.env.RESEND_FROM ?? 'Taným <onboarding@resend.dev>';
+  const from = process.env.RESEND_FROM ?? `${SITE_NAME} <onboarding@resend.dev>`;
   let sent = 0;
   for (let start = 0; start < messages.length; start += EMAIL_BATCH_SIZE) {
     const batch = messages.slice(start, start + EMAIL_BATCH_SIZE);

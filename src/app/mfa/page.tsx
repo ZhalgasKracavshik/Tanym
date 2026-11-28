@@ -21,6 +21,7 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
 import { AuthShell, Field, FormMessage, SubmitButton } from '@/components/auth-ui';
+import { SITE_NAME } from '@/lib/site';
 
 type Mode = 'loading' | 'enroll' | 'verify' | 'error';
 
@@ -46,11 +47,11 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'Админка под двумя ключами',
-    heroText: 'Пароль может утечь. Код из телефона — нет: без него никто не опубликует событие от имени Taným и не увидит почты учеников.',
+    heroText: `Пароль может утечь. Код из телефона — нет: без него никто не опубликует событие от имени ${SITE_NAME} и не увидит почты учеников.`,
     enrollTitle: 'Подключите приложение-аутентификатор',
     enrollSubtitle: 'Один раз — потом при входе в админку нужен будет только код.',
     verifyTitle: 'Код из приложения',
-    verifySubtitle: 'Откройте приложение-аутентификатор и введите шесть цифр для Taným.',
+    verifySubtitle: `Откройте приложение-аутентификатор и введите шесть цифр для ${SITE_NAME}.`,
     step1: '1. Откройте Google Authenticator, Microsoft Authenticator или 2FAS и отсканируйте QR-код.',
     step2: '2. Введите шесть цифр, которые покажет приложение.',
     manualKey: 'Не сканируется? Введите ключ вручную:',
@@ -70,7 +71,7 @@ const TEXT: Dict<{
     enrollTitle: 'Аутентификатор қосымшасын қосыңыз',
     enrollSubtitle: 'Бір рет қана — кейін тек код керек болады.',
     verifyTitle: 'Қосымшадағы код',
-    verifySubtitle: 'Аутентификаторды ашып, Taným үшін алты санды енгізіңіз.',
+    verifySubtitle: `Аутентификаторды ашып, ${SITE_NAME} үшін алты санды енгізіңіз.`,
     step1: '1. Google Authenticator, Microsoft Authenticator немесе 2FAS ашып, QR-кодты сканерлеңіз.',
     step2: '2. Қосымша көрсеткен алты санды енгізіңіз.',
     manualKey: 'Сканерленбей ме? Кілтті қолмен енгізіңіз:',
@@ -90,7 +91,7 @@ const TEXT: Dict<{
     enrollTitle: 'Connect an authenticator app',
     enrollSubtitle: 'Once — after that, only a code is needed to open the admin panel.',
     verifyTitle: 'Code from your app',
-    verifySubtitle: 'Open your authenticator app and enter the six digits for Taným.',
+    verifySubtitle: `Open your authenticator app and enter the six digits for ${SITE_NAME}.`,
     step1: '1. Open Google Authenticator, Microsoft Authenticator or 2FAS and scan the QR code.',
     step2: '2. Enter the six digits the app shows.',
     manualKey: "Can't scan? Enter the key manually:",
@@ -152,7 +153,7 @@ function MfaForm() {
       }
       const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: `Taným ${new Date().toISOString().slice(0, 10)}`,
+        friendlyName: `${SITE_NAME} ${new Date().toISOString().slice(0, 10)}`,
       });
       if (cancelled) return;
       if (enrollError || !enrolled) {

@@ -1,5 +1,6 @@
 /**
- * Логотип и словесный знак Tanym.
+ * Логотип и словесный знак. Имя берётся из SITE_NAME (src/lib/site.ts): сменить
+ * название — значит поменять одну константу.
  *
  * Знак собран как SVG, а не подключён присланным PNG, по двум причинам.
  * У файла белый фон, а не прозрачный: на тёмной панели входа он дал бы
@@ -12,6 +13,8 @@
  * он стоит и на белой шапке, и на тёмной колонке входа, и вшитый цвет
  * пришлось бы каждый раз переопределять.
  */
+
+import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
   size?: number;
@@ -33,17 +36,17 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
       <defs>
         {/*
           Градиент идёт сверху-справа вниз-влево, повторяя наклон самого
-          знака: так переход от оранжевого к малиновому читается вдоль
+          знака: так переход от светлого индиго к тёмному читается вдоль
           штриха, а не поперёк него.
         */}
         <linearGradient id="tanym-mark-back" x1="72%" y1="0%" x2="18%" y2="100%">
-          <stop offset="0%" stopColor="#E4552A" />
-          <stop offset="52%" stopColor="#C93327" />
-          <stop offset="100%" stopColor="#AF2038" />
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="52%" stopColor="#4F46E5" />
+          <stop offset="100%" stopColor="#3730A3" />
         </linearGradient>
         <linearGradient id="tanym-mark-front" x1="65%" y1="0%" x2="25%" y2="100%">
-          <stop offset="0%" stopColor="#F0802B" />
-          <stop offset="100%" stopColor="#D63F26" />
+          <stop offset="0%" stopColor="#A5B4FC" />
+          <stop offset="100%" stopColor="#6366F1" />
         </linearGradient>
       </defs>
 
@@ -69,7 +72,7 @@ export function Logo({ size = 32, className = '', showText = true }: LogoProps) 
           className="select-none text-[1.35rem] font-medium leading-none tracking-[-0.02em]"
           style={{ fontSize: size * 0.72 }}
         >
-          Taným
+          {SITE_NAME}
         </span>
       )}
     </span>

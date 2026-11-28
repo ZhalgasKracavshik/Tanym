@@ -11,6 +11,7 @@
 
 import { daysBetween } from '../date';
 import { pluralRu } from '../plural';
+import { SITE_NAME } from '@/lib/site';
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('ru-RU') + text.slice(1);
@@ -96,7 +97,7 @@ export function buildReminderEmail(
     const when = whenText(item.daysLeft);
     return {
       text: `• ${item.title} — регистрация до ${formatDateRu(item.deadlineIso)} (${when}): ${siteUrl}/events/${item.eventId}`,
-      html: `<li style="margin:0 0 12px"><a href="${escapeHtml(`${siteUrl}/events/${item.eventId}`)}" style="color:#1d1b19;font-weight:600">${escapeHtml(item.title)}</a><br><span style="color:#6b655e">регистрация до ${escapeHtml(formatDateRu(item.deadlineIso))} — ${when}</span></li>`,
+      html: `<li style="margin:0 0 12px"><a href="${escapeHtml(`${siteUrl}/events/${item.eventId}`)}" style="color:#0f172a;font-weight:600">${escapeHtml(item.title)}</a><br><span style="color:#64748b">регистрация до ${escapeHtml(formatDateRu(item.deadlineIso))} — ${when}</span></li>`,
     };
   });
 
@@ -104,21 +105,21 @@ export function buildReminderEmail(
   const text = [
     greeting,
     '',
-    'Вы сохранили эти события в Taným, но ещё не отметили, что подали заявку:',
+    `Вы сохранили эти события в ${SITE_NAME}, но ещё не отметили, что подали заявку:`,
     ...lines.map((line) => line.text),
     '',
     'Уже подали? Откройте событие и нажмите «Я подал заявку» — напоминаний больше не будет.',
     `Отключить напоминания: ${settingsUrl}`,
   ].join('\n');
 
-  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#faf9f7;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d1b19">
+  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#f8fafc;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<p style="font-size:13px;color:#d85f2e;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">Taným · напоминание</p>
+<p style="font-size:13px;color:#4f46e5;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">${SITE_NAME} · напоминание</p>
 <p style="font-size:16px;margin:0 0 12px">${escapeHtml(greeting)}</p>
 <p style="font-size:15px;line-height:1.5;margin:0 0 16px">Вы сохранили эти события, но ещё не отметили, что подали заявку:</p>
 <ul style="padding-left:18px;font-size:15px;line-height:1.45;margin:0 0 20px">${lines.map((line) => line.html).join('')}</ul>
-<p style="font-size:14px;line-height:1.5;color:#6b655e;margin:0 0 24px">Уже подали? Откройте событие и нажмите «Я подал заявку» — напоминаний по нему больше не будет.</p>
-<p style="font-size:12px;color:#a59e96;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#a59e96">Отключить напоминания</a></p>
+<p style="font-size:14px;line-height:1.5;color:#64748b;margin:0 0 24px">Уже подали? Откройте событие и нажмите «Я подал заявку» — напоминаний по нему больше не будет.</p>
+<p style="font-size:12px;color:#94a3b8;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#94a3b8">Отключить напоминания</a></p>
 </div></body></html>`;
 
   return { subject, html, text };

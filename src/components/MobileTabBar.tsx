@@ -13,6 +13,7 @@
  * которое на телефоне открывается кнопкой «Ещё».
  */
 
+import { isStaff } from '@/lib/roles';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -28,6 +29,7 @@ import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 const TEXT: Dict<{
   archive: string;
   dashboard: string;
+  family: string;
   achievements: string;
   mentor: string;
   events: string;
@@ -40,6 +42,7 @@ const TEXT: Dict<{
   ru: {
     archive: 'Архив',
     dashboard: 'Мой путь',
+    family: 'Дети',
     achievements: 'Портфолио',
     mentor: 'Наставник',
     events: 'Афиша',
@@ -52,6 +55,7 @@ const TEXT: Dict<{
   kk: {
     archive: 'Мұрағат',
     dashboard: 'Менің жолым',
+    family: 'Балалар',
     achievements: 'Портфолио',
     mentor: 'Тәлімгер',
     events: 'Афиша',
@@ -64,6 +68,7 @@ const TEXT: Dict<{
   en: {
     archive: 'Archive',
     dashboard: 'My path',
+    family: 'Children',
     achievements: 'Portfolio',
     mentor: 'Mentor',
     events: 'Events',
@@ -94,10 +99,13 @@ export function MobileTabBar({ onMore }: { onMore: () => void }) {
       Разделы, выключенные на пилот (наставник, рейтинг, достижения),
       фильтр ниже всё равно снял бы — поэтому их здесь просто нет.
     */
-    { href: '/dashboard', label: t.dashboard, icon: 'columns' },
+    // Родителю вместо «Моего пути» — его страница с детьми.
+    profile?.role === 'parent'
+      ? { href: '/family', label: t.family, icon: 'users' }
+      : { href: '/dashboard', label: t.dashboard, icon: 'columns' },
     { href: '/events', label: t.events, icon: 'calendar' },
     { href: '/archive', label: t.archive, icon: 'folder' },
-    ...(profile?.role === 'admin' ? [{ href: '/admin', label: t.admin, icon: 'building' as IconName }] : []),
+    ...(isStaff(profile?.role) ? [{ href: '/admin', label: t.admin, icon: 'building' as IconName }] : []),
     { href: '/profile', label: t.profile, icon: 'user' },
   ];
   const visibleTabs = tabs.filter((tab) => !isDisabledPath(tab.href));

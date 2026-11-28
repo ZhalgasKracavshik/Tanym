@@ -224,7 +224,7 @@ export default function MarketplacePage() {
         <PublishAction
           href="/marketplace/new"
           label="Разместить"
-          requireRole={['student', 'teacher', 'admin', 'center']}
+          requireRole={['student', 'teacher', 'moderator', 'admin']}
         />
       </div>
       <p className="mt-4 max-w-2xl text-sm text-ink-500">{t.subtitle}</p>

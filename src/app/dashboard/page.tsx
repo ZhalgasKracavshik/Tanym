@@ -8,6 +8,8 @@
  * между кабинетом, планом и панелью учителя.
  */
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { getSubject, getTopic } from '@/data';
 import { daysUntil, rankTopics, summarize, weakestSkills } from '@/lib/personalization';
 import { almatyDateIso, almatyYesterdayIso } from '@/lib/date';
@@ -210,6 +212,14 @@ function Metric({
  * модулем (LEARNING_ENABLED в lib/pilot.ts).
  */
 export default function DashboardPage() {
+  const { profile } = useSchoolAuth();
+  const router = useRouter();
+  // У родителя своих событий нет: его «главная» — страница детей.
+  const isParent = profile?.role === 'parent';
+  useEffect(() => {
+    if (isParent) router.replace('/family');
+  }, [isParent, router]);
+  if (isParent) return null;
   return LEARNING_ENABLED ? <LearningDashboard /> : <MyPath />;
 }
 

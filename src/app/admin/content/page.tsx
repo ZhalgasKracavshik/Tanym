@@ -16,18 +16,17 @@ import { Skeleton } from '@/components/ui';
 import { formatAnnouncementDate } from '@/lib/announcements';
 import { ADMIN_TEXT, AdminShell, DeleteButton, Row, Section, useRows } from '../parts';
 
-type TabId = 'listings' | 'events' | 'announcements' | 'archive';
+type TabId = 'listings' | 'events' | 'archive';
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: 'listings', label: 'Возможности' },
   { id: 'events', label: 'События' },
-  { id: 'announcements', label: 'Объявления' },
+  { id: 'listings', label: 'Возможности' },
   { id: 'archive', label: 'Материалы' },
 ];
 
 function ContentPanel() {
   const [refreshKey, setRefreshKey] = useState(0);
-  const [tab, setTab] = useState<TabId>('listings');
+  const [tab, setTab] = useState<TabId>('events');
   const bump = () => setRefreshKey((key) => key + 1);
 
   const listings = useRows('published_listings', 'id, title, author_name, category', refreshKey, [
@@ -35,20 +34,13 @@ function ContentPanel() {
     'approved',
   ]);
   const events = useRows('published_events', 'id, title, organizer, starts_at', refreshKey);
-  const announcements = useRows('published_announcements', 'id, title, author, published_at', refreshKey);
-  const materials = useRows('archive_materials', 'id, title, category, subject', refreshKey);
+  // Одобренные: непроверенные ждут в «Модерации», а не здесь.
+  const materials = useRows('archive_materials', 'id, title, category, subject', refreshKey, ['status', 'approved']);
 
   const current =
-    tab === 'listings' ? listings : tab === 'events' ? events : tab === 'announcements' ? announcements : materials;
+    tab === 'listings' ? listings : tab === 'events' ? events : materials;
 
-  const table =
-    tab === 'listings'
-      ? 'published_listings'
-      : tab === 'events'
-        ? 'published_events'
-        : tab === 'announcements'
-          ? 'published_announcements'
-          : 'archive_materials';
+  const table = tab === 'listings' ? 'published_listings' : tab === 'events' ? 'published_events' : 'archive_materials';
 
   /*
     Дата приводится к алматинскому виду через ту же функцию, что и на
@@ -63,9 +55,6 @@ function ContentPanel() {
   function meta(row: Record<string, unknown>): string {
     if (tab === 'listings') return `${String(row.author_name ?? '')} · ${String(row.category ?? '')}`;
     if (tab === 'events') return `${String(row.organizer ?? '')} · ${shortDate(row.starts_at)}`;
-    if (tab === 'announcements') {
-      return `${String(row.author ?? '')} · ${shortDate(row.published_at)}`;
-    }
     return `${String(row.category ?? '')} · ${String(row.subject ?? '')}`;
   }
 
@@ -111,7 +100,7 @@ export default function AdminContentPage() {
   return (
     <AdminShell title="Контент" description="Всё, что уже опубликовано и видно школе.">
       <Suspense fallback={null}>
-        <SchoolAuthGate requireRole="admin" language={state.language}>
+        <SchoolAuthGate requireRole={['admin', 'moderator']} language={state.language}>
           {() => <ContentPanel />}
         </SchoolAuthGate>
       </Suspense>

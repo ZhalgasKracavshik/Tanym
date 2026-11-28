@@ -118,7 +118,7 @@ export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrat
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Tanym//Events//RU',
+    'PRODID:-//School Events//RU',
     'BEGIN:VEVENT',
     `UID:deadline-${event.id}@tanym`,
     `DTSTAMP:${stamp}`,

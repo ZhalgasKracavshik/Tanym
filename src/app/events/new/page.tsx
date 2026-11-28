@@ -4,6 +4,7 @@
  * Создание события афиши.
  */
 
+import { isStaff } from '@/lib/roles';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
 import { CreatePageShell } from '@/components/CreatePageShell';
@@ -20,20 +21,20 @@ export default function NewEventPage() {
       kicker="Афиша"
       title="Новое событие"
       description="Знаете олимпиаду, конкурс или курс, которого нет в афише? Расскажите — после проверки событие увидят все."
-      requireRole={['admin', 'teacher', 'student']}
+      requireRole={['admin', 'moderator', 'teacher', 'student']}
     >
       {(profile) => (
         <EventPublishForm
           language={state.language}
           adminId={profile.id}
-          role={profile.role === 'admin' ? 'admin' : 'member'}
+          role={isStaff(profile.role) ? 'admin' : 'member'}
           /*
             Админа возвращаем к афише: событие уже там. Остальных — на
             страницу их события: в афише заявки на проверке нет, и только
             там видно, что она дошла и ждёт одобрения.
           */
           onPublished={(eventId) =>
-            router.push(profile.role === 'admin' ? '/events' : `/events/${eventId}`)
+            router.push(isStaff(profile.role) ? '/events' : `/events/${eventId}`)
           }
         />
       )}

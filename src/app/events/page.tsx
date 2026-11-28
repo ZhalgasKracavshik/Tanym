@@ -9,6 +9,7 @@
  * а события с закрывающейся регистрацией поднимаются наверх.
  */
 
+import { isStaff } from '@/lib/roles';
 import { useState } from 'react';
 import { EVENT_TYPES, daysLeftUntil, eventStatus, formatEventDate } from '@/lib/events';
 import { EventCard } from '@/components/EventCard';
@@ -287,10 +288,10 @@ export default function EventsPage() {
         {/* Админ публикует сразу, остальные — предлагают: событие ждёт проверки. */}
         <PublishAction
           href="/events/new"
-          label={profile?.role === 'admin' ? t.add : t.propose}
-          requireRole={['admin', 'teacher', 'student']}
+          label={isStaff(profile?.role) ? t.add : t.propose}
+          requireRole={['admin', 'moderator', 'teacher', 'student']}
           // Ученику это второстепенное действие: главное на странице — сами события.
-          variant={profile?.role === 'admin' ? 'primary' : 'secondary'}
+          variant={isStaff(profile?.role) ? 'primary' : 'secondary'}
         />
       </div>
 

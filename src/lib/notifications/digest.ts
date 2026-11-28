@@ -11,6 +11,7 @@
 import { daysBetween } from '../date';
 import { addDaysIso, escapeHtml } from './deadlineReminder';
 import { pluralRu } from '../plural';
+import { SITE_NAME } from '@/lib/site';
 
 /** Понедельник недели (по Астане), к которой относится дата, — ключ журнала дайджеста. */
 export function weekStartIso(todayIso: string): string {
@@ -102,10 +103,10 @@ export function buildDigestEmail(
     items.length === 0
       ? { html: '', text: [] as string[] }
       : {
-          html: `<p style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b655e;margin:24px 0 8px">${escapeHtml(title)}</p><ul style="padding-left:18px;margin:0">${items
+          html: `<p style="font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#64748b;margin:24px 0 8px">${escapeHtml(title)}</p><ul style="padding-left:18px;margin:0">${items
             .map(
               (event) =>
-                `<li style="margin:0 0 12px;font-size:15px;line-height:1.45"><a href="${escapeHtml(link(event))}" style="color:#1d1b19;font-weight:600">${escapeHtml(event.title)}</a><br><span style="color:#6b655e">${escapeHtml(
+                `<li style="margin:0 0 12px;font-size:15px;line-height:1.45"><a href="${escapeHtml(link(event))}" style="color:#0f172a;font-weight:600">${escapeHtml(event.title)}</a><br><span style="color:#64748b">${escapeHtml(
                   [event.organizer, whenText(event.registrationDeadline, todayIso)].filter(Boolean).join(' · '),
                 )}</span></li>`,
             )
@@ -123,7 +124,7 @@ export function buildDigestEmail(
 
   const text = [
     greeting,
-    'Что важно на этой неделе в афише Taným:',
+    `Что важно на этой неделе в афише ${SITE_NAME}:`,
     ...closingPart.text,
     ...openedPart.text,
     '',
@@ -131,14 +132,14 @@ export function buildDigestEmail(
     `Отключить письма: ${settingsUrl}`,
   ].join('\n');
 
-  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#faf9f7;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d1b19">
+  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#f8fafc;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<p style="font-size:13px;color:#d85f2e;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">Taným · неделя в афише</p>
+<p style="font-size:13px;color:#4f46e5;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">${SITE_NAME} · неделя в афише</p>
 <p style="font-size:16px;margin:0 0 4px">${escapeHtml(greeting)}</p>
 <p style="font-size:15px;line-height:1.5;margin:0">Что важно на этой неделе:</p>
 ${closingPart.html}${openedPart.html}
-<p style="margin:28px 0 24px"><a href="${escapeHtml(`${siteUrl}/events`)}" style="display:inline-block;background:#1d1b19;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px">Открыть афишу</a></p>
-<p style="font-size:12px;color:#a59e96;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#a59e96">Отключить письма</a></p>
+<p style="margin:28px 0 24px"><a href="${escapeHtml(`${siteUrl}/events`)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px">Открыть афишу</a></p>
+<p style="font-size:12px;color:#94a3b8;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#94a3b8">Отключить письма</a></p>
 </div></body></html>`;
 
   return { subject, html, text };
@@ -154,7 +155,7 @@ export function buildTelegramDigest(
     `• <a href="${escapeHtml(`${siteUrl}/events/${event.id}`)}">${escapeHtml(event.title)}</a> — ${escapeHtml(
       whenText(event.registrationDeadline, todayIso),
     )}`;
-  const parts = ['<b>Неделя в афише Taným</b>'];
+  const parts = [`<b>Неделя в афише ${SITE_NAME}</b>`];
   if (digest.closing.length) parts.push('', '<b>⏳ Закрывается в ближайшие 2 недели</b>', ...digest.closing.map(line));
   if (digest.opened.length) parts.push('', '<b>🆕 Открылось за неделю</b>', ...digest.opened.map(line));
   parts.push('', `Вся афиша: ${escapeHtml(`${siteUrl}/events`)}`);

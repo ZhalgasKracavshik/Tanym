@@ -18,6 +18,7 @@
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
+import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -425,7 +426,7 @@ export default function EventPage({ params }: PageProps<'/events/[id]'>) {
           registered={savedIds?.has(row.id) ?? false}
           saveStatus={statuses?.get(row.id) ?? 'saved'}
           onSetStatus={(status) => setStatus(row.id, status)}
-          isAdmin={profile?.role === 'admin'}
+          isAdmin={isStaff(profile?.role)}
           onVerified={() => setRefreshKey((key) => key + 1)}
           canSave={savedIds !== null && row.status === 'approved'}
           guest={!authLoading && !isSignedIn}
@@ -438,7 +439,7 @@ export default function EventPage({ params }: PageProps<'/events/[id]'>) {
           */
           canEdit={
             profile !== null &&
-            (profile.role === 'admin' ||
+            (isStaff(profile.role) ||
               (profile.id === row.admin_id && (row.status === 'pending' || row.status === 'rejected')))
           }
           editing={editing}

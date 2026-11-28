@@ -1,70 +1,68 @@
 @import "tailwindcss";
 
 /**
- * Дизайн-токены Tanym.
+ * Дизайн-токены.
  *
- * Основной цвет — тёплая терракота, в той же тёплой гамме, что и монограмма
- * логотипа (accent), но темнее и приглушённее её: акцент остаётся ярко-оранжевым
- * для предупреждений и статуса «на модерации», а не дублирует его один в один —
- * иначе кнопка «Записаться» и плашка «на проверке» красились бы одинаково,
- * и цвет перестал бы что-либо различать. Раньше основным был синий, к логотипу
- * отношения не имевший. Все цвета заданы здесь один раз, поэтому страницы
- * не содержат случайных хексов, а внешний вид меняется в одном месте.
+ * Палитра — как у Ulagat: основной цвет индиго (#4f46e5 — brand-500 здесь,
+ * indigo-600 в Tailwind), нейтральные — холодные slate, акцент — янтарь для
+ * предупреждений и статуса «на проверке», успех — изумрудный, ошибки —
+ * красный. Все цвета заданы здесь один раз: страницы не содержат случайных
+ * хексов, и внешний вид меняется в одном месте.
  */
 
 @theme {
-  /* Основной цвет бренда — терракота, в тон монограмме логотипа */
-  --color-brand-50: #fdf3ee;
-  --color-brand-100: #fbe0d3;
-  --color-brand-200: #f6c0a8;
-  --color-brand-300: #ef9a75;
-  --color-brand-400: #e57545;
-  --color-brand-500: #d85f2e;
-  --color-brand-600: #b34a1f;
-  --color-brand-700: #8f3a19;
-  --color-brand-800: #6b2b15;
-  --color-brand-900: #4d1f10;
+  /* Основной цвет бренда — индиго, как в Ulagat */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #818cf8;
+  --color-brand-400: #6366f1;
+  --color-brand-500: #4f46e5;
+  --color-brand-600: #4338ca;
+  --color-brand-700: #3730a3;
+  --color-brand-800: #312e81;
+  --color-brand-900: #1e1b4b;
 
   /* Акцент: достижения, важные подсказки, геймификация */
-  --color-accent-50: #fff8ec;
-  --color-accent-100: #ffedc9;
-  --color-accent-200: #ffd88e;
-  --color-accent-300: #ffbe53;
-  --color-accent-400: #ffa62b;
-  --color-accent-500: #f98607;
-  --color-accent-600: #dd6302;
-  --color-accent-700: #b74406;
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b45309;
 
   /* Нейтральные: текст и поверхности */
-  --color-ink-900: #1c1917;
-  --color-ink-800: #292524;
-  --color-ink-700: #44403c;
+  --color-ink-900: #0f172a;
+  --color-ink-800: #1e293b;
+  --color-ink-700: #334155;
   /*
     Ступень 600 пропускали, а в разметке она используется чаще всех прочих
     оттенков ink — 33 раза. Класса без токена Tailwind просто не создаёт:
     правило не попадало в сборку, и весь этот текст рисовался цветом
     родителя. Значение — середина между 700 и 500.
   */
-  --color-ink-600: #57534e;
-  --color-ink-500: #6b6560;
-  --color-ink-400: #78716c;
-  --color-ink-300: #948e88;
-  --color-ink-200: #dcd8d5;
-  --color-ink-100: #eeebe9;
-  --color-ink-50: #f8f6f5;
+  --color-ink-600: #475569;
+  --color-ink-500: #64748b;
+  --color-ink-400: #64748b;
+  --color-ink-300: #94a3b8;
+  --color-ink-200: #e2e8f0;
+  --color-ink-100: #f1f5f9;
+  --color-ink-50: #f8fafc;
 
   /* Семантические цвета статусов */
-  --color-success-50: #eafaf1;
-  --color-success-200: #b7ecd0;
-  --color-success-500: #12a05c;
-  --color-success-600: #0f8a4f;
-  --color-success-700: #0b7343;
-  --color-danger-50: #fdeeee;
-  --color-danger-200: #f6c9c9;
-  --color-danger-500: #dc4c4c;
+  --color-success-50: #ecfdf5;
+  --color-success-200: #a7f3d0;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-danger-50: #fef2f2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #ef4444;
   /* Самый ходовой красный в интерфейсе — все сообщения об ошибках. */
-  --color-danger-600: #c53a3a;
-  --color-danger-700: #a92f2f;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
 
   /*
    * Акценты предметов.
@@ -73,7 +71,7 @@
    * и после перехода на терракоту спорил с остальным интерфейсом. Теперь три
    * оттенка разведены по кругу так, чтобы ни один не сливался с брендовым.
    */
-  --color-subject-math: #b34a1f;
+  --color-subject-math: #0284c7;
   --color-subject-physics: #6d4aa8;
   --color-subject-history: #1f6f5c;
   /* Новые предметы держат ту же логику: насыщенный, но не кричащий тон,
@@ -122,9 +120,9 @@
    * читается как грязь. Каждый уровень — это пара «контактная тень + рассеянный
    * ореол»: одна прижимает элемент к поверхности, вторая даёт объём.
    */
-  --shadow-rest: 0 1px 2px rgb(77 31 16 / 0.04), 0 2px 8px -2px rgb(77 31 16 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(77 31 16 / 0.05), 0 12px 28px -8px rgb(77 31 16 / 0.12);
-  --shadow-float: 0 4px 8px rgb(77 31 16 / 0.06), 0 24px 48px -12px rgb(77 31 16 / 0.18);
+  --shadow-rest: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 28px -8px rgb(15 23 42 / 0.12);
+  --shadow-float: 0 4px 8px rgb(15 23 42 / 0.06), 0 24px 48px -12px rgb(15 23 42 / 0.18);
   /* Свечение под нажатой кнопкой — тактильный отклик, а не просто затемнение. */
 
   /*
@@ -150,9 +148,9 @@
     градиентом и хранит сплошной цвет, вводит в заблуждение при первом же
     чтении кода.
   */
-  --surface-brand: #c9542a;
-  --surface-warm: #fdf3ee;
-  --surface-ink: #16293a;
+  --surface-brand: #4f46e5;
+  --surface-warm: #eef2ff;
+  --surface-ink: #0f172a;
   --gradient-sheen: linear-gradient(
     100deg,
     transparent 20%,
@@ -598,7 +596,7 @@ h1 {
 :root {
   --matrix-cycle: 1200ms;
   --matrix-base: #d3e0e8;
-  --matrix-active: #d85f2e;
+  --matrix-active: #4f46e5;
   --matrix-ease: ease-in-out;
 }
 

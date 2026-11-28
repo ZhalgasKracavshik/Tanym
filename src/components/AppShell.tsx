@@ -14,7 +14,8 @@ import { SiteHeader } from './SiteHeader';
 import { SiteSidebar } from './SiteSidebar';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
-import { describeRoleError } from '@/lib/supabase/roleErrors';
+import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
+import { Button } from './ui';
 import { MatrixLoader } from './MatrixLoader';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 
@@ -25,7 +26,7 @@ import { LEARNING_ENABLED } from '@/lib/pilot';
  * потребуют аккаунта, а шапка лендинга уводит обратно на продажу продукта —
  * и то и другое мешает единственному действию на экране.
  *
- * B2B-лендинги для школ и центров (/for-schools, /for-centers): та же
+ * B2B-лендинг для центров (/for-centers, на пилоте выключен): та же
  * логика, и вдобавок у них уже есть собственная мини-шапка внутри
  * PartnerPage, так что шапка продукта здесь была бы третьей подряд.
  */
@@ -45,7 +46,6 @@ const SHELLESS_ROUTES = [
   '/reset-password',
   // Второй фактор админа — экран входа, а не страница приложения.
   '/mfa',
-  '/for-schools',
   '/for-centers',
   '/privacy',
 ];
@@ -212,42 +212,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Вошёл, а профиля ещё нет (обычно — первый вход через Google).
+ * Вошёл, а профиля ещё нет (первый вход через Google или по ссылке из письма).
  *
- * Раньше здесь был голый вопрос «вы ученик или учитель?». Он путал: на
- * пилоте все входят учениками, а учителем становятся заявкой из профиля
- * (её одобряет админ). Поэтому профиль ученика создаётся сам, а дальше
- * AppShell отправляет в короткий мастер — класс и интересы.
+ * Профиль создаётся сам: ученик — сразу, родитель — по коду ребёнка,
+ * который ждёт в метаданных (регистрация по почте) или в localStorage
+ * (перед входом через Google). Если код уже не подходит, спрашиваем новый,
+ * а не молча записываем родителя учеником.
  */
 function AutoStudentProfile() {
-  const { chooseRole } = useSchoolAuth();
+  const { chooseRole, signOut } = useSchoolAuth();
   const [error, setError] = useState<string | null>(null);
+  const [parentRetry, setParentRetry] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const started = useRef(false);
 
-  async function create() {
+  async function create(role: 'auto' | 'student' | 'parent', inviteCode?: string) {
     setError(null);
-    const result = await chooseRole('student', '');
-    if (!result.ok) setError(describeRoleError(result.error, result.domains));
+    setBusy(true);
+    const result = await chooseRole(role, inviteCode || undefined);
+    setBusy(false);
+    if (result.ok) {
+      writePendingParentCode(null);
+      return;
+    }
+    if (result.error === 'invite_invalid' || result.error === 'invite_own') setParentRetry(true);
+    setError(describeRoleError(result.error));
   }
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void create();
+    void create('auto', readPendingParentCode());
     // create стабилен по смыслу: вызывается ровно один раз при монтировании.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (parentRetry) {
+    return (
+      <form
+        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-white p-6 shadow-[var(--shadow-rest)]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void create('parent', normalizeParentCode(code));
+        }}
+      >
+        <div>
+          <h1 className="text-lg font-bold text-ink-900">Код от ребёнка</h1>
+          <p className="mt-1 text-sm text-ink-500">Ребёнок создаёт его в своём профиле: «Профиль → Родителям».</p>
+        </div>
+        <input
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          placeholder="Например, 7FAF FC61"
+          autoComplete="off"
+          aria-label="Код от ребёнка"
+          className="w-full rounded-xl border border-ink-200 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        />
+        {error && <p className="text-sm text-danger-600">{error}</p>}
+        <Button type="submit" className="w-full" disabled={busy || normalizeParentCode(code).length !== 8}>
+          {busy ? 'Проверяем…' : 'Связать аккаунты'}
+        </Button>
+        <div className="flex items-center justify-between text-sm">
+          <button type="button" onClick={() => void create('student')} className="font-semibold text-brand-600 hover:underline">
+            Я ученик
+          </button>
+          <button type="button" onClick={() => void signOut()} className="text-ink-500 hover:text-ink-800">
+            Выйти
+          </button>
+        </div>
+      </form>
+    );
+  }
 
   if (error) {
     return (
       <div className="max-w-sm text-center">
         <p className="text-sm text-danger-600">{error}</p>
-        <button
-          onClick={() => void create()}
-          className="mt-4 rounded-[var(--radius-pill)] bg-ink-900 px-5 py-2.5 text-sm font-semibold text-white"
-        >
+        <Button className="mt-4" onClick={() => void create('auto', readPendingParentCode())}>
           Попробовать ещё раз
-        </button>
+        </Button>
       </div>
     );
   }

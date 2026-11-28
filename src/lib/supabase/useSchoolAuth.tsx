@@ -26,6 +26,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from './client';
+import type { SchoolRole } from '@/lib/roles';
 
 export interface SchoolProfile {
   id: string;
@@ -38,7 +39,7 @@ export interface SchoolProfile {
    * базы (is_school_member). Роль назначается своей формой регистрации,
    * а не выбором на общем экране.
    */
-  role: 'student' | 'teacher' | 'admin' | 'center';
+  role: SchoolRole;
   name: string;
   grade: number | null;
   class_id: string | null;
@@ -106,14 +107,23 @@ interface SchoolAuthValue {
     name: string,
     /** Куда вернуть после онбординга (например, к событию, которое хотели сохранить). */
     nextPath?: string,
+    /** Родитель регистрируется с кодом ребёнка: код ждёт в метаданных до первого входа. */
+    parentCode?: string,
   ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   updatePassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
+  /**
+   * Создать профиль после первого входа.
+   * - 'student' — сразу;
+   * - 'parent' — с одноразовым кодом от ребёнка;
+   * - 'auto' — по тому, что человек выбрал при регистрации (метаданные
+   *   пользователя или код, отложенный перед входом через Google).
+   */
   chooseRole: (
-    role: 'student' | 'teacher',
-    classCode?: string,
-  ) => Promise<{ ok: boolean; error?: string; domains?: string[] }>;
+    role: 'student' | 'parent' | 'auto',
+    inviteCode?: string,
+  ) => Promise<{ ok: boolean; error?: string; childName?: string | null }>;
 }
 
 const SchoolAuthContext = createContext<SchoolAuthValue | null>(null);
@@ -249,7 +259,13 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
-    async function signUpWithPassword(emailValue: string, password: string, name: string, nextPath?: string) {
+    async function signUpWithPassword(
+      emailValue: string,
+      password: string,
+      name: string,
+      nextPath?: string,
+      parentCode?: string,
+    ) {
       const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
         email: emailValue,
@@ -260,7 +276,7 @@ export function SchoolAuthProvider({
         // онбординг. Адрес должен быть в Supabase → Auth → URL Configuration →
         // Redirect URLs, иначе Supabase подставит Site URL.
         options: {
-          data: { full_name: name },
+          data: parentCode ? { full_name: name, signup_role: 'parent', parent_code: parentCode } : { full_name: name },
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
             nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : '/onboarding',
           )}`,
@@ -314,27 +330,24 @@ export function SchoolAuthProvider({
       router.refresh();
     }
 
-    async function chooseRole(role: 'student' | 'teacher', classCode?: string) {
+    async function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
       // Обрыв сети — тоже ответ: без него экран создания профиля крутился бы бесконечно.
       let res: Response;
       try {
         res = await fetch('/api/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role, classCode }),
+          body: JSON.stringify({ role, inviteCode }),
         });
       } catch {
-        return { ok: false, error: 'network_error', domains: undefined };
+        return { ok: false, error: 'network_error' };
       }
       const data = await res.json().catch(() => null);
       if (res.ok) await refresh();
       return {
         ok: res.ok,
         error: data?.error as string | undefined,
-        // Список разрешённых доменов приходит вместе с отказом по домену —
-        // чтобы сообщение могло назвать подходящие адреса, а не отправлять
-        // человека угадывать.
-        domains: data?.domains as string[] | undefined,
+        childName: (data?.childName as string | null | undefined) ?? null,
       };
     }
 
