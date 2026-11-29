@@ -247,7 +247,7 @@ export function SiteSidebar() {
 
         {canPropose(role) && (
           <Link
-            href="/events/new"
+            href="/publish"
             title={collapsed ? nt.publish : undefined}
             aria-label={collapsed ? nt.publish : undefined}
             className={`flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-sm font-semibold text-on-brand outline-none transition-colors duration-150 hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${

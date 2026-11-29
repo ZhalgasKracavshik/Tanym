@@ -245,7 +245,7 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
   const market: SheetTile = { href: '/marketplace', label: t.marketplace, icon: 'backpack', hint: t.hint.marketplace };
   const settings: SheetTile = { href: SETTINGS_HREF, label: t.settings, icon: 'settings', hint: t.hint.settings };
   const publish: SheetTile = {
-    href: '/events/new',
+    href: '/publish',
     label: t.publish,
     icon: 'plus',
     hint: role === 'teacher' ? t.hint.publishTeacher : t.hint.publish,

@@ -18,7 +18,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
-import { ButtonLink, EmptyState, Kicker, Panel } from '@/components/ui';
+import { ButtonLink, EmptyState } from '@/components/ui';
 import { isStaff } from '@/lib/roles';
 
 export interface DataRow {
@@ -124,10 +124,10 @@ export function DeleteButton({ table, id, onDone }: { table: string; id: string;
 
 export function Row({ title, meta, children }: { title: string; meta: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 py-3 last:border-b-0">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
       <div className="min-w-0">
         <p className="truncate font-semibold text-ink-900">{title}</p>
-        <p className="text-xs text-ink-400">{meta}</p>
+        <p className="text-xs text-ink-3">{meta}</p>
       </div>
       <div className="flex shrink-0 items-center gap-3">{children}</div>
     </div>
@@ -136,27 +136,19 @@ export function Row({ title, meta, children }: { title: string; meta: string; ch
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-10 first:mt-0">
-      <Kicker>{title}</Kicker>
-      <Panel className="mt-4 p-5">{children}</Panel>
-    </div>
+    <section className="mt-8 first:mt-0">
+      <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
+      <div className="mt-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">{children}</div>
+    </section>
   );
 }
 
-/**
- * Навигация по разделам панели.
- *
- * Горизонтальные вкладки, а не длинная страница: раньше панель была одним
- * свитком из шести блоков, и чтобы удалить событие, приходилось прокручивать
- * мимо всего остального. Вкладки заодно отвечают на вопрос «что тут вообще
- * есть» — по свитку это видно только до конца прокрутив.
- */
 export function AdminTabs() {
   const pathname = usePathname();
   const sections = useAdminSections();
 
   return (
-    <nav className="mt-8 flex gap-2 overflow-x-auto pb-1">
+    <nav className="mt-4 flex gap-5 overflow-x-auto border-b border-line">
       {sections.map((section) => {
         const active = pathname === section.href;
         return (
@@ -164,13 +156,11 @@ export function AdminTabs() {
             key={section.href}
             href={section.href}
             aria-current={active ? 'page' : undefined}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-control)] border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-              active
-                ? 'border-brand-300 bg-brand-50 text-brand-700'
-                : 'border-ink-200 bg-surface text-ink-500 hover:border-brand-200 hover:text-brand-600'
+            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-2.5 text-sm font-semibold transition-colors ${
+              active ? 'border-brand text-ink-900' : 'border-transparent text-ink-3 hover:text-ink-900'
             }`}
           >
-            <Icon name={section.icon} size={16} />
+            <Icon name={section.icon} size={15} />
             {section.label}
           </Link>
         );
@@ -179,13 +169,6 @@ export function AdminTabs() {
   );
 }
 
-/**
- * Каркас страницы панели: заголовок, вкладки, проверка роли.
- *
- * Роль проверяется на каждой подстранице, а не один раз на входе: на любую
- * из них можно прийти по прямой ссылке. Настоящая защита — в политиках
- * базы, здесь только про то, что показывать.
- */
 export function AdminShell({
   title,
   description,
@@ -223,12 +206,15 @@ export function AdminShell({
     );
   }
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <Kicker>Модерация</Kicker>
-      <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{title}</h1>
-      {description && <p className="mt-2 max-w-2xl text-sm text-ink-500">{description}</p>}
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+      <p className="flex items-center gap-1.5 text-xs text-ink-3">
+        <Icon name="shieldCheck" size={13} />
+        {profile?.role === 'admin' ? 'Администратор' : 'Модератор'} · вход с 2FA
+      </p>
+      <h1 className="mt-0.5 text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{title}</h1>
+      {description && <p className="mt-1 max-w-2xl text-sm text-ink-3">{description}</p>}
       <AdminTabs />
-      <div className="mt-8">{children}</div>
+      <div className="mt-5">{children}</div>
     </div>
   );
 }
