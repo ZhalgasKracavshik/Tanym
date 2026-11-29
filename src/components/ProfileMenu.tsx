@@ -129,7 +129,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
     { href: '/profile', label: t.profile, icon: 'user' },
     { href: '/dashboard', label: t.myPath, icon: 'columns' },
     { href: '/events/new', label: t.propose, icon: 'plus' },
-    { href: '/profile?tab=settings', label: t.settings, icon: 'settings' },
+    { href: '/settings', label: t.settings, icon: 'settings' },
   ];
 
   return (

@@ -30,7 +30,7 @@ export function MobileTabBar({ onMore, moreOpen, queue }: { onMore: () => void; 
   const tabs = tabLinks(profile?.role, lang);
 
   // На странице события внизу своя панель — срок и «Зарегистрироваться» (как в макете).
-  if (/^\/events\/(?!new$)[^/]+$/.test(pathname)) return null;
+  if (/^\/events\/(?!new$)[^/]+$/.test(pathname) || pathname === '/profile/edit') return null;
 
   return (
     <nav

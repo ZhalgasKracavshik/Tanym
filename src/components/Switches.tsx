@@ -54,6 +54,16 @@ function subscribeTheme(listener: () => void) {
   return () => themeListeners.delete(listener);
 }
 
+/** Текущая тема и смена. Сервер всегда видит «как в системе», браузер — cookie. */
+export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
+  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'system' as ThemeChoice);
+  const set = (choice: ThemeChoice) => {
+    applyTheme(choice);
+    themeListeners.forEach((listener) => listener());
+  };
+  return [theme, set];
+}
+
 const THEMES: { id: ThemeChoice; icon: IconName }[] = [
   { id: 'light', icon: 'sun' },
   { id: 'dark', icon: 'moon' },
@@ -64,17 +74,14 @@ const THEMES: { id: ThemeChoice; icon: IconName }[] = [
 export function ThemeSwitch({ withLabels = false, className = '' }: { withLabels?: boolean; className?: string }) {
   const { state } = useStore();
   const t = TEXT[state.language];
-  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'system' as ThemeChoice);
+  const [theme, setTheme] = useThemeChoice();
   return (
     <div className={`flex rounded-xl bg-surface-2 p-0.5 ${className}`} role="group" aria-label={t.theme}>
       {THEMES.map((item) => (
         <button
           key={item.id}
           type="button"
-          onClick={() => {
-            applyTheme(item.id);
-            themeListeners.forEach((listener) => listener());
-          }}
+          onClick={() => setTheme(item.id)}
           title={t.themes[item.id]}
           aria-label={withLabels ? undefined : t.themes[item.id]}
           aria-pressed={theme === item.id}

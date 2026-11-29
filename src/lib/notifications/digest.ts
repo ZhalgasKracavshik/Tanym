@@ -120,7 +120,7 @@ export function buildDigestEmail(
 
   const closingPart = section('Закрывается в ближайшие 2 недели', closing);
   const openedPart = section('Открылось за неделю', opened);
-  const settingsUrl = `${siteUrl}/profile?tab=settings`;
+  const settingsUrl = `${siteUrl}/settings/notifications`;
 
   const text = [
     greeting,
