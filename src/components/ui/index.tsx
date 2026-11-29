@@ -36,22 +36,20 @@ type ButtonSize = 'sm' | 'md' | 'lg';
   для каждой кнопки на экране.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] font-medium transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
+  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   /*
-    Основное действие — почти чёрное, без тени.
+    Основное действие — индиго бренда, как в дизайн-системе.
 
-    Раньше оно было оранжевым, и на странице с четырьмя карточками
-    получалось четыре оранжевых кнопки: цвет переставал что-либо
-    выделять, потому что выделял всё. Тёмная кнопка спокойно уступает
-    первенство цветным полосам и при этом остаётся самым контрастным
-    пятном среди элементов управления.
+    Главная кнопка на экране одна; второстепенные — светлые с рамкой.
+    Тёмная «почти чёрная» кнопка, что стояла тут раньше, в тёмной теме
+    превращалась в светлое пятно и спорила с контентом.
   */
-  primary: 'bg-ink-900 text-bg hover:bg-ink-800 active:bg-ink-700',
-  secondary: 'border border-ink-200 bg-surface text-ink-800 hover:border-ink-400 hover:bg-ink-50',
-  ghost: 'bg-transparent text-ink-700 hover:bg-ink-50',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700',
+  primary: 'bg-brand text-on-brand hover:bg-brand-600 active:bg-brand-ink',
+  secondary: 'border border-line-2 bg-raised text-ink hover:bg-surface-2',
+  ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
+  danger: 'bg-hot text-bg hover:opacity-90',
 };
 
 /*

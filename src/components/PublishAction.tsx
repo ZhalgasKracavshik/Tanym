@@ -42,10 +42,10 @@ export function PublishAction({
   return (
     <Link
       href={href}
-      className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
+      className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-control)] px-4 py-2.5 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
         variant === 'primary'
-          ? 'bg-ink-900 text-bg shadow-[var(--shadow-lift)] hover:bg-ink-800'
-          : 'border border-ink-300 bg-surface text-ink-800 hover:border-ink-500'
+          ? 'bg-brand text-on-brand hover:bg-brand-600'
+          : 'border border-line-2 bg-raised text-ink hover:bg-surface-2'
       }`}
     >
       <Icon name="plus" size={17} />

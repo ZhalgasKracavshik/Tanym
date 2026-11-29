@@ -29,6 +29,9 @@ export function MobileTabBar({ onMore, moreOpen, queue }: { onMore: () => void; 
   const lang = state.language;
   const tabs = tabLinks(profile?.role, lang);
 
+  // На странице события внизу своя панель — срок и «Зарегистрироваться» (как в макете).
+  if (/^\/events\/(?!new$)[^/]+$/.test(pathname)) return null;
+
   return (
     <nav
       aria-label={NAV_TEXT[lang].tabs}

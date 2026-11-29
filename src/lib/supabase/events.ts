@@ -33,6 +33,9 @@ export interface PublishedEventRow {
   cover_path: string | null;
   cover_paths: string[] | null;
   registration_url: string | null;
+  created_at?: string;
+  verified_at?: string | null;
+  source_url?: string | null;
 }
 
 export function rowToEvent(row: PublishedEventRow): SchoolEvent {
@@ -51,6 +54,9 @@ export function rowToEvent(row: PublishedEventRow): SchoolEvent {
     prize: row.prize ?? undefined,
     free: row.free,
     registrationUrl: row.registration_url,
+    createdAt: row.created_at,
+    verifiedAt: row.verified_at ?? null,
+    sourceUrl: row.source_url ?? null,
     /*
       cover_path остаётся как запасной источник: колонка была одиночной,
       и у событий, опубликованных до перехода на галерею, ссылка лежит
