@@ -3,11 +3,11 @@
 /**
  * Форма публикации материала архива учителем или админом.
  *
- * PDF — необязательное приложение для скачивания, а метод Сократа работает
- * по заданиям, которые автор вводит здесь вручную (текст, ответ, разбор).
- * Автоматически вытащить задания из PDF мы не умеем — для этого нужен
- * RAG или OCR, которых в MVP нет, — поэтому автор описывает задания сам,
- * ровно в том же формате, что и у стандартного архива.
+ * Учитель только загружает PDF. Задания для наставника (метод Сократа)
+ * выписывает модель на сервере (/api/archive/extract): условие, ответ,
+ * первый наводящий вопрос и разбор. Набирать задания вручную больше не
+ * нужно — это была главная нагрузка на учителя; ручной ввод остался
+ * свёрнутым, для тех, у кого нет файла или кто хочет добавить своё.
  */
 
 import { useRef, useState } from 'react';
@@ -109,6 +109,21 @@ const TEXT = {
   },
 } as const;
 
+type Phase = 'idle' | 'uploading' | 'reading' | 'done' | 'error' | 'need-file';
+
+interface Outcome {
+  /** Что получилось с разбором файла. */
+  extraction: 'done' | 'empty' | 'failed' | 'unavailable' | 'too_large' | 'none';
+  count: number;
+}
+
+const GRADE_CHOICES = [5, 6, 7, 8, 9, 10, 11];
+
+/** «Пробный_ЕНТ-физика v3.pdf» → «Пробный ЕНТ физика v3». */
+function titleFromFile(name: string): string {
+  return name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
 export function ArchiveMaterialPublishForm({
   language,
   userId,
@@ -122,40 +137,43 @@ export function ArchiveMaterialPublishForm({
   onPublished: () => void;
 }) {
   const t = TEXT.ru;
+  const [file, setFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ArchiveCategory>('ent');
   const [subjectId, setSubjectId] = useState(SUBJECTS[0]?.id ?? '');
-  const [difficulty, setDifficulty] = useState(3);
+  const [grades, setGrades] = useState<number[]>([9, 10, 11]);
   const [year, setYear] = useState(new Date().getFullYear());
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [difficulty, setDifficulty] = useState(3);
   const [source, setSource] = useState('');
-  const [grades, setGrades] = useState('9,10,11');
   const [description, setDescription] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
   const [tasks, setTasks] = useState<DraftTask[]>([emptyTask()]);
-  /*
-    Режим материала. «Только файл» — не упрощение ради упрощения: у
-    учителя часто уже есть готовый сборник в PDF, и требовать к нему
-    выдуманные задания значит либо получить пустышки, либо не получить
-    материал вовсе.
-  */
-  const [withTasks, setWithTasks] = useState(true);
-  const [status, setStatus] = useState<'idle' | 'sending' | 'done' | 'error' | 'need-task'>('idle');
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   function updateTask(id: string, patch: Partial<DraftTask>) {
     setTasks((current) => current.map((task) => (task.id === id ? { ...task, ...patch } : task)));
   }
 
+  function pickFile(next: File | null) {
+    if (next && next.type !== 'application/pdf' && !next.name.toLowerCase().endsWith('.pdf')) return;
+    setFile(next);
+    setPhase('idle');
+    if (next && !title.trim()) setTitle(titleFromFile(next.name));
+  }
+
   async function submit() {
-    const validTasks = withTasks ? tasks.filter(taskReady) : [];
-    /*
-      Материал обязан нести хоть что-то: либо задания, либо файл. Пустая
-      строка в списке архива только мешает искать.
-    */
-    if (!title.trim() || (validTasks.length === 0 && !file)) {
-      setStatus('need-task');
+    const manual = manualOpen ? tasks.filter(taskReady) : [];
+    // Нужен файл или хотя бы одно полностью заполненное задание.
+    if (!title.trim() || (!file && manual.length === 0)) {
+      setPhase('need-file');
       return;
     }
-    setStatus('sending');
+    setPhase('uploading');
+    setOutcome(null);
 
     const supabase = createClient();
     let filePath: string | null = null;
@@ -163,139 +181,230 @@ export function ArchiveMaterialPublishForm({
       const path = `${userId}/${storageObjectName(file.name)}`;
       const { error: uploadError } = await supabase.storage.from('archive-materials').upload(path, file);
       if (uploadError) {
-        setStatus('error');
+        setPhase('error');
         return;
       }
       filePath = path;
     }
 
-    const gradeList = grades
-      .split(',')
-      .map((item) => Number(item.trim()))
-      .filter((item) => Number.isFinite(item) && item > 0);
+    const { data: inserted, error } = await supabase
+      .from('archive_materials')
+      .insert({
+        teacher_id: userId,
+        status: needsReview ? 'pending' : 'approved',
+        title: title.trim(),
+        category,
+        subject: subjectId,
+        difficulty,
+        year,
+        source,
+        grades,
+        description,
+        file_path: filePath,
+        tasks: manual.map((task) => {
+          const filled = task.options.map((option) => option.trim()).filter(Boolean);
+          return {
+            id: task.id,
+            kind: task.kind,
+            prompt: task.prompt,
+            // У задания с вариантами эталон — текст верного варианта: разбор работает одинаково для всех видов.
+            answer: task.kind === 'open' ? task.answer : task.correct.map((i) => filled[i]).join(', '),
+            options: task.kind === 'open' ? undefined : filled,
+            correctIndexes: task.kind === 'open' ? undefined : task.correct,
+            unit: task.unit || undefined,
+            opening: task.opening,
+            explanation: task.explanation,
+          };
+        }),
+      })
+      .select('id')
+      .single();
 
-    const { error } = await supabase.from('archive_materials').insert({
-      teacher_id: userId,
-      status: needsReview ? 'pending' : 'approved',
-      title,
-      category,
-      subject: subjectId,
-      difficulty,
-      year,
-      source,
-      grades: gradeList,
-      description,
-      file_path: filePath,
-      tasks: validTasks.map((task) => {
-        const filled = task.options.map((option) => option.trim()).filter(Boolean);
-        return {
-          id: task.id,
-          kind: task.kind,
-          prompt: task.prompt,
-          /*
-            У задания с вариантами эталонный ответ — текст верного
-            варианта. Так разбор наставника и подпись «правильный ответ»
-            работают одинаково для всех видов, без отдельной ветки.
-          */
-          answer: task.kind === 'open' ? task.answer : task.correct.map((i) => filled[i]).join(', '),
-          options: task.kind === 'open' ? undefined : filled,
-          correctIndexes: task.kind === 'open' ? undefined : task.correct,
-          unit: task.unit || undefined,
-          opening: task.opening,
-          explanation: task.explanation,
-        };
-      }),
-    });
-
-    if (error) {
-      setStatus('error');
+    if (error || !inserted) {
+      setPhase('error');
       return;
     }
 
-    setStatus('done');
+    // Задания из файла — на сервере, одним запросом к модели. Учителю ничего набирать не нужно.
+    let result: Outcome = { extraction: 'none', count: manual.length };
+    if (filePath) {
+      setPhase('reading');
+      try {
+        const res = await fetch('/api/archive/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ materialId: inserted.id }),
+        });
+        const data = (await res.json().catch(() => null)) as { status?: Outcome['extraction']; count?: number } | null;
+        result = { extraction: data?.status ?? 'failed', count: manual.length + (data?.count ?? 0) };
+      } catch {
+        result = { extraction: 'failed', count: manual.length };
+      }
+    }
+
+    setOutcome(result);
+    setPhase('done');
+    setFile(null);
     setTitle('');
     setDescription('');
-    setFile(null);
     setTasks([emptyTask()]);
+    setManualOpen(false);
     onPublished();
   }
 
+  const busy = phase === 'uploading' || phase === 'reading';
+  const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
+  const chip = (active: boolean) =>
+    `h-9 rounded-[10px] px-3 text-sm font-semibold transition-colors ${
+      active ? 'bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+    }`;
+
   return (
-    <div className="space-y-4">
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.titlePlaceholder} className={inputCls} />
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <select value={category} onChange={(e) => setCategory(e.target.value as ArchiveCategory)} className={inputCls}>
-          {ARCHIVE_CATEGORIES.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title[language]}
-            </option>
-          ))}
-        </select>
-        <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputCls}>
-          {SUBJECTS.map((subject) => (
-            <option key={subject.id} value={subject.id}>
-              {subject.title}
-            </option>
-          ))}
-        </select>
-        <select value={difficulty} onChange={(e) => setDifficulty(Number(e.target.value))} className={inputCls}>
-          {[1, 2, 3, 4, 5].map((level) => (
-            <option key={level} value={level}>
-              {t.difficulty} {level}
-            </option>
-          ))}
-        </select>
-        <input
-          type="number"
-          value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
-          placeholder={t.year}
-          className={inputCls}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <input value={source} onChange={(e) => setSource(e.target.value)} placeholder={t.sourcePlaceholder} className={inputCls} />
-        <input value={grades} onChange={(e) => setGrades(e.target.value)} placeholder={t.grades} className={inputCls} />
-      </div>
-
-      <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t.description} rows={2} className={inputCls} />
-
+    <div className="space-y-5">
+      {/* --- Файл: главное и единственное обязательное --- */}
       <div>
-        <label className="text-sm font-semibold text-ink-700" htmlFor="material-file">
-          {t.file}
-        </label>
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            pickFile(event.dataTransfer.files?.[0] ?? null);
+          }}
+          className={`flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border-2 border-dashed px-4 py-8 text-center transition-colors ${
+            dragging ? 'border-brand bg-brand-soft/50' : file ? 'border-ok bg-ok-soft/40' : 'border-line-2 bg-surface hover:border-brand'
+          }`}
+        >
+          <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${file ? 'bg-ok-soft text-ok' : 'bg-brand-soft text-brand-ink'}`}>
+            <Icon name={file ? 'check' : 'file'} size={22} />
+          </span>
+          {file ? (
+            <>
+              <span className="max-w-full truncate font-semibold text-ink-900">{file.name}</span>
+              <span className="text-xs text-ink-3">{(file.size / 1024 / 1024).toFixed(1)} МБ · нажми, чтобы заменить</span>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold text-ink-900">Перетащи PDF сюда или нажми, чтобы выбрать</span>
+              <span className="text-xs text-ink-3">Сборник, вариант экзамена, олимпиада — до 15 МБ</span>
+            </>
+          )}
+        </button>
         <input
-          id="material-file"
+          ref={fileInput}
           type="file"
           accept="application/pdf"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="mt-2 block text-sm text-ink-600"
+          className="sr-only"
+          onChange={(event) => {
+            pickFile(event.target.files?.[0] ?? null);
+            event.target.value = '';
+          }}
         />
+        <p className="mt-2 flex gap-2 rounded-[var(--radius-control)] bg-brand-soft/60 px-3 py-2.5 text-sm text-brand-ink">
+          <Icon name="sparkles" size={16} className="mt-0.5 shrink-0" />
+          Задания для наставника мы найдём в файле сами: условие, ответ, наводящий вопрос и разбор. Набирать их вручную не нужно.
+        </p>
       </div>
 
-      <div className="border-t border-ink-200 pt-4">
-        {/*
-          Переключатель режима стоит ПЕРЕД списком заданий, а не галочкой
-          под ним: решение «с заданиями или без» принимается раньше, чем
-          человек начнёт их заполнять, и предлагать его после десяти
-          заполненных полей означало бы обесценить уже сделанную работу.
-        */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={withTasks ? 'primary' : 'secondary'} onClick={() => setWithTasks(true)}>
-            {t.withTasks}
-          </Button>
-          <Button size="sm" variant={withTasks ? 'secondary' : 'primary'} onClick={() => setWithTasks(false)}>
-            {t.fileOnly}
-          </Button>
-        </div>
-        <p className="mt-2 text-xs text-ink-400">{withTasks ? t.tasksHint : t.fileRequired}</p>
+      {/* --- Основное --- */}
+      <div>
+        <label htmlFor="material-title" className={label}>
+          Название
+        </label>
+        <input id="material-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.titlePlaceholder} className={inputCls} />
+      </div>
 
-        {withTasks && (
-          <>
-            <p className="mt-4 font-semibold text-ink-800">{t.tasksTitle}</p>
-            <div className="mt-3 space-y-4">
+      <div>
+        <p className={label}>{t.category}</p>
+        <div className="flex flex-wrap gap-2">
+          {ARCHIVE_CATEGORIES.map((item) => (
+            <button key={item.id} type="button" onClick={() => setCategory(item.id)} className={chip(category === item.id)}>
+              {item.title[language]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px]">
+        <div>
+          <label htmlFor="material-subject" className={label}>
+            {t.subject}
+          </label>
+          <select id="material-subject" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputCls}>
+            {SUBJECTS.map((subject) => (
+              <option key={subject.id} value={subject.id}>
+                {subject.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="material-year" className={label}>
+            {t.year}
+          </label>
+          <input id="material-year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className={inputCls} />
+        </div>
+      </div>
+
+      <div>
+        <p className={label}>Классы</p>
+        <div className="flex flex-wrap gap-1.5">
+          {GRADE_CHOICES.map((grade) => {
+            const on = grades.includes(grade);
+            return (
+              <button
+                key={grade}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setGrades((list) => (on ? list.filter((item) => item !== grade) : [...list, grade].sort((x, y) => x - y)))}
+                className={`${chip(on)} w-11 px-0 tabular-nums`}
+              >
+                {grade}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* --- Необязательное — свёрнуто --- */}
+      <div className="rounded-[var(--radius-card)] border border-line">
+        <button type="button" onClick={() => setMoreOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-ink-900">
+          Подробнее: сложность, источник, описание
+          <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={16} className="text-ink-3" />
+        </button>
+        {moreOpen && (
+          <div className="space-y-3 border-t border-line p-4">
+            <div>
+              <p className={label}>{t.difficulty}</p>
+              <div className="flex gap-1.5">
+                {[1, 2, 3, 4, 5].map((level) => (
+                  <button key={level} type="button" onClick={() => setDifficulty(level)} className={`${chip(difficulty === level)} w-10 px-0`}>
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <input value={source} onChange={(e) => setSource(e.target.value)} placeholder={t.sourcePlaceholder} className={inputCls} />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t.description} rows={2} className={inputCls} />
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-[var(--radius-card)] border border-line">
+        <button type="button" onClick={() => setManualOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-ink-900">
+          <span>
+            Добавить задания вручную <span className="font-normal text-ink-3">— необязательно, если есть файл</span>
+          </span>
+          <Icon name={manualOpen ? 'chevron-up' : 'chevron-down'} size={16} className="shrink-0 text-ink-3" />
+        </button>
+        {manualOpen && (
+          <div className="border-t border-line p-4">
+            <div className="space-y-4">
               {tasks.map((task, index) => (
                 <TaskFields
                   key={task.id}
@@ -309,33 +418,45 @@ export function ArchiveMaterialPublishForm({
                 />
               ))}
             </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-3"
-              onClick={() => setTasks((current) => [...current, emptyTask()])}
-            >
+            <Button variant="ghost" size="sm" className="mt-3" onClick={() => setTasks((current) => [...current, emptyTask()])}>
               <Icon name="plus" size={16} />
               {t.addTask}
             </Button>
-          </>
+          </div>
         )}
       </div>
 
-      {status === 'done' && <p className="text-sm font-semibold text-success-700">{needsReview ? t.submitted : t.done}</p>}
-      {status === 'error' && <p className="text-sm font-semibold text-danger-600">{t.error}</p>}
-      {status === 'need-task' && <p className="text-sm font-semibold text-danger-600">{t.needTask}</p>}
+      {phase === 'need-file' && <p className="text-sm font-semibold text-hot">Приложи PDF — или заполни хотя бы одно задание вручную — и укажи название.</p>}
+      {phase === 'error' && <p className="text-sm font-semibold text-hot">{t.error}</p>}
+      {phase === 'done' && outcome && <OutcomeNote outcome={outcome} needsReview={needsReview} />}
 
-      <Button onClick={submit} disabled={status === 'sending'}>
-        {status === 'sending' ? t.publishing : t.publish}
+      <Button onClick={submit} disabled={busy} className="w-full sm:w-auto">
+        {phase === 'uploading' ? 'Загружаем файл…' : phase === 'reading' ? 'Ищем задания в файле… до минуты' : t.publish}
       </Button>
     </div>
   );
 }
 
+function OutcomeNote({ outcome, needsReview }: { outcome: Outcome; needsReview: boolean }) {
+  const where = needsReview ? 'Материал ушёл на проверку модератору.' : 'Материал опубликован в архиве.';
+  const text: Record<Outcome['extraction'], string> = {
+    done: `Нашли заданий: ${outcome.count}. Наставник готов вести по ним разбор.`,
+    empty: 'В файле не нашлось заданий с коротким ответом — ученики смогут скачать файл, а наставник по нему не работает.',
+    failed: 'Файл загружен, но разобрать задания не получилось. Ученики смогут его скачать.',
+    too_large: 'Файл больше 15 МБ — для разбора заданий он слишком большой, но скачать его можно.',
+    unavailable: 'Файл загружен. Автоматический разбор заданий сейчас выключен — ученики смогут скачать файл.',
+    none: outcome.count ? `Заданий: ${outcome.count}.` : '',
+  };
+  const good = outcome.extraction === 'done' || (outcome.extraction === 'none' && outcome.count > 0);
+  return (
+    <p className={`rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-semibold ${good ? 'bg-ok-soft text-ok' : 'bg-gold-soft text-gold-ink'}`}>
+      {where} {text[outcome.extraction]}
+    </p>
+  );
+}
+
 const inputCls =
-  'w-full rounded-xl border border-ink-200 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+  'w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 py-2.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20';
 
 /**
  * Поля одного задания.

@@ -37,6 +37,7 @@ interface Item {
   createdAt: string;
   authorId: string | null;
   event?: PublishedEventRow & { updated_at: string; source_url?: string | null };
+  material?: { taskCount: number; hasFile: boolean; extraction: string | null };
 }
 
 const KIND: Record<Kind, { label: string; icon: IconName }> = {
@@ -76,14 +77,24 @@ export function ReviewQueue({ reviewerId }: { reviewerId: string }) {
     Promise.all([
       supabase.from('published_events').select('*').eq('status', 'pending').order('created_at'),
       supabase.from('published_listings').select('id, title, author_name, category, created_at, admin_id').eq('status', 'pending'),
-      supabase.from('archive_materials').select('id, title, subject, category, created_at, teacher_id').eq('status', 'pending'),
+      supabase.from('archive_materials').select('id, title, subject, category, created_at, teacher_id, tasks, file_path, extraction_status').eq('status', 'pending'),
       supabase.from('published_events').select('id', { count: 'exact', head: true }).eq('status', 'approved').gte('reviewed_at', today),
       supabase.from('published_events').select('id', { count: 'exact', head: true }).eq('status', 'rejected').gte('reviewed_at', today),
     ]).then(async ([events, listings, materials, approved, rejected]) => {
       if (cancelled) return;
       type Ev = PublishedEventRow & { updated_at: string; admin_id: string | null };
       type Li = { id: string; title: string; author_name: string | null; category: string | null; created_at: string; admin_id: string | null };
-      type Ma = { id: string; title: string; subject: string | null; category: string | null; created_at: string; teacher_id: string | null };
+      type Ma = {
+        id: string;
+        title: string;
+        subject: string | null;
+        category: string | null;
+        created_at: string;
+        teacher_id: string | null;
+        tasks: unknown;
+        file_path: string | null;
+        extraction_status: string | null;
+      };
       const list: Item[] = [
         ...((events.data ?? []) as Ev[]).map((row) => ({
           kind: 'event' as const,
@@ -109,6 +120,11 @@ export function ReviewQueue({ reviewerId }: { reviewerId: string }) {
           meta: [row.subject, row.category].filter(Boolean).join(' · '),
           createdAt: row.created_at,
           authorId: row.teacher_id,
+          material: {
+            taskCount: Array.isArray(row.tasks) ? row.tasks.length : 0,
+            hasFile: Boolean(row.file_path),
+            extraction: row.extraction_status,
+          },
         })),
       ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       setItems(list);
@@ -320,6 +336,7 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
               {event.description && <p className="mt-3 line-clamp-6 whitespace-pre-line text-sm text-ink-2">{event.description}</p>}
             </>
           )}
+          {item.material && <MaterialInfo id={item.id} info={item.material} />}
           <Link href={href} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
             Открыть целиком
             <Icon name="arrow-right" size={14} />
@@ -440,5 +457,52 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
         )}
       </div>
     </>
+  );
+}
+
+const EXTRACTION_LABEL: Record<string, string> = {
+  pending: 'файл разбирается',
+  done: 'задания найдены в файле',
+  empty: 'в файле не нашлось заданий с коротким ответом',
+  failed: 'разобрать файл не получилось',
+  unavailable: 'разбор файла выключен',
+};
+
+/** Сколько заданий у материала и откуда они; «Разобрать заново» — если файл есть. */
+function MaterialInfo({ id, info }: { id: string; info: { taskCount: number; hasFile: boolean; extraction: string | null } }) {
+  const [state, setState] = useState(info);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+      <p className="text-ink-900">
+        Заданий для наставника: <span className="font-semibold">{state.taskCount}</span>
+        {state.extraction && <span className="text-ink-3"> · {EXTRACTION_LABEL[state.extraction] ?? state.extraction}</span>}
+      </p>
+      {state.hasFile && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            const res = await fetch('/api/archive/extract', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ materialId: id }),
+            });
+            const data = (await res.json().catch(() => null)) as { status?: string; total?: number } | null;
+            setBusy(false);
+            setState((current) => ({
+              ...current,
+              extraction: data?.status ?? 'failed',
+              taskCount: data?.total ?? current.taskCount,
+            }));
+          }}
+          className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg bg-raised px-3 text-xs font-semibold text-ink-900 ring-1 ring-inset ring-line disabled:opacity-60"
+        >
+          <Icon name="sparkles" size={13} />
+          {busy ? 'Разбираем файл…' : 'Разобрать файл заново'}
+        </button>
+      )}
+    </div>
   );
 }

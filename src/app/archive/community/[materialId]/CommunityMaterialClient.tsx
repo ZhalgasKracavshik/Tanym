@@ -45,6 +45,8 @@ interface CommunityMaterial {
   source: string;
   difficulty: Difficulty;
   tasks: CommunityTask[];
+  file_path: string | null;
+  extraction_status: string | null;
 }
 
 const TEXT: Dict<{
@@ -155,7 +157,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     const supabase = createClient();
     supabase
       .from('archive_materials')
-      .select('id, title, category, source, difficulty, tasks')
+      .select('id, title, category, source, difficulty, tasks, file_path, extraction_status')
       .eq('id', materialId)
       .maybeSingle()
       .then(({ data }) => setMaterial((data as CommunityMaterial | null) ?? null));
@@ -228,6 +230,42 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     );
   }
 
+  const fileUrl = material?.file_path
+    ? createClient().storage.from('archive-materials').getPublicUrl(material.file_path).data.publicUrl
+    : null;
+  const download = fileUrl && (
+    <a
+      href={fileUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+    >
+      <Icon name="download" size={16} />
+      Скачать PDF
+    </a>
+  );
+
+  /*
+    Материал без заданий — это не «не найдено»: у него есть файл. Раньше
+    такой материал открывался пустой ошибкой, хотя в архиве он был виден.
+  */
+  if (material && !task && fileUrl) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <h1 className="text-2xl font-bold text-ink-900 sm:text-3xl">{material.title}</h1>
+        {material.source && <p className="mt-1 text-sm text-ink-3">{material.source}</p>}
+        <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <p className="text-sm text-ink-2">
+            {material.extraction_status === 'pending'
+              ? 'Задания из файла ещё разбираются — наставник появится здесь через минуту. А пока файл можно скачать.'
+              : 'Этот материал — файл для самостоятельной подготовки: заданий для разбора с наставником в нём нет.'}
+          </p>
+          <div className="mt-4">{download}</div>
+        </div>
+      </div>
+    );
+  }
+
   if (!material || !task) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
@@ -252,8 +290,13 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         <Badge>{t.difficulty[material.difficulty]}</Badge>
       </div>
 
-      <h1 className="mt-2 text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
-      <p className="mt-2 text-xs text-ink-400">{material.source}</p>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
+          <p className="mt-2 text-xs text-ink-400">{material.source}</p>
+        </div>
+        {download}
+      </div>
 
       <div className="mt-10">
         <p className="text-[13px] font-medium text-ink-500">{t.chooseTask}</p>
