@@ -97,7 +97,7 @@ export function ImageField({
                 локальный файл, оптимизировать next/image здесь нечего. */}
             <img src={preview} alt="" className="h-full w-full object-cover" />
           </div>
-          <div className="flex items-center justify-between gap-3 bg-white px-3 py-2">
+          <div className="flex items-center justify-between gap-3 bg-surface px-3 py-2">
             <span className="min-w-0 truncate text-xs text-ink-500">{file?.name}</span>
             <button
               type="button"
@@ -117,7 +117,7 @@ export function ImageField({
           onClick={() => inputRef.current?.click()}
           className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-500 shadow-[var(--shadow-rest)]">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />
           </span>
           <span className="text-sm font-semibold text-ink-700">Выбрать изображение</span>

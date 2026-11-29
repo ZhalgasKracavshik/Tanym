@@ -159,7 +159,7 @@ export default function HomePage() {
   return (
     <div className="overflow-x-hidden">
       {/* Первый экран: обещание слева, живые сроки справа (Z-раскладка). */}
-      <section className="border-b border-ink-200/70 bg-white">
+      <section className="border-b border-ink-200/70 bg-surface">
         {/* grid-cols-1 и min-w-0: без них колонка растягивается по самой
             длинной строке, и на телефоне заголовок уезжал за край. */}
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center">
@@ -177,14 +177,14 @@ export default function HomePage() {
               <div className="mt-9 flex flex-wrap items-center gap-3">
                 <PressLink
                   href="/events"
-                  className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-8 text-base font-medium text-white transition-colors duration-200 hover:bg-ink-800"
+                  className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-8 text-base font-medium text-bg transition-colors duration-200 hover:bg-ink-800"
                 >
                   {t.ctaEvents}
                   <Icon name="arrow-right" size={18} />
                 </PressLink>
                 <PressLink
                   href="/register"
-                  className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] border border-ink-300 bg-white px-8 text-base font-medium text-ink-900 transition-colors duration-200 hover:border-ink-500"
+                  className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] border border-ink-300 bg-surface px-8 text-base font-medium text-ink-900 transition-colors duration-200 hover:border-ink-500"
                 >
                   {t.ctaSignup}
                 </PressLink>
@@ -206,12 +206,12 @@ export default function HomePage() {
                 <ul className="mt-3 space-y-2">
                   {(events === null ? [null, null, null] : upcoming).map((event, index) =>
                     event === null ? (
-                      <li key={index} className="h-[68px] animate-pulse rounded-[var(--radius-control)] bg-white" />
+                      <li key={index} className="h-[68px] animate-pulse rounded-[var(--radius-control)] bg-surface" />
                     ) : (
                       <li key={event.id}>
                         <Link
                           href={`/events/${event.id}`}
-                          className="flex items-center gap-3 rounded-[var(--radius-control)] bg-white px-4 py-3 shadow-[var(--shadow-rest)] outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+                          className="flex items-center gap-3 rounded-[var(--radius-control)] bg-surface px-4 py-3 shadow-[var(--shadow-rest)] outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
                         >
                           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                             <Icon
@@ -246,7 +246,7 @@ export default function HomePage() {
       </section>
 
       {/* Три шага */}
-      <section className="border-b border-ink-200/70 bg-white">
+      <section className="border-b border-ink-200/70 bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
           <Reveal>
             <h2 className="text-3xl font-medium text-ink-900 sm:text-4xl">{t.stepsTitle}</h2>
@@ -254,7 +254,7 @@ export default function HomePage() {
           <StaggerGroup className="mt-10 grid gap-5 md:grid-cols-3">
             {t.steps.map((step, index) => (
               <StaggerItem key={step.title}>
-                <div className="h-full rounded-[var(--radius-card)] border border-ink-200 bg-white p-6">
+                <div className="h-full rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6">
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600">
                       <Icon name={step.icon} size={18} />
@@ -279,7 +279,7 @@ export default function HomePage() {
       </section>
 
       {/* Родителям — одной строкой: продукт обращён к ученику, родитель смотрит. */}
-      <section className="border-b border-ink-200/70 bg-white">
+      <section className="border-b border-ink-200/70 bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-14 sm:px-6">
           <div className="max-w-2xl">
             <h2 className="text-xl font-medium text-ink-900">{t.schoolsTitle}</h2>
@@ -296,7 +296,7 @@ export default function HomePage() {
       </section>
 
       {/* Финальный призыв */}
-      <section className="bg-white">
+      <section className="bg-surface">
         <div className="mx-auto max-w-3xl px-4 py-24 text-center sm:px-6">
           <Reveal>
             <h2 className="text-3xl font-medium leading-tight text-balance text-ink-900 sm:text-4xl">{t.finalTitle}</h2>
@@ -304,7 +304,7 @@ export default function HomePage() {
             <div className="mt-9 flex justify-center">
               <PressLink
                 href="/register"
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-9 text-base font-medium text-white transition-colors duration-200 hover:bg-ink-800"
+                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-9 text-base font-medium text-bg transition-colors duration-200 hover:bg-ink-800"
               >
                 {t.finalCta}
                 <Icon name="arrow-right" size={18} />
@@ -333,7 +333,7 @@ function PromoCard({
   return (
     <Link
       href={href}
-      className="group block rounded-[var(--radius-card)] border border-ink-200 bg-white p-7 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+      className="group block rounded-[var(--radius-card)] border border-ink-200 bg-surface p-7 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
     >
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-600">
         <Icon name={icon} size={20} />

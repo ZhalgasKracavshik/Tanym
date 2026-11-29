@@ -33,7 +33,7 @@ export function AchievementsNav({ showMine }: { showMine: boolean }) {
   if (links.length < 2) return null;
 
   return (
-    <nav className="mt-6 inline-flex rounded-[var(--radius-pill)] border border-ink-200 bg-white p-1">
+    <nav className="mt-6 inline-flex rounded-[var(--radius-pill)] border border-ink-200 bg-surface p-1">
       {links.map((link) => {
         const active = pathname === link.href;
         return (
@@ -42,7 +42,7 @@ export function AchievementsNav({ showMine }: { showMine: boolean }) {
             href={link.href}
             aria-current={active ? 'page' : undefined}
             className={`rounded-[var(--radius-pill)] px-4 py-2 text-sm font-medium transition-colors ${
-              active ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'
+              active ? 'bg-ink-900 text-bg' : 'text-ink-600 hover:text-ink-900'
             }`}
           >
             {link.label}

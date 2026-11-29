@@ -591,7 +591,7 @@ function ProfileContent() {
                     placeholder="Ваше имя или никнейм"
                     maxLength={60}
                     autoFocus
-                    className="rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-xl font-medium text-ink-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/40"
+                    className="rounded-lg border border-ink-200 bg-surface px-3 py-1.5 text-xl font-medium text-ink-900 outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/40"
                   />
                   <Button size="sm" onClick={saveName}>
                     Сохранить
@@ -610,7 +610,7 @@ function ProfileContent() {
                     }}
                     title="Изменить имя"
                     aria-label="Изменить имя"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-400 transition-colors hover:bg-white hover:text-ink-700"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-400 transition-colors hover:bg-surface hover:text-ink-700"
                   >
                     <Icon name="edit" size={16} />
                   </button>
@@ -618,11 +618,11 @@ function ProfileContent() {
               )}
 
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-ink-500">
-                <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-ink-700">
+                <span className="rounded-full bg-surface px-2.5 py-0.5 font-semibold text-ink-700">
                   {ROLE_TITLE[role]}
                 </span>
                 {isStudent && (
-                  <span className="rounded-full bg-white px-2.5 py-0.5">
+                  <span className="rounded-full bg-surface px-2.5 py-0.5">
                     {currentGrade} класс
                   </span>
                 )}
@@ -733,7 +733,7 @@ function ProfileContent() {
       */}
       {studyDirty && (
         <div className="sticky bottom-4 z-20 mt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-brand-200 bg-white/95 px-4 py-3 shadow-[var(--shadow-lift)] backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-brand-200 bg-surface/95 px-4 py-3 shadow-[var(--shadow-lift)] backdrop-blur">
             <span className="text-sm font-semibold text-ink-700">
               Есть несохранённые изменения
             </span>
@@ -808,7 +808,7 @@ function ProfileContent() {
                         className={`rounded-xl border-2 py-3 text-base font-medium tabular-nums transition-all ${
                           active
                             ? 'border-brand-500 bg-brand-500 text-white shadow-sm'
-                            : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300'
+                            : 'border-ink-200 bg-surface text-ink-700 hover:border-brand-300'
                         }`}
                       >
                         {grade} класс
@@ -922,7 +922,7 @@ function ProfileContent() {
                           className={`rounded-xl border p-3 text-left transition-all ${
                             active
                               ? 'border-brand-500 bg-brand-50/70 text-brand-900 shadow-xs'
-                              : 'border-ink-200 bg-white hover:border-ink-300'
+                              : 'border-ink-200 bg-surface hover:border-ink-300'
                           }`}
                         >
                           <span className="block text-sm font-medium">{lvl.title}</span>
@@ -947,7 +947,7 @@ function ProfileContent() {
                           className={`min-h-9 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all ${
                             active
                               ? 'border-brand-400 bg-brand-50 text-brand-700 font-medium'
-                              : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200'
+                              : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-200'
                           }`}
                         >
                           {interest.title}
@@ -1006,7 +1006,7 @@ function ProfileContent() {
                     className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-all ${
                       state.language === opt.id
                         ? 'border-brand-500 bg-brand-50 text-brand-700 font-medium shadow-xs'
-                        : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
+                        : 'border-ink-200 bg-surface text-ink-600 hover:border-ink-300'
                     }`}
                   >
                     {opt.title}
@@ -1086,7 +1086,7 @@ function ProfileContent() {
                           className={`h-10 w-10 rounded-xl border text-sm font-medium transition-all ${
                             active
                               ? 'border-brand-500 bg-brand-50 text-brand-700'
-                              : 'border-ink-200 bg-white text-ink-500 hover:border-brand-200'
+                              : 'border-ink-200 bg-surface text-ink-500 hover:border-brand-200'
                           }`}
                         >
                           {day.short}
@@ -1108,7 +1108,7 @@ function ProfileContent() {
                           className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
                             active
                               ? 'border-brand-500 bg-brand-50 text-brand-700 font-medium'
-                              : 'border-ink-200 bg-white text-ink-600 hover:border-brand-200'
+                              : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-200'
                           }`}
                         >
                           {time.title} ({time.hint})

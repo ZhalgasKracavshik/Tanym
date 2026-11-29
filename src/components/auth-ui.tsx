@@ -65,7 +65,7 @@ function LanguageCorner() {
     <div
       role="group"
       aria-label="RU / KZ / EN"
-      className="fixed right-3 top-3 z-30 flex rounded-lg border border-ink-200 bg-white/95 p-0.5 shadow-[var(--shadow-rest)] backdrop-blur lg:right-5 lg:top-5"
+      className="fixed right-3 top-3 z-30 flex rounded-lg border border-ink-200 bg-surface/95 p-0.5 shadow-[var(--shadow-rest)] backdrop-blur lg:right-5 lg:top-5"
     >
       {LANGUAGES.map((item) => (
         <button
@@ -188,7 +188,7 @@ export function AuthShell({
             </Link>
           </div>
 
-          <div className="rounded-[var(--radius-card)] border border-ink-200 bg-white p-7 shadow-[var(--shadow-rest)] sm:p-8">
+          <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface p-7 shadow-[var(--shadow-rest)] sm:p-8">
             <div className="mb-6 text-center lg:text-left">
               <h2 className="text-2xl font-medium tracking-tight text-ink-900">{title}</h2>
               <p className="mt-1.5 text-sm text-ink-500">{subtitle}</p>
@@ -490,7 +490,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] text-[15px] font-semibold bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-60"
+      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] text-[15px] font-semibold bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -613,7 +613,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-white text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-surface text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
       >
         <GoogleMark />
         Google

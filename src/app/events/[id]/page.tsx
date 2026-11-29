@@ -932,7 +932,7 @@ function Gallery({
           <GalleryButton side="left" label={prevLabel} onClick={() => move(-1)} />
           <GalleryButton side="right" label={nextLabel} onClick={() => move(1)} />
 
-          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-white backdrop-blur-sm">
+          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg backdrop-blur-sm">
             {countLabel(shown + 1, images.length)}
           </span>
 

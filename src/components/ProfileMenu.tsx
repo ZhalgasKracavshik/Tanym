@@ -137,7 +137,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
       <DropdownMenu.Trigger
         aria-label={urgent ? `${t.open}. ${t.urgent(urgent)}` : t.open}
         className={`group flex shrink-0 items-center gap-2 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
-          showName ? 'border border-ink-200 bg-white py-1 pl-1 pr-3 hover:border-ink-300 data-[state=open]:border-ink-400' : 'p-0.5'
+          showName ? 'border border-ink-200 bg-surface py-1 pl-1 pr-3 hover:border-ink-300 data-[state=open]:border-ink-400' : 'p-0.5'
         }`}
       >
         <span className="relative">
@@ -172,7 +172,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-[min(18rem,calc(100vw-24px))] rounded-2xl border border-ink-200 bg-white p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_140ms_ease-out]"
+          className="z-50 w-[min(18rem,calc(100vw-24px))] rounded-2xl border border-ink-200 bg-surface p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_140ms_ease-out]"
         >
           {/* Карточка: кто я и что у меня в «Моих событиях». */}
           <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
@@ -223,7 +223,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
                   aria-checked={state.language === item.id}
                   role="menuitemradio"
                   className={`min-w-9 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-semibold outline-none data-[highlighted]:ring-2 data-[highlighted]:ring-brand-300 ${
-                    state.language === item.id ? 'bg-ink-900 text-white' : 'text-ink-500'
+                    state.language === item.id ? 'bg-ink-900 text-bg' : 'text-ink-500'
                   }`}
                 >
                   {item.label}

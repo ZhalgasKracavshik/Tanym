@@ -282,7 +282,7 @@ export default function AnnouncementsPage() {
           {/* Иконка стоит рядом с блоком: проп icon в EmptyState принимает строку,
               а строкой иконку из набора не передать. */}
           <div className="mb-3 flex justify-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] border border-ink-200 bg-white text-ink-400">
+            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] border border-ink-200 bg-surface text-ink-400">
               <Icon name="megaphone" size={24} />
             </span>
           </div>
@@ -411,6 +411,6 @@ function chip(active: boolean): string {
   return `inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
     active
       ? 'border-brand-500 bg-brand-50 text-brand-700'
-      : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
+      : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
   }`;
 }

@@ -229,7 +229,7 @@ export function MyPath() {
             {suggestions.length === 0 ? (
               <p className="mt-3 text-sm text-ink-500">{t.forYouEmpty}</p>
             ) : (
-              <ul className="mt-3 divide-y divide-ink-100 rounded-[var(--radius-card)] border border-ink-200 bg-white">
+              <ul className="mt-3 divide-y divide-ink-100 rounded-[var(--radius-card)] border border-ink-200 bg-surface">
                 {suggestions.map((event) => (
                   <EventRow key={event.id} event={event} language={language} t={t} />
                 ))}
@@ -242,7 +242,7 @@ export function MyPath() {
       <section className="mt-10 grid gap-3 sm:grid-cols-2">
         <Link
           href="/archive"
-          className="group rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="group rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600">
             <Icon name="folder" size={20} />
@@ -256,7 +256,7 @@ export function MyPath() {
         </Link>
         <Link
           href="/events/new"
-          className="group rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="group rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5 outline-none transition-shadow hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-50 text-accent-600">
             <Icon name="plus" size={20} />
@@ -294,7 +294,7 @@ function EventGroup({
   return (
     <div className={muted ? 'opacity-70' : ''}>
       <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{title}</p>
-      <ul className="mt-2 divide-y divide-ink-100 rounded-[var(--radius-card)] border border-ink-200 bg-white">
+      <ul className="mt-2 divide-y divide-ink-100 rounded-[var(--radius-card)] border border-ink-200 bg-surface">
         {events.map((event) => (
           <EventRow key={event.id} event={event} language={language} t={t} status={statuses?.get(event.id)} />
         ))}

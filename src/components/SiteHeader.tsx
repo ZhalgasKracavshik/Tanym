@@ -36,7 +36,7 @@ export function SiteHeader() {
   const t = TEXT[state.language];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-ink-200 bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
@@ -94,7 +94,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-[var(--radius-pill)] bg-ink-900 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-ink-800 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                className="rounded-[var(--radius-pill)] bg-ink-900 px-4 py-2 text-sm font-semibold text-bg outline-none transition-colors hover:bg-ink-800 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               >
                 {t.signup}
               </Link>

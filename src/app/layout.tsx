@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import { Golos_Text } from 'next/font/google';
+import { Golos_Text, Unbounded } from 'next/font/google';
+import { cookies } from 'next/headers';
+import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
@@ -33,6 +35,18 @@ import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 const golos = Golos_Text({
   variable: '--font-golos',
   subsets: ['latin', 'cyrillic'],
+  display: 'swap',
+});
+
+/*
+  Unbounded — только для крупных цифр: дни до дедлайна, счётчики профиля.
+  Цифра — главный факт на этих экранах, и широкий гротеск выделяет её, не
+  требуя ни цвета, ни рамки.
+*/
+const unbounded = Unbounded({
+  variable: '--font-unbounded',
+  subsets: ['latin', 'cyrillic'],
+  weight: ['500', '600', '700'],
   display: 'swap',
 });
 
@@ -96,7 +110,10 @@ const SITE_JSON_LD = JSON.stringify({
 }).replace(/</g, '\\u003c');
 
 export const viewport: Viewport = {
-  themeColor: '#4f46e5',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#efeef5' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d0c18' },
+  ],
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
@@ -107,9 +124,20 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     список пунктов на глазах у пользователя.
   */
   const { profile, email, emailConfirmed, schoolClass } = await getServerProfile();
+  /*
+    Тема из cookie, а не скриптом в <head>: строгая CSP с nonce не пустит
+    встроенный скрипт без лишней возни, а атрибут, поставленный сервером,
+    не мигает. «Как в системе» — атрибута нет, решает медиазапрос в CSS.
+  */
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
-    <html lang="ru" className={`${golos.variable} h-full`}>
+    <html
+      lang="ru"
+      className={`${golos.variable} ${unbounded.variable} h-full`}
+      data-theme={theme === 'system' ? undefined : theme}
+      suppressHydrationWarning
+    >
       <body className="flex min-h-full flex-col">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />
         <StoreProvider>

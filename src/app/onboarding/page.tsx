@@ -496,7 +496,7 @@ export default function OnboardingPage() {
               maxLength={60}
               autoFocus
               placeholder="Например: 9А"
-              className="mt-2 h-12 w-full rounded-[var(--radius-control)] border-2 border-ink-200 bg-white px-4 text-base text-ink-900 outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
+              className="mt-2 h-12 w-full rounded-[var(--radius-control)] border-2 border-ink-200 bg-surface px-4 text-base text-ink-900 outline-none transition-colors focus:border-brand-400 focus:ring-2 focus:ring-brand-100"
             />
             {schoolClass && (
               <p className="mt-3 text-sm text-ink-500">
@@ -522,11 +522,11 @@ export default function OnboardingPage() {
                   className={`flex items-center gap-3 rounded-[var(--radius-control)] border-2 p-4 text-left transition-all ${
                     active
                       ? 'border-brand-500 bg-brand-50 shadow-[var(--shadow-rest)]'
-                      : 'border-ink-200 bg-white hover:border-brand-300'
+                      : 'border-ink-200 bg-surface hover:border-brand-300'
                   }`}
                 >
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-white transition-colors hover:bg-ink-800"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800"
                     style={{ backgroundColor: subject.accent }}
                   >
                     <Icon name={subject.icon} size={20} />
@@ -559,7 +559,7 @@ export default function OnboardingPage() {
                   className={`flex h-20 flex-col items-center justify-center rounded-[var(--radius-control)] border-2 font-medium transition-all ${
                     active
                       ? 'border-brand-500 bg-brand-50 text-brand-700 shadow-[var(--shadow-rest)]'
-                      : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300'
+                      : 'border-ink-200 bg-surface text-ink-700 hover:border-brand-300'
                   }`}
                 >
                   <span className="text-2xl">{item}</span>
@@ -583,11 +583,11 @@ export default function OnboardingPage() {
                   className={`flex items-center gap-3 rounded-[var(--radius-control)] border-2 p-4 text-left transition-all ${
                     active
                       ? 'border-brand-500 bg-brand-50 shadow-[var(--shadow-rest)]'
-                      : 'border-ink-200 bg-white hover:border-brand-300'
+                      : 'border-ink-200 bg-surface hover:border-brand-300'
                   }`}
                 >
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-white transition-colors hover:bg-ink-800"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800"
                     style={{ backgroundColor: subject.accent }}
                   >
                     <Icon name={subject.icon} size={20} />
@@ -626,7 +626,7 @@ export default function OnboardingPage() {
                   className={`rounded-[var(--radius-pill)] border-2 px-4 py-2 text-sm font-semibold transition-all ${
                     active
                       ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300'
+                      : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-300'
                   }`}
                 >
                   {item.title}
@@ -649,7 +649,7 @@ export default function OnboardingPage() {
                   className={`flex items-start gap-3 rounded-[var(--radius-control)] border-2 p-4 text-left transition-all ${
                     active
                       ? 'border-brand-500 bg-brand-50 shadow-[var(--shadow-rest)]'
-                      : 'border-ink-200 bg-white hover:border-brand-300'
+                      : 'border-ink-200 bg-surface hover:border-brand-300'
                   }`}
                 >
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-brand-100 text-brand-700">
@@ -686,7 +686,7 @@ export default function OnboardingPage() {
               autoFocus
               onChange={(event) => setGoalCustom(event.target.value)}
               placeholder="Например: пересдать геометрию за 9 класс"
-              className="t-input mt-2 w-full rounded-[var(--radius-control)] border border-ink-200 bg-white px-3.5 py-2.5 text-[15px] text-ink-900 outline-none"
+              className="t-input mt-2 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-3.5 py-2.5 text-[15px] text-ink-900 outline-none"
             />
             <p className="mt-2 text-xs text-ink-400">
               Наставник будет опираться на эту формулировку. Осталось{' '}
@@ -718,7 +718,7 @@ export default function OnboardingPage() {
           type="button"
           onClick={next}
           disabled={!canContinue || saving}
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[var(--radius-pill)] text-[15px] font-medium bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-all disabled:opacity-45 disabled:shadow-none"
+          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[var(--radius-pill)] text-[15px] font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-all disabled:opacity-45 disabled:shadow-none"
             >
           {saving ? <Spinner /> : stepIndex === steps.length - 1 ? 'Готово' : 'Далее'}
           {!saving && <Icon name="arrowRight" size={17} />}

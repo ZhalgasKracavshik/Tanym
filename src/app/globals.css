@@ -1,166 +1,220 @@
 @import "tailwindcss";
 
 /**
- * Дизайн-токены.
+ * Дизайн-токены AltynJol (макет Claude Design, «Дизайн-система»).
  *
- * Палитра — как у Ulagat: основной цвет индиго (#4f46e5 — brand-500 здесь,
- * indigo-600 в Tailwind), нейтральные — холодные slate, акцент — янтарь для
- * предупреждений и статуса «на проверке», успех — изумрудный, ошибки —
- * красный. Все цвета заданы здесь один раз: страницы не содержат случайных
- * хексов, и внешний вид меняется в одном месте.
+ * Два слоя.
+ * 1. Семантические переменные (--bg, --surface, --ink, --brand, --gold…)
+ *    со значениями для светлой и тёмной темы — ниже, в :root.
+ * 2. Классы Tailwind (bg-surface, text-ink-900, bg-brand-500…) ссылаются на
+ *    эти переменные через @theme inline. Поэтому тема переключается одним
+ *    атрибутом data-theme на <html>, без правки компонентов.
+ *
+ * Старые ступени ink-*, brand-*, accent-*, success-*, danger-* оставлены и
+ * разложены по новым ролям: весь существующий код получает новую палитру и
+ * тёмную тему сразу.
  */
 
 @theme {
-  /* Основной цвет бренда — индиго, как в Ulagat */
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #818cf8;
-  --color-brand-400: #6366f1;
-  --color-brand-500: #4f46e5;
-  --color-brand-600: #4338ca;
-  --color-brand-700: #3730a3;
-  --color-brand-800: #312e81;
-  --color-brand-900: #1e1b4b;
+  /* Поверхности */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-ink-2: var(--hero-ink-2);
+  --color-on-brand: var(--on-brand);
 
-  /* Акцент: достижения, важные подсказки, геймификация */
-  --color-accent-50: #fffbeb;
-  --color-accent-100: #fef3c7;
-  --color-accent-200: #fde68a;
-  --color-accent-300: #fcd34d;
-  --color-accent-400: #fbbf24;
-  --color-accent-500: #f59e0b;
-  --color-accent-600: #d97706;
-  --color-accent-700: #b45309;
+  /* Бренд — индиго */
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-50: color-mix(in oklab, var(--brand-soft) 60%, var(--surface));
+  --color-brand-100: var(--brand-soft);
+  --color-brand-200: color-mix(in oklab, var(--brand) 28%, var(--surface));
+  --color-brand-300: color-mix(in oklab, var(--brand) 55%, var(--surface));
+  --color-brand-400: color-mix(in oklab, var(--brand) 80%, var(--surface));
+  --color-brand-500: var(--brand);
+  --color-brand-600: var(--brand-strong);
+  --color-brand-700: var(--brand-ink);
+  --color-brand-800: var(--brand-ink);
+  --color-brand-900: var(--hero);
 
-  /* Нейтральные: текст и поверхности */
-  --color-ink-900: #0f172a;
-  --color-ink-800: #1e293b;
-  --color-ink-700: #334155;
-  /*
-    Ступень 600 пропускали, а в разметке она используется чаще всех прочих
-    оттенков ink — 33 раза. Класса без токена Tailwind просто не создаёт:
-    правило не попадало в сборку, и весь этот текст рисовался цветом
-    родителя. Значение — середина между 700 и 500.
-  */
-  --color-ink-600: #475569;
-  --color-ink-500: #64748b;
-  --color-ink-400: #64748b;
-  --color-ink-300: #94a3b8;
-  --color-ink-200: #e2e8f0;
-  --color-ink-100: #f1f5f9;
-  --color-ink-50: #f8fafc;
+  /* Золото — сроки, награды, «участвовал» */
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-ink: var(--gold-ink);
+  --color-accent-50: var(--gold-soft);
+  --color-accent-100: var(--gold-soft);
+  --color-accent-200: color-mix(in oklab, var(--gold) 45%, var(--surface));
+  --color-accent-300: color-mix(in oklab, var(--gold) 70%, var(--surface));
+  --color-accent-400: var(--gold);
+  --color-accent-500: var(--gold);
+  --color-accent-600: var(--gold-ink);
+  --color-accent-700: var(--gold-ink);
 
-  /* Семантические цвета статусов */
-  --color-success-50: #ecfdf5;
-  --color-success-200: #a7f3d0;
-  --color-success-500: #10b981;
-  --color-success-600: #059669;
-  --color-success-700: #047857;
-  --color-danger-50: #fef2f2;
-  --color-danger-200: #fecaca;
-  --color-danger-500: #ef4444;
-  /* Самый ходовой красный в интерфейсе — все сообщения об ошибках. */
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+  /* Нейтральные: текст и линии */
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-900: var(--ink);
+  --color-ink-800: var(--ink);
+  --color-ink-700: var(--ink-2);
+  --color-ink-600: var(--ink-2);
+  --color-ink-500: var(--ink-3);
+  --color-ink-400: var(--ink-3);
+  --color-ink-300: var(--line-2);
+  --color-ink-200: var(--line);
+  --color-ink-100: var(--surface-2);
+  --color-ink-50: color-mix(in oklab, var(--surface-2) 55%, var(--surface));
 
-  /*
-   * Акценты предметов.
-   *
-   * Раньше математика была синей (#128cba) — цвет остался от старой палитры
-   * и после перехода на терракоту спорил с остальным интерфейсом. Теперь три
-   * оттенка разведены по кругу так, чтобы ни один не сливался с брендовым.
-   */
-  --color-subject-math: #0284c7;
-  --color-subject-physics: #6d4aa8;
-  --color-subject-history: #1f6f5c;
-  /* Новые предметы держат ту же логику: насыщенный, но не кричащий тон,
-     различимый рядом с уже занятыми терракотовым, фиолетовым и зелёным. */
+  /* Статусы: «ok» — подана заявка и успех, «hot» — горит срок и ошибки */
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-hot: var(--hot);
+  --color-hot-soft: var(--hot-soft);
+  --color-success-50: var(--ok-soft);
+  --color-success-200: color-mix(in oklab, var(--ok) 35%, var(--surface));
+  --color-success-500: var(--ok);
+  --color-success-600: var(--ok);
+  --color-success-700: var(--ok);
+  --color-danger-50: var(--hot-soft);
+  --color-danger-200: color-mix(in oklab, var(--hot) 35%, var(--surface));
+  --color-danger-500: var(--hot);
+  --color-danger-600: var(--hot);
+  --color-danger-700: var(--hot);
+
+  /* Цвета видов событий — обложки и метки */
+  --color-kind-olymp: #4338ca;
+  --color-kind-contest: #b0406a;
+  --color-kind-school: #1c7466;
+  --color-kind-course: #2b62a6;
+
+  /* Акценты предметов (учебный модуль) */
+  --color-subject-math: #2b62a6;
+  --color-subject-physics: #6b4fa8;
+  --color-subject-history: #1c7466;
   --color-subject-chemistry: #0f6f86;
   --color-subject-biology: #4d7c1a;
-  --color-subject-english: #9a3b6b;
+  --color-subject-english: #b0406a;
 
   --font-sans: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
-
-  /*
-   * Шрифт формул.
-   *
-   * Отдельный от интерфейсного и намеренно с засечками: в наборе
-   * вариантов ответа строки отличаются одним знаком в середине, и
-   * переменная, набранная тем же шрифтом, что и подписи кнопок,
-   * читается как часть интерфейса, а не как математика.
-   */
+  /* Крупные цифры (дни до дедлайна, счётчики) — Unbounded. */
+  --font-display: var(--font-unbounded), var(--font-golos), ui-sans-serif, system-ui, sans-serif;
+  /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
   --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
-  /*
-   * Радиусы.
-   *
-   * Два размера, а не один на всё: крупная поверхность (карточка, модальное
-   * окно) скругляется заметно сильнее мелкого элемента внутри неё. Если
-   * радиус одинаковый, вложенные углы выглядят острее внешних — глаз читает
-   * это как небрежность вёрстки.
-   */
-  /*
-    Скругления по образцу: карточка 12, элемент управления 10.
-
-    Было 24 и 16 — вдвое круглее. На экране это читается как «всё в
-    капсулах»: при таком радиусе карточка перестаёт быть листом с
-    содержимым и становится плашкой, а плотная таблица рейтинга и вовсе
-    разваливается на отдельные пилюли. У взятой за образец системы
-    радиусы жёсткие: 2 / 6 / 10 / 12, и только кнопка-призыв — капсула.
-  */
-  --radius-card: 12px;
-  --radius-control: 10px;
+  /* Радиусы: карточка 16, элемент управления 12, капсула */
+  --radius-card: 16px;
+  --radius-control: 12px;
   --radius-pill: 999px;
 
-  /*
-   * Тени.
-   *
-   * Мягкие и тёплые, в тон терракоте: нейтрально-серая тень на тёплом фоне
-   * читается как грязь. Каждый уровень — это пара «контактная тень + рассеянный
-   * ореол»: одна прижимает элемент к поверхности, вторая даёт объём.
-   */
-  --shadow-rest: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 28px -8px rgb(15 23 42 / 0.12);
-  --shadow-float: 0 4px 8px rgb(15 23 42 / 0.06), 0 24px 48px -12px rgb(15 23 42 / 0.18);
-  /* Свечение под нажатой кнопкой — тактильный отклик, а не просто затемнение. */
+  --shadow-rest: var(--shadow-1);
+  --shadow-lift: var(--shadow-2);
+  --shadow-float: var(--shadow-2);
 
-  /*
-   * Градиенты.
-   *
-   * Не «цвет А в цвет Б», а три остановки с небольшим сдвигом по тону:
-   * двухцветный градиент на большой площади выглядит как заливка баннера,
-   * трёхцветный — как освещённая поверхность.
-   */
-  /*
-    Плоские заливки вместо градиентов.
-
-    Раньше здесь лежали три диагональных перехода, и они красили девятнадцать
-    поверхностей: кнопки, шапки страниц, плашки достижений. Диагональный
-    градиент на плоскости — самый частый признак интерфейса, собранного по
-    шаблону, и вблизи он ещё и мешает: текст на нём читается по-разному в
-    разных углах одной и той же кнопки.
-
-    У взятого за образец интерфейса цвет всегда плоский, а «напряжение»
-    даёт не переход внутри пятна, а само пятно во всю ширину экрана.
-
-    Имена сменились с --gradient-* на --surface-*: токен, который называется
-    градиентом и хранит сплошной цвет, вводит в заблуждение при первом же
-    чтении кода.
-  */
-  --surface-brand: #4f46e5;
-  --surface-warm: #eef2ff;
-  --surface-ink: #0f172a;
-  --gradient-sheen: linear-gradient(
-    100deg,
-    transparent 20%,
-    rgb(255 255 255 / 0.35) 50%,
-    transparent 80%
-  );
+  /* Старые имена поверхностей — на новые роли */
+  --surface-brand: var(--brand);
+  --surface-warm: var(--bg);
+  --surface-ink: var(--hero);
+  --gradient-sheen: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 50%, transparent 80%);
 }
 
+/* Светлая тема (по умолчанию) */
 :root {
   color-scheme: light;
+  --bg: #efeef5;
+  --surface: #fafafd;
+  --surface-2: #e8e7f1;
+  --raised: #ffffff;
+  --line: #dddbe8;
+  --line-2: #c7c4d8;
+  --ink: #17152c;
+  --ink-2: #46435e;
+  --ink-3: #6c6985;
+  --brand: #4f46e5;
+  --brand-strong: #3f37c9;
+  --brand-ink: #3730a3;
+  --brand-soft: #e1dffb;
+  --on-brand: #ffffff;
+  --gold: #f2b33a;
+  --gold-soft: #faebc8;
+  --gold-ink: #8f5c0b;
+  --hot: #c93e33;
+  --hot-soft: #f9dfda;
+  --ok: #0f7f63;
+  --ok-soft: #d6efe5;
+  --hero: #1f1b4e;
+  --hero-ink: #f2f1ff;
+  --hero-ink-2: #b9b5e8;
+  --shadow-1: 0 1px 2px rgba(23, 21, 44, 0.05), 0 2px 8px -2px rgba(23, 21, 44, 0.06);
+  --shadow-2: 0 2px 4px rgba(23, 21, 44, 0.05), 0 18px 36px -12px rgba(23, 21, 44, 0.18);
+}
+
+/* Тёмная тема: выбрана явно или «как в системе» при тёмной системе */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0d0c18;
+  --surface: #161526;
+  --surface-2: #201e34;
+  --raised: #232139;
+  --line: #2a2842;
+  --line-2: #3a3757;
+  --ink: #eeedf8;
+  --ink-2: #bab7d2;
+  --ink-3: #8e8baa;
+  --brand: #6860f2;
+  --brand-strong: #7b74ff;
+  --brand-ink: #b5b0ff;
+  --brand-soft: #25225a;
+  --on-brand: #ffffff;
+  --gold: #f4c150;
+  --gold-soft: #3a2d12;
+  --gold-ink: #f5cb6a;
+  --hot: #ff7d6e;
+  --hot-soft: #3c1b19;
+  --ok: #4ccfa0;
+  --ok-soft: #11302a;
+  --hero: #1c1946;
+  --hero-ink: #f2f1ff;
+  --hero-ink-2: #aba6e0;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #0d0c18;
+    --surface: #161526;
+    --surface-2: #201e34;
+    --raised: #232139;
+    --line: #2a2842;
+    --line-2: #3a3757;
+    --ink: #eeedf8;
+    --ink-2: #bab7d2;
+    --ink-3: #8e8baa;
+    --brand: #6860f2;
+    --brand-strong: #7b74ff;
+    --brand-ink: #b5b0ff;
+    --brand-soft: #25225a;
+    --on-brand: #ffffff;
+    --gold: #f4c150;
+    --gold-soft: #3a2d12;
+    --gold-ink: #f5cb6a;
+    --hot: #ff7d6e;
+    --hot-soft: #3c1b19;
+    --ok: #4ccfa0;
+    --ok-soft: #11302a;
+    --hero: #1c1946;
+    --hero-ink: #f2f1ff;
+    --hero-ink-2: #aba6e0;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+  }
 }
 
 html {
@@ -169,8 +223,8 @@ html {
 }
 
 body {
-  background-color: var(--color-ink-50);
-  color: var(--color-ink-900);
+  background-color: var(--bg);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   /* Пропорциональные цифры мешают в таблицах: колонки прыгают при смене числа. */
@@ -895,5 +949,29 @@ h1 {
   .tap {
     padding-block: 12px;
     margin-block: -12px;
+  }
+}
+
+/* Шторка снизу (телефон): выезжает, подложка проявляется. */
+.t-sheet {
+  animation: t-sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.t-sheet-backdrop {
+  animation: t-fade-in 200ms ease-out;
+}
+@keyframes t-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes t-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-sheet,
+  .t-sheet-backdrop {
+    animation: none;
   }
 }

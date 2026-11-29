@@ -204,7 +204,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         страницы, и без запаса последняя строка контента уезжает под неё.
         От md панели нет, поэтому и отступ снимается.
       */}
-      <div className="flex min-w-0 flex-1 flex-col pb-20 md:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
         <main className="flex-1">{children}</main>
       </div>
     </div>
@@ -251,7 +251,7 @@ function AutoStudentProfile() {
   if (parentRetry) {
     return (
       <form
-        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-white p-6 shadow-[var(--shadow-rest)]"
+        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6 shadow-[var(--shadow-rest)]"
         onSubmit={(event) => {
           event.preventDefault();
           void create('parent', normalizeParentCode(code));

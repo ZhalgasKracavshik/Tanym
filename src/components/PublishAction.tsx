@@ -44,8 +44,8 @@ export function PublishAction({
       href={href}
       className={`inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
         variant === 'primary'
-          ? 'bg-ink-900 text-white shadow-[var(--shadow-lift)] hover:bg-ink-800'
-          : 'border border-ink-300 bg-white text-ink-800 hover:border-ink-500'
+          ? 'bg-ink-900 text-bg shadow-[var(--shadow-lift)] hover:bg-ink-800'
+          : 'border border-ink-300 bg-surface text-ink-800 hover:border-ink-500'
       }`}
     >
       <Icon name="plus" size={17} />

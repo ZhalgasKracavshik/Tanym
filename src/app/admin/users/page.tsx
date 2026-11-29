@@ -187,7 +187,7 @@ function UsersPanel() {
                           className={`rounded-[var(--radius-pill)] border px-3 py-1.5 text-xs font-semibold transition-all duration-150 disabled:cursor-default focus-visible:ring-2 focus-visible:ring-brand-500 ${
                             role === option
                               ? 'border-brand-300 bg-brand-50 text-brand-700'
-                              : 'border-ink-200 bg-white text-ink-500 hover:border-brand-200 hover:text-brand-600 disabled:opacity-50'
+                              : 'border-ink-200 bg-surface text-ink-500 hover:border-brand-200 hover:text-brand-600 disabled:opacity-50'
                           }`}
                         >
                           {ROLE_LABEL[option]}

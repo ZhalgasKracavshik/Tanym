@@ -88,13 +88,50 @@ export type IconName =
   | 'heart'
   | 'edit'
   | 'keyboard'
-  | 'copy';
+  | 'copy'
+  | 'shieldCheck'
+  | 'calendarPlus'
+  | 'youtube'
+  | 'userPlus'
+  | 'userCheck'
+  | 'userX'
+  | 'camera'
+  | 'undo'
+  | 'inbox'
+  | 'filter'
+  | 'flagOff'
+  | 'qr'
+  | 'ban'
+  | 'tag'
+  | 'send'
+  | 'lightbulb'
+  | 'search'
+  | 'sliders'
+  | 'share'
+  | 'external'
+  | 'sun'
+  | 'moon'
+  | 'monitor'
+  | 'logout'
+  | 'trash'
+  | 'list'
+  | 'grid'
+  | 'dots'
+  | 'key'
+  | 'download'
+  | 'info'
+  | 'phone'
+  | 'file'
+  | 'robot'
+  | 'code'
+  | 'palette'
+  | 'bell2';
 
 /**
  * Контуры иконок. Каждая нарисована в квадрате 24 на 24 без заливки,
  * чтобы толщина линии совпадала во всём наборе.
  */
-const PATHS: Record<IconName, React.ReactNode> = {
+const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   math: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="3" />
@@ -482,6 +519,47 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
 };
 
+/** Иконки из макета (дизайн-система AltynJol): та же сетка 24×24 и толщина. */
+const EXTRA_PATHS: Partial<Record<IconName, string>> = {
+  'shieldCheck': '<path d="M12 3 5 6v5.5c0 4 2.8 7.6 7 9.5 4.2-1.9 7-5.5 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+  'calendarPlus': '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
+  'youtube': '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9.5 5 2.5-5 2.5v-5Z"/>',
+  'userPlus': '<circle cx="9" cy="8" r="3.8"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M19 8v6M16 11h6"/>',
+  'userCheck': '<circle cx="9" cy="8" r="3.8"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="m16 11 2 2 4-4"/>',
+  'userX': '<circle cx="9" cy="8" r="3.8"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="m17 9 4 4M21 9l-4 4"/>',
+  'camera': '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2.5h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z"/><circle cx="12" cy="13" r="3.5"/>',
+  'undo': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  'inbox': '<path d="M3 13h5l1.5 3h5l1.5-3h5"/><path d="M5.5 5h13L21 13v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-5l2.5-8Z"/>',
+  'filter': '<path d="M3.5 5h17l-6.5 8v6l-4-2v-4L3.5 5Z"/>',
+  'flagOff': '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/><path d="M3 3l18 18"/>',
+  'qr': '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M14 14h2.5v2.5H14zM18 18h2.5M18 14h2.5M14 20.5V18"/>',
+  'ban': '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  'tag': '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l7.8 7.8a1 1 0 0 1 0 1.4l-7.7 7.7a1 1 0 0 1-1.4 0l-7.8-7.8a1 1 0 0 1-.3-.7Z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
+  'send': '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5L21 3Z"/>',
+  'lightbulb': '<path d="M9 17a6 6 0 1 1 6 0v2H9v-2Z"/><path d="M10 21h4"/>',
+  'search': '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+  'sliders': '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  'share': '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  'external': '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  'moon': '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
+  'monitor': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  'logout': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  'trash': '<path d="M4 7h16M10 11v6M14 11v6"/><path d="m6 7 1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+  'list': '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  'grid': '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  'dots': '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  'key': '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M15 8l2 2"/>',
+  'download': '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  'phone': '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  'file': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  'robot': '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5M2 13v3M22 13v3"/>',
+  'code': '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  'palette': '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  'bell2': '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16S18 14 18 9Z"/><path d="M10.5 19a1.8 1.8 0 0 0 3 0"/>',
+};
+
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
   /** Размер стороны в пикселях. По умолчанию совпадает с высотой строки. */
@@ -505,8 +583,9 @@ export function Icon({ name, size = 20, className = '', ...props }: IconProps) {
       focusable="false"
       className={`inline-block shrink-0 ${className}`}
       {...props}
+      {...(PATHS[name] ? {} : { dangerouslySetInnerHTML: { __html: EXTRA_PATHS[name] ?? '' } })}
     >
-      {PATHS[name]}
+      {PATHS[name] ?? null}
     </svg>
   );
 }

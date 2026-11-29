@@ -72,7 +72,7 @@ export function OpportunityCard({
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       // Подъём на пружине — как в афише: карточка отзывается как предмет.
       whileHover={reduce ? undefined : { y: -4, transition: { type: 'spring', stiffness: 300, damping: 22 } }}
-      className="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-white shadow-[var(--shadow-rest)] transition-shadow duration-300 hover:shadow-[var(--shadow-float)]"
+      className="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-surface shadow-[var(--shadow-rest)] transition-shadow duration-300 hover:shadow-[var(--shadow-float)]"
     >
       {/* --- Шапка --- */}
       <div className={`relative h-48 shrink-0 overflow-hidden ${cover ? 'bg-ink-900' : fallbackClassName}`}>
@@ -113,7 +113,7 @@ export function OpportunityCard({
         */}
         <div className="absolute inset-x-3 top-3 flex flex-wrap items-start gap-2">
           {tag && (
-            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] bg-white/85 px-2.5 py-1 text-xs font-semibold text-ink-800 backdrop-blur-sm">
+            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] bg-surface/85 px-2.5 py-1 text-xs font-semibold text-ink-800 backdrop-blur-sm">
               {tagIcon && <Icon name={tagIcon} size={13} />}
               {tag}
             </span>

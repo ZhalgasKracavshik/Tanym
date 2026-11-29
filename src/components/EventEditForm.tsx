@@ -406,13 +406,13 @@ export function EventEditForm({
                   {/* eslint-disable-next-line @next/next/no-img-element -- публичная ссылка из бакета */}
                   <img src={keptUrls[index]} alt="" className="h-full w-full object-cover" />
                   {index === 0 && (
-                    <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-white/90 px-2 py-0.5 text-[11px] font-medium text-ink-800">
+                    <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink-800">
                       {t.cover}
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 bg-white px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2 bg-surface px-2 py-1.5">
                   <div className="flex gap-1">
                     <MoveButton
                       label={t.left}

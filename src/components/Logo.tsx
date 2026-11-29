@@ -14,6 +14,7 @@
  * пришлось бы каждый раз переопределять.
  */
 
+import { useId } from 'react';
 import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
@@ -23,6 +24,15 @@ interface LogoProps {
 }
 
 export function LogoMark({ size = 32, className = '' }: LogoProps) {
+  /*
+    Свои id градиентов у каждого экземпляра. С общими id второй знак на
+    странице ссылался на градиент первого, а первый лежит в мобильной
+    полосе, скрытой на ПК (display:none), — и знак в боковом меню
+    пропадал целиком.
+  */
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const back = `aj-mark-back-${uid}`;
+  const front = `aj-mark-front-${uid}`;
   return (
     <svg
       viewBox="0 0 40 40"
@@ -39,13 +49,13 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
           знака: так переход цвета читается вдоль
           штриха, а не поперёк него.
         */}
-        <linearGradient id="tanym-mark-back" x1="72%" y1="0%" x2="18%" y2="100%">
+        <linearGradient id={back} x1="72%" y1="0%" x2="18%" y2="100%">
           <stop offset="0%" stopColor="#6366F1" />
           <stop offset="52%" stopColor="#4F46E5" />
           <stop offset="100%" stopColor="#3730A3" />
         </linearGradient>
         {/* Золото — «Altyn» в названии: индиго держит палитру, золото даёт акцент. */}
-        <linearGradient id="tanym-mark-front" x1="65%" y1="0%" x2="25%" y2="100%">
+        <linearGradient id={front} x1="65%" y1="0%" x2="25%" y2="100%">
           <stop offset="0%" stopColor="#FDE68A" />
           <stop offset="55%" stopColor="#FBBF24" />
           <stop offset="100%" stopColor="#D97706" />
@@ -58,8 +68,8 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
         части гарантированно лежат под одним углом.
       */}
       <g transform="rotate(20 20 20)">
-        <rect x="11" y="6" width="11" height="29" rx="5.5" fill="url(#tanym-mark-back)" />
-        <rect x="18.5" y="3" width="10" height="18" rx="5" fill="url(#tanym-mark-front)" />
+        <rect x="11" y="6" width="11" height="29" rx="5.5" fill={`url(#${back})`} />
+        <rect x="18.5" y="3" width="10" height="18" rx="5" fill={`url(#${front})`} />
       </g>
     </svg>
   );

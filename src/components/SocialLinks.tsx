@@ -37,7 +37,7 @@ function LinkChip({ link, onRemove }: { link: SocialLink; onRemove?: () => void 
         */
         rel="noopener noreferrer nofollow"
         title={shortenUrl(link.url)}
-        className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-ink-200 bg-white py-2 pl-2.5 pr-4 text-sm font-semibold text-ink-700 shadow-[var(--shadow-rest)] transition-all duration-150 hover:border-ink-300 hover:shadow-[var(--shadow-lift)]"
+        className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-ink-200 bg-surface py-2 pl-2.5 pr-4 text-sm font-semibold text-ink-700 shadow-[var(--shadow-rest)] transition-all duration-150 hover:border-ink-300 hover:shadow-[var(--shadow-lift)]"
       >
         <span
           className="flex h-7 w-7 items-center justify-center rounded-full text-white"
@@ -52,7 +52,7 @@ function LinkChip({ link, onRemove }: { link: SocialLink; onRemove?: () => void 
         <button
           onClick={onRemove}
           aria-label={`Удалить ссылку ${meta.title}`}
-          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-ink-200 bg-white text-ink-400 opacity-0 shadow-[var(--shadow-rest)] transition-opacity duration-150 hover:text-danger-600 focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-ink-200 bg-surface text-ink-400 opacity-0 shadow-[var(--shadow-rest)] transition-opacity duration-150 hover:text-danger-600 focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Icon name="close" size={11} />
         </button>
@@ -123,7 +123,7 @@ export function SocialLinks({
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-3 rounded-[var(--radius-card)] border border-ink-200 bg-white p-4 shadow-[var(--shadow-rest)]"
+          className="mt-3 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-4 shadow-[var(--shadow-rest)]"
         >
           <div className="flex flex-wrap gap-2">
             {SOCIAL_PLATFORMS.map((item) => (
@@ -158,7 +158,7 @@ export function SocialLinks({
             />
             <PressButton
               onClick={add}
-              className="h-11 rounded-[var(--radius-pill)] px-5 text-sm font-medium bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
+              className="h-11 rounded-[var(--radius-pill)] px-5 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
                     >
               Добавить
             </PressButton>

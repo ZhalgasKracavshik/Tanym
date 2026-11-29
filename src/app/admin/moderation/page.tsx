@@ -150,7 +150,7 @@ function EventReviewRow({
             maxLength={500}
             rows={2}
             placeholder={TEXT.reasonPlaceholder}
-            className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
+            className="w-full rounded-lg border border-ink-200 bg-surface px-3 py-2 text-sm focus:border-brand-400 focus:outline-none"
           />
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => review('rejected')}>

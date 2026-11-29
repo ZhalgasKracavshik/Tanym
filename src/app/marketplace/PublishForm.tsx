@@ -389,8 +389,8 @@ export function PublishForm({ language, profile, defaultContact }: {
               aria-pressed={priceMode === mode}
               className={`rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-medium transition-colors ${
                 priceMode === mode
-                  ? 'border-ink-900 bg-ink-900 text-white'
-                  : 'border-ink-200 bg-white text-ink-700 hover:border-ink-400'
+                  ? 'border-ink-900 bg-ink-900 text-bg'
+                  : 'border-ink-200 bg-surface text-ink-700 hover:border-ink-400'
               }`}
             >
               {mode === 'free' ? t.freeLabel : mode === 'request' ? t.priceOnRequest : t.priceFixed}

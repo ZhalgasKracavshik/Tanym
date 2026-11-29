@@ -99,7 +99,7 @@ export function MathKeys({
             и кнопки размером с основное действие спорили бы с ним за
             внимание. На сенсорном экране высота поднимается до пальца.
           */
-          className="min-h-8 min-w-9 rounded-[var(--radius-control)] border border-ink-200 bg-white px-2 font-[var(--font-math)] text-sm text-ink-800 transition-colors hover:border-ink-400 hover:bg-ink-50 [@media(pointer:coarse)]:min-h-11"
+          className="min-h-8 min-w-9 rounded-[var(--radius-control)] border border-ink-200 bg-surface px-2 font-[var(--font-math)] text-sm text-ink-800 transition-colors hover:border-ink-400 hover:bg-ink-50 [@media(pointer:coarse)]:min-h-11"
         >
           {key.label}
         </button>
