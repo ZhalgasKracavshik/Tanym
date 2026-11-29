@@ -230,7 +230,7 @@ export function AiTextScaleControl({
   return (
     <div
       className={
-        'inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-ink-200 bg-white p-1 ' + className
+        'inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-ink-200 bg-surface p-1 ' + className
       }
       role="group"
       aria-label="Размер текста ответа"

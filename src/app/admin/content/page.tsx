@@ -69,7 +69,7 @@ function ContentPanel() {
             className={`rounded-[var(--radius-control)] border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
               tab === item.id
                 ? 'border-brand-300 bg-brand-50 text-brand-700'
-                : 'border-ink-200 bg-white text-ink-500 hover:border-brand-200 hover:text-brand-600'
+                : 'border-ink-200 bg-surface text-ink-500 hover:border-brand-200 hover:text-brand-600'
             }`}
           >
             {item.label}

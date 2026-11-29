@@ -203,7 +203,7 @@ export function Scratchpad() {
   }
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-ink-200 bg-white p-3">
+    <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
@@ -249,7 +249,7 @@ export function Scratchpad() {
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        className="mt-3 h-64 w-full touch-none rounded-[var(--radius-control)] border border-ink-200 bg-white sm:h-80"
+        className="mt-3 h-64 w-full touch-none rounded-[var(--radius-control)] border border-ink-200 bg-surface sm:h-80"
       />
 
       <p className="mt-2 text-xs text-ink-400">{t.hint}</p>

@@ -288,7 +288,7 @@ export function DiagnosticsClient({ subjectId }: { subjectId: string }) {
                 className={`rounded-xl border-2 p-4 text-left transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   answer === String(index)
                     ? 'border-brand-500 bg-brand-50 text-brand-800'
-                    : 'border-ink-200 bg-white text-ink-700 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
+                    : 'border-ink-200 bg-surface text-ink-700 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
                 }`}
               >
                 <MathText>{option}</MathText>

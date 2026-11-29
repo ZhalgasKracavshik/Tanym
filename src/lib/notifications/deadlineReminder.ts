@@ -101,7 +101,7 @@ export function buildReminderEmail(
     };
   });
 
-  const settingsUrl = `${siteUrl}/profile?tab=settings`;
+  const settingsUrl = `${siteUrl}/settings/notifications`;
   const text = [
     greeting,
     '',

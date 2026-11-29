@@ -449,7 +449,7 @@ export default function LeaderboardPage() {
         <div className="mt-4 flex justify-center">
           <button
             onClick={() => setVisibleCount((count) => count + 10)}
-            className="rounded-[var(--radius-control)] border border-ink-200 bg-white px-5 py-2.5 text-sm font-semibold text-ink-600 transition-all duration-150 hover:border-brand-300 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="rounded-[var(--radius-control)] border border-ink-200 bg-surface px-5 py-2.5 text-sm font-semibold text-ink-600 transition-all duration-150 hover:border-brand-300 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             Показать ещё 10 · осталось {rows.length - visibleRows.length}
           </button>
@@ -491,7 +491,7 @@ export default function LeaderboardPage() {
           {/* Иконка вынесена рядом: проп icon в EmptyState принимает строку,
               а строкой иконку из набора не передать. */}
           <div className="mb-3 flex justify-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] border border-ink-200 bg-white text-ink-400">
+            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] border border-ink-200 bg-surface text-ink-400">
               <Icon name="trophy" size={24} />
             </span>
           </div>

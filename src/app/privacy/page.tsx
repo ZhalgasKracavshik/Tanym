@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-medium text-ink-900">Что хранится</h2>
         <ul className="mt-5 flex flex-col gap-4">
           {COLLECTED.map((item) => (
-            <li key={item.what} className="rounded-[var(--radius-card)] border border-ink-200 bg-white p-5">
+            <li key={item.what} className="rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5">
               <p className="font-medium text-ink-900">{item.what}</p>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-600">{item.why}</p>
             </li>

@@ -66,7 +66,7 @@ function Overview() {
           {waiting > 0 && (
             <Link
               href="/admin/moderation"
-              className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-lift)]"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-lift)]"
                     >
               Перейти к проверке
               <Icon name="arrowRight" size={16} />
@@ -104,7 +104,7 @@ function Overview() {
 
 function Stat({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="rounded-[var(--radius-control)] border border-ink-200 bg-white p-4">
+    <div className="rounded-[var(--radius-control)] border border-ink-200 bg-surface p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</p>
       {value === null ? (
         <Skeleton className="mt-2 h-8 w-12" />

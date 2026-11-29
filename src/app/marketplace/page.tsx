@@ -19,10 +19,10 @@ import type { Listing, ListingType } from '@/lib/listings';
 import type { Dict } from '@/lib/i18n';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
-import { EmptyState, Kicker } from '@/components/ui';
-import { OpportunityCard } from '@/components/ui/opportunity-card';
+import { EmptyState, Skeleton } from '@/components/ui';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { canPropose } from '@/lib/roles';
 import { createClient } from '@/lib/supabase/client';
-import { PublishAction } from '@/components/PublishAction';
 
 interface PublishedListingRow {
   id: string;
@@ -60,9 +60,7 @@ function rowToListing(row: PublishedListingRow): Listing {
     contact: row.contact,
     spots: row.spots ?? undefined,
     verified: row.verified,
-    coverUrl: row.cover_path
-      ? createClient().storage.from('card-covers').getPublicUrl(row.cover_path).data.publicUrl
-      : null,
+    coverUrl: row.cover_path ? createClient().storage.from('card-covers').getPublicUrl(row.cover_path).data.publicUrl : null,
   };
 }
 
@@ -112,11 +110,15 @@ const TEXT: Dict<{
   both: string;
   empty: string;
   safety: string;
+  search: string;
+  place: string;
+  ad: string;
+  verified: string;
 }> = {
   ru: {
     kicker: 'Вокруг школы',
     title: 'Возможности',
-    subtitle: 'Секции, курсы, помощь старших и волонтёрство: всё, что есть вокруг школы.',
+    subtitle: 'Кружки, курсы, помощь старшеклассников и волонтёрство — всё, что есть вокруг школы.',
     all: 'Все',
     free: 'Бесплатно',
     perLesson: 'тг',
@@ -131,6 +133,10 @@ const TEXT: Dict<{
     both: 'Очно и онлайн',
     empty: 'В этой категории пока нет объявлений.',
     safety: 'Никогда не переводи деньги вперёд незнакомым людям и не встречайся один. Скажи об этом родителям.',
+    search: 'Кружок, курс, предмет или автор',
+    place: 'Разместить',
+    ad: 'Реклама',
+    verified: 'Проверено школой',
   },
   kk: {
     kicker: 'Мектеп айналасында',
@@ -150,6 +156,10 @@ const TEXT: Dict<{
     both: 'Қатысып және онлайн',
     empty: 'Бұл санатта әзірге хабарландыру жоқ.',
     safety: 'Бейтаныс адамдарға ақшаны алдын ала аударма және жалғыз кездеспе. Бұл туралы ата-анаңа айт.',
+    search: 'Үйірме, курс, пән немесе автор',
+    place: 'Орналастыру',
+    ad: 'Жарнама',
+    verified: 'Мектеп тексерген',
   },
   en: {
     kicker: 'Around the school',
@@ -169,6 +179,10 @@ const TEXT: Dict<{
     both: 'In person and online',
     empty: 'No listings in this category yet.',
     safety: 'Never send money upfront to strangers and never meet alone. Tell your parents about it.',
+    search: 'Club, course, subject or author',
+    place: 'Post',
+    ad: 'Ad',
+    verified: 'Checked by school',
   },
 };
 
@@ -177,161 +191,237 @@ const TEXT: Dict<{
  * Фотографий у объявлений нет — вместо них цветная плашка с иконкой вида,
  * тот же приём, что и на афише.
  */
-const TYPE_BANNER: Record<ListingType, string> = {
-  'school-club': 'bg-success-600',
-  'teacher-course': 'bg-brand-500',
-  'student-service': 'bg-accent-500',
-  'external-center': 'bg-ink-700',
+/** Цвет обложки по типу объявления — те же оттенки, что у видов событий. */
+const TYPE_COLOR: Record<ListingType, string> = {
+  'school-club': 'var(--color-kind-school)',
+  'teacher-course': 'var(--color-kind-olymp)',
+  'student-service': 'var(--color-kind-contest)',
+  'external-center': 'var(--color-kind-course)',
 };
+
+function typeBackground(type: ListingType): string {
+  const color = TYPE_COLOR[type];
+  return `radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1.2px) 0 0 / 14px 14px, linear-gradient(140deg, color-mix(in oklab, ${color} 82%, white), color-mix(in oklab, ${color} 75%, black))`;
+}
 
 export default function MarketplacePage() {
   const { state } = useStore();
-  const t = TEXT[state.language];
+  const lang = state.language;
+  const t = TEXT[lang];
+  const { profile } = useSchoolAuth();
 
   const [filter, setFilter] = useState<ListingType | 'all'>('all');
-  /*
-    Сеттер убран: публикация ушла на отдельную страницу и возвращает сюда
-    обычным переходом, а список перечитывается при монтировании. Значение
-    остаётся как стабильный аргумент хука.
-  */
+  const [query, setQuery] = useState('');
+  const [freeOnly, setFreeOnly] = useState(false);
   const [publishRefreshKey] = useState(0);
   const publishedListings = usePublishedListings(publishRefreshKey);
 
   if (publishedListings === null) {
-    return <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6" />;
+    return (
+      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    );
   }
 
-  const visible = publishedListings.filter((listing) => filter === 'all' || listing.type === filter);
-
-  /** Бесплатное и проверенное — выше. */
+  const q = query.trim().toLocaleLowerCase();
+  const visible = publishedListings.filter((listing) => {
+    if (filter !== 'all' && listing.type !== filter) return false;
+    if (freeOnly && listing.price !== null) return false;
+    if (q && !`${listing.title} ${listing.description} ${listing.authorName} ${listing.category}`.toLocaleLowerCase().includes(q))
+      return false;
+    return true;
+  });
   const sorted = [...visible].sort((a, b) => {
     if (a.verified !== b.verified) return a.verified ? -1 : 1;
-    const priceA = a.price ?? 0;
-    const priceB = b.price ?? 0;
-    return priceA - priceB;
+    return (a.price ?? 0) - (b.price ?? 0);
   });
-
   const formatLabel = { online: t.online, offline: t.offline, both: t.both };
+  const count = (type: ListingType | 'all') =>
+    type === 'all' ? publishedListings.length : publishedListings.filter((listing) => listing.type === type).length;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Kicker>{t.kicker}</Kicker>
-          <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
+          <p className="mt-1 max-w-xl text-sm text-ink-3">{t.subtitle}</p>
         </div>
-        {/* Одна кнопка на все роли — форма за ней своя у каждой. */}
-        <PublishAction
-          href="/marketplace/new"
-          label="Разместить"
-          requireRole={['student', 'teacher', 'moderator', 'admin']}
-        />
-      </div>
-      <p className="mt-4 max-w-2xl text-sm text-ink-500">{t.subtitle}</p>
+        {canPropose(profile?.role) && (
+          <Link
+            href="/marketplace/new"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink hover:bg-surface-2 sm:px-4"
+          >
+            <Icon name="plus" size={16} />
+            <span className="hidden sm:inline">{t.place}</span>
+          </Link>
+        )}
+      </header>
 
-      {/* Предупреждение о безопасности: аудитория — подростки, и часть
-          объявлений размещают посторонние люди */}
-      <div className="mt-4 rounded-xl border border-accent-200 bg-accent-50 p-4">
-        <p className="flex items-center gap-2 text-sm text-accent-700">
-          <Icon name="alert" size={18} />
-          {t.safety}
-        </p>
+      {/* Типы — плитками с описанием: сразу видно, чем секция школы отличается от центра. */}
+      <div className="-mx-4 mt-5 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
+        {LISTING_TYPES.map((type) => {
+          const active = filter === type.id;
+          return (
+            <button
+              key={type.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(active ? 'all' : type.id)}
+              className={`flex w-[220px] shrink-0 items-start gap-3 rounded-[var(--radius-card)] p-3 text-left transition-colors sm:w-auto ${
+                active ? 'bg-ink-900 text-bg' : 'bg-surface ring-1 ring-inset ring-line hover:ring-line-2'
+              }`}
+            >
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                style={{ background: typeBackground(type.id) }}
+              >
+                <Icon name={type.icon} size={19} />
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-1.5 text-sm font-semibold">
+                  {type.title[lang]}
+                  <span className={`text-xs font-normal ${active ? 'opacity-70' : 'text-ink-3'}`}>{count(type.id)}</span>
+                </span>
+                <span className={`mt-0.5 block text-xs leading-snug ${active ? 'opacity-70' : 'text-ink-3'}`}>
+                  {type.description[lang]}
+                </span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Фильтры */}
-      <div className="mt-10 flex flex-wrap gap-2">
-        <button onClick={() => setFilter('all')} className={chip(filter === 'all')}>
-          {t.all}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <label className="relative flex min-w-0 flex-1 items-center sm:max-w-md">
+          <Icon name="search" size={17} className="pointer-events-none absolute left-3 text-ink-3" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t.search}
+            aria-label={t.search}
+            className="h-10 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+          />
+        </label>
+        <button
+          type="button"
+          aria-pressed={freeOnly}
+          onClick={() => setFreeOnly((value) => !value)}
+          className={`inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-3 text-sm font-semibold ${
+            freeOnly ? 'bg-ok-soft text-ok' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
+          }`}
+        >
+          {freeOnly && <Icon name="check" size={15} />}
+          {t.free}
         </button>
-        {LISTING_TYPES.map((type) => (
-          <button key={type.id} onClick={() => setFilter(type.id)} className={chip(filter === type.id)}>
-            <Icon name={type.icon} size={16} />
-            {type.title[state.language]}
+        {filter !== 'all' && (
+          <button type="button" onClick={() => setFilter('all')} className="text-sm font-semibold text-brand-ink hover:underline">
+            {t.all}
           </button>
-        ))}
+        )}
       </div>
+
+      {/* Аудитория — подростки, и часть объявлений размещают посторонние: предупреждение тут же, а не в правилах. */}
+      <p className="mt-4 flex items-start gap-2 rounded-[var(--radius-control)] bg-gold-soft px-3.5 py-2.5 text-sm text-gold-ink">
+        <Icon name="shieldCheck" size={17} className="mt-px shrink-0" />
+        {t.safety}
+      </p>
 
       {sorted.length === 0 ? (
-        <div className="mt-10">
-          <EmptyState title={t.empty} description="" />
+        <div className="mt-6">
+          <EmptyState icon="backpack" title={t.empty} description="" />
         </div>
       ) : (
-        <div className="mt-10 grid gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
-          {/*
-            auto-rows-fr держит все карточки одной высоты.
-
-            Без него строки сетки считают высоту независимо друг от друга: в
-            полной строке карточка тянется до самой высокой соседки, а в
-            неполной последней — сжимается по своему содержимому. Замер на
-            четырёх объявлениях: 501, 501, 501 и 479 — последняя ниже на 22
-            пикселя просто потому, что осталась одна в строке.
-          */}
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sorted.map((listing) => {
             const meta = LISTING_TYPES.find((type) => type.id === listing.type);
-
-            /*
-              Короткая строка справа от метки собирается из того, что
-              действительно есть у объявления: цена, формат и остаток мест.
-              Пустые части не дают «· ·» посреди строки.
-            */
-            const metaParts = [
+            const price =
               listing.price === null
                 ? t.free
-                : `${listing.price.toLocaleString('ru-RU')} ${t.perLesson}${
-                    listing.priceNote ? ` / ${listing.priceNote}` : ''
-                  }`,
-              formatLabel[listing.format],
-              /*
-                Место стоит рядом с форматом, а не в подвале карточки:
-                «очно» без города — это половина ответа, и ученик всё равно
-                открывал объявление только затем, чтобы узнать вторую.
-              */
-              listing.location,
-              listing.spots !== undefined
-                ? listing.spots > 0
-                  ? t.spots(listing.spots)
-                  : t.noSpots
-                : null,
-            ].filter(Boolean) as string[];
-
+                : `${listing.price.toLocaleString('ru-RU')} ${t.perLesson}${listing.priceNote ? ` / ${listing.priceNote}` : ''}`;
             return (
-              <Link
+              <article
                 key={listing.id}
-                href={`/marketplace/${listing.id}`}
-                className="group block h-full min-w-0 rounded-[var(--radius-card)] outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
               >
-                <OpportunityCard
-                  headline={listing.title}
-                  excerpt={listing.description}
-                  cover={listing.coverUrl}
-                  fallbackClassName={TYPE_BANNER[listing.type]}
-                  tag={meta?.title[state.language]}
-                  tagIcon={meta?.icon}
-                  meta={metaParts.join(' · ')}
-                  writer={listing.authorName}
-                  writerRole={listing.authorRole}
-                  writerLabel={t.whoRuns}
-                  action={t.more}
-                  /*
-                    Проверка школой переехала из подвала в правый верхний
-                    угол шапки — туда же, где в афише стоит статус записи.
-                    Это первое, о чём спрашивают про чужое объявление, и
-                    внизу мелким шрифтом оно терялось.
-                  */
-                />
-              </Link>
+                <div
+                  className="relative aspect-[16/8] w-full"
+                  style={listing.coverUrl ? undefined : { background: typeBackground(listing.type) }}
+                >
+                  {listing.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- обложки из Supabase Storage
+                    <img src={listing.coverUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                  ) : (
+                    <span className="absolute inset-0 flex items-center justify-center text-white/95">
+                      {meta && <Icon name={meta.icon} size={36} strokeWidth={1.6} />}
+                    </span>
+                  )}
+                  <span className="absolute left-2.5 top-2.5 flex gap-1.5">
+                    <span className="rounded-md bg-[#0d0c18]/45 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+                      {meta?.title[lang]}
+                    </span>
+                    {listing.type === 'external-center' && (
+                      <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#3a2a06]">
+                        {t.ad}
+                      </span>
+                    )}
+                  </span>
+                  {listing.verified && (
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-[#0f7f63]">
+                      <Icon name="shieldCheck" size={11} />
+                      {t.verified}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col p-3.5">
+                  <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">
+                    <Link
+                      href={`/marketplace/${listing.id}`}
+                      className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand-500"
+                    >
+                      {listing.title}
+                    </Link>
+                  </h2>
+                  <p className="mt-0.5 truncate text-xs text-ink-3">
+                    {listing.authorName}
+                    {listing.authorRole && ` · ${listing.authorRole}`}
+                  </p>
+                  <p className="mt-2 line-clamp-2 text-sm text-ink-2">{listing.description}</p>
+                  {listing.schedule && (
+                    <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-3">
+                      <Icon name="clock" size={13} />
+                      <span className="truncate">{listing.schedule}</span>
+                    </p>
+                  )}
+                  <div className="mt-auto pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-[11px] font-semibold">
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 ${listing.price === null ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink-900'}`}
+                      >
+                        {price}
+                      </span>
+                      <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-ink-2">
+                        {formatLabel[listing.format]}
+                        {listing.location ? ` · ${listing.location}` : ''}
+                      </span>
+                      {listing.spots !== undefined && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 ${listing.spots > 0 ? 'bg-gold-soft text-gold-ink' : 'bg-hot-soft text-hot'}`}
+                        >
+                          {listing.spots > 0 ? t.spots(listing.spots) : t.noSpots}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </article>
             );
           })}
         </div>
       )}
     </div>
   );
-}
-
-function chip(active: boolean): string {
-  return `inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 [@media(pointer:coarse)]:min-h-11 ${
-    active
-      ? 'border-brand-500 bg-brand-50 text-brand-700'
-      : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
-  }`;
 }

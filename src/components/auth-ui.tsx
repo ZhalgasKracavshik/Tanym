@@ -19,12 +19,11 @@ import { AnimatePresence } from 'framer-motion';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
-import { SmokeyBackground } from './ui/smokey-background';
-import { useStore } from './StoreProvider';
-import { LANGUAGES } from '@/lib/i18n-shared';
+import { EventCover } from './EventCover';
+import { LanguageSwitch } from './Switches';
 
 /* ------------------------------------------------------------------ */
-/*  Оболочка: тёплая колонка слева, белая карточка формы справа        */
+/*  Оболочка: форма слева, индиговая панель с превью продукта справа   */
 /* ------------------------------------------------------------------ */
 
 interface HeroFeature {
@@ -32,17 +31,9 @@ interface HeroFeature {
   text: string;
 }
 
-/*
-  Появление содержимого левой колонки по очереди, а не всё разом.
-
-  StaggerGroup из motion.tsx для этого не подходит: он ждёт попадания в
-  область просмотра (`whileInView`), а колонка видна сразу при открытии
-  страницы — ждать прокрутки, которой не будет, значит остаться
-  невидимой навсегда. Здесь нужен `animate`, а не `whileInView`.
-*/
 const heroParent = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.1, delayChildren: 0.15 } },
+  show: { transition: { staggerChildren: 0.09, delayChildren: 0.1 } },
 };
 const heroChild = {
   hidden: { opacity: 0, y: 12 },
@@ -50,36 +41,39 @@ const heroChild = {
 };
 
 /**
- * Переключатель языка в углу экрана.
- *
- * Без него локализация формы бесполезна тому, кто попал на регистрацию
- * впервые (по прямой ссылке из объявления, например): выбрать казахский
- * или английский было бы негде — сайдбар с таким переключателем сюда не
- * попадает, эти маршруты рендерятся без него намеренно. `fixed`, а не
- * часть колонки: колонка с формой сама прокручивается, и переключатель
- * внутри неё уезжал бы вместе с полями при скролле на невысоком экране.
+ * Превью продукта в правой панели: тот же «ближайший дедлайн» и строки
+ * афиши, что человек увидит после входа. Раньше здесь была WebGL-дымка —
+ * красиво, но ни слова о том, что внутри, и лишний вес на каждой загрузке.
  */
-function LanguageCorner() {
-  const { state, setLanguage } = useStore();
+function ProductPreview() {
+  const rows: { type: 'olympiad' | 'contest' | 'course'; title: string; meta: string; days: string; hot?: boolean }[] = [
+    { type: 'olympiad', title: 'Олимпиада по математике, областной этап', meta: 'до 1 дек · 9–11 кл', days: '3 дня', hot: true },
+    { type: 'contest', title: 'Хакатон для школьников', meta: 'до 10 дек · 8–11 кл', days: '12 дней' },
+    { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
+  ];
   return (
-    <div
-      role="group"
-      aria-label="RU / KZ / EN"
-      className="fixed right-3 top-3 z-30 flex rounded-lg border border-ink-200 bg-white/95 p-0.5 shadow-[var(--shadow-rest)] backdrop-blur lg:right-5 lg:top-5"
-    >
-      {LANGUAGES.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => setLanguage(item.id)}
-          title={item.title}
-          aria-pressed={state.language === item.id}
-          className={`rounded-md px-2.5 py-1.5 text-xs font-medium [@media(pointer:coarse)]:py-2.5 outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-            state.language === item.id ? 'bg-brand-500 text-white shadow-sm' : 'text-ink-400 hover:text-ink-700'
-          }`}
-        >
-          {item.label}
-        </button>
+    <div className="space-y-2.5">
+      <motion.div variants={heroChild} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-inset ring-white/10">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
+          <Icon name="flame" size={12} />
+          Ближайший дедлайн
+        </p>
+        <div className="mt-1 flex items-end gap-2">
+          <span className="font-display text-5xl font-semibold leading-[0.9] text-gold">3</span>
+          <span className="pb-0.5 text-lg font-semibold text-hero-ink">дня</span>
+          <span className="pb-1 text-xs text-hero-ink-2">до 1 декабря</span>
+        </div>
+        <p className="mt-2 text-sm font-semibold text-hero-ink">Республиканская олимпиада по математике</p>
+      </motion.div>
+      {rows.slice(1).map((row) => (
+        <motion.div key={row.title} variants={heroChild} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2.5 ring-1 ring-inset ring-white/10">
+          <EventCover type={row.type} iconSize={18} className="h-11 w-11 shrink-0 rounded-xl" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-hero-ink">{row.title}</span>
+            <span className="block text-xs text-hero-ink-2">{row.meta}</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-hero-ink">{row.days}</span>
+        </motion.div>
       ))}
     </div>
   );
@@ -104,101 +98,50 @@ export function AuthShell({
   footer?: ReactNode;
 }) {
   return (
-    // div, а не main: AppShell уже оборачивает бесшовные маршруты (в том
-    // числе этот) в свой <main>, и два <main> на странице — не разметка,
-    // а поломанная семантика документа.
-    <div className="flex min-h-screen w-full bg-[var(--surface-warm)] p-2 lg:h-screen lg:p-4">
-      <LanguageCorner />
-      {/*
-        Левая колонка: та же тёмная дымка в терракоту, что и раньше во всей
-        оболочке, — но теперь как один акцентный блок среди светлой
-        страницы, а не как фон для всего экрана. Тот же приём уже стоит в
-        кабинете и в профиле (тёмная панель-акцент на градиенте
-        --surface-ink внутри светлого макета).
-      */}
-      <div className="relative hidden h-full w-[43%] shrink-0 overflow-hidden rounded-[var(--radius-card)] shadow-[var(--shadow-float)] lg:flex lg:flex-col lg:justify-between">
-        <SmokeyBackground color="#4f46e5" />
+    // div, а не main: AppShell уже оборачивает бесшовные маршруты в свой <main>.
+    <div className="flex min-h-screen w-full bg-bg lg:h-screen">
+      {/* --- Форма --- */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-8">
+          <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <Logo size={26} className="text-ink-900" />
+          </Link>
+          <LanguageSwitch className="w-40" />
+        </div>
+        {/* items-center-safe: длинная форма регистрации доскролливается до заголовка. */}
+        <div className="flex flex-1 items-center-safe justify-center px-5 py-10 sm:px-8">
+          <Reveal immediate className="w-full max-w-[400px]">
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink-900">{title}</h1>
+            <p className="mt-1.5 text-[15px] text-ink-3">{subtitle}</p>
+            <div className="mt-7">{children}</div>
+            {footer && <p className="mt-6 text-center text-sm text-ink-3">{footer}</p>}
+          </Reveal>
+        </div>
+      </div>
 
-        <Link
-          href="/"
-          className="relative z-10 flex w-fit items-center gap-2 p-8 outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-        >
-          {/* Цвет задан здесь, а не внутри знака: на тёмной дымке нужен белый. */}
-          <Logo size={30} className="text-white" />
-        </Link>
-
-        <motion.div
-          variants={heroParent}
-          initial="hidden"
-          animate="show"
-          className="relative z-10 space-y-7 p-10 pb-12"
-        >
+      {/* --- Панель продукта (ПК) --- */}
+      <div className="relative isolate hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-hero p-10 text-hero-ink lg:flex lg:flex-col lg:justify-center xl:p-14">
+        <span aria-hidden className="absolute -right-24 -top-32 -z-10 h-[140%] w-64 rotate-[20deg] rounded-full bg-white/[0.05]" />
+        <span aria-hidden className="absolute -bottom-40 left-10 -z-10 h-[90%] w-40 rotate-[20deg] rounded-full bg-gold/[0.07]" />
+        <motion.div variants={heroParent} initial="hidden" animate="show" className="mx-auto w-full max-w-md">
           <motion.div variants={heroChild}>
-            <h1 className="text-[2.35rem] font-medium leading-[1.1] tracking-tight text-balance text-white">
-              {heroTitle}
-            </h1>
-            {heroText && <p className="mt-3 max-w-xs text-[15px] leading-relaxed text-white/75">{heroText}</p>}
+            <h2 className="text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-balance">{heroTitle}</h2>
+            {heroText && <p className="mt-3 text-[15px] leading-relaxed text-hero-ink-2">{heroText}</p>}
           </motion.div>
-
-          {/*
-            Список фактов — без карточек-«таблеток» со стеклом и размытием.
-            Такая плашка (полупрозрачный фон, тонкая рамка, backdrop-blur)
-            стала одним из самых узнаваемых штампов ИИ-сгенерированного
-            дизайна: три из них подряд читаются как типовой шаблон, а не
-            как решение для конкретного продукта. Значок и строка текста
-            прямо на дымке достаточно заметны сами по себе.
-          */}
+          <div className="mt-8">
+            <ProductPreview />
+          </div>
           {heroFeatures && (
-            <ul className="space-y-3.5">
+            <ul className="mt-8 space-y-3">
               {heroFeatures.map((feature) => (
                 <motion.li key={feature.text} variants={heroChild} className="flex items-start gap-3">
-                  <Icon name={feature.icon} size={17} className="mt-0.5 shrink-0 text-white/70" />
-                  <span className="text-[15px] leading-snug text-white/90">{feature.text}</span>
+                  <Icon name={feature.icon} size={17} className="mt-0.5 shrink-0 text-gold" />
+                  <span className="text-[15px] leading-snug text-hero-ink-2">{feature.text}</span>
                 </motion.li>
               ))}
             </ul>
           )}
         </motion.div>
-      </div>
-
-      {/*
-        Правая колонка: форма на обычной белой карточке — Card в остальном
-        сайте выглядит так же.
-
-        Прокрутка внутри колонки, а не запрет на неё: с фиксированной
-        высотой lg:h-screen форма регистрации (шесть полей плюс кнопки)
-        на невысоком экране ноутбука не помещалась целиком, а
-        lg:overflow-hidden просто обрезал нижнюю часть без какого-либо
-        способа до неё докрутить.
-      */}
-      {/*
-        items-center-safe, а не items-center: обычное центрирование по
-        кросс-оси не даёт долистать до начала содержимого, если оно выше
-        контейнера — браузер считает «начало» уже центрированным и не
-        пускает прокрутку в область над ним. safe откатывается на
-        выравнивание по краю ровно тогда, когда контент не помещается, и
-        именно так карточка регистрации (шесть полей) стала доскроллиться
-        до самого заголовка на невысоком экране ноутбука.
-      */}
-      <div className="flex flex-1 items-center-safe justify-center overflow-y-auto px-4 py-10 sm:px-8 lg:py-10">
-        <Reveal immediate className="w-full max-w-sm">
-          <div className="mb-6 flex justify-center lg:hidden">
-            <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-              <Logo size={30} />
-            </Link>
-          </div>
-
-          <div className="rounded-[var(--radius-card)] border border-ink-200 bg-white p-7 shadow-[var(--shadow-rest)] sm:p-8">
-            <div className="mb-6 text-center lg:text-left">
-              <h2 className="text-2xl font-medium tracking-tight text-ink-900">{title}</h2>
-              <p className="mt-1.5 text-sm text-ink-500">{subtitle}</p>
-            </div>
-
-            {children}
-
-            {footer && <p className="mt-6 text-center text-sm text-ink-500">{footer}</p>}
-          </div>
-        </Reveal>
       </div>
     </div>
   );
@@ -490,7 +433,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-pill)] text-[15px] font-semibold bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-60"
+      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] text-[15px] font-semibold bg-brand text-on-brand hover:bg-brand-600 shadow-[var(--shadow-1)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -613,7 +556,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-white text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
+        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-surface text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
       >
         <GoogleMark />
         Google

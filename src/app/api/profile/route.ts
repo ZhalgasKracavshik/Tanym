@@ -210,6 +210,11 @@ export async function PATCH(request: Request) {
     );
   }
 
+  // Обложка профиля — только из готовых (проверка повторена в базе).
+  if (body.coverStyle === null) patch.cover_style = null;
+  else if (typeof body.coverStyle === 'string' && ['indigo', 'waves', 'circles', 'stars'].includes(body.coverStyle)) {
+    patch.cover_style = body.coverStyle;
+  }
   if (typeof body.bio === 'string') patch.bio = body.bio.trim().slice(0, 800) || null;
   if (typeof body.availability === 'string') patch.availability = body.availability.trim().slice(0, 400) || null;
 
@@ -220,6 +225,7 @@ export async function PATCH(request: Request) {
     ['notifyLearning', 'notify_learning'],
     ['notifyOrg', 'notify_org'],
     ['notifyMarketing', 'notify_marketing'],
+    ['notifyDigest', 'notify_digest'],
   ] as const) {
     if (typeof body[key] === 'boolean') patch[column] = body[key];
   }

@@ -68,8 +68,8 @@ export async function GET(request: Request) {
 
   // Письма: ученики, не выключившие учебные письма, ещё не получившие дайджест этой недели.
   // Постранично: PostgREST отдаёт не больше 1000 строк за запрос.
-  const students = await readAll<{ id: string; name: string | null; grade: number | null; notify_learning: boolean | null }>(
-    (from, to) => admin.from('profiles').select('id, name, grade, notify_learning').eq('role', 'student').order('id').range(from, to),
+  const students = await readAll<{ id: string; name: string | null; grade: number | null; notify_learning: boolean | null; notify_digest: boolean | null }>(
+    (from, to) => admin.from('profiles').select('id, name, grade, notify_learning, notify_digest').eq('role', 'student').order('id').range(from, to),
   );
   const already = await readAll<{ user_id: string }>((from, to) =>
     admin.from('weekly_digests').select('user_id').eq('week_start', week).order('user_id').range(from, to),
@@ -92,7 +92,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const candidates = students.filter((row) => row.notify_learning !== false && !skip.has(row.id));
+  const candidates = students.filter((row) => row.notify_digest !== false && !skip.has(row.id));
   const emails = await confirmedEmails(admin, candidates.map((row) => row.id as string), LOG);
 
   const dryRun = !emailEnabled();

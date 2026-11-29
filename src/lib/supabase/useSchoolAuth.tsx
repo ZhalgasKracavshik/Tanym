@@ -56,6 +56,8 @@ export interface SchoolProfile {
   notify_learning: boolean;
   notify_org: boolean;
   notify_marketing: boolean;
+  notify_digest?: boolean;
+  cover_style?: string | null;
   study_days: number[];
   study_time: string | null;
   reminder_lead_minutes: number | null;

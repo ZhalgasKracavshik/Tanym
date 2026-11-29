@@ -56,7 +56,7 @@ export function PartnerPage({
     <div className="overflow-x-hidden">
       {/* Своя шапка: партнёрская страница открывается без входа, а обычная
           шапка продукта увела бы читателя в ученические разделы. */}
-      <header className="border-b border-ink-200 bg-white">
+      <header className="border-b border-ink-200 bg-surface">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
             <Logo size={26} />
@@ -73,7 +73,7 @@ export function PartnerPage({
       </header>
 
       {/* Первый экран */}
-      <section className="relative isolate overflow-hidden border-b border-ink-200/70 bg-white">
+      <section className="relative isolate overflow-hidden border-b border-ink-200/70 bg-surface">
         <div className="mx-auto max-w-4xl px-6 py-20 text-center sm:py-24">
           <Reveal immediate>
             <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-brand-200 bg-brand-50/80 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
@@ -92,7 +92,7 @@ export function PartnerPage({
             <div className="mt-9 flex flex-wrap justify-center gap-3">
               <PressLink
                 href={`mailto:${contactEmail}`}
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
+                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
                         >
                 Обсудить сотрудничество
                 <Icon name="arrowRight" size={18} />
@@ -113,7 +113,7 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-3">
             {problems.map((item) => (
               <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-7 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
                   <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] bg-ink-100 text-ink-600">
                     <Icon name={item.icon} size={22} />
                   </span>
@@ -127,7 +127,7 @@ export function PartnerPage({
       </section>
 
       {/* Что получает партнёр */}
-      <section className="border-b border-ink-200/70 bg-white">
+      <section className="border-b border-ink-200/70 bg-surface">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <Reveal>
             <h2 className="text-center text-3xl font-medium text-ink-900 sm:text-4xl">
@@ -137,9 +137,9 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-2">
             {offers.map((item) => (
               <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-7 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
                   <span
-                    className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-white transition-colors hover:bg-ink-800"
+                    className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800"
                                 >
                     <Icon name={item.icon} size={22} />
                   </span>
@@ -161,7 +161,7 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 sm:grid-cols-3">
             {steps.map((step, index) => (
               <StaggerItem key={step.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-6 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-6 shadow-[var(--shadow-rest)]">
                   <span className="text-4xl font-medium tabular-nums text-brand-200">
                     {String(index + 1).padStart(2, '0')}
                   </span>
@@ -175,7 +175,7 @@ export function PartnerPage({
       </section>
 
       {/* Контакт */}
-      <section className="bg-white">
+      <section className="bg-surface">
         <div className="mx-auto max-w-4xl px-6 py-20 text-center">
           <Reveal>
             <div
@@ -194,7 +194,7 @@ export function PartnerPage({
                   {signUpHref && (
                     <PressLink
                       href={signUpHref}
-                      className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-white px-8 text-base font-medium text-ink-900"
+                      className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-surface px-8 text-base font-medium text-ink-900"
                     >
                       {signUpLabel}
                       <Icon name="arrow-right" size={18} />
@@ -205,7 +205,7 @@ export function PartnerPage({
                     className={`inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium ${
                       signUpHref
                         ? 'border border-white/35 text-white hover:border-white/60'
-                        : 'bg-white text-ink-900'
+                        : 'bg-surface text-ink-900'
                     }`}
                   >
                     {contactEmail}

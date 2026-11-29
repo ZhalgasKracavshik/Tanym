@@ -1,415 +1,814 @@
 'use client';
 
 /**
- * Афиша: олимпиады, конкурсы, школьные события и вебинары.
+ * Афиша: олимпиады, конкурсы, школьные события и курсы.
  *
- * Главное на этом экране — не список, а срок. Ученик из области чаще всего
- * проигрывает не в знаниях, а в том, что узнал об олимпиаде после закрытия
- * регистрации. Поэтому дедлайн вынесен в самое заметное место карточки,
- * а события с закрывающейся регистрацией поднимаются наверх.
+ * Главное на экране — срок. Ученик из области чаще проигрывает не в
+ * знаниях, а в том, что узнал об олимпиаде после закрытия регистрации.
+ * Поэтому лента делится на «Закрываются на этой неделе» и «Дальше по
+ * сроку», а у каждой карточки срок и число дней — самый заметный факт.
+ *
+ * Раскладка как в макете:
+ *  - ПК: поиск, сортировка и вид сверху; плитки категорий со счётчиками;
+ *    слева фильтры (класс, предмет, формат, переключатели), справа лента;
+ *  - телефон: поиск, чипы категорий, кнопка «Фильтры» открывает шторку,
+ *    карточки строками — в экран входит 4–5 событий.
  */
 
-import { isStaff } from '@/lib/roles';
-import { useState } from 'react';
-import { EVENT_TYPES, daysLeftUntil, eventStatus, formatEventDate } from '@/lib/events';
-import { EventCard } from '@/components/EventCard';
-import type { EventStatus, EventType, SchoolEvent } from '@/lib/events';
-import type { Dict } from '@/lib/i18n';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { canPropose, isStaff } from '@/lib/roles';
+import {
+  EVENT_SUBJECTS,
+  EVENT_TYPES,
+  daysLeftUntil,
+  eventStatus,
+  type EventType,
+  type SchoolEvent,
+} from '@/lib/events';
+import type { Dict, Language } from '@/lib/i18n';
+import { pluralRu } from '@/lib/plural';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
-import { EmptyState, Kicker } from '@/components/ui';
+import { EmptyState, Skeleton } from '@/components/ui';
+import { EventCard } from '@/components/EventCard';
+import { coverBackground } from '@/components/EventCover';
 import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { PublishAction } from '@/components/PublishAction';
-import { NearestDeadline } from '@/components/NearestDeadline';
 
-/**
- * «день / дня / дней» по числу.
- *
- * Короткого правила «1 — день, 2–4 — дня, остальное — дней» мало: оно врёт
- * начиная с третьего десятка, а до ближайшего дедлайна в афише спокойно
- * бывает 21 или 22 дня. Считать надо по последним двум цифрам, потому что
- * 11–14 — исключение: там всегда «дней».
- */
-function daysWordRu(n: number): string {
-  const lastTwo = n % 100;
-  const last = n % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
-  if (last === 1) return 'день';
-  if (last >= 2 && last <= 4) return 'дня';
-  return 'дней';
-}
+const GRADES = [7, 8, 9, 10, 11] as const;
+const PAGE = 12;
 
-/*
-  Словарь ровно под то, что показывает эта страница.
+type Format = 'any' | 'online' | 'offline';
+type Sort = 'deadline' | 'new';
+type View = 'card' | 'row';
 
-  Подписи записи («Записаться», «Вы записаны», «Отменить») отсюда ушли
-  вместе с кнопкой: решение о записи принимают на странице события, где
-  видно место, классы и что участие даёт, — и слова живут там же.
-*/
 const TEXT: Dict<{
-  kicker: string;
   title: string;
-  subtitle: string;
-  all: string;
-  myEvents: string;
-  myGrade: (grade: number) => string;
-  add: string;
+  summary: (events: number, organizers: number) => string;
   propose: string;
-  deadline: string;
-  daysLeft: (n: number) => string;
-  lastDay: string;
-  closed: string;
+  add: string;
+  search: string;
+  sortDeadline: string;
+  sortNew: string;
+  sortLabel: string;
+  cards: string;
+  list: string;
+  all: string;
+  openCount: (n: number) => string;
+  closingCount: (n: number) => string;
+  filters: string;
+  reset: string;
+  grade: string;
+  gradeChip: (n: number) => string;
+  subject: string;
+  moreSubjects: (n: number) => string;
+  lessSubjects: string;
+  format: string;
+  formats: Record<Format, string>;
+  onlyFree: string;
+  onlyVerified: string;
+  onlyMine: string;
+  found: (n: number) => string;
+  thisWeek: string;
+  later: string;
+  showMore: (n: number) => string;
   past: string;
-  online: string;
-  free: string;
-  paid: string;
-  empty: string;
-  emptyMine: string;
-  emptyGrade: string;
-  emptyUpcoming: string;
   showPast: (n: number) => string;
   hidePast: string;
-  statusOpen: string;
-  statusClosing: string;
-  details: string;
-  save: string;
-  saved: string;
-  saveLogin: string;
-  gradeShort: string;
-  prevImage: string;
-  nextImage: string;
+  empty: string;
+  emptyFiltered: string;
+  resetAll: string;
+  apply: (n: number) => string;
+  close: string;
 }> = {
   ru: {
-    kicker: 'Олимпиады и конкурсы',
     title: 'Афиша',
-    subtitle: 'Олимпиады, конкурсы и события. Главное: не пропустить срок регистрации.',
-    all: 'Все',
-    myEvents: 'Мои события',
-    myGrade: (grade) => `Для ${grade} класса`,
-    add: 'Добавить событие',
+    summary: (e, o) =>
+      `${e} ${pluralRu(e, 'открытое событие', 'открытых события', 'открытых событий')} от ${o} ${pluralRu(o, 'организатора', 'организаторов', 'организаторов')} · сроки сверяет модератор`,
     propose: 'Предложить событие',
-    deadline: 'Регистрация до',
-    // Глагол согласуется вместе с существительным: «остался 21 день», но
-    // «осталось 22 дня». Отдельная ветка на единицу этого не покрывала.
-    daysLeft: (n) => `${daysWordRu(n) === 'день' ? 'остался' : 'осталось'} ${n} ${daysWordRu(n)}`,
-    lastDay: 'сегодня последний день',
-    /*
-      Подписи статуса короткие: это плашка в углу обложки шириной с ноготь,
-      а не строка отчёта. «Регистрация открыта» занимала там половину шапки
-      и упиралась в вид события. Полные формулировки остались на странице
-      события, где для них есть место.
-    */
-    closed: 'Запись закрыта',
-    past: 'Прошло',
-    online: 'Онлайн',
-    free: 'Бесплатно',
-    paid: 'Платное участие',
-    empty: 'В этой категории пока нет событий.',
-    emptyMine: 'Здесь будут события, которые вы сохраните. Откройте событие и нажмите «Сохранить в мои события».',
-    emptyGrade: 'Для вашего класса в этой категории пока ничего нет.',
-    emptyUpcoming: 'Открытых событий здесь сейчас нет — новые появятся скоро. Прошедшие можно посмотреть ниже.',
-    showPast: (n) => `Показать прошедшие (${n})`,
+    add: 'Добавить событие',
+    search: 'Олимпиада, конкурс, организатор или предмет',
+    sortDeadline: 'скоро закрываются',
+    sortNew: 'новые',
+    sortLabel: 'Сначала',
+    cards: 'Карточки',
+    list: 'Список',
+    all: 'Все',
+    openCount: (n) => `${n} ${pluralRu(n, 'открыто', 'открыто', 'открыто')}`,
+    closingCount: (n) => `${n} ${pluralRu(n, 'закрывается', 'закрываются', 'закрываются')}`,
+    filters: 'Фильтры',
+    reset: 'Сбросить',
+    grade: 'Класс',
+    gradeChip: (n) => `${n} класс`,
+    subject: 'Предмет',
+    moreSubjects: (n) => `Ещё ${n} ${pluralRu(n, 'предмет', 'предмета', 'предметов')}`,
+    lessSubjects: 'Свернуть',
+    format: 'Формат',
+    formats: { any: 'Любой', online: 'Онлайн', offline: 'Очно' },
+    onlyFree: 'Только бесплатные',
+    onlyVerified: 'Сроки сверены',
+    onlyMine: 'Только мои',
+    found: (n) => `Найдено ${n}`,
+    thisWeek: 'Закрываются на этой неделе',
+    later: 'Дальше по сроку',
+    showMore: (n) => `Показать ещё ${n}`,
+    past: 'Прошедшие и закрытые',
+    showPast: (n) => `Прошедшие события · ${n}`,
     hidePast: 'Скрыть прошедшие',
-    statusOpen: 'Идёт запись',
-    statusClosing: 'Скоро закрытие',
-    details: 'Подробнее',
-    save: 'Сохранить',
-    saved: 'Сохранено',
-    saveLogin: 'Войдите, чтобы сохранить',
-    gradeShort: 'кл',
-    prevImage: 'Предыдущее фото',
-    nextImage: 'Следующее фото',
+    empty: 'Открытых событий сейчас нет — новые появятся скоро.',
+    emptyFiltered: 'Под эти фильтры ничего не нашлось.',
+    resetAll: 'Сбросить фильтры',
+    apply: (n) => `Показать ${n} ${pluralRu(n, 'событие', 'события', 'событий')}`,
+    close: 'Закрыть',
   },
   kk: {
-    kicker: 'Олимпиадалар мен байқаулар',
     title: 'Афиша',
-    subtitle: 'Олимпиадалар, байқаулар және іс-шаралар. Ең бастысы: тіркелу мерзімін өткізіп алмау.',
-    all: 'Барлығы',
-    myEvents: 'Менің іс-шараларым',
-    myGrade: (grade) => `${grade}-сыныпқа`,
-    add: 'Іс-шара қосу',
+    summary: (e, o) => `${o} ұйымдастырушыдан ${e} ашық іс-шара · мерзімдерді модератор тексереді`,
     propose: 'Іс-шара ұсыну',
-    deadline: 'Тіркелу мерзімі',
-    daysLeft: (n) => `${n} күн қалды`,
-    lastDay: 'бүгін соңғы күн',
-    closed: 'Тіркеу жабық',
-    past: 'Өтті',
-    online: 'Онлайн',
-    free: 'Тегін',
-    paid: 'Ақылы қатысу',
-    empty: 'Бұл санатта әзірге іс-шара жоқ.',
-    emptyMine: 'Мұнда сіз сақтаған іс-шаралар болады. Іс-шараны ашып, «Менің іс-шараларыма сақтау» батырмасын басыңыз.',
-    emptyGrade: 'Бұл санатта сіздің сыныпқа әзірге ештеңе жоқ.',
-    emptyUpcoming: 'Қазір ашық іс-шаралар жоқ — жаңалары жақында. Өткендерін төменнен қарауға болады.',
-    showPast: (n) => `Өткендерін көрсету (${n})`,
+    add: 'Іс-шара қосу',
+    search: 'Олимпиада, байқау, ұйымдастырушы немесе пән',
+    sortDeadline: 'жақында жабылатын',
+    sortNew: 'жаңалары',
+    sortLabel: 'Алдымен',
+    cards: 'Карточкалар',
+    list: 'Тізім',
+    all: 'Барлығы',
+    openCount: (n) => `${n} ашық`,
+    closingCount: (n) => `${n} жабылады`,
+    filters: 'Сүзгілер',
+    reset: 'Тазарту',
+    grade: 'Сынып',
+    gradeChip: (n) => `${n}-сынып`,
+    subject: 'Пән',
+    moreSubjects: (n) => `Тағы ${n} пән`,
+    lessSubjects: 'Жию',
+    format: 'Формат',
+    formats: { any: 'Кез келген', online: 'Онлайн', offline: 'Офлайн' },
+    onlyFree: 'Тек тегін',
+    onlyVerified: 'Мерзімі тексерілген',
+    onlyMine: 'Тек менікі',
+    found: (n) => `Табылды: ${n}`,
+    thisWeek: 'Осы аптада жабылады',
+    later: 'Мерзімі алдағы',
+    showMore: (n) => `Тағы ${n} көрсету`,
+    past: 'Өткен және жабылған',
+    showPast: (n) => `Өткен іс-шаралар · ${n}`,
     hidePast: 'Өткендерін жасыру',
-    statusOpen: 'Тіркеу ашық',
-    statusClosing: 'Жабылады',
-    details: 'Толығырақ',
-    save: 'Сақтау',
-    saved: 'Сақталды',
-    saveLogin: 'Сақтау үшін кіріңіз',
-    gradeShort: 'сынып',
-    prevImage: 'Алдыңғы сурет',
-    nextImage: 'Келесі сурет',
+    empty: 'Қазір ашық іс-шаралар жоқ — жаңалары жақында.',
+    emptyFiltered: 'Бұл сүзгілер бойынша ештеңе табылмады.',
+    resetAll: 'Сүзгілерді тазарту',
+    apply: (n) => `${n} іс-шараны көрсету`,
+    close: 'Жабу',
   },
   en: {
-    kicker: 'Olympiads and contests',
     title: 'Events',
-    subtitle: 'Olympiads, contests and events. The point is not to miss the registration deadline.',
-    all: 'All',
-    myEvents: 'My events',
-    myGrade: (grade) => `For grade ${grade}`,
-    add: 'Add event',
+    summary: (e, o) => `${e} open ${e === 1 ? 'event' : 'events'} from ${o} ${o === 1 ? 'organiser' : 'organisers'} · deadlines checked by moderators`,
     propose: 'Suggest an event',
-    deadline: 'Register by',
-    daysLeft: (n) => (n === 1 ? '1 day left' : `${n} days left`),
-    lastDay: 'today is the last day',
-    closed: 'Sign-up closed',
-    past: 'Past',
-    online: 'Online',
-    free: 'Free',
-    paid: 'Paid entry',
-    empty: 'No events in this category yet.',
-    emptyMine: 'Events you save will appear here. Open an event and tap “Save to my events”.',
-    emptyGrade: 'Nothing for your grade in this category yet.',
-    emptyUpcoming: 'No open events here right now — new ones are coming. Past events are below.',
-    showPast: (n) => `Show past events (${n})`,
+    add: 'Add event',
+    search: 'Olympiad, contest, organiser or subject',
+    sortDeadline: 'closing soon',
+    sortNew: 'newest',
+    sortLabel: 'Show',
+    cards: 'Cards',
+    list: 'List',
+    all: 'All',
+    openCount: (n) => `${n} open`,
+    closingCount: (n) => `${n} closing`,
+    filters: 'Filters',
+    reset: 'Reset',
+    grade: 'Grade',
+    gradeChip: (n) => `Grade ${n}`,
+    subject: 'Subject',
+    moreSubjects: (n) => `${n} more`,
+    lessSubjects: 'Show less',
+    format: 'Format',
+    formats: { any: 'Any', online: 'Online', offline: 'In person' },
+    onlyFree: 'Free only',
+    onlyVerified: 'Verified deadlines',
+    onlyMine: 'Mine only',
+    found: (n) => `Found ${n}`,
+    thisWeek: 'Closing this week',
+    later: 'Later deadlines',
+    showMore: (n) => `Show ${n} more`,
+    past: 'Past and closed',
+    showPast: (n) => `Past events · ${n}`,
     hidePast: 'Hide past events',
-    statusOpen: 'Sign-up open',
-    statusClosing: 'Closing soon',
-    details: 'Details',
-    save: 'Save',
-    saved: 'Saved',
-    saveLogin: 'Log in to save',
-    gradeShort: 'gr.',
-    prevImage: 'Previous image',
-    nextImage: 'Next image',
+    empty: 'No open events right now — new ones are coming.',
+    emptyFiltered: 'Nothing matches these filters.',
+    resetAll: 'Reset filters',
+    apply: (n) => `Show ${n} ${n === 1 ? 'event' : 'events'}`,
+    close: 'Close',
   },
 };
 
-/** Цвет плашки статуса. Держим рядом со статусом, чтобы не разъезжались. */
-const STATUS_TONE: Record<EventStatus, 'success' | 'accent' | 'neutral'> = {
-  open: 'success',
-  'closing-soon': 'accent',
-  closed: 'neutral',
-  past: 'neutral',
+interface Filters {
+  type: EventType | 'all';
+  grade: number | null;
+  subjects: string[];
+  format: Format;
+  free: boolean;
+  verified: boolean;
+  mine: boolean;
+}
+
+const NO_FILTERS: Omit<Filters, 'type'> = {
+  grade: null,
+  subjects: [],
+  format: 'any',
+  free: false,
+  verified: false,
+  mine: false,
 };
 
-/**
- * Цвет баннера карточки по виду события.
- * Настоящих фотографий у событий нет — вместо них цветная плашка с иконкой
- * вида события, тот же приём, что и заглушка без фото на карточке услуги.
- */
-const TYPE_BANNER: Record<EventType, string> = {
-  olympiad: 'bg-brand-500',
-  contest: 'bg-accent-500',
-  school: 'bg-success-600',
-  course: 'bg-ink-700',
+function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<string> | null, lang: Language): boolean {
+  if (f.type !== 'all' && event.type !== f.type) return false;
+  // Пустой список классов у события значит «для всех».
+  if (f.grade && event.grades.length > 0 && !event.grades.includes(f.grade as SchoolEvent['grades'][number])) return false;
+  if (f.subjects.length > 0 && !(event.subjectId && f.subjects.includes(event.subjectId))) return false;
+  if (f.format === 'online' && !event.online) return false;
+  if (f.format === 'offline' && event.online) return false;
+  if (f.free && !event.free) return false;
+  if (f.verified && !event.verifiedAt) return false;
+  if (f.mine && !savedIds?.has(event.id)) return false;
+  if (query) {
+    const subject = EVENT_SUBJECTS.find((item) => item.id === event.subjectId)?.title[lang] ?? '';
+    const hay = `${event.title} ${event.organizer} ${event.location} ${subject}`.toLocaleLowerCase();
+    if (!hay.includes(query)) return false;
+  }
+  return true;
+}
+
+const isRunning = (event: SchoolEvent) => {
+  const status = eventStatus(event);
+  return status === 'open' || status === 'closing-soon';
 };
 
 export default function EventsPage() {
   const { state } = useStore();
-  const t = TEXT[state.language];
+  const lang = state.language;
+  const t = TEXT[lang];
   const { profile, isSignedIn, loading: authLoading } = useSchoolAuth();
   const guest = !authLoading && !isSignedIn;
-  /*
-    «Мои события» — из базы (event_saves), а не из localStorage: отметка
-    переживает смену устройства, и ближайший дедлайн считается по ней.
-  */
   const { ids: savedIds, toggle: toggleSaved } = useSavedEvents();
-  const grade = profile?.role === 'student' ? profile.grade : null;
+  const events = usePublishedEvents();
 
-  const [filter, setFilter] = useState<EventType | 'all' | 'mine'>('all');
-  const [gradeOnly, setGradeOnly] = useState(false);
   /*
-    Прошедшие по умолчанию скрыты: «Прошло» на первом экране читается как
-    заброшенная афиша. В «Моих событиях» они видны — это личная история.
+    Ученику класс выставлен сразу: афиша «для 9 класса» полезнее общей,
+    а снять фильтр — один крестик в строке «Найдено».
   */
+  const studentGrade = profile?.role === 'student' ? profile.grade : null;
+  const [filters, setFilters] = useState<Filters>({ type: 'all', ...NO_FILTERS, grade: studentGrade });
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('deadline');
+  const [view, setView] = useState<View | null>(null);
+  const [limit, setLimit] = useState(PAGE);
   const [showPast, setShowPast] = useState(false);
-  /*
-    Сеттер убран: публикация ушла на отдельную страницу и возвращает сюда
-    обычным переходом, а список перечитывается при монтировании. Значение
-    остаётся как стабильный аргумент хука.
-  */
-  const [publishRefreshKey] = useState(0);
-  const events = usePublishedEvents(publishRefreshKey);
+  const [sheet, setSheet] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  if (events === null) {
-    return <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6" />;
-  }
+  // Лупа в верхней полосе телефона ведёт сюда с ?focus=search.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('focus') === 'search') searchRef.current?.focus();
+  }, []);
 
-  const visible = events.filter((event) => {
-    // Пустой список классов у события значит «для всех».
-    if (gradeOnly && grade && event.grades.length > 0 && !event.grades.includes(grade as SchoolEvent['grades'][number])) {
-      return false;
-    }
-    if (filter === 'all') return true;
-    if (filter === 'mine') return savedIds?.has(event.id) ?? false;
-    return event.type === filter;
-  });
-
-  /**
-   * Порядок вывода: сначала то, куда ещё можно успеть, внутри — по близости
-   * дедлайна. Прошедшие и закрытые уходят вниз: они полезны как справка,
-   * но не должны занимать первый экран.
-   */
-  const pastCount = visible.filter((event) => eventStatus(event) === 'past').length;
-  const shown = filter === 'mine' || showPast ? visible : visible.filter((event) => eventStatus(event) !== 'past');
-
-  const sorted = [...shown].sort((a, b) => {
-    const rank = (event: SchoolEvent) => {
-      const status = eventStatus(event);
-      if (status === 'closing-soon') return 0;
-      if (status === 'open') return 1;
-      if (status === 'closed') return 2;
-      return 3;
-    };
-    const byRank = rank(a) - rank(b);
-    return byRank !== 0 ? byRank : a.registrationDeadline.localeCompare(b.registrationDeadline);
-  });
-
-  const statusLabel: Record<EventStatus, string> = {
-    open: t.statusOpen,
-    'closing-soon': t.statusClosing,
-    closed: t.closed,
-    past: t.past,
+  const update = (patch: Partial<Filters>) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setLimit(PAGE);
   };
 
+  const q = query.trim().toLocaleLowerCase();
+  const running = useMemo(() => (events ?? []).filter(isRunning), [events]);
+
+  // Счётчики плиток — по всем фильтрам, кроме самого вида события.
+  const typeCounts = useMemo(() => {
+    const base = running.filter((event) => matches(event, { ...filters, type: 'all' }, q, savedIds, lang));
+    const count = (type: EventType | 'all') => {
+      const list = type === 'all' ? base : base.filter((event) => event.type === type);
+      return { open: list.length, closing: list.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7).length };
+    };
+    return { all: count('all'), ...Object.fromEntries(EVENT_TYPES.map((type) => [type.id, count(type.id)])) } as Record<
+      EventType | 'all',
+      { open: number; closing: number }
+    >;
+  }, [running, filters, q, savedIds, lang]);
+
+  // Предметы, которые вообще встречаются в афише: пустые чекбоксы ни к чему.
+  const subjectCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const event of running) if (event.subjectId) map.set(event.subjectId, (map.get(event.subjectId) ?? 0) + 1);
+    return EVENT_SUBJECTS.filter((subject) => map.has(subject.id)).map((subject) => ({ ...subject, count: map.get(subject.id)! }));
+  }, [running]);
+
+  if (events === null) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6 lg:py-8">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-12" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-28 sm:h-72" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const found = running.filter((event) => matches(event, filters, q, savedIds, lang));
+  const sorted = [...found].sort((a, b) =>
+    sort === 'new'
+      ? (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+      : a.registrationDeadline.localeCompare(b.registrationDeadline),
+  );
+  const shown = sorted.slice(0, limit);
+  const soon = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7) : [];
+  const rest = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) > 7) : shown;
+  const past = events
+    .filter((event) => !isRunning(event) && matches(event, { ...filters, grade: null }, q, savedIds, lang))
+    .sort((a, b) => b.registrationDeadline.localeCompare(a.registrationDeadline));
+
+  const organizers = new Set(running.map((event) => event.organizer).filter(Boolean)).size;
+  const activeCount =
+    (filters.grade ? 1 : 0) +
+    (filters.subjects.length ? 1 : 0) +
+    (filters.format !== 'any' ? 1 : 0) +
+    (filters.free ? 1 : 0) +
+    (filters.verified ? 1 : 0) +
+    (filters.mine ? 1 : 0);
+  const resetFilters = () => update({ ...NO_FILTERS });
+
+  const activeChips: { label: string; clear: () => void }[] = [];
+  if (filters.grade) activeChips.push({ label: t.gradeChip(filters.grade), clear: () => update({ grade: null }) });
+  if (filters.subjects.length)
+    activeChips.push({
+      label: filters.subjects.map((id) => EVENT_SUBJECTS.find((s) => s.id === id)?.title[lang] ?? id).join(', '),
+      clear: () => update({ subjects: [] }),
+    });
+  if (filters.format !== 'any') activeChips.push({ label: t.formats[filters.format], clear: () => update({ format: 'any' }) });
+  if (filters.free) activeChips.push({ label: t.onlyFree, clear: () => update({ free: false }) });
+  if (filters.verified) activeChips.push({ label: t.onlyVerified, clear: () => update({ verified: false }) });
+  if (filters.mine) activeChips.push({ label: t.onlyMine, clear: () => update({ mine: false }) });
+
+  const card = (event: SchoolEvent) => (
+    <EventCard
+      key={event.id}
+      event={event}
+      lang={lang}
+      variant={view ?? 'auto'}
+      saved={guest || !savedIds ? null : savedIds.has(event.id)}
+      onToggleSave={() => void toggleSaved(event.id)}
+    />
+  );
+  const grid = (list: SchoolEvent[]) => (
+    <div
+      className={
+        view === 'row'
+          ? 'grid gap-2.5 lg:grid-cols-2'
+          : view === 'card'
+            ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'
+            : 'grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3'
+      }
+    >
+      {list.map(card)}
+    </div>
+  );
+
+  const panel = (
+    <FilterPanel
+      t={t}
+      lang={lang}
+      filters={filters}
+      update={update}
+      subjects={subjectCounts}
+      signedIn={!guest}
+      onReset={resetFilters}
+    />
+  );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Kicker>{t.kicker}</Kicker>
-          <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+      {/* --- Заголовок --- */}
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
+          <p className="mt-1 text-sm text-ink-3">{t.summary(running.length, organizers)}</p>
         </div>
-        {/* Админ публикует сразу, остальные — предлагают: событие ждёт проверки. */}
-        <PublishAction
-          href="/events/new"
-          label={isStaff(profile?.role) ? t.add : t.propose}
-          requireRole={['admin', 'moderator', 'teacher', 'student']}
-          // Ученику это второстепенное действие: главное на странице — сами события.
-          variant={isStaff(profile?.role) ? 'primary' : 'secondary'}
-        />
-      </div>
-
-      {/*
-        Обратный отсчёт — первое, за что цепляется глаз: срок важнее
-        заголовка и сетки. Считается по всей афише, а не по фильтру: срок не
-        перестаёт гореть оттого, что ученик переключил вкладку. Если есть
-        сохранённые события — по ним (см. NearestDeadline).
-      */}
-      <NearestDeadline
-        events={events}
-        savedIds={savedIds}
-        onToggleSave={toggleSaved}
-        language={state.language}
-        guest={guest}
-        className="mt-10"
-      />
-
-      {/* Вводный абзац: на голом фоне, отдельно от заголовка */}
-      <p className="mt-4 max-w-2xl text-sm text-ink-500">{t.subtitle}</p>
-
-      {/*
-        Фильтры. На телефоне — одна строка с прокруткой вбок: шесть
-        переносящихся чипов занимали четыре строки, и первое событие
-        уезжало за первый экран. С sm — обычный перенос.
-      */}
-      <div className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <button onClick={() => setFilter('all')} className={chip(filter === 'all')}>
-          {t.all}
-        </button>
-        {EVENT_TYPES.map((type) => (
-          <button key={type.id} onClick={() => setFilter(type.id)} className={chip(filter === type.id)}>
-            <Icon name={type.icon} size={16} />
-            {type.title[state.language]}
-          </button>
-        ))}
-        <button onClick={() => setFilter('mine')} className={chip(filter === 'mine')}>
-          <Icon name="star" size={16} />
-          <span className="tabular-nums">
-            {t.myEvents}
-            {savedIds && savedIds.size > 0 && ` (${savedIds.size})`}
-          </span>
-        </button>
-        {grade && (
-          <button
-            onClick={() => setGradeOnly((value) => !value)}
-            aria-pressed={gradeOnly}
-            className={chip(gradeOnly)}
+        {canPropose(profile?.role) && (
+          <Link
+            href="/events/new"
+            aria-label={isStaff(profile?.role) ? t.add : t.propose}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
           >
-            <Icon name="users" size={16} />
-            {t.myGrade(grade)}
-          </button>
+            <Icon name="plus" size={17} />
+            <span className="hidden sm:inline">{isStaff(profile?.role) ? t.add : t.propose}</span>
+          </Link>
         )}
+      </header>
+
+      {/* --- Поиск, сортировка, вид --- */}
+      <div className="mt-4 flex flex-col gap-2.5 lg:flex-row">
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 text-ink-3" />
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLimit(PAGE);
+            }}
+            placeholder={t.search}
+            aria-label={t.search}
+            className="h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-10 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20"
+          />
+        </label>
+        <div className="hidden gap-2.5 lg:flex">
+          <SortSelect t={t} sort={sort} setSort={setSort} />
+          <ViewToggle t={t} view={view ?? 'card'} setView={setView} />
+        </div>
       </div>
 
-      {/* Пустой список — всегда со словами, даже если прошедшие спрятаны под кнопкой ниже. */}
-      {sorted.length === 0 ? (
-        <div className="mt-4">
-          <EmptyState
-            title={filter === 'mine' ? t.emptyMine : gradeOnly ? t.emptyGrade : pastCount > 0 ? t.emptyUpcoming : t.empty}
-            description=""
+      {/* --- Категории: плитки на ПК, чипы на телефоне --- */}
+      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:hidden [&::-webkit-scrollbar]:hidden">
+        {(['all', ...EVENT_TYPES.map((type) => type.id)] as const).map((id) => {
+          const active = filters.type === id;
+          const label = id === 'all' ? t.all : EVENT_TYPES.find((type) => type.id === id)!.title[lang];
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => update({ type: id })}
+              aria-pressed={active}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                active ? 'bg-ink-900 text-bg' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+              }`}
+            >
+              {label}
+              {id !== 'all' && <span className={`tabular-nums ${active ? 'opacity-70' : 'text-ink-3'}`}>{typeCounts[id].open}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex min-w-0 items-center gap-2 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setSheet(true)}
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-sm font-semibold ${
+            activeCount ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
+          }`}
+        >
+          <Icon name="sliders" size={16} />
+          {t.filters}
+          {activeCount > 0 && ` · ${activeCount}`}
+        </button>
+        <SortSelect t={t} sort={sort} setSort={setSort} compact />
+        <ViewToggle t={t} view={view ?? 'row'} setView={setView} compact />
+      </div>
+
+      <div className="mt-4 hidden grid-cols-5 gap-2.5 lg:grid">
+        {(['all', ...EVENT_TYPES.map((type) => type.id)] as const).map((id) => {
+          const active = filters.type === id;
+          const meta = EVENT_TYPES.find((type) => type.id === id);
+          const counts = typeCounts[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => update({ type: id })}
+              aria-pressed={active}
+              className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                active ? 'bg-ink-900 text-bg' : 'bg-surface ring-1 ring-inset ring-line hover:ring-line-2'
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+                  meta ? 'text-white' : active ? 'bg-bg/15 text-bg' : 'bg-ink-900 text-bg'
+                }`}
+                style={meta ? { background: coverBackground(meta.id) } : undefined}
+              >
+                <Icon name={meta?.icon ?? 'sparkles'} size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className={`block truncate text-sm font-semibold ${active ? '' : 'text-ink-900'}`}>
+                  {id === 'all' ? t.all : meta!.title[lang]}
+                </span>
+                <span className={`block truncate text-xs ${active ? 'opacity-70' : 'text-ink-3'}`}>
+                  {id !== 'all' && counts.closing > 0
+                    ? `${counts.open} · ${t.closingCount(counts.closing)}`
+                    : t.openCount(counts.open)}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* --- Фильтры слева и лента --- */}
+      <div className="mt-5 lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:block">{panel}</aside>
+
+        <div className="min-w-0">
+          {(activeChips.length > 0 || q) && (
+            <div className="mb-4 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-sm font-semibold text-ink-900">{t.found(found.length)}</span>
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex h-7 items-center gap-1 rounded-full bg-brand-soft pl-2.5 pr-1.5 text-xs font-semibold text-brand-ink hover:opacity-80"
+                >
+                  {chip.label}
+                  <Icon name="close" size={13} />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {found.length === 0 ? (
+            <EmptyState
+              icon="calendar"
+              title={activeCount || q || filters.type !== 'all' ? t.emptyFiltered : t.empty}
+              description=""
+              action={
+                activeCount || q || filters.type !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      update({ type: 'all', ...NO_FILTERS });
+                    }}
+                    className="text-sm font-semibold text-brand-ink hover:underline"
+                  >
+                    {t.resetAll}
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="space-y-6">
+              {soon.length > 0 && (
+                <section>
+                  <SectionTitle icon="flame" tone="text-hot" title={t.thisWeek} count={soon.length} />
+                  {grid(soon)}
+                </section>
+              )}
+              {rest.length > 0 && (
+                <section>
+                  {sort === 'deadline' && <SectionTitle title={t.later} count={found.length - soon.length} />}
+                  {grid(rest)}
+                </section>
+              )}
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {sorted.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit((value) => value + PAGE)}
+                className="inline-flex h-10 items-center rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink-900 hover:bg-line"
+              >
+                {t.showMore(Math.min(PAGE, sorted.length - limit))}
+              </button>
+            )}
+            {past.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowPast((value) => !value)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-3 text-sm font-semibold text-ink-3 hover:text-ink-900"
+              >
+                <Icon name="clock" size={16} />
+                {showPast ? t.hidePast : t.showPast(past.length)}
+              </button>
+            )}
+          </div>
+
+          {showPast && past.length > 0 && (
+            <section className="mt-6">
+              <SectionTitle title={t.past} count={past.length} />
+              {grid(past)}
+            </section>
+          )}
+        </div>
+      </div>
+
+      {/* --- Шторка фильтров на телефоне --- */}
+      {sheet && (
+        <div className="fixed inset-0 z-[70] lg:hidden">
+          <button
+            type="button"
+            aria-label={t.close}
+            onClick={() => setSheet(false)}
+            className="t-sheet-backdrop absolute inset-0 bg-[#0d0c18]/45"
           />
-        </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:auto-rows-fr sm:grid-cols-2 lg:grid-cols-3">
-          {/*
-            auto-rows-fr держит все карточки одной высоты — но только от двух
-            колонок. В одну колонку (телефон) каждая строка — одна карточка, и
-            «одна высота на всех» растягивала короткие карточки до высоты
-            карточки с фото: под описанием зияла пустота в сотню пикселей.
-
-            Без него строки сетки считают высоту независимо друг от друга: в
-            полной строке карточка тянется до самой высокой соседки, а в
-            неполной последней — сжимается по своему содержимому. Замер на
-            четырёх объявлениях: 501, 501, 501 и 479 — последняя ниже на 22
-            пикселя просто потому, что осталась одна в строке.
-          */}
-          {sorted.map((event) => {
-            const status = eventStatus(event);
-            const meta = EVENT_TYPES.find((type) => type.id === event.type);
-
-            return (
-              <EventCard
-                key={event.id}
-                event={event}
-                status={status}
-                statusTone={STATUS_TONE[status]}
-                statusLabel={statusLabel[status]}
-                bannerClass={TYPE_BANNER[event.type]}
-                typeIcon={meta?.icon}
-                typeTitle={meta?.title[state.language]}
-                daysLeft={daysLeftUntil(event.registrationDeadline)}
-                deadlineLabel={formatEventDate(event.registrationDeadline, state.language)}
-                saved={guest || !savedIds ? null : savedIds.has(event.id)}
-                onToggleSave={() => void toggleSaved(event.id)}
-                t={t}
-              />
-            );
-          })}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.filters}
+            className="t-sheet absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[28px] bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2.5"
+          >
+            <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-line-2" />
+            {panel}
+            <button
+              type="button"
+              onClick={() => setSheet(false)}
+              className="mt-4 flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand"
+            >
+              {t.apply(found.length)}
+            </button>
+          </div>
         </div>
       )}
-
-      {filter !== 'mine' && pastCount > 0 && (
-        <div className="mt-6 flex justify-center">
-          <button onClick={() => setShowPast((value) => !value)} className={chip(false)}>
-            {showPast ? t.hidePast : t.showPast(pastCount)}
-          </button>
-        </div>
-      )}
-
     </div>
   );
 }
 
-function chip(active: boolean): string {
-  return `inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 [@media(pointer:coarse)]:min-h-11 ${
-    active
-      ? 'border-brand-500 bg-brand-50 text-brand-700'
-      : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
-  }`;
+type T = (typeof TEXT)['ru'];
+
+function SectionTitle({ title, count, icon, tone = '' }: { title: string; count: number; icon?: 'flame'; tone?: string }) {
+  return (
+    <h2 className="mb-2.5 flex items-center gap-1.5 text-[15px] font-semibold text-ink-900">
+      {icon && <Icon name={icon} size={17} className={tone} />}
+      {title}
+      <span className="font-medium text-ink-3">{count}</span>
+    </h2>
+  );
+}
+
+function SortSelect({ t, sort, setSort, compact = false }: { t: T; sort: Sort; setSort: (s: Sort) => void; compact?: boolean }) {
+  return (
+    <label
+      className={`relative inline-flex min-w-0 items-center rounded-[10px] text-sm ${
+        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 border border-line bg-surface px-3'
+      }`}
+    >
+      {!compact && <span className="mr-1.5 text-ink-3">{t.sortLabel}</span>}
+      <select
+        value={sort}
+        onChange={(event) => setSort(event.target.value as Sort)}
+        aria-label={t.sortLabel}
+        className="min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-5 font-semibold text-ink-900 outline-none"
+      >
+        <option value="deadline">{compact ? t.sortDeadline.replace(/^./, (c) => c.toUpperCase()) : t.sortDeadline}</option>
+        <option value="new">{compact ? t.sortNew.replace(/^./, (c) => c.toUpperCase()) : t.sortNew}</option>
+      </select>
+      <Icon name="chevron-down" size={14} className="pointer-events-none absolute right-2 text-ink-3" />
+    </label>
+  );
+}
+
+function ViewToggle({ t, view, setView, compact = false }: { t: T; view: View; setView: (v: View) => void; compact?: boolean }) {
+  const items: { id: View; icon: 'grid' | 'list'; label: string }[] = [
+    { id: 'card', icon: 'grid', label: t.cards },
+    { id: 'row', icon: 'list', label: t.list },
+  ];
+  return (
+    <div className={`ml-auto flex shrink-0 rounded-[10px] bg-surface-2 p-0.5 ${compact ? 'h-9' : 'h-11'}`} role="group">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => setView(item.id)}
+          aria-pressed={view === item.id}
+          aria-label={item.label}
+          title={item.label}
+          className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 text-sm font-semibold transition-colors ${
+            view === item.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3 hover:text-ink-900'
+          }`}
+        >
+          <Icon name={item.icon} size={16} />
+          {!compact && item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 py-1.5 text-sm text-ink-2">
+      {label}
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
+      <span
+        aria-hidden
+        className="relative h-6 w-10 shrink-0 rounded-full bg-line-2 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
+      />
+    </label>
+  );
+}
+
+function FilterPanel({
+  t,
+  lang,
+  filters,
+  update,
+  subjects,
+  signedIn,
+  onReset,
+}: {
+  t: T;
+  lang: Language;
+  filters: Filters;
+  update: (patch: Partial<Filters>) => void;
+  subjects: { id: string; title: Record<Language, string>; count: number }[];
+  signedIn: boolean;
+  onReset: () => void;
+}) {
+  const [allSubjects, setAllSubjects] = useState(false);
+  const visibleSubjects = allSubjects ? subjects : subjects.slice(0, 6);
+  const label = 'mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3';
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold text-ink-900">{t.filters}</h2>
+        <button type="button" onClick={onReset} className="text-sm font-semibold text-brand-ink hover:underline">
+          {t.reset}
+        </button>
+      </div>
+
+      <div>
+        <p className={label}>{t.grade}</p>
+        <div className="grid grid-cols-5 gap-1.5">
+          {GRADES.map((grade) => (
+            <button
+              key={grade}
+              type="button"
+              onClick={() => update({ grade: filters.grade === grade ? null : grade })}
+              aria-pressed={filters.grade === grade}
+              className={`h-9 rounded-[10px] text-sm font-semibold tabular-nums transition-colors ${
+                filters.grade === grade ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
+              }`}
+            >
+              {grade}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {subjects.length > 0 && (
+        <div>
+          <p className={label}>{t.subject}</p>
+          <ul className="space-y-0.5">
+            {visibleSubjects.map((subject) => {
+              const checked = filters.subjects.includes(subject.id);
+              return (
+                <li key={subject.id}>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1.5 text-sm text-ink-2 hover:text-ink-900">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        update({
+                          subjects: checked ? filters.subjects.filter((id) => id !== subject.id) : [...filters.subjects, subject.id],
+                        })
+                      }
+                      className="h-4 w-4 rounded accent-[var(--brand)]"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{subject.title[lang]}</span>
+                    <span className="text-xs tabular-nums text-ink-3">{subject.count}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          {subjects.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setAllSubjects((value) => !value)}
+              className="mt-1 text-sm font-semibold text-brand-ink hover:underline"
+            >
+              {allSubjects ? t.lessSubjects : t.moreSubjects(subjects.length - 6)}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p className={label}>{t.format}</p>
+        <div className="flex rounded-[10px] bg-surface-2 p-0.5">
+          {(['any', 'online', 'offline'] as const).map((format) => (
+            <button
+              key={format}
+              type="button"
+              onClick={() => update({ format })}
+              aria-pressed={filters.format === format}
+              className={`h-8 flex-1 rounded-[8px] text-xs font-semibold transition-colors ${
+                filters.format === format ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3 hover:text-ink-900'
+              }`}
+            >
+              {t.formats[format]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="border-t border-line pt-3">
+        <Toggle label={t.onlyFree} checked={filters.free} onChange={(free) => update({ free })} />
+        <Toggle label={t.onlyVerified} checked={filters.verified} onChange={(verified) => update({ verified })} />
+        {signedIn && <Toggle label={t.onlyMine} checked={filters.mine} onChange={(mine) => update({ mine })} />}
+      </div>
+    </div>
+  );
 }

@@ -36,22 +36,20 @@ type ButtonSize = 'sm' | 'md' | 'lg';
   для каждой кнопки на экране.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] font-medium transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
+  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   /*
-    Основное действие — почти чёрное, без тени.
+    Основное действие — индиго бренда, как в дизайн-системе.
 
-    Раньше оно было оранжевым, и на странице с четырьмя карточками
-    получалось четыре оранжевых кнопки: цвет переставал что-либо
-    выделять, потому что выделял всё. Тёмная кнопка спокойно уступает
-    первенство цветным полосам и при этом остаётся самым контрастным
-    пятном среди элементов управления.
+    Главная кнопка на экране одна; второстепенные — светлые с рамкой.
+    Тёмная «почти чёрная» кнопка, что стояла тут раньше, в тёмной теме
+    превращалась в светлое пятно и спорила с контентом.
   */
-  primary: 'bg-ink-900 text-white hover:bg-ink-800 active:bg-ink-700',
-  secondary: 'border border-ink-200 bg-white text-ink-800 hover:border-ink-400 hover:bg-ink-50',
-  ghost: 'bg-transparent text-ink-700 hover:bg-ink-50',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700',
+  primary: 'bg-brand text-on-brand hover:bg-brand-600 active:bg-brand-ink',
+  secondary: 'border border-line-2 bg-raised text-ink hover:bg-surface-2',
+  ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
+  danger: 'bg-hot text-bg hover:opacity-90',
 };
 
 /*
@@ -141,7 +139,7 @@ export function Card({
   as?: 'div' | 'section' | 'article' | 'li';
 }) {
   return (
-    <Tag className={`rounded-[var(--radius-card)] border border-ink-200 bg-white p-5 shadow-[var(--shadow-rest)] sm:p-6 ${className}`}>
+    <Tag className={`rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5 shadow-[var(--shadow-rest)] sm:p-6 ${className}`}>
       {children}
     </Tag>
   );
@@ -255,7 +253,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-white px-6 py-12 text-center">
+    <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-surface px-6 py-12 text-center">
       <Icon name={icon} size={40} className="text-ink-300" />
       <h3 className="mt-3 text-base font-medium text-ink-900">{title}</h3>
       <p className="mt-1.5 max-w-sm text-sm text-ink-500">{description}</p>
@@ -311,7 +309,7 @@ export function Stat({
   const percent = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100);
 
   return (
-    <div className="rounded-xl border border-ink-200 bg-white p-4 transition-all duration-150 hover:border-ink-300 hover:shadow-[var(--shadow-lift)]">
+    <div className="rounded-xl border border-ink-200 bg-surface p-4 transition-all duration-150 hover:border-ink-300 hover:shadow-[var(--shadow-lift)]">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</span>
         {icon && <Icon name={icon} size={16} className="text-ink-300" />}
@@ -411,7 +409,7 @@ export function RailRow({
 }) {
   return (
     <div
-      className={`relative overflow-hidden rounded-[var(--radius-control)] border bg-white px-5 py-4 ${
+      className={`relative overflow-hidden rounded-[var(--radius-control)] border bg-surface px-5 py-4 ${
         RAIL_TONES[tone]
       } ${
         interactive ? 'transition-colors duration-150 hover:border-ink-400' : ''
@@ -430,7 +428,7 @@ export function RailRow({
  * собственной сетки, а лишняя глубина делает страницу тяжелее.
  */
 export function Panel({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-[var(--radius-control)] border border-ink-200 bg-white ${className}`}>{children}</div>;
+  return <div className={`rounded-[var(--radius-control)] border border-ink-200 bg-surface ${className}`}>{children}</div>;
 }
 
 /**

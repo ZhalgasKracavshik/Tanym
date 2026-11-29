@@ -243,13 +243,13 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
             </div>
           ) : (
             <div className="flex items-center gap-3 bg-ink-50 px-4 py-6">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-danger-600 shadow-[var(--shadow-rest)]">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-danger-600 shadow-[var(--shadow-rest)]">
                 <Icon name="folder" size={20} />
               </span>
               <span className="min-w-0 text-sm font-semibold text-ink-700">PDF-документ</span>
             </div>
           )}
-          <div className="flex items-center justify-between gap-3 bg-white px-3 py-2">
+          <div className="flex items-center justify-between gap-3 bg-surface px-3 py-2">
             <span className="min-w-0 truncate text-xs text-ink-500">{file.name}</span>
             <button
               type="button"
@@ -269,7 +269,7 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
           onClick={() => inputRef.current?.click()}
           className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-500 shadow-[var(--shadow-rest)]">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />
           </span>
           <span className="text-sm font-semibold text-ink-700">Загрузить диплом</span>
@@ -397,7 +397,7 @@ export function AchievementCard({
 }
 
 const INPUT =
-  'h-12 w-full rounded-[var(--radius-control)] border border-ink-200 bg-white px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
+  'h-12 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
 
 /** Форма подачи достижения. Показывается только владельцу-ученику. */
 export function AchievementForm({
@@ -496,7 +496,7 @@ export function AchievementForm({
             setStatus('idle');
             setOpen(true);
           }}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
+          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
             >
           <Icon name="plus" size={17} />
           Добавить достижение
@@ -506,7 +506,7 @@ export function AchievementForm({
   }
 
   return (
-    <div className="space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-white p-6 shadow-[var(--shadow-rest)]">
+    <div className="space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6 shadow-[var(--shadow-rest)]">
       <h3 className="font-medium text-ink-900">Новое достижение</h3>
 
       {/*
@@ -646,7 +646,7 @@ export function AchievementForm({
         <PressButton
           onClick={submit}
           disabled={status === 'sending'}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] disabled:opacity-60"
+          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] disabled:opacity-60"
             >
           {status === 'sending' ? <Spinner /> : null}
           Отправить на проверку
@@ -679,7 +679,7 @@ export function PortfolioGrid({
 }) {
   if (items.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-white/60 px-6 py-12 text-center">
+      <div className="rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-surface/60 px-6 py-12 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-control)] bg-brand-50 text-brand-500">
           <Icon name="trophy" size={26} />
         </span>

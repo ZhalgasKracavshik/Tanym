@@ -37,7 +37,7 @@ export function PortfolioSection({ language }: { language: Language }) {
     return (
       <section className="mt-12">
         <Kicker>Портфолио</Kicker>
-        <div className="mt-4 rounded-[var(--radius-card)] border border-ink-200 bg-white p-6">
+        <div className="mt-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6">
           <p className="text-sm text-ink-500">
             Войдите со школьным аккаунтом, чтобы собирать портфолио достижений и получать за них баллы
             в рейтинге школы.
@@ -70,7 +70,7 @@ export function PortfolioSection({ language }: { language: Language }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-4 rounded-[var(--radius-control)] border border-ink-200 bg-white px-5 py-3">
+        <div className="flex items-center gap-4 rounded-[var(--radius-control)] border border-ink-200 bg-surface px-5 py-3">
           <span className="flex items-center gap-2 text-2xl font-medium tabular-nums text-brand-600">
             <Icon name="trophy" size={20} className="text-accent-500" />
             {approvedPoints}

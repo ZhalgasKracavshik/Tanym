@@ -17,8 +17,11 @@ import type { Dict } from '@/lib/i18n';
 import { createClient } from '@/lib/supabase/client';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
-import { Badge, ButtonLink, EmptyState, Kicker, RailRow } from '@/components/ui';
-import { PublishAction } from '@/components/PublishAction';
+import Link from 'next/link';
+import { EmptyState } from '@/components/ui';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { isStaff } from '@/lib/roles';
+import { eventSubjectTitle, gradesLabel } from '@/lib/events';
 
 const TEXT: Dict<{
   kicker: string;
@@ -35,6 +38,10 @@ const TEXT: Dict<{
   withFile: string;
   publish: string;
   difficulty: Record<Difficulty, string>;
+  search: string;
+  subject: string;
+  grade: string;
+  note: string;
 }> = {
   ru: {
     kicker: 'Материалы',
@@ -46,11 +53,15 @@ const TEXT: Dict<{
     empty: 'В этой категории пока нет материалов.',
     socratic: 'Метод Сократа',
     socraticHint:
-      'Наставник здесь работает иначе: он не выдаёт решение, а задаёт вопросы, пока ты не дойдёшь до ответа сам.',
+      'Наставник не выдаёт ответ, а задаёт наводящие вопросы — метод Сократа. Решение откроется, если сдашься.',
     year: 'год',
     fromTeacher: 'От учителя',
     withFile: 'С файлом',
-    publish: 'Добавить материал',
+    publish: 'Материал',
+    search: 'Название, предмет, год',
+    subject: 'Предмет',
+    grade: 'Класс',
+    note: 'Задания сформулированы заново по образцу реальных экзаменов — это учебные аналоги, а не копии официальных материалов.',
     difficulty: { 1: 'Базовый', 2: 'Простой', 3: 'Средний', 4: 'Продвинутый', 5: 'Олимпиадный' },
   },
   kk: {
@@ -67,7 +78,11 @@ const TEXT: Dict<{
     year: 'жыл',
     fromTeacher: 'Мұғалімнен',
     withFile: 'Файлмен',
-    publish: 'Материал қосу',
+    publish: 'Материал',
+    search: 'Атауы, пән, жыл',
+    subject: 'Пән',
+    grade: 'Сынып',
+    note: 'Тапсырмалар нақты емтихандар үлгісімен қайта құрастырылған — бұл ресми материалдардың көшірмесі емес.',
     difficulty: { 1: 'Бастапқы', 2: 'Жеңіл', 3: 'Орташа', 4: 'Күрделі', 5: 'Олимпиадалық' },
   },
   en: {
@@ -84,7 +99,11 @@ const TEXT: Dict<{
     year: 'year',
     fromTeacher: 'From a teacher',
     withFile: 'With a file',
-    publish: 'Add material',
+    publish: 'Material',
+    search: 'Title, subject, year',
+    subject: 'Subject',
+    grade: 'Grade',
+    note: 'Tasks are rewritten after real exams — study analogues, not copies of official papers.',
     difficulty: { 1: 'Basic', 2: 'Easy', 3: 'Medium', 4: 'Advanced', 5: 'Olympiad' },
   },
 };
@@ -127,6 +146,8 @@ interface ListItem {
   taskCount: number;
   hasFile: boolean;
   fromTeacher: boolean;
+  subject: string;
+  grades: number[];
 }
 
 type PublishedMaterial = ListItem;
@@ -136,6 +157,11 @@ export default function ArchivePage() {
   const t = TEXT[state.language];
 
   const [category, setCategory] = useState<ArchiveCategory | 'all'>('all');
+  const [query, setQuery] = useState('');
+  const [subject, setSubject] = useState<string>('all');
+  const [grade, setGrade] = useState<number | null>(null);
+  const { profile } = useSchoolAuth();
+  const canPublish = profile?.role === 'teacher' || isStaff(profile?.role);
 
   /*
     Материалы учителей лежат в одном списке с готовыми, а не в отдельной
@@ -185,6 +211,8 @@ export default function ArchivePage() {
           taskCount: Array.isArray(row.tasks) ? row.tasks.length : 0,
           hasFile: Boolean(row.file_path),
           fromTeacher: true,
+          subject: row.subject ?? '',
+          grades: row.grades ?? [],
         })),
       );
     }
@@ -205,130 +233,182 @@ export default function ArchivePage() {
       year: item.year,
       source: item.source,
       taskCount: item.tasks.length,
-      hasFile: false,
+      hasFile: Boolean(item.filePath),
       fromTeacher: false,
+      subject: eventSubjectTitle(item.subjectId, 'ru') ?? '',
+      grades: item.grades,
     })),
     ...published,
   ];
 
-  const materials = category === 'all' ? all : all.filter((item) => item.category === category);
+  const q = query.trim().toLocaleLowerCase();
+  const materials = all.filter((item) => {
+    if (category !== 'all' && item.category !== category) return false;
+    if (subject !== 'all' && item.subject !== subject) return false;
+    if (grade && item.grades.length > 0 && !item.grades.includes(grade)) return false;
+    if (q && !`${item.title} ${item.subject} ${item.year} ${item.source}`.toLocaleLowerCase().includes(q)) return false;
+    return true;
+  });
+  const subjects = [...new Set(all.map((item) => item.subject).filter(Boolean))].sort();
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      {/*
-        Страница открывается микроподписью над заголовком, а не заголовком
-        с серой строкой под ним. Архив это раздел, а не очередной экран,
-        и открытие должно отличаться от кабинета, куда ученик ходит каждый день.
-      */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Kicker>{t.kicker}</Kicker>
-          <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
+          <p className="mt-1 max-w-xl text-sm text-ink-3">{t.socraticHint}</p>
         </div>
-        <PublishAction href="/archive/community/new" label={t.publish} requireRole={['teacher', 'moderator', 'admin']} />
-      </div>
-      <p className="mt-2 max-w-2xl text-sm text-ink-500">{t.subtitle}</p>
+        <div className="flex gap-2">
+          <label className="relative flex min-w-0 flex-1 items-center lg:w-72 lg:flex-none">
+            <Icon name="search" size={17} className="pointer-events-none absolute left-3 text-ink-3" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t.search}
+              aria-label={t.search}
+              className="h-10 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+            />
+          </label>
+          {canPublish && (
+            <Link
+              href="/archive/community/new"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink hover:bg-surface-2"
+            >
+              <Icon name="plus" size={16} />
+              {t.publish}
+            </Link>
+          )}
+        </div>
+      </header>
 
-
-      {/*
-        Метод Сократа — одной строкой с иконкой. Раньше фраза была набрана
-        крупнее заголовка страницы и занимала половину первого экрана на
-        телефоне: до самих заданий приходилось листать.
-      */}
-      <p className="mt-6 flex max-w-2xl items-start gap-3 rounded-xl bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800">
-        <Icon name="chat" size={18} className="mt-0.5 shrink-0 text-brand-600" />
-        <span>
-          <span className="font-semibold">{t.socratic}.</span> {t.socraticHint}
-        </span>
-      </p>
-
-      {/* Фильтр по категориям: голый фон, снизу волосяная линия */}
-      <div className="mt-6 flex flex-wrap gap-2 border-b border-ink-200 pb-4">
-        <button onClick={() => setCategory('all')} className={chip(category === 'all')}>
-          {t.all}
-        </button>
-        {ARCHIVE_CATEGORIES.map((item) => (
-          <button key={item.id} onClick={() => setCategory(item.id)} className={chip(category === item.id)}>
-            <Icon name={item.icon} size={16} />
-            {item.title[state.language]}
-          </button>
-        ))}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="-mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+          {[{ id: 'all' as const, label: t.all }, ...ARCHIVE_CATEGORIES.map((item) => ({ id: item.id, label: item.title[state.language] }))].map(
+            (item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setCategory(item.id)}
+                aria-pressed={category === item.id}
+                className={`h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                  category === item.id ? 'bg-ink-900 text-bg' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+                }`}
+              >
+                {item.label}
+              </button>
+            ),
+          )}
+        </div>
+        <div className="hidden gap-2 lg:flex">
+          <select
+            value={subject}
+            onChange={(event) => setSubject(event.target.value)}
+            aria-label={t.subject}
+            className="h-9 rounded-[10px] border border-line bg-surface px-2.5 text-sm font-semibold text-ink-2 outline-none"
+          >
+            <option value="all">{t.subject}</option>
+            {subjects.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+          <select
+            value={grade ?? ''}
+            onChange={(event) => setGrade(event.target.value ? Number(event.target.value) : null)}
+            aria-label={t.grade}
+            className="h-9 rounded-[10px] border border-line bg-surface px-2.5 text-sm font-semibold text-ink-2 outline-none"
+          >
+            <option value="">{t.grade}</option>
+            {[7, 8, 9, 10, 11].map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {materials.length === 0 ? (
-        <div className="mt-10">
+        <div className="mt-8">
           <EmptyState title={t.empty} description="" />
         </div>
       ) : (
-        /*
-          Материалы это перечисление, а не набор самодостаточных единиц:
-          сетка из одинаковых карточек превращала список в решётку, где все
-          строки весят одинаково. Строка с рейкой держит тот же объём данных
-          плотнее, а левый край сразу показывает категорию.
-        */
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {materials.map((material) => {
             const meta = ARCHIVE_CATEGORIES.find((item) => item.id === material.category);
+            const color = ARCHIVE_COLOR[material.category];
+            const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                {/* Рамка одна на всех: категорию уже называет плашка, а пять цветных
-                    рамок подряд превращали список в радугу. */}
-                <RailRow tone="neutral">
-                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                    <div className="min-w-0 flex-1">
-                      {/* В шапке строки не больше двух плашек. Год, источник
-                          и число заданий ушли в строку подробностей ниже. */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone="brand">
-                          {meta && <Icon name={meta.icon} size={14} />}
-                          {meta?.title[state.language]}
-                        </Badge>
-                        <Badge>{t.difficulty[material.difficulty]}</Badge>
-                        {/*
-                          Происхождение материала — плашкой, а не отдельной
-                          вкладкой: разница в доверии настоящая, но делить
-                          из-за неё поиск надвое незачем.
-                        */}
-                        {material.fromTeacher && <Badge tone="accent">{t.fromTeacher}</Badge>}
-                        {material.hasFile && <Badge>{t.withFile}</Badge>}
-                      </div>
-
-                      <h2 className="mt-2 font-medium text-ink-900">{material.title}</h2>
-                      <p className="mt-2 text-sm text-ink-500">{material.description}</p>
-                      <p className="mt-2 text-xs text-ink-400">
-                        <span className="tabular-nums">
-                          {material.year} {t.year}
-                        </span>
-                        {' · '}
-                        {material.source}
-                        {' · '}
-                        <span className="tabular-nums">{t.tasks(material.taskCount)}</span>
-                      </p>
-                    </div>
-
-                    <ButtonLink
-                      href={material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`}
-                      size="sm"
-                      variant="secondary"
+                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
+                  <div className="flex gap-3">
+                    <span
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
+                      style={{ background: `linear-gradient(140deg, color-mix(in oklab, ${color} 80%, white), ${color})` }}
                     >
-                      {t.open}
-                    </ButtonLink>
+                      {meta && <Icon name={meta.icon} size={22} />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+                        {meta?.title[state.language]} · {material.year}
+                      </p>
+                      <h2 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">
+                        <Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand-500">
+                          {material.title}
+                        </Link>
+                      </h2>
+                    </div>
                   </div>
-                </RailRow>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                    {material.subject && <span>{material.subject}</span>}
+                    {material.grades.length > 0 && <span>· {gradesLabel(material.grades, 'кл')}</span>}
+                    <span className="inline-flex items-center gap-0.5" title={t.difficulty[material.difficulty]} aria-label={t.difficulty[material.difficulty]}>
+                      ·
+                      {[1, 2, 3, 4, 5].map((dot) => (
+                        <span key={dot} className={`ml-0.5 h-1.5 w-1.5 rounded-full ${dot <= material.difficulty ? 'bg-gold' : 'bg-line-2'}`} />
+                      ))}
+                    </span>
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    {material.fromTeacher && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-ok-soft px-1.5 py-0.5 text-ok">
+                        <Icon name="school" size={11} />
+                        {t.fromTeacher}
+                      </span>
+                    )}
+                    {material.hasFile && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-ink-2">
+                        <Icon name="file" size={11} />
+                        PDF
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-auto pt-3 text-xs text-ink-3">{t.tasks(material.taskCount)} · {material.source}</p>
+                  <span className="mt-2.5 flex h-10 items-center justify-center rounded-[var(--radius-control)] bg-brand text-sm font-semibold text-on-brand">
+                    {t.open}
+                  </span>
+                </article>
               </li>
             );
           })}
         </ul>
       )}
+
+      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+        <Icon name="info" size={14} className="mt-px shrink-0" />
+        {t.note}
+      </p>
     </div>
   );
 }
 
-/** Стиль кнопки-фильтра. Вынесен, чтобы не повторять длинную строку классов. */
-function chip(active: boolean): string {
-  return `inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-    active
-      ? 'border-brand-500 bg-brand-50 text-brand-700'
-      : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
-  }`;
-}
+const ARCHIVE_COLOR: Record<ArchiveCategory, string> = {
+  ent: 'var(--color-kind-olymp)',
+  olympiad: 'var(--color-kind-contest)',
+  ielts: 'var(--color-kind-school)',
+  sat: 'var(--color-kind-course)',
+  'sor-soch': '#8f5c0b',
+};

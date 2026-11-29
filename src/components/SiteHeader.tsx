@@ -36,13 +36,13 @@ export function SiteHeader() {
   const t = TEXT[state.language];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
-          <Logo />
+          <Logo size={28} className="text-ink-900" />
         </Link>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -68,7 +68,7 @@ export function SiteHeader() {
           >
             {LANGUAGES.find((item) => item.id === state.language)?.label}
           </button>
-          <div className="hidden rounded-lg border border-ink-200 p-0.5 sm:flex" role="group" aria-label={t.language}>
+          <div className="hidden rounded-[10px] bg-surface-2 p-0.5 sm:flex" role="group" aria-label={t.language}>
             {LANGUAGES.map((item) => (
               <button
                 key={item.id}
@@ -76,7 +76,7 @@ export function SiteHeader() {
                 title={item.title}
                 aria-pressed={state.language === item.id}
                 className={`rounded-md px-2.5 py-1.5 text-xs font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                  state.language === item.id ? 'bg-brand-500 text-white shadow-sm' : 'text-ink-400 hover:text-ink-700'
+                  state.language === item.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3 hover:text-ink-900'
                 }`}
               >
                 {item.label}
@@ -94,7 +94,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-[var(--radius-pill)] bg-ink-900 px-4 py-2 text-sm font-semibold text-white outline-none transition-colors hover:bg-ink-800 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                className="rounded-[var(--radius-control)] bg-brand px-4 py-2 text-sm font-semibold text-on-brand outline-none transition-colors hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               >
                 {t.signup}
               </Link>

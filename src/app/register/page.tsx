@@ -438,7 +438,7 @@ function RegisterForm() {
                   setParentCodeError(undefined);
                 }}
                 className={`tap rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                  role === option ? 'bg-white text-ink-900 shadow-[var(--shadow-rest)]' : 'text-ink-500 hover:text-ink-800'
+                  role === option ? 'bg-surface text-ink-900 shadow-[var(--shadow-rest)]' : 'text-ink-500 hover:text-ink-800'
                 }`}
               >
                 {option === 'student' ? t.student : t.parent}

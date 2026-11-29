@@ -224,7 +224,7 @@ function MfaForm() {
               <p>{t.step1}</p>
               <div className="flex justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element -- QR приходит data-URL от Supabase */}
-                <img src={qr} alt="QR" width={184} height={184} className="rounded-xl border border-ink-200 bg-white p-2" />
+                <img src={qr} alt="QR" width={184} height={184} className="rounded-xl border border-ink-200 bg-surface p-2" />
               </div>
               {secret && (
                 <div className="rounded-xl bg-ink-50 p-3">
@@ -237,7 +237,7 @@ function MfaForm() {
                         void navigator.clipboard.writeText(secret);
                         setCopied(true);
                       }}
-                      className="shrink-0 rounded-lg border border-ink-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-white"
+                      className="shrink-0 rounded-lg border border-ink-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-surface"
                     >
                       {copied ? t.copied : t.copy}
                     </button>

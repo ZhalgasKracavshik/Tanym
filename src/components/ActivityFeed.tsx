@@ -187,7 +187,7 @@ export function ActivityFeedItem({ item, footer }: { item: FeedItem; footer?: Re
   const videoUrl = safeExternalUrl(item.video_url);
 
   return (
-    <LiftCard className="overflow-hidden rounded-[var(--radius-card)] border border-ink-200/80 bg-white shadow-[var(--shadow-rest)]">
+    <LiftCard className="overflow-hidden rounded-[var(--radius-card)] border border-ink-200/80 bg-surface shadow-[var(--shadow-rest)]">
       <Link href={item.link} className="block">
         <div className="flex items-start gap-3 p-5">
           {/*
@@ -330,7 +330,7 @@ export function ActivityFeed({ limit = 20, refreshKey = 0 }: { limit?: number; r
 
   if (items.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-white/60 px-6 py-12 text-center">
+      <div className="rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-surface/60 px-6 py-12 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-control)] bg-brand-50 text-brand-500">
           <Icon name="sparkles" size={26} />
         </span>

@@ -168,7 +168,7 @@ function emptyTask(skillId: string): TaskDraft {
   фокусе, а размеры теперь задаются здесь.
 */
 const FIELD =
-  't-input mt-1.5 w-full rounded-[var(--radius-control)] border border-ink-200 bg-white px-3.5 py-2.5 text-[15px] text-ink-900 outline-none';
+  't-input mt-1.5 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-3.5 py-2.5 text-[15px] text-ink-900 outline-none';
 
 export function TopicBuilder({ subject, onPublished }: { subject: Subject; onPublished?: () => void }) {
   const { state } = useStore();
