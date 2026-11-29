@@ -31,6 +31,8 @@ export interface NavLink {
   match?: string[];
   /** Пункт очереди модерации — рядом с ним число заявок. */
   queue?: boolean;
+  /** Пункт «Друзья» — рядом с ним число входящих заявок. */
+  requests?: boolean;
 }
 
 export interface NavGroup {
@@ -42,6 +44,7 @@ export interface NavGroup {
 export const NAV_TEXT: Dict<{
   dashboard: string;
   family: string;
+  friends: string;
   events: string;
   archive: string;
   archiveTeacher: string;
@@ -66,6 +69,7 @@ export const NAV_TEXT: Dict<{
     addChild: string;
     content: string;
     people: string;
+    friends: string;
   };
 }> = {
   ru: {
@@ -86,6 +90,7 @@ export const NAV_TEXT: Dict<{
     publish: 'Опубликовать',
     settings: 'Настройки',
     addChild: 'Добавить ребёнка',
+    friends: 'Друзья',
     staffBadge: (admin) => (admin ? 'Режим админа · вход с 2FA' : 'Режим модератора · вход с 2FA'),
     hint: {
       marketplace: 'Кружки, курсы',
@@ -95,6 +100,7 @@ export const NAV_TEXT: Dict<{
       addChild: 'По коду от ребёнка',
       content: 'Опубликованное',
       people: 'Назначение ролей',
+      friends: 'Кто идёт туда же',
     },
   },
   kk: {
@@ -115,6 +121,7 @@ export const NAV_TEXT: Dict<{
     publish: 'Жариялау',
     settings: 'Баптаулар',
     addChild: 'Бала қосу',
+    friends: 'Достар',
     staffBadge: (admin) => (admin ? 'Әкімші режимі · 2FA арқылы' : 'Модератор режимі · 2FA арқылы'),
     hint: {
       marketplace: 'Үйірмелер, курстар',
@@ -124,6 +131,7 @@ export const NAV_TEXT: Dict<{
       addChild: 'Бала берген код',
       content: 'Жарияланғандар',
       people: 'Рөлдерді тағайындау',
+      friends: 'Кім сонда барады',
     },
   },
   en: {
@@ -144,6 +152,7 @@ export const NAV_TEXT: Dict<{
     publish: 'Publish',
     settings: 'Settings',
     addChild: 'Add a child',
+    friends: 'Friends',
     staffBadge: (admin) => (admin ? 'Admin mode · 2FA sign-in' : 'Moderator mode · 2FA sign-in'),
     hint: {
       marketplace: 'Clubs, courses',
@@ -153,6 +162,7 @@ export const NAV_TEXT: Dict<{
       addChild: 'With your child’s code',
       content: 'Published items',
       people: 'Assign roles',
+      friends: 'Who is going too',
     },
   },
 };
@@ -208,7 +218,14 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
   if (!role) return [{ items: visible([events, archive, market]) }];
 
   return [
-    { items: visible([{ href: '/dashboard', label: t.dashboard, icon: 'columns' }, events, archive]) },
+    {
+      items: visible([
+        { href: '/dashboard', label: t.dashboard, icon: 'columns' },
+        events,
+        archive,
+        { href: '/friends', label: t.friends, icon: 'users', match: ['/u'], requests: true },
+      ]),
+    },
     { label: t.more, items: visible([market]) },
   ];
 }
@@ -262,7 +279,10 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
   } else if (role === 'center') {
     tiles = [settings];
   } else {
-    tiles = [market, publish, settings];
+    tiles =
+      role === 'student'
+        ? [{ href: '/friends', label: t.friends, icon: 'users', hint: t.hint.friends, requests: true }, market, publish, settings]
+        : [market, publish, settings];
   }
   return tiles.filter((tile) => !isDisabledPath(tile.href));
 }
@@ -271,7 +291,8 @@ export function isActive(link: NavLink, pathname: string): boolean {
   const hit = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   if (hit(link.href)) return true;
   // «/admin» — сводка, она относится к пункту модерации, но не все /admin/* — только сама сводка.
-  return (link.match ?? []).some((href) => pathname === href);
+  // «/admin» — только сама сводка; остальные дополнительные адреса — с вложенными (/u/<id>).
+  return (link.match ?? []).some((href) => (href === '/admin' ? pathname === href : hit(href)));
 }
 
 /**

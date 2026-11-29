@@ -31,6 +31,7 @@ import { MoreSheet } from './MoreSheet';
 import { LanguageSwitch } from './Switches';
 import { useSidebarCollapsed } from '@/lib/localSetting';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { useIncomingRequests } from '@/lib/supabase/friends';
 import { NAV_TEXT, SETTINGS_HREF, isActive, sidebarGroups, useModerationQueue, type NavLink } from './nav';
 
 const TEXT: Dict<{
@@ -106,7 +107,7 @@ function SidebarLink({
     >
       <Icon name={link.icon} size={18} className={active ? '' : 'text-ink-3'} />
       {!collapsed && <span className="min-w-0 flex-1 truncate">{link.label}</span>}
-      {link.queue &&
+      {(link.queue || link.requests) &&
         (collapsed ? (
           queue > 0 && <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold" />
         ) : (
@@ -126,6 +127,7 @@ export function SiteSidebar() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const queue = useModerationQueue(profile?.role);
+  const requests = useIncomingRequests();
 
   /*
     Шторку закрываем при переходе: следующая страница не должна открываться
@@ -180,7 +182,7 @@ export function SiteSidebar() {
         )}
       </div>
 
-      <MobileTabBar queue={queue} moreOpen={sheetOpen} onMore={() => setSheetOpen((value) => !value)} />
+      <MobileTabBar queue={queue} requests={requests} moreOpen={sheetOpen} onMore={() => setSheetOpen((value) => !value)} />
       <MoreSheet open={sheetOpen} onClose={() => setSheetOpen(false)} subLabel={subLabel} />
 
       <aside
@@ -238,7 +240,7 @@ export function SiteSidebar() {
                   link={link}
                   active={isActive(link, pathname)}
                   collapsed={collapsed}
-                  queue={queue}
+                  queue={link.requests ? requests : queue}
                 />
               ))}
             </div>

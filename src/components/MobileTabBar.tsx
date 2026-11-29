@@ -22,7 +22,18 @@ import { NAV_TEXT, isActive, tabLinks } from './nav';
 const item =
   'relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold leading-none outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500';
 
-export function MobileTabBar({ onMore, moreOpen, queue }: { onMore: () => void; moreOpen: boolean; queue: number }) {
+export function MobileTabBar({
+  onMore,
+  moreOpen,
+  queue,
+  requests = 0,
+}: {
+  onMore: () => void;
+  moreOpen: boolean;
+  queue: number;
+  /** Входящие заявки в друзья: «Друзья» живут в «Ещё», поэтому точка — на ней. */
+  requests?: number;
+}) {
   const pathname = usePathname();
   const { state } = useStore();
   const { profile } = useSchoolAuth();
@@ -68,7 +79,14 @@ export function MobileTabBar({ onMore, moreOpen, queue }: { onMore: () => void; 
             aria-haspopup="dialog"
             className={`${item} ${moreOpen ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
           >
-            <Icon name="menu" size={20} />
+            <span className="relative">
+              <Icon name="menu" size={20} />
+              {requests > 0 && (
+                <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2a06]">
+                  {requests}
+                </span>
+              )}
+            </span>
             {NAV_TEXT[lang].more}
           </button>
         </li>

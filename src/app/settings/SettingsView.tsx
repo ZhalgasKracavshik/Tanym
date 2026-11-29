@@ -454,16 +454,64 @@ function FamilySection() {
 }
 
 function PrivacySection() {
+  const { profile } = useSchoolAuth();
+  const { save, error, savedAt } = useProfileSave();
+  const student = profile?.role === 'student';
+  const [discoverable, setDiscoverable] = useState(profile?.discoverable !== false);
+  const [eventsToFriends, setEventsToFriends] = useState(profile?.friends_see_events !== false);
+  const [friendsToParents, setFriendsToParents] = useState(profile?.friends_visible_to_parents !== false);
+
+  // Переключатель: сразу на экране, откат, если сервер не сохранил.
+  const toggle = (setter: (value: boolean) => void, key: string) => async (value: boolean) => {
+    setter(value);
+    if (!(await save({ [key]: value }))) setter(!value);
+  };
+
   return (
-    <div className={`${rowCard} divide-y divide-line`}>
-      <Row icon="eye" title="Кто видит профиль" hint="Отдельной публичной страницы профиля нет: имя и аватар видны модераторам и в твоих публикациях." />
-      <Row icon="users" title="Родители" hint="Связанный родитель видит только сохранённые события, статусы и сроки — не ответы в архиве и не переписку." />
-      <Row icon="phone" title="Телефон" hint="Виден только тебе и модераторам — закрыт в базе правом на колонку." />
-      <Row icon="file" title="Политика конфиденциальности" hint="Какие данные мы храним и зачем.">
-        <Link href="/privacy" className="text-sm font-semibold text-brand-ink hover:underline">
-          Открыть
-        </Link>
-      </Row>
+    <div className="space-y-4">
+      {student && (
+        <div>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Друзья</p>
+          <div className={`${rowCard} divide-y divide-line`}>
+            <Row
+              icon="search"
+              title="Находить меня в поиске"
+              hint="Выключи — и добавить тебя смогут только по твоей ссылке-приглашению."
+            >
+              <Switch label="Находить меня в поиске" checked={discoverable} onChange={toggle(setDiscoverable, 'discoverable')} />
+            </Row>
+            <Row icon="calendar" title="Показывать мои события друзьям" hint="Друзья увидят, что ты сохранил(а) и куда подал(а) заявку.">
+              <Switch label="Показывать мои события друзьям" checked={eventsToFriends} onChange={toggle(setEventsToFriends, 'friendsSeeEvents')} />
+            </Row>
+            <Row
+              icon="users"
+              title="Показывать друзей родителям"
+              hint="Связанный родитель видит имена и классы твоих друзей — не их профили и события."
+            >
+              <Switch label="Показывать друзей родителям" checked={friendsToParents} onChange={toggle(setFriendsToParents, 'friendsVisibleToParents')} />
+            </Row>
+          </div>
+          <SavedNote error={error} savedAt={savedAt} />
+        </div>
+      )}
+      <div className={`${rowCard} divide-y divide-line`}>
+        <Row
+          icon="eye"
+          title="Кто видит профиль"
+          hint={
+            student
+              ? 'Другие ученики — имя, класс, аватар и интересы. Друзья — ещё «О себе», соцсети и события.'
+              : 'Имя и аватар видны модераторам и в твоих публикациях.'
+          }
+        />
+        <Row icon="users" title="Родители" hint="Связанный родитель видит только сохранённые события, статусы и сроки — не ответы в архиве и не переписку." />
+        <Row icon="phone" title="Телефон" hint="Виден только тебе и модераторам — закрыт в базе правом на колонку." />
+        <Row icon="file" title="Политика конфиденциальности" hint="Какие данные мы храним и зачем.">
+          <Link href="/privacy" className="text-sm font-semibold text-brand-ink hover:underline">
+            Открыть
+          </Link>
+        </Row>
+      </div>
     </div>
   );
 }

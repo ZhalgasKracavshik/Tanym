@@ -19,6 +19,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
 import { sheetTiles } from './nav';
+import { useIncomingRequests } from '@/lib/supabase/friends';
 
 const TEXT: Dict<{ title: string; profile: string; language: string; theme: string; close: string; signOut: string }> = {
   ru: { title: 'Ещё', profile: 'Профиль', language: 'Язык', theme: 'Тема', close: 'Закрыть', signOut: 'Выйти из аккаунта' },
@@ -32,6 +33,7 @@ export function MoreSheet({ open, onClose, subLabel }: { open: boolean; onClose:
   const lang = state.language;
   const t = TEXT[lang];
   const panelRef = useRef<HTMLDivElement>(null);
+  const requests = useIncomingRequests();
 
   useEffect(() => {
     if (!open) return;
@@ -101,7 +103,9 @@ export function MoreSheet({ open, onClose, subLabel }: { open: boolean; onClose:
                 <Icon name={tile.icon} size={20} className="text-brand-ink" />
                 <span>
                   <span className="block text-sm font-semibold text-ink-900">{tile.label}</span>
-                  <span className="block text-xs text-ink-3">{tile.hint}</span>
+                  <span className={`block text-xs ${tile.requests && requests > 0 ? 'font-semibold text-gold-ink' : 'text-ink-3'}`}>
+                    {tile.requests && requests > 0 ? `Новые заявки: ${requests}` : tile.hint}
+                  </span>
                 </span>
               </Link>
             </li>

@@ -29,6 +29,7 @@ import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { EventCover } from '@/components/EventCover';
 import { DaysChip } from '@/components/EventCard';
+import { childFriends } from '@/lib/supabase/friends';
 import { ButtonLink, EmptyState, Skeleton } from '@/components/ui';
 
 const STATUS_CHIP: Record<SaveStatus, { label: string; cls: string }> = {
@@ -224,7 +225,8 @@ export default function FamilyPage() {
                     const planned = list.filter((save) => save.status === 'saved').length;
                     const applied = list.filter((save) => save.status === 'applied').length;
                     return (
-                      <li key={child.id} className="flex items-center gap-2.5">
+                      <li key={child.id}>
+                        <div className="flex items-center gap-2.5">
                         <Avatar name={child.name} colorId={child.avatarColor} size={34} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-ink-900">{child.name}</span>
@@ -244,6 +246,8 @@ export default function FamilyPage() {
                         >
                           Отвязать
                         </button>
+                        </div>
+                        <ChildFriends childId={child.id} />
                       </li>
                     );
                   })}
@@ -468,5 +472,34 @@ function AddChildForm({ onAdded }: { onAdded: () => void }) {
       </form>
       {message && <p className={`mt-2 text-xs ${message.tone === 'error' ? 'text-hot' : 'text-ok'}`}>{message.text}</p>}
     </section>
+  );
+}
+
+/**
+ * Друзья ребёнка — имена и классы, без профилей. Если ребёнок скрыл друзей
+ * от родителей (или их нет), база ничего не отдаёт, и строка не появляется.
+ */
+function ChildFriends({ childId }: { childId: string }) {
+  const [friends, setFriends] = useState<Awaited<ReturnType<typeof childFriends>> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    childFriends(childId).then((rows) => {
+      if (!cancelled) setFriends(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [childId]);
+  if (!friends || friends.length === 0) return null;
+  return (
+    <p className="ml-[44px] mt-1 flex items-center gap-1.5 text-xs text-ink-3">
+      <span className="flex -space-x-1.5">
+        {friends.slice(0, 3).map((friend) => (
+          <Avatar key={friend.id} name={friend.name} colorId={friend.avatar_color} size={18} className="ring-2 ring-[var(--surface)]" />
+        ))}
+      </span>
+      Друзья: {friends.slice(0, 3).map((friend) => friend.name.split(' ')[0]).join(', ')}
+      {friends.length > 3 && ` и ещё ${friends.length - 3}`}
+    </p>
   );
 }

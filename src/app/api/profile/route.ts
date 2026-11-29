@@ -226,6 +226,9 @@ export async function PATCH(request: Request) {
     ['notifyOrg', 'notify_org'],
     ['notifyMarketing', 'notify_marketing'],
     ['notifyDigest', 'notify_digest'],
+    ['discoverable', 'discoverable'],
+    ['friendsSeeEvents', 'friends_see_events'],
+    ['friendsVisibleToParents', 'friends_visible_to_parents'],
   ] as const) {
     if (typeof body[key] === 'boolean') patch[column] = body[key];
   }
