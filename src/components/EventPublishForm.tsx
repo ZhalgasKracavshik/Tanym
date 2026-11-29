@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react';
-import { EVENT_TYPES, parseGrades } from '@/lib/events';
+import { EVENT_TYPES, parseGrades, EVENT_SUBJECTS } from '@/lib/events';
 import type { EventType } from '@/lib/events';
 import type { Language } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
@@ -15,6 +15,8 @@ import { Icon } from './Icon';
 import { ImageGalleryField } from './ImageGalleryField';
 import { coverExtension } from '@/lib/storageKey';
 import { almatyDateIso } from '@/lib/date';
+
+const SUBJECT_LABEL: Record<Language, string> = { ru: 'Предмет (необязательно)', kk: 'Пән (міндетті емес)', en: 'Subject (optional)' };
 
 const TEXT = {
   ru: {
@@ -78,6 +80,8 @@ export function EventPublishForm({
   const [online, setOnline] = useState(false);
   const [grades, setGrades] = useState('9,10,11');
   const [prize, setPrize] = useState('');
+  // Предмет — по нему в афише работает фильтр «Предмет».
+  const [subjectId, setSubjectId] = useState('');
   const [free, setFree] = useState(true);
   const [registrationUrl, setRegistrationUrl] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
@@ -170,6 +174,7 @@ export function EventPublishForm({
         online,
         grades: gradeList,
         prize: prize || null,
+        subject_id: subjectId || null,
         free,
         registration_url: safeRegistrationUrl,
         source_url: safeSourceUrl,
@@ -190,6 +195,7 @@ export function EventPublishForm({
     setOrganizer('');
     setDescription('');
     setPrize('');
+    setSubjectId('');
     setRegistrationUrl('');
     setSourceUrl('');
     onPublished(inserted.id as string);
@@ -280,6 +286,19 @@ export function EventPublishForm({
         maxLength={40}
         className={inputCls}
       />
+      <select
+        value={subjectId}
+        onChange={(e) => setSubjectId(e.target.value)}
+        aria-label={SUBJECT_LABEL[language]}
+        className={inputCls}
+      >
+        <option value="">{SUBJECT_LABEL[language]}</option>
+        {EVENT_SUBJECTS.map((subject) => (
+          <option key={subject.id} value={subject.id}>
+            {subject.title[language]}
+          </option>
+        ))}
+      </select>
       <input
         value={prize}
         onChange={(e) => setPrize(e.target.value)}
