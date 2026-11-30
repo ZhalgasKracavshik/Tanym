@@ -630,6 +630,7 @@ export default function EventsPage() {
           <button
             type="button"
             aria-label={t.close}
+            data-nopress
             onClick={() => setSheet(false)}
             className="t-sheet-backdrop absolute inset-0 bg-[#0d0c18]/45"
           />

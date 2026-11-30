@@ -17,10 +17,12 @@ import { usePathname } from 'next/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { Icon } from './Icon';
+import { NavIcon } from './Loaders';
+import { usePendingPath } from '@/lib/navPending';
 import { NAV_TEXT, isActive, tabLinks } from './nav';
 
 const item =
-  'relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold leading-none outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500';
+  'relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold leading-none outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500';
 
 export function MobileTabBar({
   onMore,
@@ -39,6 +41,7 @@ export function MobileTabBar({
   const { profile } = useSchoolAuth();
   const lang = state.language;
   const tabs = tabLinks(profile?.role, lang);
+  const pendingPath = usePendingPath();
 
   // На странице события внизу своя панель — срок и «Зарегистрироваться» (как в макете).
   if (/^\/events\/(?!new$)[^/]+$/.test(pathname) || pathname === '/profile/edit') return null;
@@ -50,16 +53,20 @@ export function MobileTabBar({
     >
       <ul className="mx-auto flex max-w-md items-stretch gap-0.5 rounded-[26px] border border-line bg-surface/90 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl">
         {tabs.map((tab) => {
-          const active = !moreOpen && isActive(tab, pathname);
+          // Нажатая вкладка подсвечивается сразу, не дожидаясь загрузки страницы.
+          const active = !moreOpen && isActive(tab, pendingPath ?? pathname);
+          const pending = pendingPath !== null && isActive(tab, pendingPath) && !isActive(tab, pathname);
           return (
             <li key={tab.href} className="flex-1">
               <Link
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
-                className={`${item} ${active ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
+                aria-busy={pending || undefined}
+                data-press
+                className={`t-tab ${item} ${active ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
               >
-                <span className="relative">
-                  <Icon name={tab.icon} size={20} />
+                <span className="t-tab-icon relative">
+                  <NavIcon name={tab.icon} size={20} pending={pending} />
                   {tab.queue && queue > 0 && (
                     <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2a06]">
                       {queue > 99 ? '99+' : queue}

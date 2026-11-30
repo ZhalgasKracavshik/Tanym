@@ -21,9 +21,11 @@ interface LogoProps {
   size?: number;
   className?: string;
   showText?: boolean;
+  /** Капсулы «дышат» — для экрана загрузки (стили t-cap-* в globals.css). */
+  animated?: boolean;
 }
 
-export function LogoMark({ size = 32, className = '' }: LogoProps) {
+export function LogoMark({ size = 32, className = '', animated = false }: LogoProps) {
   /*
     Свои id градиентов у каждого экземпляра. С общими id второй знак на
     странице ссылался на градиент первого, а первый лежит в мобильной
@@ -68,8 +70,8 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
         части гарантированно лежат под одним углом.
       */}
       <g transform="rotate(20 20 20)">
-        <rect x="11" y="6" width="11" height="29" rx="5.5" fill={`url(#${back})`} />
-        <rect x="18.5" y="3" width="10" height="18" rx="5" fill={`url(#${front})`} />
+        <rect x="11" y="6" width="11" height="29" rx="5.5" fill={`url(#${back})`} className={animated ? 't-cap-back' : undefined} />
+        <rect x="18.5" y="3" width="10" height="18" rx="5" fill={`url(#${front})`} className={animated ? 't-cap-front' : undefined} />
       </g>
     </svg>
   );

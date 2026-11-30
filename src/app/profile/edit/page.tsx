@@ -30,6 +30,8 @@ import { COVER_TYPES, coverError } from '@/components/ImageField';
 import { COVERS, coverFor, type CoverStyle } from '@/components/profile/covers';
 import { useProfileSave } from '@/components/profile/useProfileSave';
 import { Skeleton } from '@/components/ui';
+import { RingSpinner } from '@/components/Loaders';
+import { startNav } from '@/lib/navPending';
 
 const BIO_MAX = 300;
 
@@ -58,6 +60,8 @@ export default function EditProfilePage() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // Сохранено, идёт переход в профиль: кнопка остаётся «занятой», пока страница не сменится.
+  const [leaving, setLeaving] = useState(false);
 
   if (loading || !profile) {
     return (
@@ -116,6 +120,8 @@ export default function EditProfilePage() {
         ...(remote.name ? { name: remote.name as string } : {}),
         ...(draft.grade ? { grade: draft.grade } : {}),
       });
+      setLeaving(true);
+      startNav('/profile');
       router.push('/profile');
     }
   }
@@ -170,11 +176,13 @@ export default function EditProfilePage() {
       <button
         type="button"
         onClick={() => void submit()}
-        disabled={!dirty || busy}
-        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-600 disabled:opacity-50 sm:flex-none"
+        disabled={!dirty || busy || leaving}
+        aria-busy={busy || leaving}
+        data-press
+        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-600 sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
       >
-        <Icon name="check" size={16} />
-        {busy ? 'Сохраняем…' : 'Сохранить'}
+        {busy || leaving ? <RingSpinner size={16} /> : <Icon name="check" size={16} />}
+        {busy || leaving ? 'Сохраняем…' : 'Сохранить'}
       </button>
     </>
   );

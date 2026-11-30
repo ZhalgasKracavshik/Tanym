@@ -13,6 +13,7 @@
  * центр, — и она появляется сразу проверенной.
  */
 
+import { startNav } from '@/lib/navPending';
 import { isStaff } from '@/lib/roles';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
@@ -37,7 +38,7 @@ export default function NewListingPage() {
           <ListingPublishForm
             language={state.language}
             adminId={profile.id}
-            onPublished={() => router.push('/marketplace')}
+            onPublished={() => { startNav('/marketplace'); router.push('/marketplace'); }}
           />
         ) : (
           <PublishForm

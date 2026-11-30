@@ -975,3 +975,182 @@ h1 {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/*  Отклик на нажатия: полоска, кольцо, лоадер, нажатие кнопок         */
+/* ------------------------------------------------------------------ */
+
+/* Нажатие: кнопка чуть «вдавливается». В слое base, чтобы утилиты
+   (active:scale-*, transition-*) на конкретных кнопках имели приоритет. */
+@layer base {
+  button,
+  [role='button'],
+  a[data-press] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; /* без задержки двойного тапа на телефоне */
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button,
+    a[data-press] {
+      transition: scale 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    button:not(:disabled):not([data-nopress]):active,
+    a[data-press]:active {
+      scale: 0.96;
+    }
+  }
+}
+
+/* Полоска прогресса сверху: золото → индиго, как знак. */
+.t-route-bar {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--gold), var(--brand) 70%);
+  box-shadow: 0 0 10px rgba(104, 96, 242, 0.55);
+  border-radius: 0 3px 3px 0;
+}
+.t-route-bar--run {
+  animation: t-bar-run 9s cubic-bezier(0.08, 0.6, 0.18, 1) forwards;
+}
+.t-route-bar--done {
+  animation: t-bar-done 0.45s ease-out forwards;
+}
+@keyframes t-bar-run {
+  from {
+    transform: scaleX(0.02);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(0.88);
+    opacity: 1;
+  }
+}
+@keyframes t-bar-done {
+  0% {
+    transform: scaleX(0.88);
+    opacity: 1;
+  }
+  60% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* Кольцо-спиннер */
+.t-ring {
+  animation: t-spin 0.75s linear infinite;
+}
+@keyframes t-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Значок меню с кольцом: кольцо проявляется через 120 мс, значок гаснет. */
+.t-navicon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+.t-navicon-spin {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.t-navicon[data-pending='true'] > svg:first-child {
+  animation: t-fade-out 0.15s ease-out 0.12s forwards;
+}
+.t-navicon[data-pending='true'] > .t-navicon-spin {
+  animation: t-appear 0.15s ease-out 0.12s forwards;
+}
+@keyframes t-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes t-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Выбранная вкладка нижней панели «подпрыгивает» значком. */
+.t-tab[aria-current='page'] .t-tab-icon {
+  animation: t-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes t-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Лоадер страницы: появляется с задержкой — быстрые загрузки его не видят. */
+.t-pageloader {
+  opacity: 0;
+  animation: t-appear 0.25s ease-out 0.2s forwards;
+}
+.t-cap-back,
+.t-cap-front {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.t-cap-back {
+  animation: t-cap-back 1.3s ease-in-out infinite;
+}
+.t-cap-front {
+  animation: t-cap-front 1.3s ease-in-out infinite;
+}
+@keyframes t-cap-back {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.82);
+  }
+}
+@keyframes t-cap-front {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(5px) scaleY(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-route-bar--run {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+  .t-route-bar--done {
+    animation: none;
+    opacity: 0;
+  }
+  .t-ring {
+    animation-duration: 2s;
+  }
+  .t-cap-back,
+  .t-cap-front,
+  .t-tab[aria-current='page'] .t-tab-icon {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@
  * Создание события афиши.
  */
 
+import { startNav } from '@/lib/navPending';
 import { isStaff } from '@/lib/roles';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
@@ -34,7 +35,7 @@ export default function NewEventPage() {
             там видно, что она дошла и ждёт одобрения.
           */
           onPublished={(eventId) =>
-            router.push(isStaff(profile.role) ? '/events' : `/events/${eventId}`)
+            { const to = isStaff(profile.role) ? '/events' : `/events/${eventId}`; startNav(to); router.push(to); }
           }
         />
       )}
