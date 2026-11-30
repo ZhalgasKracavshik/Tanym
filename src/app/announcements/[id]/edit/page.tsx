@@ -12,6 +12,7 @@
  * и переключается в режим правки.
  */
 
+import { startNav } from '@/lib/navPending';
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
@@ -71,7 +72,7 @@ export default function EditAnnouncementPage({ params }: PageProps<'/announcemen
             language={state.language}
             adminId={profile.id}
             editing={row}
-            onPublished={() => router.push('/announcements')}
+            onPublished={() => { startNav('/announcements'); router.push('/announcements'); }}
           />
         )
       }

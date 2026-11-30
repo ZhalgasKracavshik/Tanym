@@ -15,6 +15,7 @@
  * можно.
  */
 
+import { startNav } from '@/lib/navPending';
 import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
@@ -249,7 +250,7 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
           table="published_listings"
           id={row.id}
           authorId={row.admin_id}
-          onRemoved={() => router.push('/marketplace')}
+          onRemoved={() => { startNav('/marketplace'); router.push('/marketplace'); }}
         />
       </div>
 
