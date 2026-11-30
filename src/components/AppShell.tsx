@@ -16,7 +16,7 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
 import { Button } from './ui';
-import { MatrixLoader } from './MatrixLoader';
+import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 
 /**
@@ -148,7 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated || loading) {
     return (
       <main className="flex flex-1 items-center justify-center px-6 py-24">
-        <MatrixLoader variant="scan" rounded />
+        <PageLoader />
       </main>
     );
   }
@@ -296,5 +296,5 @@ function AutoStudentProfile() {
     );
   }
 
-  return <MatrixLoader variant="scan" rounded />;
+  return <PageLoader />;
 }

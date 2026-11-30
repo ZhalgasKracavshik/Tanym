@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 import { Golos_Text, Unbounded } from 'next/font/google';
 import { cookies } from 'next/headers';
+import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
+import { RouteProgress } from '@/components/RouteProgress';
 import { ProgressSync } from '@/components/ProgressSync';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 import { SchoolAuthProvider } from '@/lib/supabase/useSchoolAuth';
@@ -140,6 +142,10 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     >
       <body className="flex min-h-full flex-col">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />
+        {/* useSearchParams внутри требует Suspense, иначе страницы перестают пререндериться */}
+        <Suspense fallback={null}>
+          <RouteProgress />
+        </Suspense>
         <StoreProvider>
           {/* Один запрос профиля на всё приложение вместо шести — см.
               комментарий в useSchoolAuth.tsx. */}
