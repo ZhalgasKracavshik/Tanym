@@ -265,6 +265,12 @@ export default function EventsPage() {
   const [limit, setLimit] = useState(PAGE);
   const [showPast, setShowPast] = useState(false);
   const [sheet, setSheet] = useState(false);
+  /*
+    Фильтры на ПК — по кнопке, а не постоянной колонкой: большинство просто
+    листает афишу, и колонка отнимала треть ширины у карточек. Нужно —
+    нажали «Фильтры» и настроили; активные фильтры видны чипами всегда.
+  */
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Лупа в верхней полосе телефона ведёт сюда с ?focus=search.
@@ -365,8 +371,8 @@ export default function EventsPage() {
         view === 'row'
           ? 'grid gap-2.5 lg:grid-cols-2'
           : view === 'card'
-            ? 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'
-            : 'grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3'
+            ? `grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 ${filtersOpen ? '' : '2xl:grid-cols-4'}`
+            : `grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3 ${filtersOpen ? '' : '2xl:grid-cols-4'}`
       }
     >
       {list.map(card)}
@@ -423,6 +429,18 @@ export default function EventsPage() {
           />
         </label>
         <div className="hidden gap-2.5 lg:flex">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((value) => !value)}
+            aria-expanded={filtersOpen}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors ${
+              filtersOpen || activeCount ? 'bg-brand-soft text-brand-ink' : 'border border-line bg-surface text-ink-2 hover:text-ink-900'
+            }`}
+          >
+            <Icon name="sliders" size={16} />
+            {t.filters}
+            {activeCount > 0 && ` · ${activeCount}`}
+          </button>
           <SortSelect t={t} sort={sort} setSort={setSort} />
           <ViewToggle t={t} view={view ?? 'card'} setView={setView} />
         </div>
@@ -504,8 +522,21 @@ export default function EventsPage() {
       </div>
 
       {/* --- Фильтры слева и лента --- */}
-      <div className="mt-5 lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5">
-        <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:block">{panel}</aside>
+      <div className={`mt-5 ${filtersOpen ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
+        {filtersOpen && (
+          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:block">
+            <FilterPanel
+              t={t}
+              lang={lang}
+              filters={filters}
+              update={update}
+              subjects={subjectCounts}
+              signedIn={!guest}
+              onReset={resetFilters}
+              onClose={() => setFiltersOpen(false)}
+            />
+          </aside>
+        )}
 
         <div className="min-w-0">
           {(activeChips.length > 0 || q) && (
@@ -706,6 +737,7 @@ function FilterPanel({
   subjects,
   signedIn,
   onReset,
+  onClose,
 }: {
   t: T;
   lang: Language;
@@ -714,6 +746,8 @@ function FilterPanel({
   subjects: { id: string; title: Record<Language, string>; count: number }[];
   signedIn: boolean;
   onReset: () => void;
+  /** Есть — в шапке крестик «Скрыть фильтры» (колонка на ПК). */
+  onClose?: () => void;
 }) {
   const [allSubjects, setAllSubjects] = useState(false);
   const visibleSubjects = allSubjects ? subjects : subjects.slice(0, 6);
@@ -723,9 +757,22 @@ function FilterPanel({
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold text-ink-900">{t.filters}</h2>
-        <button type="button" onClick={onReset} className="text-sm font-semibold text-brand-ink hover:underline">
-          {t.reset}
-        </button>
+        <span className="flex items-center gap-2">
+          <button type="button" onClick={onReset} className="text-sm font-semibold text-brand-ink hover:underline">
+            {t.reset}
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.close}
+              title={t.close}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink-900"
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
+        </span>
       </div>
 
       <div>
