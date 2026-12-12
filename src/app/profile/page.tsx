@@ -269,6 +269,10 @@ function ProfileContent() {
 
   // Копирование кода класса
   const [copiedCode, setCopiedCode] = useState(false);
+  // Подключение к классу по коду: поле, состояние отправки и ошибка.
+  const [classCodeInput, setClassCodeInput] = useState('');
+  const [joinStatus, setJoinStatus] = useState<'idle' | 'loading'>('idle');
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   /*
     Подпись к сроку правится черновиком: поле текстовое, и сохранять его
@@ -612,6 +616,46 @@ function ProfileContent() {
     navigator.clipboard.writeText(code);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
+  }
+
+  /**
+   * Подключение к классу по коду — для тех, кто пропустил этот шаг.
+   *
+   * Код больше не спрашивают на регистрации, а в онбординге его можно
+   * отложить кнопкой «Позже». Без этой формы «позже» было бы неправдой:
+   * ученик, нажавший «Позже», не мог подключиться к классу уже никогда —
+   * здесь стояла только надпись «попросите у учителя код».
+   *
+   * Присоединяет функция в базе (join_class_by_code), а не обычное
+   * обновление профиля: class_id намеренно закрыт для правки
+   * пользователем, иначе класс можно было бы назначить себе любой, вообще
+   * не зная кода.
+   */
+  async function joinClassByCode() {
+    const code = classCodeInput.trim().toUpperCase();
+    if (!code) return;
+
+    setJoinStatus('loading');
+    setJoinError(null);
+
+    const supabase = createClient();
+    const { error } = await supabase.rpc('join_class_by_code', { p_code: code });
+
+    if (error) {
+      setJoinStatus('idle');
+      setJoinError(
+        /class_not_found/.test(error.message)
+          ? 'Класс с таким кодом не найден. Проверьте код у учителя.'
+          : 'Не удалось присоединиться к классу. Попробуйте ещё раз.',
+      );
+      return;
+    }
+
+    setJoinStatus('idle');
+    setClassCodeInput('');
+    // Карточка класса появляется из контекста — его и обновляем.
+    await refresh(true);
+    triggerSaveFeedback();
   }
 
   // Сколько дней осталось до срока, который ученик поставил себе сам.
@@ -1271,9 +1315,53 @@ function ProfileContent() {
                 <h2 className="text-base font-medium text-ink-900">Класс не подключён</h2>
                 <p className="mt-1 text-sm text-ink-600">
                   {isStudent
-                    ? 'Попросите у учителя код класса — он откроет ему ваш прогресс.'
+                    ? 'Код класса даёт учитель. По нему он увидит ваш прогресс. Занятия работают и без класса.'
                     : 'Класс создаёт администрация школы. После этого здесь появится код для учеников.'}
                 </p>
+
+                {/*
+                  Поле у ученика, а не у учителя: учитель в класс не
+                  входит, он его ведёт.
+                */}
+                {isStudent && (
+                  <div className="mt-4 max-w-sm">
+                    <label htmlFor="join-class-code" className="block text-xs font-semibold uppercase tracking-wider text-ink-500">
+                      Код класса
+                    </label>
+                    <div className="mt-2 flex items-start gap-2">
+                      <input
+                        id="join-class-code"
+                        value={classCodeInput}
+                        onChange={(event) => {
+                          setClassCodeInput(event.target.value.toUpperCase());
+                          if (joinError) setJoinError(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && classCodeInput.trim() && joinStatus === 'idle') {
+                            joinClassByCode();
+                          }
+                        }}
+                        maxLength={6}
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="ABC123"
+                        aria-invalid={joinError ? true : undefined}
+                        className="h-11 w-36 rounded-[var(--radius-control)] border border-ink-200 bg-white px-3.5 font-mono text-base tracking-widest text-ink-900 outline-none transition-colors focus:border-brand-400"
+                      />
+                      <Button
+                        size="sm"
+                        className="h-11"
+                        disabled={!classCodeInput.trim() || joinStatus === 'loading'}
+                        onClick={joinClassByCode}
+                      >
+                        {joinStatus === 'loading' ? 'Подключаем…' : 'Подключиться'}
+                      </Button>
+                    </div>
+                    {joinError && (
+                      <p className="mt-2 text-sm font-semibold text-danger-700">{joinError}</p>
+                    )}
+                  </div>
+                )}
               </Card>
             )}
           </div>

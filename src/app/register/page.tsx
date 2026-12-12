@@ -3,13 +3,18 @@
 /**
  * Регистрация: одна форма, а не мастер из шагов.
  *
- * Роль выбирается здесь же и переключает следующее поле: ученику нужен код
- * класса, учителю — ничего. Мастер из трёх экранов на такой объём данных
- * только добавил бы кликов.
+ * Роль выбирается здесь же; больше никаких полей она не добавляет. Мастер
+ * из трёх экранов на такой объём данных только добавил бы кликов.
  *
- * Профиль (роль и класс) создаётся отдельным запросом после того, как
- * появилась сессия: роль хранится в нашей таблице profiles, а не в
- * учётной записи Supabase, и до входа записать её некуда.
+ * Кода класса здесь нет намеренно. Он есть не у каждого в момент
+ * регистрации — у того, кто пришёл сам, его нет вовсе, — а без аккаунта
+ * человек не может ни посмотреть продукт, ни отложить этот вопрос.
+ * Поэтому код спрашивается первым шагом онбординга, где его можно
+ * пропустить кнопкой «Позже», и позже ввести в профиле.
+ *
+ * Профиль (роль) создаётся отдельным запросом после того, как появилась
+ * сессия: роль хранится в нашей таблице profiles, а не в учётной записи
+ * Supabase, и до входа записать её некуда.
  */
 
 import { useState } from 'react';
@@ -17,7 +22,6 @@ import { useRouter } from 'next/navigation';
 import {
   AuthLink,
   AuthShell,
-  ClassCodeField,
   Field,
   FormMessage,
   InfoBanner,
@@ -56,8 +60,6 @@ const TEXT: Dict<{
   roleLabel: string;
   student: string;
   teacher: string;
-  classCode: string;
-  classCodeHint: string;
   teacherBanner: string;
   email: string;
   password: string;
@@ -71,8 +73,6 @@ const TEXT: Dict<{
   domainBlocked: string;
   genericSignUpError: string;
   confirmEmailNotice: string;
-  classNotFound: string;
-  classCodeRequired: string;
   genericProfileError: string;
   submit: string;
   or: string;
@@ -99,8 +99,6 @@ const TEXT: Dict<{
     roleLabel: 'Я',
     student: 'Ученик',
     teacher: 'Учитель',
-    classCode: 'Код класса',
-    classCodeHint: 'Возьмите код класса у классного руководителя. Не под рукой — можно ввести позже.',
     teacherBanner: 'После регистрации вы получите код класса — раздайте его ученикам.',
     email: 'Почта',
     password: 'Пароль',
@@ -115,8 +113,6 @@ const TEXT: Dict<{
     genericSignUpError: 'Не удалось зарегистрироваться.',
     confirmEmailNotice:
       'Мы отправили письмо для подтверждения. Откройте ссылку из него, затем войдите — и мы спросим роль.',
-    classNotFound: 'Класс с таким кодом не найден. Проверьте код у учителя.',
-    classCodeRequired: 'Введите код класса.',
     genericProfileError: 'Не удалось создать профиль.',
     submit: 'Зарегистрироваться',
     or: 'или',
@@ -143,8 +139,6 @@ const TEXT: Dict<{
     roleLabel: 'Мен',
     student: 'Оқушы',
     teacher: 'Мұғалім',
-    classCode: 'Сынып коды',
-    classCodeHint: 'Сынып кодын сынып жетекшісінен алыңыз. Қолыңызда жоқ болса, кейінірек енгізуге болады.',
     teacherBanner: 'Тіркелгеннен кейін сынып кодын аласыз — оны оқушыларға таратыңыз.',
     email: 'Электрондық пошта',
     password: 'Құпия сөз',
@@ -159,8 +153,6 @@ const TEXT: Dict<{
     genericSignUpError: 'Тіркелу мүмкін болмады.',
     confirmEmailNotice:
       'Растау хатын жібердік. Хаттағы сілтемені ашып, содан кейін кіріңіз — рөліңізді сұраймыз.',
-    classNotFound: 'Мұндай код бойынша сынып табылмады. Кодты мұғалімнен тексеріңіз.',
-    classCodeRequired: 'Сынып кодын енгізіңіз.',
     genericProfileError: 'Профиль құру мүмкін болмады.',
     submit: 'Тіркелу',
     or: 'немесе',
@@ -187,8 +179,6 @@ const TEXT: Dict<{
     roleLabel: 'I am a',
     student: 'Student',
     teacher: 'Teacher',
-    classCode: 'Class code',
-    classCodeHint: "Get the class code from your homeroom teacher. Don't have it yet? You can add it later.",
     teacherBanner: "After signing up you'll get a class code — hand it out to your students.",
     email: 'Email',
     password: 'Password',
@@ -202,8 +192,6 @@ const TEXT: Dict<{
     domainBlocked: "You can't sign up with this email — the domain isn't allowed.",
     genericSignUpError: 'Could not sign up.',
     confirmEmailNotice: "We've sent a confirmation email. Open the link in it, then log in — we'll ask for your role.",
-    classNotFound: 'No class found with that code. Check it with your teacher.',
-    classCodeRequired: 'Enter the class code.',
     genericProfileError: 'Could not create the profile.',
     submit: 'Sign up',
     or: 'or',
@@ -226,7 +214,6 @@ export default function RegisterPage() {
 
   const [name, setName] = useState('');
   const [role, setRole] = useState<'student' | 'teacher'>('student');
-  const [classCode, setClassCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -236,7 +223,6 @@ export default function RegisterPage() {
 
   /* Ошибки конкретных полей — см. пояснение в login/page.tsx. */
   const [nameError, setNameError] = useState<string | undefined>();
-  const [classCodeError, setClassCodeError] = useState<string | undefined>();
   const [emailError, setEmailError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [shakeKey, setShakeKey] = useState(0);
@@ -264,17 +250,10 @@ export default function RegisterPage() {
     return message;
   }
 
-  function classCodeErrorText(code: string | undefined): string | undefined {
-    if (code === 'class_not_found') return t.classNotFound;
-    if (code === 'class_code_required') return t.classCodeRequired;
-    return undefined;
-  }
-
   function resetFieldErrors() {
     setFormError(null);
     setNotice(null);
     setNameError(undefined);
-    setClassCodeError(undefined);
     setEmailError(undefined);
     setPasswordError(undefined);
   }
@@ -391,17 +370,16 @@ export default function RegisterPage() {
       return;
     }
 
-    const profile = await chooseRole(role, classCode.trim());
+    /*
+      Код класса не передаём: его здесь больше не спрашивают. Профиль
+      создаётся без класса, а подключиться к нему ученик может первым
+      шагом онбординга или позже в профиле.
+    */
+    const profile = await chooseRole(role);
     if (!profile.ok) {
       setStatus('idle');
       if (profile.error === 'domain_not_allowed') {
         setEmailError(domainRejectionMessage(profile.domains ?? allowedDomains));
-        setShakeKey((k) => k + 1);
-        return;
-      }
-      const classMessage = classCodeErrorText(profile.error);
-      if (classMessage) {
-        setClassCodeError(classMessage);
       } else {
         setFormError(translateSignUpError(profile.error ?? t.genericProfileError));
       }
@@ -473,21 +451,6 @@ export default function RegisterPage() {
             { value: 'teacher', label: t.teacher, icon: 'building' },
           ]}
         />
-
-        {/* Код класса только у ученика: учитель класс создаёт, а не входит в него */}
-        {role === 'student' && (
-          <ClassCodeField
-            label={t.classCode}
-            value={classCode}
-            onValueChange={(value) => {
-              setClassCode(value);
-              if (classCodeError) setClassCodeError(undefined);
-            }}
-            hint={t.classCodeHint}
-            error={classCodeError}
-            shakeKey={shakeKey}
-          />
-        )}
 
         {role === 'teacher' && <InfoBanner>{t.teacherBanner}</InfoBanner>}
 
