@@ -14,6 +14,7 @@
  * вместо них — настоящие кусочки интерфейса, они честнее.
  */
 
+import { ForSchools } from '@/components/school/ForSchools';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
@@ -426,6 +427,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <ForSchools />
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-ink-3 sm:px-6">

@@ -63,7 +63,14 @@ export function SchoolSettings() {
     return (
       <div className="space-y-3">
         <JoinByCode teacher={profile.role !== 'student'} />
-        {canCreate && <CreateSchool onDone={after} />}
+        {canCreate ? (
+          <CreateSchool onDone={after} />
+        ) : (
+          <p className="px-1 text-xs leading-relaxed text-ink-3">
+            Вы учитель и хотите подключить свою школу? Напишите администратору AltynJol: он отметит вас учителем, и здесь появится
+            «Создать школу». Это нужно один раз на школу, коллег вы потом подключите сами.
+          </p>
+        )}
       </div>
     );
   }
