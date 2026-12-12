@@ -20,7 +20,6 @@ import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
 import { LanguageSwitch } from './Switches';
-import { useStore } from './StoreProvider';
 
 /* ------------------------------------------------------------------ */
 /*  Оболочка: форма слева, бирюзовая панель с табло сроков справа      */
@@ -60,107 +59,6 @@ function GrainField() {
   );
 }
 
-/**
- * Вариант панели для сравнения: билеты событий по очереди выезжают снизу,
- * на первом ставится штамп «Заявка подана», потом всё уходит и цикл
- * повторяется. Даты считаются от сегодняшнего дня, а сама картинка
- * подписана как пример, чтобы её не приняли за настоящую афишу.
- * Включается адресом ?panel=tickets (временно, пока выбираем вариант).
- */
-const TICKET_DEMO: Record<'ru' | 'kk' | 'en', { label: string; stamp: string; rows: { kind: string; title: string; meta: string; add: number }[] }> = {
-  ru: {
-    label: 'так выглядит афиша',
-    stamp: 'Заявка подана',
-    rows: [
-      { kind: 'Олимпиада', title: 'Олимпиада по математике', meta: '9–11 кл · бесплатно', add: 3 },
-      { kind: 'Конкурс', title: 'Конкурс эссе', meta: 'онлайн · 8–11 кл', add: 6 },
-      { kind: 'Курс', title: 'Зимняя школа по физике', meta: 'онлайн · 7–10 кл', add: 12 },
-    ],
-  },
-  kk: {
-    label: 'афиша осылай көрінеді',
-    stamp: 'Өтінім берілді',
-    rows: [
-      { kind: 'Олимпиада', title: 'Математика олимпиадасы', meta: '9–11 сын · тегін', add: 3 },
-      { kind: 'Байқау', title: 'Эссе байқауы', meta: 'онлайн · 8–11 сын', add: 6 },
-      { kind: 'Курс', title: 'Физикадан қысқы мектеп', meta: 'онлайн · 7–10 сын', add: 12 },
-    ],
-  },
-  en: {
-    label: 'this is how the list looks',
-    stamp: 'Applied',
-    rows: [
-      { kind: 'Olympiad', title: 'Maths olympiad', meta: 'grades 9–11 · free', add: 3 },
-      { kind: 'Contest', title: 'Essay contest', meta: 'online · grades 8–11', add: 6 },
-      { kind: 'Course', title: 'Physics winter school', meta: 'online · grades 7–10', add: 12 },
-    ],
-  },
-};
-
-function TicketsField({ lang }: { lang: 'ru' | 'kk' | 'en' }) {
-  const copy = TICKET_DEMO[lang];
-  const locale = lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU';
-  const [base, setBase] = useState<number | null>(null);
-  useEffect(() => {
-    const id = window.setTimeout(() => setBase(Date.now()), 0);
-    return () => window.clearTimeout(id);
-  }, []);
-  return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0e0f0c]">
-      <span className="absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-[#9fe870]" />
-      <span className="absolute -bottom-16 -left-16 h-[200px] w-[200px] rounded-full border-2 border-white/25" />
-      <div className="absolute inset-x-10 top-[18%] xl:inset-x-14">
-        <p className="mb-3 text-xs font-semibold text-white/60">{copy.label}</p>
-        <div className="space-y-3.5">
-          {copy.rows.map((row, index) => {
-            const date = base === null ? null : new Date(base + row.add * 86_400_000);
-            const day = date ? String(date.getDate()).padStart(2, '0') : '';
-            const month = date ? new Intl.DateTimeFormat(locale, { month: 'short' }).format(date).replace('.', '').slice(0, 3) : '';
-            const tone = row.add <= 3 ? 'bg-[#d03238] text-white' : row.add <= 7 ? 'bg-[#ffd11a] text-[#3d3000]' : 'bg-[#e8ebe6] text-[#0e0f0c]';
-            return (
-              <div key={row.title} className="t-tk relative flex rounded-[22px] bg-white text-[#0e0f0c]" style={{ animationDelay: `${index * 0.35}s` }}>
-                <div className={`flex w-[84px] shrink-0 flex-col items-center justify-center rounded-l-[22px] py-4 leading-none ${index === 0 ? 'bg-[#9fe870]' : 'bg-[#e2f6d5]'} text-[#163300]`}>
-                  <span className="font-display text-[30px] font-extrabold tabular-nums">{day}</span>
-                  <span className="mt-1 text-xs font-bold">{month}</span>
-                </div>
-                <span className="absolute -top-2 left-[84px] h-4 w-4 -translate-x-1/2 rounded-full bg-[#0e0f0c]" />
-                <span className="absolute -bottom-2 left-[84px] h-4 w-4 -translate-x-1/2 rounded-full bg-[#0e0f0c]" />
-                <div className="min-w-0 flex-1 border-l-2 border-dashed border-[#dde1d8] px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#6b6e68]">{row.kind}</span>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold leading-none ${tone}`}>
-                      {row.add} {lang === 'ru' ? (row.add <= 4 ? 'дня' : 'дней') : lang === 'kk' ? 'күн' : 'days'}
-                    </span>
-                  </div>
-                  <p className="mt-1 truncate text-[16px] font-extrabold">{row.title}</p>
-                  <p className="text-[13px] text-[#6b6e68]">{row.meta}</p>
-                </div>
-                {index === 0 && (
-                  <span className="t-stamp absolute bottom-2.5 right-4 rounded-xl border-[3px] bg-white border-[#1f8a3d] px-3 py-1.5 font-display text-[15px] font-extrabold uppercase tracking-[0.02em] text-[#1f8a3d]">
-                    {copy.stamp}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Какой фон у панели: живой градиент по умолчанию, билеты по ?panel=tickets. */
-function usePanelVariant(): 'grain' | 'tickets' {
-  const [variant, setVariant] = useState<'grain' | 'tickets'>('grain');
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      if (new URLSearchParams(window.location.search).get('panel') === 'tickets') setVariant('tickets');
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
-  return variant;
-}
-
 export function AuthShell({
   heroTitle,
   heroText,
@@ -179,8 +77,6 @@ export function AuthShell({
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  const panel = usePanelVariant();
-  const lang = useStore().state.language;
   return (
     // div, а не main: AppShell уже оборачивает бесшовные маршруты в свой <main>.
     <div className="flex min-h-screen w-full bg-bg lg:h-screen">
@@ -205,16 +101,8 @@ export function AuthShell({
 
       {/* --- Живая панель (ПК) --- */}
       <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
-        <div className="relative isolate flex h-full flex-col justify-between overflow-hidden rounded-[28px] p-10 text-white xl:p-14">
-          {panel === 'tickets' ? <TicketsField lang={lang} /> : <GrainField />}
-          <motion.p
-            variants={heroChild}
-            initial="hidden"
-            animate="show"
-            className="text-sm font-semibold text-white/70"
-          >
-            AltynJol
-          </motion.p>
+        <div className="relative isolate flex h-full flex-col justify-end overflow-hidden rounded-[28px] p-10 text-white xl:p-14">
+          <GrainField />
           <motion.div variants={heroParent} initial="hidden" animate="show" className="max-w-md">
             <motion.h2
               variants={heroChild}
