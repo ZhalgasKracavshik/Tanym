@@ -1,0 +1,64 @@
+name: security
+
+# Автоматическая безопасность: секреты (gitleaks), статический анализ
+# (semgrep), тесты на взлом приложения. Отдельно от ci.yml, чтобы падение
+# сканера было видно отдельной галочкой в PR.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Секреты в коде и истории (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        env:
+          GITLEAKS_VERSION: "8.28.0"
+        run: |
+          set -euo pipefail
+          curl -sSL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git --redact --verbose --exit-code 1 .
+
+  semgrep:
+    name: Статический анализ (semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: semgrep
+        # Падаем только на ERROR: предупреждения (WARNING) видны в логе,
+        # но не блокируют PR — их разбирают руками.
+        run: |
+          semgrep scan --metrics=off --error --severity ERROR \
+            --config p/owasp-top-ten --config p/typescript --config p/react \
+            --config p/nextjs --config p/secrets --config p/sql-injection \
+            src
+
+  attack-tests:
+    name: Тесты на взлом (приложение)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run test:security

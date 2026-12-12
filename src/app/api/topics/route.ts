@@ -17,6 +17,7 @@ import { NextResponse } from 'next/server';
 import { getSubject } from '@/data';
 import { createClient } from '@/lib/supabase/server';
 import { draftToTask, validateTask, type TaskDraft } from '@/lib/taskValidation';
+import { TopicBody as TopicBodySchema, parseBody } from '@/lib/security/schemas';
 
 const MAX_TASKS = 20;
 
@@ -42,12 +43,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Темы создаёт учитель или администратор' }, { status: 403 });
   }
 
-  let body: TopicBody;
-  try {
-    body = (await request.json()) as TopicBody;
-  } catch {
-    return NextResponse.json({ error: 'Некорректный JSON' }, { status: 400 });
-  }
+  const parsed = await parseBody(request, TopicBodySchema);
+  if (!parsed.ok) return NextResponse.json({ error: 'Некорректное тело запроса' }, { status: 400 });
+  const body: TopicBody = parsed.data;
 
   const subject = typeof body.subjectId === 'string' ? getSubject(body.subjectId) : undefined;
   if (!subject) return NextResponse.json({ error: 'Предмет не найден' }, { status: 404 });
@@ -104,7 +102,11 @@ export async function POST(request: Request) {
     tasks,
   });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    // Текст ошибки базы — только в лог: клиенту он раскрывает схему.
+    console.error('[topics] insert failed', { code: error.code, message: error.message });
+    return NextResponse.json({ error: 'Не удалось сохранить тему' }, { status: 500 });
+  }
 
   return NextResponse.json({ topicId, tasks: tasks.length });
 }

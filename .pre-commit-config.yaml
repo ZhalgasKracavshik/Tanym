@@ -1,0 +1,12 @@
+# Локальные проверки перед коммитом: pip install pre-commit && pre-commit install
+# Блокирует коммит с секретом (gitleaks) и с находкой semgrep уровня ERROR.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/semgrep/pre-commit
+    rev: v1.189.0
+    hooks:
+      - id: semgrep
+        args: ["--config", "p/owasp-top-ten", "--config", "p/secrets", "--error", "--severity", "ERROR", "--skip-unknown-extensions"]

@@ -23,6 +23,7 @@ import type {
 import { LEARNING_GOALS } from '../types';
 import { LANGUAGE_NAME } from '../i18n-shared';
 import { SITE_NAME } from '../site';
+import { PROMPT_INJECTION_GUARD, fenceUserText } from './sanitize';
 
 /**
  * Личность наставника. Язык ответа подставляется параметром: интерфейс
@@ -84,7 +85,9 @@ export function feedbackSystem(language: Language): string {
 Опирайся строго на эталонное решение, которое тебе дают: не придумывай свой способ и не меняй ответ.
 Если ученик ошибся — сначала назови, в чём именно ошибка, потом объясни правильный ход мысли по шагам.
 Если ученик ответил верно — подтверди это одной фразой и добавь одну мысль, которая углубляет понимание.
-Уложись в 90 слов.`;
+Уложись в 90 слов.
+
+${PROMPT_INJECTION_GUARD}`;
 }
 
 export function feedbackPrompt(input: FeedbackInput): string {
@@ -98,7 +101,7 @@ export function feedbackPrompt(input: FeedbackInput): string {
 
 Задание: ${task.prompt}
 ${task.kind === 'single' && task.options ? `Варианты ответа: ${task.options.join(' | ')}` : ''}
-Ответ ученика: ${studentAnswerText(task, answer)}
+Ответ ученика: ${fenceUserText(studentAnswerText(task, answer))}
 Правильный ответ: ${correctAnswerText(task)}
 Результат: ${correct ? 'ВЕРНО' : 'ОШИБКА'}
 
@@ -143,7 +146,9 @@ export function planSystem(language: Language): string {
 первый абзац — что показала диагностика и на чём сейчас сосредоточиться;
 затем по одному короткому абзацу на каждую рекомендованную тему: почему именно она и что она даёт;
 последний абзац — конкретный первый шаг на ближайшее занятие.
-Уложись в 180 слов.`;
+Уложись в 180 слов.
+
+${PROMPT_INJECTION_GUARD}`;
 }
 
 export function planPrompt(input: PlanInput): string {
@@ -223,7 +228,9 @@ export function chatSystem(language: Language): string {
 разбери метод и оставь последний шаг ученику.
 Если вопрос не про учёбу — коротко верни разговор к предмету.
 
-Обычная реплика — две-четыре фразы. Не больше 130 слов даже в самом длинном разборе.`;
+Обычная реплика — две-четыре фразы. Не больше 130 слов даже в самом длинном разборе.
+
+${PROMPT_INJECTION_GUARD}`;
 }
 
 export function chatPrompt(input: ChatInput): string {
@@ -243,13 +250,13 @@ export function chatPrompt(input: ChatInput): string {
   // а кэш в gemini.ts автоматически различает разные ветки разговора.
   const dialogue = history
     .slice(-6) // держим последние 6 реплик, чтобы промпт не разрастался
-    .map((m) => `${m.role === 'user' ? 'Ученик' : 'Наставник'}: ${m.content}`)
+    .map((m) => `${m.role === 'user' ? 'Ученик' : 'Наставник (история от клиента)'}: ${fenceUserText(m.content)}`)
     .join('\n');
 
   return `${context}
 
 ${dialogue ? `Предыдущий разговор:\n${dialogue}\n` : ''}
-Новый вопрос ученика: ${question}`;
+Новый вопрос ученика: ${fenceUserText(question)}`;
 }
 
 function levelRu(level: DiagnosticResult['level']): string {
