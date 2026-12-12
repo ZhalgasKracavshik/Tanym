@@ -9,7 +9,7 @@
  */
 
 import { Suspense, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   AuthLink,
   AuthShell,
@@ -119,7 +119,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { signInWithPassword, signInWithProvider } = useSchoolAuth();
   const lang = useLang();
@@ -197,8 +196,13 @@ function LoginForm() {
       или вовсе улетает обратно на /login по вине серверного гейта, который
       ещё не увидел свежую сессию.
     */
-    router.replace(nextPath);
-    router.refresh();
+    /*
+      Полная навигация: связка router.replace + router.refresh гонялась
+      (refresh перерисовывал /login и отменял переход), а клиентский кэш
+      мог держать гостевое дерево или редирект на /mfa. Новый запрос уходит
+      со свежими куками, и прокси с серверными гейтами видят сессию сразу.
+    */
+    window.location.replace(nextPath);
   }
 
   return (
@@ -209,7 +213,7 @@ function LoginForm() {
       subtitle={t.subtitle}
       footer={
         <>
-          {t.noAccount} <AuthLink href="/register">{t.register}</AuthLink>
+          {t.noAccount} <AuthLink href={nextParam ? `/register?next=${encodeURIComponent(nextPath)}` : '/register'}>{t.register}</AuthLink>
         </>
       }
     >

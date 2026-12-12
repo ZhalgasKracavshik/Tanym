@@ -6,6 +6,7 @@
  * как в стандартном архиве — методом Сократа, а не просто открытием файла.
  */
 
+import { pluralRu } from '@/lib/plural';
 import { useEffect, useState } from 'react';
 import { SUBJECTS } from '@/data';
 import { ARCHIVE_CATEGORIES } from '@/lib/archive';
@@ -28,9 +29,9 @@ interface CommunityMaterial {
 }
 
 const TEXT = {
-  ru: { empty: 'Пока никто не опубликовал материалов.', open: 'PDF', work: 'Разобрать', tasks: (n: number) => `${n} заданий` },
+  ru: { empty: 'Пока никто не опубликовал материалов.', open: 'PDF', work: 'Разобрать', tasks: (n: number) => `${n} ${pluralRu(n, 'задание', 'задания', 'заданий')}` },
   kk: { empty: 'Әзірге ешкім материал жарияламады.', open: 'PDF', work: 'Талдау', tasks: (n: number) => `${n} тапсырма` },
-  en: { empty: 'No one has published materials yet.', open: 'PDF', work: 'Work through it', tasks: (n: number) => `${n} tasks` },
+  en: { empty: 'No one has published materials yet.', open: 'PDF', work: 'Work through it', tasks: (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}` },
 } as const;
 
 export function ArchiveMaterialFeed({ language, refreshKey }: { language: Language; refreshKey: number }) {

@@ -37,6 +37,9 @@ const TEXT: Dict<{
   back: string;
   notFoundTitle: string;
   notFoundText: string;
+  loadErrorTitle: string;
+  loadErrorText: string;
+  retry: string;
   free: string;
   perLesson: string;
   online: string;
@@ -52,6 +55,7 @@ const TEXT: Dict<{
   verifiedToggle: string;
   approve: string;
   approving: string;
+  approveFailed: string;
   place: string;
   spots: string;
   signUp: string;
@@ -60,6 +64,9 @@ const TEXT: Dict<{
     back: 'Назад к возможностям',
     notFoundTitle: 'Объявление не найдено',
     notFoundText: 'Его могли удалить, или ссылка устарела. На «Возможностях» — всё, что есть сейчас.',
+    loadErrorTitle: 'Не удалось загрузить',
+    loadErrorText: 'Похоже, пропала связь. Проверьте интернет и попробуйте ещё раз.',
+    retry: 'Повторить',
     free: 'Бесплатно',
     perLesson: 'тг',
     online: 'Онлайн',
@@ -78,11 +85,15 @@ const TEXT: Dict<{
     verifiedToggle: 'Пометить как проверенное школой',
     approve: 'Опубликовать',
     approving: 'Публикуем…',
+    approveFailed: 'Не получилось опубликовать. Проверьте вход с кодом из приложения и попробуйте ещё раз.',
   },
   kk: {
     back: 'Мүмкіндіктерге оралу',
     notFoundTitle: 'Хабарландыру табылмады',
     notFoundText: 'Ол жойылған болуы мүмкін немесе сілтеме ескірген. «Мүмкіндіктерде» — қазір барының бәрі.',
+    loadErrorTitle: 'Жүктеу мүмкін болмады',
+    loadErrorText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көріңіз.',
+    retry: 'Қайталау',
     free: 'Тегін',
     perLesson: 'тг',
     online: 'Онлайн',
@@ -101,11 +112,15 @@ const TEXT: Dict<{
     verifiedToggle: 'Мектеп тексерген деп белгілеу',
     approve: 'Жариялау',
     approving: 'Жариялануда…',
+    approveFailed: 'Жариялау мүмкін болмады. Қосымшадағы кодпен кіргеніңізді тексеріп, қайталап көріңіз.',
   },
   en: {
     back: 'Back to opportunities',
     notFoundTitle: 'Listing not found',
     notFoundText: 'It may have been removed, or the link is out of date. Opportunities has everything current.',
+    loadErrorTitle: "Couldn't load",
+    loadErrorText: 'The connection seems to have dropped. Check your internet and try again.',
+    retry: 'Try again',
     free: 'Free',
     perLesson: 'KZT',
     online: 'Online',
@@ -124,6 +139,7 @@ const TEXT: Dict<{
     verifiedToggle: 'Mark as verified by school',
     approve: 'Publish',
     approving: 'Publishing…',
+    approveFailed: "Couldn't publish. Check that you signed in with the app code and try again.",
   },
 };
 
@@ -167,6 +183,8 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
   const [refreshKey, setRefreshKey] = useState(0);
   const [verifiedDraft, setVerifiedDraft] = useState<boolean | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [approveFailed, setApproveFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,8 +193,10 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
       .select('*')
       .eq('id', id)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
+        // Сбой сети или базы — не «объявление не найдено»: даём повторить.
+        setLoadFailed(Boolean(error));
         setRow((data as ListingRow | null) ?? null);
       });
     return () => {
@@ -199,12 +219,21 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <EmptyState
           icon="backpack"
-          title={t.notFoundTitle}
-          description={t.notFoundText}
+          title={loadFailed ? t.loadErrorTitle : t.notFoundTitle}
+          description={loadFailed ? t.loadErrorText : t.notFoundText}
           action={
-            <ButtonLink href="/marketplace" variant="secondary">
-              {t.back}
-            </ButtonLink>
+            loadFailed ? (
+              <Button variant="secondary" onClick={() => {
+                  setRow(undefined);
+                  setRefreshKey((key) => key + 1);
+                }}>
+                {t.retry}
+              </Button>
+            ) : (
+              <ButtonLink href="/marketplace" variant="secondary">
+                {t.back}
+              </ButtonLink>
+            )
           }
         />
       </div>
@@ -222,11 +251,18 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
 
   async function approve() {
     setPublishing(true);
-    await createClient()
+    setApproveFailed(false);
+    const { data, error } = await createClient()
       .from('published_listings')
       .update({ status: 'approved', verified })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
     setPublishing(false);
+    // Отказ RLS (например, без второго фактора) приходит пустым ответом без ошибки.
+    if (error || !data?.length) {
+      setApproveFailed(true);
+      return;
+    }
     setRefreshKey((key) => key + 1);
   }
 
@@ -249,7 +285,12 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
         <OwnerActions
           table="published_listings"
           id={row.id}
-          authorId={row.admin_id}
+          /*
+            Удалять карточки витрины политика базы разрешает только
+            администрации (staff delete listings), поэтому автору кнопку не
+            показываем: она ничего бы не сделала.
+          */
+          authorId={null}
           onRemoved={() => { startNav('/marketplace'); router.push('/marketplace'); }}
         />
       </div>
@@ -381,6 +422,7 @@ export default function ListingPage({ params }: PageProps<'/marketplace/[id]'>) 
             <Icon name="check" size={16} />
             {publishing ? t.approving : t.approve}
           </Button>
+          {approveFailed && <p className="w-full text-xs font-medium text-danger-600">{t.approveFailed}</p>}
         </div>
       )}
     </div>

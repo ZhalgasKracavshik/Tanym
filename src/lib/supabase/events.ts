@@ -143,13 +143,16 @@ function useSavedEventsState() {
     async function load() {
       if (!migrated.current && legacyIds.current.length > 0) {
         migrated.current = true;
-        await supabase
+        const { error: migrateError } = await supabase
           .from('event_saves')
           .upsert(
             legacyIds.current.map((eventId) => ({ user_id: userId, event_id: eventId })),
             { onConflict: 'user_id,event_id', ignoreDuplicates: true },
           );
-        clearEventRegistrations();
+        // Локальные отметки стираем только когда они точно легли в базу:
+        // при сбое сети перенос повторится при следующем открытии.
+        if (migrateError) migrated.current = false;
+        else clearEventRegistrations();
       }
 
       /*

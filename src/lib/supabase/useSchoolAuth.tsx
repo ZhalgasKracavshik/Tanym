@@ -339,7 +339,9 @@ export function SchoolAuthProvider({
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) return { ok: false, error: error.message };
-      await refresh();
+      // Тихо: пароль профиль не меняет, а громкий refresh() включал полноэкранный
+      // загрузчик, размонтировал форму, и человек не видел «Готово».
+      await refresh(true);
       return { ok: true };
     }
 
