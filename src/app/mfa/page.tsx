@@ -62,7 +62,7 @@ const TEXT: Dict<{
     submit: 'Подтвердить',
     wrongCode: 'Код не подошёл. Проверьте, что время на телефоне выставлено автоматически, и введите новый код.',
     loadError: 'Не удалось связаться с сервером. Обновите страницу.',
-    lostPhone: 'Потеряли телефон? Второй фактор снимается в Supabase (см. db/migrations/…_pilot_admin_mfa.sql).',
+    lostPhone: 'Потеряли телефон? Напишите владельцу платформы — он сбросит второй фактор, и приложение можно будет подключить заново.',
     signOut: 'Выйти',
   },
   kk: {
@@ -82,7 +82,7 @@ const TEXT: Dict<{
     submit: 'Растау',
     wrongCode: 'Код сәйкес келмеді. Телефондағы уақыт автоматты екенін тексеріп, жаңа кодты енгізіңіз.',
     loadError: 'Сервермен байланыс жоқ. Бетті жаңартыңыз.',
-    lostPhone: 'Телефон жоғалды ма? Екінші факторды Supabase-та өшіруге болады.',
+    lostPhone: 'Телефон жоғалды ма? Платформа иесіне жазыңыз — ол екінші факторды өшіреді, содан кейін қосымшаны қайта қосуға болады.',
     signOut: 'Шығу',
   },
   en: {
@@ -102,7 +102,7 @@ const TEXT: Dict<{
     submit: 'Confirm',
     wrongCode: "The code didn't match. Make sure your phone's time is set automatically and try a fresh code.",
     loadError: 'Could not reach the server. Reload the page.',
-    lostPhone: 'Lost your phone? The second factor can be removed in Supabase.',
+    lostPhone: 'Lost your phone? Contact the platform owner: they will reset the second factor so you can connect the app again.',
     signOut: 'Log out',
   },
 };
@@ -132,7 +132,7 @@ function MfaForm() {
       const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled) return;
       if (level?.currentLevel === 'aal2') {
-        router.replace(next);
+        window.location.replace(next);
         return;
       }
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
@@ -189,9 +189,15 @@ function MfaForm() {
       return;
     }
     setDone(true);
-    // Сессия уже aal2 в куках — прокси пустит в админку.
-    router.replace(next);
-    router.refresh();
+    /*
+      Полная навигация, а не router.replace + router.refresh. Связка из
+      двух вызовов гонялась: refresh() перерисовывал текущий /mfa и отменял
+      переход, а клиентский кэш роутера ещё помнил редирект «/dashboard →
+      /mfa», сделанный до ввода кода. Кнопка оставалась с галочкой, и
+      ничего не происходило. Новый запрос гарантированно уходит с куками
+      aal2, и прокси пускает дальше.
+    */
+    window.location.replace(next);
   }
 
   const enrolling = mode === 'enroll';
@@ -234,8 +240,10 @@ function MfaForm() {
                     <button
                       type="button"
                       onClick={() => {
-                        void navigator.clipboard.writeText(secret);
-                        setCopied(true);
+                        navigator.clipboard?.writeText(secret).then(
+                          () => setCopied(true),
+                          () => setCopied(false)
+                        );
                       }}
                       className="shrink-0 rounded-lg border border-ink-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-surface"
                     >

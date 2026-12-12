@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/ui';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { isStaff } from '@/lib/roles';
 import { eventSubjectTitle, gradesLabel } from '@/lib/events';
+import { pluralRu } from '@/lib/plural';
 
 const TEXT: Dict<{
   kicker: string;
@@ -48,7 +49,7 @@ const TEXT: Dict<{
     title: 'Архив заданий',
     subtitle: 'Задания прошлых лет и подготовка к экзаменам с наставником, который не даёт ответ.',
     all: 'Все',
-    tasks: (n) => `${n} заданий`,
+    tasks: (n) => `${n} ${pluralRu(n, 'задание', 'задания', 'заданий')}`,
     open: 'Разобрать',
     empty: 'В этой категории пока нет материалов.',
     socratic: 'Метод Сократа',
@@ -90,7 +91,7 @@ const TEXT: Dict<{
     title: 'Task archive',
     subtitle: 'Past papers and exam prep with a mentor that refuses to hand you the answer.',
     all: 'All',
-    tasks: (n) => `${n} tasks`,
+    tasks: (n) => `${n} ${n === 1 ? 'task' : 'tasks'}`,
     open: 'Work through it',
     empty: 'No materials in this category yet.',
     socratic: 'Socratic method',
@@ -211,7 +212,8 @@ export default function ArchivePage() {
           taskCount: Array.isArray(row.tasks) ? row.tasks.length : 0,
           hasFile: Boolean(row.file_path),
           fromTeacher: true,
-          subject: row.subject ?? '',
+          // В базе хранится id предмета (math) — показываем его название, как у встроенных материалов.
+          subject: eventSubjectTitle(row.subject ?? undefined, 'ru') ?? row.subject ?? '',
           grades: row.grades ?? [],
         })),
       );
@@ -342,11 +344,11 @@ export default function ArchivePage() {
             const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
+                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
                   <div className="flex gap-3">
                     <span
                       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
-                      style={{ background: `linear-gradient(140deg, color-mix(in oklab, ${color} 80%, white), ${color})` }}
+                      style={{ background: color }}
                     >
                       {meta && <Icon name={meta.icon} size={22} />}
                     </span>
@@ -397,7 +399,7 @@ export default function ArchivePage() {
         </ul>
       )}
 
-      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs text-ink-3">
         <Icon name="info" size={14} className="mt-px shrink-0" />
         {t.note}
       </p>

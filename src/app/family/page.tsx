@@ -149,7 +149,7 @@ export default function FamilyPage() {
                 >
                   <Avatar name={child.name} colorId={child.avatarColor} size={30} />
                   {firstName(child.name)}
-                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[11px] text-[#3a2a06]">{count}</span>}
+                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[11px] text-[#2a1e04]">{count}</span>}
                 </button>
               );
             })}
@@ -197,7 +197,7 @@ export default function FamilyPage() {
                   Открытых сроков у детей сейчас нет. Новые появятся, когда они сохранят события из афиши.
                 </p>
               ) : (
-                <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+                <div className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
                   {buckets
                     .filter((bucket) => bucket.list.length > 0)
                     .map((bucket) => (
@@ -217,7 +217,7 @@ export default function FamilyPage() {
             </section>
 
             <aside className="mt-6 space-y-4 lg:mt-0">
-              <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+              <section className="rounded-[var(--radius-card)] bg-surface p-4">
                 <h2 className="text-[15px] font-semibold text-ink-900">Дети</h2>
                 <ul className="mt-2 space-y-2.5">
                   {members.map((child) => {
@@ -254,7 +254,7 @@ export default function FamilyPage() {
                 </ul>
               </section>
               <AddChildForm onAdded={reload} />
-              <ul className="space-y-1.5 rounded-[var(--radius-card)] border border-line bg-surface p-4 text-xs text-ink-3">
+              <ul className="space-y-1.5 rounded-[var(--radius-card)] bg-surface p-4 text-xs text-ink-3">
                 <li className="flex gap-1.5">
                   <Icon name="check" size={13} className="mt-px shrink-0 text-ok" />
                   Видите сохранённые события, статусы и сроки
@@ -301,7 +301,7 @@ function ChildSummary({
     const pick = forGrade[0];
     const text = `${name}, посмотри — олимпиады и конкурсы со сроками регистрации: ${SITE_URL}/events`;
     return (
-      <section className="rounded-[22px] border border-line bg-surface p-5 text-ink-900">
+      <section className="rounded-[var(--radius-card)] bg-surface p-5 text-ink-900">
         <div className="text-ink-2">{head}</div>
         <h3 className="mt-3 text-lg font-semibold">Пока ничего не сохранено</h3>
         <p className="mt-1 text-sm text-ink-3">
@@ -348,8 +348,7 @@ function ChildSummary({
   )}. Заявка уже подана? ${SITE_URL}/events/${focus.event.id}`;
 
   return (
-    <section className="relative isolate overflow-hidden rounded-[22px] bg-hero p-5 text-hero-ink">
-      <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[150%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
+    <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink">
       <div className="text-hero-ink-2">{head}</div>
       <h3 className="mt-3 text-xl font-semibold leading-snug">
         {week.length > 0 ? (
@@ -365,7 +364,7 @@ function ChildSummary({
         )}
       </h3>
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.07] p-2.5">
-        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#3a2a06]">
+        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#2a1e04]">
           <span className="font-display text-lg font-bold leading-none">{days}</span>
           <span className="text-[9px] font-semibold">{pluralRu(days, 'день', 'дня', 'дней')}</span>
         </span>
@@ -381,7 +380,7 @@ function ChildSummary({
           href={whatsapp(remind)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
         >
           <Icon name="bell" size={15} />
           Напомнить: {name}
@@ -431,7 +430,7 @@ function AddChildForm({ onAdded }: { onAdded: () => void }) {
   const clean = normalizeParentCode(code);
 
   return (
-    <section id="add" className="scroll-mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <section id="add" className="scroll-mt-6 rounded-[var(--radius-card)] bg-surface p-4">
       <h2 className="text-[15px] font-semibold text-ink-900">Добавить ребёнка</h2>
       <p className="mt-1 text-xs text-ink-3">Ребёнок создаёт код в своём профиле: «Профиль → Родителям». Код действует сутки.</p>
       <form

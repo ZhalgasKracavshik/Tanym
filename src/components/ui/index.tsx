@@ -9,6 +9,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
+import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
 import Link from 'next/link';
 
@@ -20,36 +21,22 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
- * Кнопка слегка проседает под нажатием.
- *
- * Это не украшение: на телефоне палец закрывает кнопку целиком, и смещение
- * на один пиксель остаётся единственным подтверждением, что нажатие засчитано.
- * Смену цвета в этот момент не видно из-под пальца.
- */
-/*
-  Кнопка — капсула, а не прямоугольник со скруглением.
+  Кнопка «Сочного»: всегда капсула.
 
-  Это подпись взятой за образец системы: основное действие выглядит
-  капсулой почти чёрного цвета, второстепенное — белым контуром. Форма
-  здесь работает вместо цвета, поэтому фирменный оранжевый освобождается
-  для того, ради чего он и нужен, — для цветных полос и акцентов, а не
-  для каждой кнопки на экране.
+  Основное действие одно на экран, оно лаймовое. Второстепенное обведено
+  тонким чернильным кольцом и заливается чернилами при наведении. Под
+  нажатием кнопка сжимается до 97 процентов: на телефоне палец закрывает
+  её целиком, и это единственное видимое подтверждение нажатия.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  /*
-    Основное действие — индиго бренда, как в дизайн-системе.
-
-    Главная кнопка на экране одна; второстепенные — светлые с рамкой.
-    Тёмная «почти чёрная» кнопка, что стояла тут раньше, в тёмной теме
-    превращалась в светлое пятно и спорила с контентом.
-  */
-  primary: 'bg-brand text-on-brand hover:bg-brand-600 active:bg-brand-ink',
-  secondary: 'border border-line-2 bg-raised text-ink hover:bg-surface-2',
+  primary: 'bg-marker text-on-marker',
+  secondary:
+    'bg-transparent text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-ink hover:text-bg',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-hot text-bg hover:opacity-90',
+  danger: 'bg-hot text-white',
 };
 
 /*
@@ -73,14 +60,21 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Идёт действие: кнопка блокируется и показывает кольцо, ширина не меняется. */
+  loading?: boolean;
 }
 
-export function Button({ variant = 'primary', size = 'md', className = '', ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', className = '', loading = false, children, disabled, ...props }: ButtonProps) {
   return (
     <button
       className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && <RingSpinner size={size === 'sm' ? 14 : 16} />}
+      {children}
+    </button>
   );
 }
 
@@ -112,14 +106,14 @@ export function ButtonLink({
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a href={href} target="_blank" rel="noopener noreferrer" data-press className={cls}>
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} className={cls}>
+    <Link href={href} data-press className={cls}>
       {children}
     </Link>
   );
@@ -139,7 +133,7 @@ export function Card({
   as?: 'div' | 'section' | 'article' | 'li';
 }) {
   return (
-    <Tag className={`rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5 shadow-[var(--shadow-rest)] sm:p-6 ${className}`}>
+    <Tag className={`rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 ${className}`}>
       {children}
     </Tag>
   );
@@ -253,7 +247,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-surface px-6 py-12 text-center">
+    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed border-ink-300 bg-surface px-6 py-12 text-center">
       <Icon name={icon} size={40} className="text-ink-300" />
       <h3 className="mt-3 text-base font-medium text-ink-900">{title}</h3>
       <p className="mt-1.5 max-w-sm text-sm text-ink-500">{description}</p>
@@ -309,13 +303,13 @@ export function Stat({
   const percent = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100);
 
   return (
-    <div className="rounded-xl border border-ink-200 bg-surface p-4 transition-all duration-150 hover:border-ink-300 hover:shadow-[var(--shadow-lift)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</span>
         {icon && <Icon name={icon} size={16} className="text-ink-300" />}
       </div>
 
-      <div className="mt-1 text-2xl font-medium tabular-nums text-ink-900">{value}</div>
+      <div className="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink-900">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-ink-400">{hint}</div>}
 
       {percent !== null && (

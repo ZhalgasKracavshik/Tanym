@@ -19,10 +19,12 @@ import { checkAnswer, correctAnswerText } from '@/lib/grading';
 import { AiUnavailableError, generateText, isAiConfigured } from '@/lib/ai/gemini';
 import { feedbackPrompt, feedbackSystem, type FeedbackInput } from '@/lib/ai/prompts';
 import { feedbackFallback } from '@/lib/ai/fallback';
-import { checkRateLimit, clientKeyFromRequest } from '@/lib/ai/rate-limit';
+import { chargeAiQuota, guardAiRequest } from '@/lib/security/aiGuard';
+import { FeedbackBody, parseBody } from '@/lib/security/schemas';
 import { createClient } from '@/lib/supabase/server';
 import { recordTaskAttempt } from '@/lib/supabase/attempts';
 import type { FeedbackRequest, FeedbackResponse } from '@/lib/ai/contracts';
+import type { Task } from '@/lib/types';
 import { LIMITS, clampNumber, clampText, clampTextList, sanitizeProfile } from '@/lib/ai/sanitize';
 
 /** Обрезка полей задания, присланного браузером (тема учителя). */
@@ -38,38 +40,43 @@ function clampTask(task: FeedbackRequest['task']): FeedbackRequest['task'] {
   };
 }
 
-export async function POST(request: Request): Promise<NextResponse<FeedbackResponse | { error: string }>> {
-  const limit = checkRateLimit(clientKeyFromRequest(request));
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: `Слишком много запросов. Повторите через ${limit.retryAfterSeconds} с.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds ?? 60) } },
-    );
-  }
+/** Задание темы учителя — из базы, под правами самого ученика. */
+async function loadCustomTask(taskId: string, topicId: string | undefined): Promise<Task | undefined> {
+  const id = topicId ?? '';
+  if (!/^custom\.[a-z0-9-]+\.[a-z0-9]+$/i.test(id)) return undefined;
+  const supabase = await createClient();
+  const { data } = await supabase.from('custom_topics').select('tasks').eq('id', id).maybeSingle();
+  const found = (Array.isArray(data?.tasks) ? (data.tasks as Task[]) : []).find((item) => item?.id === taskId);
+  return found ? clampTask(found) : undefined;
+}
 
-  let body: FeedbackRequest;
-  try {
-    body = (await request.json()) as FeedbackRequest;
-  } catch {
-    return NextResponse.json({ error: 'Некорректный JSON в теле запроса' }, { status: 400 });
+export async function POST(request: Request): Promise<NextResponse<FeedbackResponse | { error: string }>> {
+  // Квота модели списывается ниже и только за разбор: проверка ответа модель не зовёт.
+  const guard = await guardAiRequest(request, 'chat', { chargeQuota: false });
+  if (!guard.ok) return guard.response;
+
+  const parsed = await parseBody(request, FeedbackBody);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'Некорректное тело запроса' }, { status: 400 });
   }
+  const body = parsed.data as unknown as FeedbackRequest;
 
   if (typeof body?.taskId !== 'string' || typeof body?.answer !== 'string') {
     return NextResponse.json({ error: 'Нужны поля taskId и answer' }, { status: 400 });
   }
 
-  // Тему, созданную учителем, сервер не знает — она хранится в браузере,
-  // поэтому для неё задание приходит в теле запроса.
   /*
-    Задание из реестра доверенное, присланное браузером — нет.
+    Задание из реестра доверенное. Задание темы учителя берётся из базы
+    (custom_topics, под RLS этого ученика), а НЕ из тела запроса.
 
-    Второй путь существует ради тем, созданных учителем: они живут в
-    localStorage, сервер о них не знает. Но текст такого задания уходит в
-    промпт, поэтому длина полей ограничивается. Без этого одно поле
-    «эталонного решения» могло принести в запрос сколько угодно текста.
+    Раньше для темы учителя сервер сверял ответ с заданием, присланным
+    браузером, и записывал «верную» попытку в task_attempts ключом сервиса.
+    Подставив своё задание с ответом «1» и случайным id, можно было
+    начислить себе сколько угодно баллов в рейтинге. Теперь присланное
+    задание игнорируется.
   */
   const registryTask = getTask(body.taskId);
-  const task = registryTask ?? (body.task ? clampTask(body.task) : undefined);
+  const task = registryTask ?? (await loadCustomTask(body.taskId, body.topicId));
   if (!task) {
     return NextResponse.json({ error: 'Задание не найдено' }, { status: 404 });
   }
@@ -98,13 +105,7 @@ export async function POST(request: Request): Promise<NextResponse<FeedbackRespo
     меньшая беда, чем удвоение попыток у всех честных.
   */
   if (!body.explain) {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      await recordTaskAttempt({ studentId: user.id, task, subjectId: subject?.id ?? null, correct });
-    }
+    await recordTaskAttempt({ studentId: guard.user.id, task, subjectId: subject?.id ?? null, correct });
   }
 
   const base = { correct, correctAnswer: correctAnswerText(task) };
@@ -121,6 +122,9 @@ export async function POST(request: Request): Promise<NextResponse<FeedbackRespo
   if (!body.explain) {
     return NextResponse.json({ ...base, explained: false });
   }
+
+  const refusal = await chargeAiQuota(guard.user.id, 'chat');
+  if (refusal) return refusal;
 
   const input: FeedbackInput = {
     task,

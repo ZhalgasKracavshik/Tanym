@@ -51,7 +51,7 @@ export function SchoolAuthGate({ requireRole, language, children }: SchoolAuthGa
 
   if (!isSignedIn) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-ink-200 bg-ink-50/70 p-6">
+      <div className="rounded-[var(--radius-card)] border border-line bg-ink-50/70 p-6">
         {authError && AUTH_ERROR_TEXT[authError] && (
           <p className="mb-3 text-sm font-semibold text-danger-600">{AUTH_ERROR_TEXT[authError][language]}</p>
         )}

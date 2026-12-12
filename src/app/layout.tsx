@@ -1,10 +1,13 @@
+import { MotionRoot } from '@/components/motion';
 import type { Metadata, Viewport } from 'next';
 import { Golos_Text, Unbounded } from 'next/font/google';
 import { cookies } from 'next/headers';
+import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
 import './globals.css';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
+import { RouteProgress } from '@/components/RouteProgress';
 import { ProgressSync } from '@/components/ProgressSync';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 import { SchoolAuthProvider } from '@/lib/supabase/useSchoolAuth';
@@ -13,24 +16,12 @@ import { SavedEventsProvider } from '@/lib/supabase/events';
 import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 
 /**
- * Гротеск Golos Text — один на весь продукт.
+ * Шрифты направления «Сочный».
  *
- * Почему не Inter. Он стоял здесь раньше и создавал сразу две проблемы.
- * Первая: это шрифт по умолчанию у половины интерфейсов, собранных за
- * последние два года, и он мгновенно читается как «сделано по шаблону».
- * Вторая, важнее: его кириллица — латинские формы с приделанными
- * элементами, и русский текст в нём заметно суше казахского и русского
- * набора, ради которого продукт и существует.
- *
- * Golos Text рисовался от кириллицы, а не к ней. По складу это тот же
- * нейтральный швейцарский гротеск, на котором держится взятая за образец
- * типографика Airtable: спокойный, без характера в буквах, вся выразительность
- * отдана размеру и цвету.
- *
- * Второго шрифта в системе нет намеренно. Раньше рядом жил Playfair Display —
- * подключался в каждой загрузке страницы и не применялся нигде: переменная
- * --font-playfair не встречалась ни в одном стиле. Это был чистый вес,
- * который скачивал каждый посетитель.
+ * Golos Text: весь интерфейс и текст. Рисовался от кириллицы, поэтому
+ * русский и казахский набор в нём ровный.
+ * Unbounded: только крупные заголовки и цифры отсчёта, вес 700–800.
+ * Широкий и плотный, держит характер продукта, как фирменный шрифт Wise.
  */
 const golos = Golos_Text({
   variable: '--font-golos',
@@ -38,17 +29,13 @@ const golos = Golos_Text({
   display: 'swap',
 });
 
-/*
-  Unbounded — только для крупных цифр: дни до дедлайна, счётчики профиля.
-  Цифра — главный факт на этих экранах, и широкий гротеск выделяет её, не
-  требуя ни цвета, ни рамки.
-*/
 const unbounded = Unbounded({
   variable: '--font-unbounded',
   subsets: ['latin', 'cyrillic'],
-  weight: ['500', '600', '700'],
+  weight: ['700', '800'],
   display: 'swap',
 });
+
 
 const DESCRIPTION =
   `${SITE_NAME} — афиша олимпиад, конкурсов и курсов для школьников Казахстана с датой, до которой нужно подать заявку. Сохраняй события и получай напоминания о дедлайнах.`;
@@ -111,8 +98,8 @@ const SITE_JSON_LD = JSON.stringify({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#efeef5' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0c18' },
+    { media: '(prefers-color-scheme: light)', color: '#e8ebe6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e0f0c' },
   ],
 };
 
@@ -140,6 +127,10 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
     >
       <body className="flex min-h-full flex-col">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />
+        {/* useSearchParams внутри требует Suspense, иначе страницы перестают пререндериться */}
+        <Suspense fallback={null}>
+          <RouteProgress />
+        </Suspense>
         <StoreProvider>
           {/* Один запрос профиля на всё приложение вместо шести — см.
               комментарий в useSchoolAuth.tsx. */}
@@ -151,7 +142,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
           >
             {LEARNING_ENABLED && <ProgressSync />}
             <SavedEventsProvider>
-              <AppShell>{children}</AppShell>
+              <MotionRoot>
+                <AppShell>{children}</AppShell>
+              </MotionRoot>
             </SavedEventsProvider>
           </SchoolAuthProvider>
         </StoreProvider>

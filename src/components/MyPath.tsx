@@ -13,8 +13,10 @@
  * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
  */
 
+import { SchoolPrompt } from '@/components/school/SchoolPrompt';
+import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   EVENT_KIND,
@@ -286,14 +288,23 @@ export function MyPath() {
   }).format(new Date());
 
   const all = useMemo(() => events ?? [], [events]);
+  /*
+    Событие, по которому только что нажали «Я подал заявку». Пока идут
+    восемь секунд на «Отменить», плашка держится на нём: иначе статус
+    applied сразу выбирал новым ближайшим следующее событие, плашка
+    пересоздавалась и шаг с отменой никто не видел.
+  */
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const saved = all.filter((event) => savedIds?.has(event.id));
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
 
   // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — в афише.
   const pending = saved.filter((event) => running(event) && statusOf(event) === 'saved').sort(byDeadline);
   const openAll = all.filter(running).sort(byDeadline);
-  const hero = pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
-  const heroSaved = !!hero && pending[0]?.id === hero.id;
+  const pinned = pinnedId ? all.find((event) => event.id === pinnedId) ?? null : null;
+  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
+  const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
+  const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
   // Неделя: сохранённые сроки на 7 дней вперёд.
   const weekEnd = shiftIso(today, 6);
@@ -326,6 +337,8 @@ export function MyPath() {
         </Link>
       </header>
 
+      <SchoolPrompt />
+
       {events === null ? (
         <div className="mt-5 space-y-4">
           <Skeleton className="h-56 w-full" />
@@ -340,15 +353,24 @@ export function MyPath() {
                 key={hero?.id ?? 'none'}
                 event={hero}
                 saved={heroSaved}
-                next={pending[1] ?? null}
+                next={heroNext}
                 lang={lang}
                 t={t}
                 onSave={() => hero && void toggle(hero.id)}
-                onApplied={(id) => setStatus(id, 'applied')}
-                onUndo={(id) => setStatus(id, 'saved')}
+                onApplied={(id) => {
+                  setPinnedId(id);
+                  setStatus(id, 'applied');
+                }}
+                onUndo={(id) => {
+                  setPinnedId(null);
+                  setStatus(id, 'saved');
+                }}
+                onSettled={() => setPinnedId(null)}
               />
               <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
             </div>
+
+            <TeacherPicks events={all} lang={lang} />
 
             <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
 
@@ -396,7 +418,7 @@ export function MyPath() {
           <aside className="mt-7 hidden space-y-4 lg:sticky lg:top-6 lg:mt-0 lg:block">
             <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
             <QuickActions t={t} role={profile?.role} />
-            <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs leading-relaxed text-ink-3">
+            <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs leading-relaxed text-ink-3">
               <Icon name="bell" size={15} className="mt-px shrink-0" />
               <span>
                 {t.reminders}{' '}
@@ -446,6 +468,7 @@ function DeadlineHero({
   onSave,
   onApplied,
   onUndo,
+  onSettled,
 }: {
   event: SchoolEvent | null;
   saved: boolean;
@@ -455,36 +478,41 @@ function DeadlineHero({
   onSave: () => void;
   onApplied: (id: string) => void;
   onUndo: (id: string) => void;
+  /** Время на отмену вышло — плашка может перейти к следующему сроку. */
+  onSettled: () => void;
 }) {
   const [step, setStep] = useState<'idle' | 'confirm' | 'done'>('idle');
   const [left, setLeft] = useState(8);
+  // Через ref: новая стрелка onSettled на каждом рендере родителя не должна сбрасывать отсчёт.
+  const settledRef = useRef(onSettled);
+  useEffect(() => {
+    settledRef.current = onSettled;
+  });
 
   // Восемь секунд на «Отменить», потом плашка уступает место следующему сроку.
   useEffect(() => {
     if (step !== 'done') return;
     const timer = setTimeout(() => {
-      if (left <= 1) setStep('idle');
-      else setLeft(left - 1);
+      if (left <= 1) {
+        setStep('idle');
+        settledRef.current();
+      } else setLeft(left - 1);
     }, 1000);
     return () => clearTimeout(timer);
   }, [step, left]);
 
   const shell =
-    'relative isolate overflow-hidden rounded-[22px] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
-  const stripe = (
-    <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[150%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
-  );
+    'relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
 
   if (!event) {
     return (
       <section className={shell}>
-        {stripe}
         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{t.nearest}</p>
         <h2 className="mt-3 text-xl font-semibold">{t.noDeadlineTitle}</h2>
         <p className="mt-1.5 max-w-md text-sm text-hero-ink-2">{t.noDeadlineText}</p>
         <Link
           href="/events"
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
         >
           {t.openEvents}
           <Icon name="arrow-right" size={16} />
@@ -502,7 +530,6 @@ function DeadlineHero({
   if (step === 'done') {
     return (
       <section className={shell}>
-        {stripe}
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#4ccfa0]">
           <Icon name="check" size={14} />
           {t.steps.applied}
@@ -538,7 +565,6 @@ function DeadlineHero({
 
   return (
     <section className={shell}>
-      {stripe}
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
         <Icon name="flame" size={14} />
         {saved ? t.nearest : t.nearestOpen}
@@ -565,7 +591,7 @@ function DeadlineHero({
                   setLeft(8);
                   setStep('done');
                 }}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#3a2a06]"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#2a1e04]"
               >
                 <Icon name="check" size={16} />
                 {t.yes}
@@ -598,7 +624,7 @@ function DeadlineHero({
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c] transition-opacity hover:opacity-90"
+                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16] transition-opacity hover:opacity-90"
               >
                 {t.apply}
                 <Icon name="external" size={15} />
@@ -606,7 +632,7 @@ function DeadlineHero({
             ) : (
               <Link
                 href={`/events/${event.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
               >
                 {t.openEvents}
               </Link>
@@ -659,7 +685,7 @@ function WeekCard({
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
   const fmtDay = new Intl.DateTimeFormat(locale(lang), { weekday: 'short', timeZone: 'UTC' });
   return (
-    <section className="flex flex-col rounded-[22px] border border-line bg-surface p-4">
+    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center gap-3">
         <span className="font-display text-[34px] font-semibold leading-none text-ink-900">{events.length}</span>
         <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>
@@ -840,7 +866,7 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
   const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold capitalize text-ink-900">{title}</h2>
         <div className="flex gap-1">
@@ -922,7 +948,7 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
         <Link
           key={item.href}
           href={item.href}
-          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors hover:border-line-2 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors hover:border-line-2 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <Icon name={item.icon} size={18} className="text-brand-ink" />
           {item.label}

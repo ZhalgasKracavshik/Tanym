@@ -126,6 +126,12 @@ export function MaterialClient({ materialId }: { materialId: string }) {
   const [chosen, setChosen] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [solved, setSolved] = useState(false);
+  /*
+    Номер запроса к наставнику. Ответ, пришедший после переключения на
+    другое задание, устарел: без проверки он дописывался в чужой диалог
+    и мог отметить решённым не то задание.
+  */
+  const requestSeq = useRef(0);
   const [showSolution, setShowSolution] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -142,6 +148,10 @@ export function MaterialClient({ materialId }: { materialId: string }) {
     setDraft('');
     setSolved(false);
     setShowSolution(false);
+    // Выбор вариантов и ожидание ответа относятся к прежнему заданию.
+    setChosen([]);
+    setLoading(false);
+    requestSeq.current += 1;
   }
 
   async function send(text: string) {
@@ -154,6 +164,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
     setMessages([...history, userMessage]);
     setDraft('');
     setLoading(true);
+    const seq = ++requestSeq.current;
 
     const body: SocraticRequest = {
       taskId: task.id,
@@ -176,6 +187,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data: SocraticResponse = await response.json();
+      if (seq !== requestSeq.current) return;
 
       setMessages((current) => [
         ...current,
@@ -183,12 +195,13 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       ]);
       if (data.solved) setSolved(true);
     } catch {
+      if (seq !== requestSeq.current) return;
       setMessages((current) => [
         ...current,
         { role: 'assistant', content: t.networkError, at: new Date().toISOString(), live: false },
       ]);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
@@ -276,7 +289,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       <div className="mt-10 space-y-2">
         {/* Первый вопрос заготовлен в контенте: он не требует обращения к модели
             и задаёт разговору верный тон с первой секунды */}
-        <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+        <div className="rounded-[var(--radius-card)] bg-surface px-4 py-3">
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
@@ -294,11 +307,11 @@ export function MaterialClient({ materialId }: { materialId: string }) {
             className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
           >
             {message.role === 'user' ? (
-              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-white">
+              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-on-brand">
                 {message.content}
               </p>
             ) : (
-              <div className="max-w-[92%] rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+              <div className="max-w-[92%] rounded-[var(--radius-card)] bg-surface px-4 py-3">
                 <div className="mb-2">
                   <AiBadge live={message.live ?? false} />
                 </div>
@@ -311,7 +324,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
         ))}
 
         {loading && (
-          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] bg-surface px-4 py-3">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-8/12" />
           </div>
@@ -351,7 +364,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
         ошибиться там, где ошибаться нечем.
       */}
       {!solved && task && archiveTaskKind(task) !== 'open' && task.options && (
-        <div className="mt-8 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-4">
+        <div className="mt-8 rounded-[var(--radius-card)] bg-surface p-4">
           <p className="text-sm font-medium text-ink-800">{t.chooseAnswer}</p>
           <div className="mt-3 space-y-2">
             {task.options.map((option, index) => {
@@ -414,7 +427,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       {!solved && (
         <div className="mt-10">
           <p className="mb-2 text-sm text-ink-400">{messages.length === 0 ? t.startHint : t.yourTurn}</p>
-          <div className="flex items-end gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
+          <div className="flex items-end gap-2 rounded-[var(--radius-card)] bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}

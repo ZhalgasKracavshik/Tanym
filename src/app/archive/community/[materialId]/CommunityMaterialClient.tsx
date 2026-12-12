@@ -151,6 +151,12 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
   const [chosen, setChosen] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [solved, setSolved] = useState(false);
+  /*
+    Номер запроса к наставнику. Ответ, пришедший после переключения на
+    другое задание, устарел: без проверки он дописывался в чужой диалог
+    и мог отметить решённым не то задание.
+  */
+  const requestSeq = useRef(0);
   const [showSolution, setShowSolution] = useState(false);
 
   useEffect(() => {
@@ -176,6 +182,10 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     setDraft('');
     setSolved(false);
     setShowSolution(false);
+    // Выбор вариантов и ожидание ответа относятся к прежнему заданию.
+    setChosen([]);
+    setLoading(false);
+    requestSeq.current += 1;
   }
 
   async function send(text: string) {
@@ -188,6 +198,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     setMessages([...history, userMessage]);
     setDraft('');
     setLoading(true);
+    const seq = ++requestSeq.current;
 
     const body: SocraticRequest = {
       taskId: `db:${materialId}:${task.id}`,
@@ -206,18 +217,20 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data: SocraticResponse = await response.json();
+      if (seq !== requestSeq.current) return;
       setMessages((current) => [
         ...current,
         { role: 'assistant', content: data.text, at: new Date().toISOString(), live: data.live },
       ]);
       if (data.solved) setSolved(true);
     } catch {
+      if (seq !== requestSeq.current) return;
       setMessages((current) => [
         ...current,
         { role: 'assistant', content: t.networkError, at: new Date().toISOString(), live: false },
       ]);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 
@@ -254,7 +267,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <h1 className="text-2xl font-bold text-ink-900 sm:text-3xl">{material.title}</h1>
         {material.source && <p className="mt-1 text-sm text-ink-3">{material.source}</p>}
-        <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+        <div className="mt-6 rounded-[var(--radius-card)] bg-surface p-5">
           <p className="text-sm text-ink-2">
             {material.extraction_status === 'pending'
               ? 'Задания из файла ещё разбираются — наставник появится здесь через минуту. А пока файл можно скачать.'
@@ -327,7 +340,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       </div>
 
       <div className="mt-10 space-y-2">
-        <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+        <div className="rounded-[var(--radius-card)] bg-surface px-4 py-3">
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
@@ -345,11 +358,11 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
             className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
           >
             {message.role === 'user' ? (
-              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-white">
+              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-on-brand">
                 {message.content}
               </p>
             ) : (
-              <div className="max-w-[92%] rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+              <div className="max-w-[92%] rounded-[var(--radius-card)] bg-surface px-4 py-3">
                 <div className="mb-2">
                   <AiBadge live={message.live ?? false} />
                 </div>
@@ -362,7 +375,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ))}
 
         {loading && (
-          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] bg-surface px-4 py-3">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-8/12" />
           </div>
@@ -400,7 +413,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ошибиться там, где ошибаться нечем.
       */}
       {!solved && task && archiveTaskKind(task) !== 'open' && task.options && (
-        <div className="mt-8 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-4">
+        <div className="mt-8 rounded-[var(--radius-card)] bg-surface p-4">
           <p className="text-sm font-medium text-ink-800">{t.chooseAnswer}</p>
           <div className="mt-3 space-y-2">
             {task.options.map((option, index) => {
@@ -459,7 +472,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       {!solved && (
         <div className="mt-10">
           <p className="mb-2 text-sm text-ink-400">{messages.length === 0 ? t.startHint : t.yourTurn}</p>
-          <div className="flex items-end gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
+          <div className="flex items-end gap-2 rounded-[var(--radius-card)] bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}

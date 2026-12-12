@@ -29,6 +29,7 @@ import { ParentLinkCard } from '@/components/ParentLinkCard';
 import { PasswordField, SubmitButton } from '@/components/auth-ui';
 import { useProfileSave } from '@/components/profile/useProfileSave';
 import { Skeleton } from '@/components/ui';
+import { SchoolSettings } from '@/components/school/SchoolSettings';
 
 import type { SettingsSection } from './sections';
 
@@ -38,10 +39,11 @@ export const SECTIONS: { id: SettingsSection; title: string; icon: IconName; lea
   { id: 'notifications', title: 'Уведомления', icon: 'bell', lead: 'Пишем только по делу: о сроках событий, которые ты сохранил.' },
   { id: 'look', title: 'Язык и вид', icon: 'palette', lead: 'Тема оформления и язык интерфейса.' },
   { id: 'family', title: 'Семья', icon: 'users', lead: 'Код для родителя и связанные аккаунты.' },
+  { id: 'school', title: 'Школа', icon: 'school', lead: 'Необязательно: платформа работает и без школы.' },
   { id: 'privacy', title: 'Приватность и данные', icon: 'shield', lead: 'Кто что видит и как устроены данные.' },
 ];
 
-const rowCard = 'overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface';
+const rowCard = 'overflow-hidden rounded-[var(--radius-card)] bg-surface';
 
 export function SettingsView({ section }: { section: SettingsSection | null }) {
   const { state } = useStore();
@@ -59,7 +61,13 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
   }
 
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
-  const current = SECTIONS.find((item) => item.id === section) ?? null;
+  /*
+    Раздел «Семья» есть только у ученика и родителя. Ссылка /profile?tab=family
+    вела туда любую роль, и учитель видел кнопку «Создать код», которая не
+    могла сработать.
+  */
+  const familyAllowed = profile.role === 'student' || profile.role === 'parent';
+  const current = SECTIONS.find((item) => item.id === section && (item.id !== 'family' || familyAllowed)) ?? null;
   const familyHint =
     family.members === null ? '' : family.members.length === 0 ? 'никого' : `${family.members.length}`;
   const hints: Partial<Record<SettingsSection, string>> = {
@@ -67,7 +75,11 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
     look: `${state.language.toUpperCase()} · ${themeLabel(theme)}`,
     family: familyHint,
   };
-  const visibleSections = SECTIONS.filter((item) => item.id !== 'family' || profile.role === 'student' || profile.role === 'parent');
+  const visibleSections = SECTIONS.filter(
+    (item) =>
+      (item.id !== 'family' || profile.role === 'student' || profile.role === 'parent') &&
+      (item.id !== 'school' || (profile.role !== 'parent' && profile.role !== 'center')),
+  );
 
   const logout = (
     <button
@@ -177,6 +189,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
       {id === 'notifications' && <NotificationsSection />}
       {id === 'look' && <LookSection />}
       {id === 'family' && <FamilySection />}
+      {id === 'school' && <SchoolSettings />}
       {id === 'privacy' && <PrivacySection />}
     </section>
   );
@@ -291,7 +304,11 @@ function SecuritySection() {
           autoComplete="new-password"
           placeholder={`Не менее ${MIN_PASSWORD_LENGTH} символов`}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            // Новый ввод — новая попытка: кнопка не должна остаться на «Готово».
+            if (status === 'success') setStatus('idle');
+          }}
         />
         {error && <p className="text-xs font-semibold text-hot">{error}</p>}
         <SubmitButton type="button" onClick={change} loading={status === 'loading'} success={status === 'success'}>
@@ -410,14 +427,14 @@ function LookSection() {
 
 /** Мини-экран в выборе темы: светлый, тёмный или пополам. */
 function ThemePreview({ kind, active }: { kind: ThemeChoice; active: boolean }) {
-  const light = { bg: '#efeef5', card: '#fafafd', line: '#dddbe8', hero: '#1f1b4e' };
-  const dark = { bg: '#0d0c18', card: '#161526', line: '#2a2842', hero: '#1c1946' };
+  const light = { bg: '#f4f6ef', card: '#ffffff', line: '#e3e7dc', hero: '#0e0f0c' };
+  const dark = { bg: '#0e0f0c', card: '#1a1c16', line: '#2c2f27', hero: '#9fe870' };
   const pane = (c: typeof light) => (
     <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: c.bg }}>
       <div className="h-5 rounded" style={{ background: c.hero }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
-      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#6860f2' }} />
+      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#9fe870' }} />
     </div>
   );
   return (

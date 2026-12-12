@@ -103,6 +103,12 @@ interface SchoolAuthValue {
    * нажатие кнопки выглядело как полная перезагрузка страницы.
    */
   refresh: (silent?: boolean) => Promise<void>;
+  /**
+   * Подставить поля в уже загруженный профиль без запроса к серверу.
+   * Нужен после успешного сохранения: экран сразу показывает новые данные,
+   * а тихий refresh(true) в фоне сверяет их с тем, что записала база.
+   */
+  patchProfile: (partial: Partial<SchoolProfile>) => void;
   signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<void>;
   /** Оставлено ради существующих вызовов; внутри — signInWithProvider('google'). */
   signInWithGoogle: (nextPath: string) => Promise<void>;
@@ -242,6 +248,10 @@ export function SchoolAuthProvider({
     return () => sub.subscription.unsubscribe();
   }, [refresh]);
 
+  const patchProfile = useCallback((partial: Partial<SchoolProfile>) => {
+    setProfile((current) => (current ? { ...current, ...partial } : current));
+  }, []);
+
   const value = useMemo<SchoolAuthValue>(() => {
     async function signInWithProvider(provider: OAuthProvider, nextPath: string) {
       const supabase = createClient();
@@ -249,6 +259,15 @@ export function SchoolAuthProvider({
         provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          /*
+            Всегда показывать выбор аккаунта Google.
+
+            Без этого Google молча входит под тем аккаунтом, который сейчас
+            активен в браузере. Если в браузере открыт чужой или второй
+            Google-аккаунт, человек нажимает «Войти через Google» и
+            оказывается не в своём профиле, хотя сайт тут ни при чём.
+          */
+          queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
         },
       });
     }
@@ -320,7 +339,9 @@ export function SchoolAuthProvider({
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password });
       if (error) return { ok: false, error: error.message };
-      await refresh();
+      // Тихо: пароль профиль не меняет, а громкий refresh() включал полноэкранный
+      // загрузчик, размонтировал форму, и человек не видел «Готово».
+      await refresh(true);
       return { ok: true };
     }
 
@@ -365,6 +386,7 @@ export function SchoolAuthProvider({
       schoolClass,
       isSignedIn: email !== null,
       refresh,
+      patchProfile,
       signInWithProvider,
       signInWithGoogle,
       signInWithPassword,
@@ -374,7 +396,7 @@ export function SchoolAuthProvider({
       signOut,
       chooseRole,
     };
-  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, router]);
+  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, patchProfile, router]);
 
   return <SchoolAuthContext.Provider value={value}>{children}</SchoolAuthContext.Provider>;
 }

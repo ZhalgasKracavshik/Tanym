@@ -203,7 +203,7 @@ export function Scratchpad() {
   }
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface p-3">
+    <div className="rounded-[var(--radius-card)] bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"

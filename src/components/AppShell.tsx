@@ -16,7 +16,7 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
 import { Button } from './ui';
-import { MatrixLoader } from './MatrixLoader';
+import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 
 /**
@@ -148,7 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated || loading) {
     return (
       <main className="flex flex-1 items-center justify-center px-6 py-24">
-        <MatrixLoader variant="scan" rounded />
+        <PageLoader />
       </main>
     );
   }
@@ -205,7 +205,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         От md панели нет, поэтому и отступ снимается.
       */}
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-        <main className="flex-1">{children}</main>
+        {/* t-page: новая страница проявляется, а не возникает рывком (globals.css). */}
+        <main className="t-page flex-1">{children}</main>
       </div>
     </div>
   );
@@ -251,7 +252,7 @@ function AutoStudentProfile() {
   if (parentRetry) {
     return (
       <form
-        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6 shadow-[var(--shadow-rest)]"
+        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-rest)]"
         onSubmit={(event) => {
           event.preventDefault();
           void create('parent', normalizeParentCode(code));
@@ -296,5 +297,5 @@ function AutoStudentProfile() {
     );
   }
 
-  return <MatrixLoader variant="scan" rounded />;
+  return <PageLoader />;
 }

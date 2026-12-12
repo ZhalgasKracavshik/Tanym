@@ -141,7 +141,7 @@ export default function FriendsPage() {
                 {item.count !== undefined && item.count > 0 && (
                   <span
                     className={`rounded-full px-1.5 text-[11px] ${
-                      item.id === 'requests' ? 'bg-gold text-[#3a2a06]' : 'text-ink-3'
+                      item.id === 'requests' ? 'bg-gold text-[#2a1e04]' : 'text-ink-3'
                     }`}
                   >
                     {item.count}
@@ -313,7 +313,7 @@ export default function FriendsPage() {
             <InviteCard code={profile.friend_code} />
           </div>
           {suggestions.length > 0 && (
-            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">Можешь знать</h2>
               <p className="text-xs text-ink-3">Подбираем по классу и интересам</p>
               <ul className="mt-3 space-y-2.5">
@@ -343,7 +343,7 @@ export default function FriendsPage() {
 
 function FriendCard({ friend, together }: { friend: StudentBrief; together: string[] }) {
   return (
-    <article className="flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <article className="flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center gap-3">
         <Avatar name={friend.name} colorId={friend.avatar_color} photoUrl={avatarPhotoUrl(friend.avatar_photo_path)} size={44} />
         <div className="min-w-0">
@@ -382,7 +382,7 @@ function FriendCard({ friend, together }: { friend: StudentBrief; together: stri
 function PersonRow({ person, relation, onChange }: { person: StudentBrief; relation: Relation; onChange: (next: Relation) => void }) {
   const details = [person.grade ? `${person.grade} класс` : null, ...person.interests.slice(0, 2).map(interestTitle)].filter(Boolean).join(' · ');
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] bg-surface p-3">
       <Avatar name={person.name} colorId={person.avatar_color} photoUrl={avatarPhotoUrl(person.avatar_photo_path)} size={40} />
       <Link href={`/u/${person.id}`} className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-ink-900">{person.name}</span>

@@ -29,7 +29,7 @@ import { Kicker, ProgressBar, RailRow, Skeleton } from '@/components/ui';
 /** Крупный показатель в тёмной шапке. */
 function HeroStat({ icon, value, label }: { icon: IconName; value: number | string; label: string }) {
   return (
-    <div className="rounded-[var(--radius-control)] border border-white/15 bg-white/10 px-5 py-4 backdrop-blur">
+    <div className="rounded-[var(--radius-control)] border border-white/15 bg-white/10 px-5 py-4">
       <p className="flex items-center gap-2 text-2xl font-medium tabular-nums text-white">
         <Icon name={icon} size={18} className="text-white/60" />
         {value}

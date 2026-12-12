@@ -24,6 +24,8 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose, isStaff, ROLE_LABELS } from '@/lib/roles';
 import type { Dict } from '@/lib/i18n';
 import { Icon } from './Icon';
+import { NavIcon } from './Loaders';
+import { NavPill } from './NavPill';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { MobileTabBar } from './MobileTabBar';
@@ -32,6 +34,7 @@ import { LanguageSwitch } from './Switches';
 import { useSidebarCollapsed } from '@/lib/localSetting';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { useIncomingRequests } from '@/lib/supabase/friends';
+import { usePendingPath } from '@/lib/navPending';
 import { NAV_TEXT, SETTINGS_HREF, isActive, sidebarGroups, useModerationQueue, type NavLink } from './nav';
 
 const TEXT: Dict<{
@@ -77,7 +80,7 @@ export function QueueBadge({ count, className = '' }: { count: number; className
   if (count <= 0) return null;
   return (
     <span
-      className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-[#3a2a06] ${className}`}
+      className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-[#2a1e04] ${className}`}
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -87,11 +90,14 @@ export function QueueBadge({ count, className = '' }: { count: number; className
 function SidebarLink({
   link,
   active,
+  pending,
   collapsed,
   queue,
 }: {
   link: NavLink;
   active: boolean;
+  /** Переход сюда начат, но ещё не завершён — на значке кольцо. */
+  pending: boolean;
   collapsed: boolean;
   queue: number;
 }) {
@@ -99,13 +105,16 @@ function SidebarLink({
     <Link
       href={link.href}
       aria-current={active ? 'page' : undefined}
+      aria-busy={pending || undefined}
+      data-press
       title={collapsed ? link.label : undefined}
       aria-label={collapsed ? link.label : undefined}
-      className={`relative flex h-10 items-center rounded-[var(--radius-control)] text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
+      className={`relative isolate flex h-10 items-center rounded-[var(--radius-control)] text-sm outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
         collapsed ? 'justify-center' : 'gap-3 px-3'
-      } ${active ? 'bg-brand-soft font-semibold text-brand-ink' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
+      } ${active ? 'font-semibold text-on-marker' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
     >
-      <Icon name={link.icon} size={18} className={active ? '' : 'text-ink-3'} />
+      {active && <NavPill id="sidebar-pill" className="rounded-[var(--radius-control)]" />}
+      <NavIcon name={link.icon} size={18} pending={pending} className={active ? '' : 'text-ink-3'} />
       {!collapsed && <span className="min-w-0 flex-1 truncate">{link.label}</span>}
       {(link.queue || link.requests) &&
         (collapsed ? (
@@ -127,6 +136,7 @@ export function SiteSidebar() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   const queue = useModerationQueue(profile?.role);
+  const pendingPath = usePendingPath();
   const requests = useIncomingRequests();
 
   /*
@@ -157,7 +167,7 @@ export function SiteSidebar() {
   return (
     <>
       {/* Телефон: логотип, поиск по афише и аватар — вход в профиль. */}
-      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bg/85 px-4 backdrop-blur-xl md:hidden">
+      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bg px-4 md:hidden">
         <Link
           href={role === 'parent' ? '/family' : isStaff(role) ? '/admin' : '/dashboard'}
           className="flex min-w-0 flex-1 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
@@ -192,7 +202,9 @@ export function SiteSidebar() {
       >
         <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2 pl-1'}`}>
           {!collapsed && (
-            <Link href="/dashboard" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <Link
+              href={role === 'parent' ? '/family' : isStaff(role) ? '/admin' : '/dashboard'}
+              className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
               <Logo size={26} className="text-ink-900" />
             </Link>
           )}
@@ -238,7 +250,9 @@ export function SiteSidebar() {
                 <SidebarLink
                   key={link.href}
                   link={link}
-                  active={isActive(link, pathname)}
+                  // Нажатая вкладка подсвечивается сразу, не дожидаясь загрузки страницы.
+                  active={isActive(link, pendingPath ?? pathname)}
+                  pending={pendingPath !== null && isActive(link, pendingPath) && !isActive(link, pathname)}
                   collapsed={collapsed}
                   queue={link.requests ? requests : queue}
                 />
@@ -252,7 +266,7 @@ export function SiteSidebar() {
             href="/publish"
             title={collapsed ? nt.publish : undefined}
             aria-label={collapsed ? nt.publish : undefined}
-            className={`flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-sm font-semibold text-on-brand outline-none transition-colors duration-150 hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
+            className={`flex h-10 items-center justify-center gap-2 t-lift rounded-full bg-marker text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
               collapsed ? 'w-10 self-center' : ''
             }`}
           >

@@ -1,12 +1,8 @@
 /**
- * Обложка события: фото организатора или цветная плитка вида события.
+ * Обложка события: фото организатора или ровная плитка цвета вида события.
  *
- * У большинства событий фото нет, и раньше на их месте стоял плоский
- * квадрат с иконкой — афиша из таких квадратов выглядела как черновик.
- * Теперь у каждого вида свой цвет (олимпиада — индиго, конкурс — малина,
- * школьное — бирюза, курс — синий), лёгкий градиент, косая полупрозрачная
- * полоса и сетка точек. Вид события читается до того, как прочитан текст,
- * и олимпиаду от курса отличаешь по цвету, как на олимпиадных порталах.
+ * Без градиентов, бликов и косых полос: вид события читается по
+ * приглушённому цвету и иконке, а главным на карточке остаётся срок.
  */
 
 import type { EventType } from '@/lib/events';
@@ -21,12 +17,9 @@ export const KIND_COLOR: Record<EventType, string> = {
 };
 
 export function coverBackground(type: EventType): string {
-  const color = KIND_COLOR[type];
-  return [
-    // Сетка точек — фактура, чтобы плитка не читалась пустой заливкой.
-    'radial-gradient(rgba(255,255,255,0.13) 1px, transparent 1.2px) 0 0 / 14px 14px',
-    `linear-gradient(140deg, color-mix(in oklab, ${color} 82%, white) 0%, ${color} 45%, color-mix(in oklab, ${color} 72%, black) 100%)`,
-  ].join(', ');
+  // Мягкий оттенок вида события на карточке, а не сплошная заливка:
+  // цвет подсказывает вид, но не спорит со сроком за внимание.
+  return `color-mix(in oklab, ${KIND_COLOR[type]} 18%, var(--surface))`;
 }
 
 export function EventCover({
@@ -52,12 +45,7 @@ export function EventCover({
         <img src={photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 -z-10 h-full w-full object-cover" />
       ) : (
         <>
-          {/* Косая полоса: тот же наклон, что у знака логотипа. */}
-          <span
-            aria-hidden
-            className="absolute -right-[12%] -top-1/4 -z-10 h-[150%] w-[46%] rotate-[20deg] rounded-full bg-white/[0.13]"
-          />
-          <span aria-hidden className="absolute inset-0 -z-10 flex items-center justify-center text-white/95">
+          <span aria-hidden className="absolute inset-0 -z-10 flex items-center justify-center" style={{ color: KIND_COLOR[type] }}>
             <Icon name={icon} size={iconSize} strokeWidth={1.6} />
           </span>
         </>

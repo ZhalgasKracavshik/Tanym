@@ -18,6 +18,7 @@
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
+import { RecommendToClass } from '@/components/school/RecommendToClass';
 import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
@@ -73,6 +74,9 @@ const TEXT: Dict<{
   back: string;
   notFoundTitle: string;
   notFoundText: string;
+  loadErrorTitle: string;
+  loadErrorText: string;
+  retry: string;
   organizer: string;
   about: string;
   startsAt: string;
@@ -152,6 +156,9 @@ const TEXT: Dict<{
     back: 'Назад в афишу',
     notFoundTitle: 'Событие не найдено',
     notFoundText: 'Публикацию могли удалить, или ссылка устарела. В афише — всё, что идёт сейчас.',
+    loadErrorTitle: 'Не удалось загрузить',
+    loadErrorText: 'Похоже, пропала связь. Проверьте интернет и попробуйте ещё раз.',
+    retry: 'Повторить',
     organizer: 'Организатор',
     about: 'О событии',
     startsAt: 'Дата проведения',
@@ -221,6 +228,9 @@ const TEXT: Dict<{
     back: 'Афишаға оралу',
     notFoundTitle: 'Іс-шара табылмады',
     notFoundText: 'Жарияланым жойылған болуы мүмкін немесе сілтеме ескірген. Афишада — қазір жүргені.',
+    loadErrorTitle: 'Жүктеу мүмкін болмады',
+    loadErrorText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көріңіз.',
+    retry: 'Қайталау',
     organizer: 'Ұйымдастырушы',
     about: 'Іс-шара туралы',
     startsAt: 'Өткізілу күні',
@@ -290,6 +300,9 @@ const TEXT: Dict<{
     back: 'Back to events',
     notFoundTitle: 'Event not found',
     notFoundText: 'The post may have been removed, or the link is out of date. The events page has what is running now.',
+    loadErrorTitle: "Couldn't load",
+    loadErrorText: 'The connection seems to have dropped. Check your internet and try again.',
+    retry: 'Try again',
     organizer: 'Organiser',
     about: 'About the event',
     startsAt: 'Event date',
@@ -436,6 +449,7 @@ export default function EventPage({ params }: PageProps<'/events/[id]'>) {
   const [row, setRow] = useState<EventRow | null | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -445,8 +459,11 @@ export default function EventPage({ params }: PageProps<'/events/[id]'>) {
       .select('*')
       .eq('id', id)
       .maybeSingle()
-      .then(({ data }) => {
-        if (!cancelled) setRow((data as EventRow | null) ?? null);
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        // Сбой сети или базы — не «событие не найдено»: даём повторить.
+        setLoadFailed(Boolean(error));
+        setRow((data as EventRow | null) ?? null);
       });
 
     return () => {
@@ -469,12 +486,21 @@ export default function EventPage({ params }: PageProps<'/events/[id]'>) {
         <div className="mt-8">
           <EmptyState
             icon="calendar"
-            title={t.notFoundTitle}
-            description={t.notFoundText}
+            title={loadFailed ? t.loadErrorTitle : t.notFoundTitle}
+            description={loadFailed ? t.loadErrorText : t.notFoundText}
             action={
-              <ButtonLink href="/events" variant="secondary">
-                {t.back}
-              </ButtonLink>
+              loadFailed ? (
+                <Button variant="secondary" onClick={() => {
+                  setRow(undefined);
+                  setRefreshKey((key) => key + 1);
+                }}>
+                  {t.retry}
+                </Button>
+              ) : (
+                <ButtonLink href="/events" variant="secondary">
+                  {t.back}
+                </ButtonLink>
+              )
             }
           />
         </div>
@@ -674,7 +700,7 @@ function EventBody({
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-1)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>
@@ -765,6 +791,8 @@ function EventBody({
           WhatsApp
         </a>
       </div>
+
+      {registrationRuns && <RecommendToClass eventId={event.id} />}
 
       {registered && saveStatus === 'saved' && registrationRuns && (
         <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-3">
@@ -877,7 +905,7 @@ function EventBody({
           <div className="mt-5 lg:hidden">{deadlineCard}</div>
 
           {/* Сетка фактов: внешние линии ячеек срезает рамка (-mr-px -mb-px), чтобы не было двойных. */}
-          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-surface">
           <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3">
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
             <Fact icon="pin" label={t.place} value={event.online ? t.online : event.location || t.unknown} />
@@ -937,7 +965,7 @@ function EventBody({
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
       {registrationRuns && (
-        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
           <div className="mx-auto flex max-w-md items-center gap-3">
             <div className="min-w-0 shrink-0">
               <p className="text-[11px] text-ink-3">
@@ -1066,7 +1094,7 @@ function Gallery({
           <GalleryButton side="left" label={prevLabel} onClick={() => move(-1)} />
           <GalleryButton side="right" label={nextLabel} onClick={() => move(1)} />
 
-          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg backdrop-blur-sm">
+          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg">
             {countLabel(shown + 1, images.length)}
           </span>
 
@@ -1105,7 +1133,7 @@ function GalleryButton({
     <button
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
+      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
         side === 'left' ? 'left-3' : 'right-3'
       }`}
     >
@@ -1120,18 +1148,29 @@ function GalleryButton({
  */
 function MarkVerifiedButton({ eventId, label, onDone }: { eventId: string; label: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <button
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await createClient().from('published_events').update({ verified_at: almatyDateIso() }).eq('id', eventId);
+        setFailed(false);
+        // Отказ RLS (нет второго фактора, не та роль) — ноль строк без ошибки.
+        const { data, error } = await createClient()
+          .from('published_events')
+          .update({ verified_at: almatyDateIso() })
+          .eq('id', eventId)
+          .select('id');
         setBusy(false);
+        if (error || !data?.length) {
+          setFailed(true);
+          return;
+        }
         onDone();
       }}
       className="rounded-[var(--radius-pill)] border border-ink-200 px-2.5 py-1 font-semibold text-ink-600 hover:border-brand-300 hover:text-brand-600 disabled:opacity-50"
     >
-      {label}
+      {failed ? `${label} ✕` : label}
     </button>
   );
 }

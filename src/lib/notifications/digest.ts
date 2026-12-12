@@ -134,11 +134,11 @@ export function buildDigestEmail(
 
   const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#f8fafc;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<p style="font-size:13px;color:#4f46e5;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">${SITE_NAME} · неделя в афише</p>
+<p style="font-size:13px;color:#0e0f0c;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">${SITE_NAME} · неделя в афише</p>
 <p style="font-size:16px;margin:0 0 4px">${escapeHtml(greeting)}</p>
 <p style="font-size:15px;line-height:1.5;margin:0">Что важно на этой неделе:</p>
 ${closingPart.html}${openedPart.html}
-<p style="margin:28px 0 24px"><a href="${escapeHtml(`${siteUrl}/events`)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px">Открыть афишу</a></p>
+<p style="margin:28px 0 24px"><a href="${escapeHtml(`${siteUrl}/events`)}" style="display:inline-block;background:#0e0f0c;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px">Открыть афишу</a></p>
 <p style="font-size:12px;color:#94a3b8;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#94a3b8">Отключить письма</a></p>
 </div></body></html>`;
 

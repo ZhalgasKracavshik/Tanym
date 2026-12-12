@@ -14,25 +14,17 @@
  * пришлось бы каждый раз переопределять.
  */
 
-import { useId } from 'react';
 import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
   size?: number;
   className?: string;
   showText?: boolean;
+  /** Капсулы «дышат» — для экрана загрузки (стили t-cap-* в globals.css). */
+  animated?: boolean;
 }
 
-export function LogoMark({ size = 32, className = '' }: LogoProps) {
-  /*
-    Свои id градиентов у каждого экземпляра. С общими id второй знак на
-    странице ссылался на градиент первого, а первый лежит в мобильной
-    полосе, скрытой на ПК (display:none), — и знак в боковом меню
-    пропадал целиком.
-  */
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const back = `aj-mark-back-${uid}`;
-  const front = `aj-mark-front-${uid}`;
+export function LogoMark({ size = 32, className = '', animated = false }: LogoProps) {
   return (
     <svg
       viewBox="0 0 40 40"
@@ -43,24 +35,7 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
       focusable="false"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <defs>
-        {/*
-          Градиент идёт сверху-справа вниз-влево, повторяя наклон самого
-          знака: так переход цвета читается вдоль
-          штриха, а не поперёк него.
-        */}
-        <linearGradient id={back} x1="72%" y1="0%" x2="18%" y2="100%">
-          <stop offset="0%" stopColor="#6366F1" />
-          <stop offset="52%" stopColor="#4F46E5" />
-          <stop offset="100%" stopColor="#3730A3" />
-        </linearGradient>
-        {/* Золото — «Altyn» в названии: индиго держит палитру, золото даёт акцент. */}
-        <linearGradient id={front} x1="65%" y1="0%" x2="25%" y2="100%">
-          <stop offset="0%" stopColor="#FDE68A" />
-          <stop offset="55%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#D97706" />
-        </linearGradient>
-      </defs>
+      {/* Чернильная капсула и лаймовая поверх: те же два цвета, что у всего интерфейса. В тёмной теме чернила светлеют. */}
 
       {/*
         Две наклонные капсулы: длинная снизу-слева вверх и короткая поверх
@@ -68,8 +43,8 @@ export function LogoMark({ size = 32, className = '' }: LogoProps) {
         части гарантированно лежат под одним углом.
       */}
       <g transform="rotate(20 20 20)">
-        <rect x="11" y="6" width="11" height="29" rx="5.5" fill={`url(#${back})`} />
-        <rect x="18.5" y="3" width="10" height="18" rx="5" fill={`url(#${front})`} />
+        <rect x="11" y="6" width="11" height="29" rx="5.5" style={{ fill: 'var(--ink)' }} className={animated ? 't-cap-back' : undefined} />
+        <rect x="18.5" y="3" width="10" height="18" rx="5" style={{ fill: '#9fe870' }} className={animated ? 't-cap-front' : undefined} />
       </g>
     </svg>
   );
@@ -81,8 +56,8 @@ export function Logo({ size = 32, className = '', showText = true }: LogoProps) 
       <LogoMark size={size} />
       {showText && (
         <span
-          className="select-none text-[1.35rem] font-medium leading-none tracking-[-0.02em]"
-          style={{ fontSize: size * 0.72 }}
+          className="select-none font-display text-[1.35rem] font-extrabold leading-none tracking-[-0.03em]"
+          style={{ fontSize: size * 0.68 }}
         >
           {SITE_NAME}
         </span>

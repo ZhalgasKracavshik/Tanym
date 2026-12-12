@@ -11,7 +11,7 @@
  */
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -30,6 +30,8 @@ import { COVER_TYPES, coverError } from '@/components/ImageField';
 import { COVERS, coverFor, type CoverStyle } from '@/components/profile/covers';
 import { useProfileSave } from '@/components/profile/useProfileSave';
 import { Skeleton } from '@/components/ui';
+import { RingSpinner } from '@/components/Loaders';
+import { startNav } from '@/lib/navPending';
 
 const BIO_MAX = 300;
 
@@ -44,7 +46,7 @@ interface Draft {
   coverStyle?: CoverStyle;
 }
 
-const card = 'rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5';
+const card = 'rounded-[var(--radius-card)] bg-surface p-4 sm:p-5';
 const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
 const input =
   'h-11 w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20';
@@ -52,12 +54,20 @@ const input =
 export default function EditProfilePage() {
   const router = useRouter();
   const { state, updateProfile } = useStore();
-  const { profile, loading, refresh } = useSchoolAuth();
+  const { profile, loading, refresh, patchProfile } = useSchoolAuth();
   const { save, error, setError, busy } = useProfileSave();
   const [draft, setDraft] = useState<Draft>({});
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // Сохранено, идёт переход в профиль: кнопка остаётся «занятой», пока страница не сменится.
+  const [leaving, setLeaving] = useState(false);
+
+  // Профиль — единственный выход после «Сохранить»: грузим его заранее,
+  // чтобы переход не ждал сети после ответа сервера.
+  useEffect(() => {
+    router.prefetch('/profile');
+  }, [router]);
 
   if (loading || !profile) {
     return (
@@ -109,13 +119,30 @@ export default function EditProfilePage() {
     if (draft.avatarColor !== undefined) remote.avatarColor = draft.avatarColor;
     if (draft.coverStyle !== undefined) remote.coverStyle = draft.coverStyle;
 
-    const ok = await save(remote);
+    const ok = await save(remote, { background: true });
     if (ok) {
       // Локальная копия: имя и класс читают страницы, которые не ждут сервера.
       updateProfile({
         ...(remote.name ? { name: remote.name as string } : {}),
         ...(draft.grade ? { grade: draft.grade } : {}),
       });
+      /*
+        Сервер ответил «записано» — кладём правки в профиль сразу и уходим,
+        не дожидаясь повторного GET /api/profile: раньше именно он держал
+        кнопку «Сохраняем…» вторую половину времени. Тихая сверка уже идёт
+        в фоне и поправит то, что сервер нормализовал (телефон, ссылки).
+      */
+      patchProfile({
+        ...(remote.name !== undefined ? { name: remote.name as string } : {}),
+        ...(draft.grade !== undefined ? { grade: draft.grade } : {}),
+        ...(draft.interests !== undefined ? { interests: draft.interests } : {}),
+        ...(draft.bio !== undefined ? { bio: draft.bio } : {}),
+        ...(draft.socialLinks !== undefined ? { social_links: draft.socialLinks } : {}),
+        ...(draft.avatarColor !== undefined ? { avatar_color: draft.avatarColor } : {}),
+        ...(draft.coverStyle !== undefined ? { cover_style: draft.coverStyle } : {}),
+      });
+      setLeaving(true);
+      startNav('/profile');
       router.push('/profile');
     }
   }
@@ -170,11 +197,13 @@ export default function EditProfilePage() {
       <button
         type="button"
         onClick={() => void submit()}
-        disabled={!dirty || busy}
-        className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-600 disabled:opacity-50 sm:flex-none"
+        disabled={!dirty || busy || leaving}
+        aria-busy={busy || leaving}
+        data-press
+        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-600 sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
       >
-        <Icon name="check" size={16} />
-        {busy ? 'Сохраняем…' : 'Сохранить'}
+        {busy || leaving ? <RingSpinner size={16} /> : <Icon name="check" size={16} />}
+        {busy || leaving ? 'Сохраняем…' : 'Сохранить'}
       </button>
     </>
   );
@@ -242,7 +271,7 @@ export default function EditProfilePage() {
                     </button>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-3">JPG или PNG, до 5 МБ. Лицо крупно — так видно в списках.</p>
+                <p className="mt-1.5 text-xs text-ink-3">JPG, PNG или WebP, до 4 МБ. Лицо крупно — так видно в списках.</p>
                 {photoError && <p className="mt-1 text-xs text-hot">{photoError}</p>}
               </div>
             </div>
@@ -394,7 +423,7 @@ export default function EditProfilePage() {
 
         {/* --- Предпросмотр --- */}
         <aside className="sticky top-6 hidden space-y-3 lg:block">
-          <section className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+          <section className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
             <p className="flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-ink-900">
               Так увидят другие
               <span className="inline-flex items-center gap-1 text-[11px] font-normal text-ink-3">
@@ -423,7 +452,7 @@ export default function EditProfilePage() {
               )}
             </div>
           </section>
-          <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+          <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs text-ink-3">
             <Icon name="lock" size={14} className="mt-px shrink-0" />
             Телефон и код для родителей другие не видят.
           </p>
@@ -431,7 +460,7 @@ export default function EditProfilePage() {
       </div>
 
       {/* Телефон: действия под пальцем. */}
-      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 border-t border-line bg-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {actions}
       </div>
     </div>

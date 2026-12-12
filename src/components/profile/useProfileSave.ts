@@ -6,6 +6,10 @@
  * «Сохранено» показывается только после успешного ответа: раньше плашка
  * рисовалась до запроса, и протухшая сессия молча теряла правку.
  * После ответа профиль перечитывается тихо (refresh(true)), без скелетона.
+ *
+ * background: true — не ждать этого перечитывания. Вызывающий сам кладёт
+ * новые поля в профиль (patchProfile) и сразу идёт дальше, а сверка с базой
+ * догоняет в фоне. Так «Сохранить» стоит один запрос, а не два подряд.
  */
 
 import { useState } from 'react';
@@ -24,7 +28,7 @@ export function useProfileSave() {
   const [savedAt, setSavedAt] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  async function save(remote: Record<string, unknown>): Promise<boolean> {
+  async function save(remote: Record<string, unknown>, options: { background?: boolean } = {}): Promise<boolean> {
     setError(null);
     setBusy(true);
     try {
@@ -38,7 +42,8 @@ export function useProfileSave() {
         setError(describeSaveError(data?.error, data?.message));
         return false;
       }
-      await refresh(true);
+      if (options.background) void refresh(true);
+      else await refresh(true);
       setSavedAt(Date.now());
       return true;
     } catch {

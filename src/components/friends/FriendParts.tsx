@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { SITE_URL } from '@/lib/site';
 import { friendRemove, friendRequest, friendRespond, inviteUrl, type Relation } from '@/lib/supabase/friends';
 
 export function FriendAction({
@@ -32,7 +33,9 @@ export function FriendAction({
     setError(null);
     const next = await action();
     setBusy(false);
+    // Отказ раньше выглядел как «кнопка не нажалась».
     if (next) onChange(next);
+    else setError('Не получилось, попробуй ещё раз.');
   }
 
   if (relation === 'friends') {
@@ -112,11 +115,13 @@ export function FriendAction({
 export function InviteCard({ code }: { code: string | null | undefined }) {
   const [copied, setCopied] = useState(false);
   if (!code) return null;
-  const url = inviteUrl(typeof window === 'undefined' ? '' : window.location.origin, code);
+  // Адрес сайта из настроек, а не window.location: иначе сервер и браузер
+  // рисовали разные ссылки и React ругался на расхождение при гидратации.
+  const url = inviteUrl(SITE_URL, code);
   const text = `Добавь меня в друзья в AltynJol — будем видеть, кто идёт на ту же олимпиаду: ${url}`;
   const share = 'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-line-2 bg-raised text-xs font-semibold text-ink';
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-start gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
           <Icon name="link" size={16} />
@@ -153,7 +158,7 @@ export function InviteCard({ code }: { code: string | null | undefined }) {
 
 export function PrivacyNote() {
   return (
-    <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs leading-relaxed text-ink-3">
+    <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs leading-relaxed text-ink-3">
       <Icon name="lock" size={14} className="mt-px shrink-0" />
       Не друзьям видны только имя, класс и интересы. Друзья видят ещё «О себе», соцсети и события, если ты их не скрыл. Телефон и код для
       родителей — никому.

@@ -506,7 +506,7 @@ export function AchievementForm({
   }
 
   return (
-    <div className="space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6 shadow-[var(--shadow-rest)]">
+    <div className="space-y-4 rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-rest)]">
       <h3 className="font-medium text-ink-900">Новое достижение</h3>
 
       {/*
