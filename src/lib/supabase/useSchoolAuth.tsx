@@ -259,6 +259,15 @@ export function SchoolAuthProvider({
         provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          /*
+            Всегда показывать выбор аккаунта Google.
+
+            Без этого Google молча входит под тем аккаунтом, который сейчас
+            активен в браузере. Если в браузере открыт чужой или второй
+            Google-аккаунт, человек нажимает «Войти через Google» и
+            оказывается не в своём профиле, хотя сайт тут ни при чём.
+          */
+          queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
         },
       });
     }
