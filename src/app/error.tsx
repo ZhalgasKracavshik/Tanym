@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { Button, ButtonLink } from '@/components/ui';
 import { useLang, type Dict } from '@/lib/i18n';
@@ -28,6 +29,8 @@ const TEXT: Dict<{ title: string; text: string; retry: string; events: string }>
 
 export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = TEXT[useLang()];
+  const router = useRouter();
+  const [retrying, startTransition] = useTransition();
 
   useEffect(() => {
     // Попадает в логи Vercel (Runtime Logs) — по digest находится серверная ошибка.
@@ -41,7 +44,19 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
       text={t.text}
       actions={
         <>
-          <Button onClick={() => reset()}>{t.retry}</Button>
+          <Button
+            disabled={retrying}
+            onClick={() =>
+              // Одного reset() мало для ошибки с сервера: он перерисует тот же
+              // ответ. refresh() заново запрашивает страницу.
+              startTransition(() => {
+                router.refresh();
+                reset();
+              })
+            }
+          >
+            {t.retry}
+          </Button>
           <ButtonLink href="/events" variant="secondary">
             {t.events}
           </ButtonLink>

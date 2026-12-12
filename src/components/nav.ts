@@ -59,6 +59,7 @@ export const NAV_TEXT: Dict<{
   site: string;
   publish: string;
   settings: string;
+  school: string;
   addChild: string;
   staffBadge: (admin: boolean) => string;
   hint: {
@@ -70,6 +71,7 @@ export const NAV_TEXT: Dict<{
     content: string;
     people: string;
     friends: string;
+    school: string;
   };
 }> = {
   ru: {
@@ -89,6 +91,7 @@ export const NAV_TEXT: Dict<{
     site: 'Сайт',
     publish: 'Опубликовать',
     settings: 'Настройки',
+    school: 'Школа',
     addChild: 'Добавить ребёнка',
     friends: 'Друзья',
     staffBadge: (admin) => (admin ? 'Режим админа · вход с 2FA' : 'Режим модератора · вход с 2FA'),
@@ -101,6 +104,7 @@ export const NAV_TEXT: Dict<{
       content: 'Опубликованное',
       people: 'Назначение ролей',
       friends: 'Кто идёт туда же',
+      school: 'Ссылки для класса',
     },
   },
   kk: {
@@ -120,6 +124,7 @@ export const NAV_TEXT: Dict<{
     site: 'Сайт',
     publish: 'Жариялау',
     settings: 'Баптаулар',
+    school: 'Мектеп',
     addChild: 'Бала қосу',
     friends: 'Достар',
     staffBadge: (admin) => (admin ? 'Әкімші режимі · 2FA арқылы' : 'Модератор режимі · 2FA арқылы'),
@@ -132,6 +137,7 @@ export const NAV_TEXT: Dict<{
       content: 'Жарияланғандар',
       people: 'Рөлдерді тағайындау',
       friends: 'Кім сонда барады',
+      school: 'Сыныпқа сілтеме',
     },
   },
   en: {
@@ -151,6 +157,7 @@ export const NAV_TEXT: Dict<{
     site: 'Site',
     publish: 'Publish',
     settings: 'Settings',
+    school: 'School',
     addChild: 'Add a child',
     friends: 'Friends',
     staffBadge: (admin) => (admin ? 'Admin mode · 2FA sign-in' : 'Moderator mode · 2FA sign-in'),
@@ -163,6 +170,7 @@ export const NAV_TEXT: Dict<{
       content: 'Published items',
       people: 'Assign roles',
       friends: 'Who is going too',
+      school: 'Class invite links',
     },
   },
 };
@@ -180,6 +188,8 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
   const events: NavLink = { href: '/events', label: t.events, icon: 'calendar' };
   const archive: NavLink = { href: '/archive', label: t.archive, icon: 'folder' };
   const market: NavLink = { href: '/marketplace', label: t.marketplace, icon: 'backpack' };
+  // Школа: создать, ссылки для учеников и учителей, заявки коллег.
+  const school: NavLink = { href: '/settings/school', label: t.school, icon: 'school' };
 
   if (role === 'center') return [{ items: visible([market]) }];
 
@@ -189,6 +199,7 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
       { href: '/admin/content', label: t.content, icon: 'inbox' },
     ];
     if (role === 'admin') staff.push({ href: '/admin/users', label: t.people, icon: 'users' });
+    staff.push(school);
     return [
       { items: visible(staff) },
       { label: t.site, items: visible([events, archive, market]) },
@@ -209,6 +220,7 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
           { href: '/dashboard', label: t.dashboard, icon: 'columns' },
           events,
           { ...archive, label: t.archiveTeacher },
+          school,
         ]),
       },
       { label: t.more, items: visible([market]) },
@@ -268,12 +280,13 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
     hint: role === 'teacher' ? t.hint.publishTeacher : t.hint.publish,
   };
   const content: SheetTile = { href: '/admin/content', label: t.content, icon: 'inbox', hint: t.hint.content };
+  const school: SheetTile = { href: '/settings/school', label: t.school, icon: 'school', hint: t.hint.school };
 
   let tiles: SheetTile[];
   if (role === 'admin') {
-    tiles = [content, { href: '/admin/users', label: t.people, icon: 'users', hint: t.hint.people }, market, settings];
+    tiles = [content, { href: '/admin/users', label: t.people, icon: 'users', hint: t.hint.people }, school, market, settings];
   } else if (role === 'moderator') {
-    tiles = [content, market, publish, settings];
+    tiles = [content, school, market, publish, settings];
   } else if (role === 'parent') {
     tiles = [market, { href: '/family#add', label: t.addChild, icon: 'key', hint: t.hint.addChild }, settings];
   } else if (role === 'center') {
@@ -282,7 +295,7 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
     tiles =
       role === 'student'
         ? [{ href: '/friends', label: t.friends, icon: 'users', hint: t.hint.friends, requests: true }, market, publish, settings]
-        : [market, publish, settings];
+        : [school, market, publish, settings];
   }
   return tiles.filter((tile) => !isDisabledPath(tile.href));
 }

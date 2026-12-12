@@ -202,7 +202,9 @@ export function SiteSidebar() {
       >
         <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between gap-2 pl-1'}`}>
           {!collapsed && (
-            <Link href="/dashboard" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <Link
+              href={role === 'parent' ? '/family' : isStaff(role) ? '/admin' : '/dashboard'}
+              className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
               <Logo size={26} className="text-ink-900" />
             </Link>
           )}

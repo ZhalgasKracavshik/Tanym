@@ -126,6 +126,12 @@ export function MaterialClient({ materialId }: { materialId: string }) {
   const [chosen, setChosen] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [solved, setSolved] = useState(false);
+  /*
+    Номер запроса к наставнику. Ответ, пришедший после переключения на
+    другое задание, устарел: без проверки он дописывался в чужой диалог
+    и мог отметить решённым не то задание.
+  */
+  const requestSeq = useRef(0);
   const [showSolution, setShowSolution] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -142,6 +148,10 @@ export function MaterialClient({ materialId }: { materialId: string }) {
     setDraft('');
     setSolved(false);
     setShowSolution(false);
+    // Выбор вариантов и ожидание ответа относятся к прежнему заданию.
+    setChosen([]);
+    setLoading(false);
+    requestSeq.current += 1;
   }
 
   async function send(text: string) {
@@ -154,6 +164,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
     setMessages([...history, userMessage]);
     setDraft('');
     setLoading(true);
+    const seq = ++requestSeq.current;
 
     const body: SocraticRequest = {
       taskId: task.id,
@@ -176,6 +187,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data: SocraticResponse = await response.json();
+      if (seq !== requestSeq.current) return;
 
       setMessages((current) => [
         ...current,
@@ -183,12 +195,13 @@ export function MaterialClient({ materialId }: { materialId: string }) {
       ]);
       if (data.solved) setSolved(true);
     } catch {
+      if (seq !== requestSeq.current) return;
       setMessages((current) => [
         ...current,
         { role: 'assistant', content: t.networkError, at: new Date().toISOString(), live: false },
       ]);
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 

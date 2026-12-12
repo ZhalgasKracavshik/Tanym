@@ -279,8 +279,9 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
       }
     } else {
       const table = item.kind === 'listing' ? 'published_listings' : 'archive_materials';
-      const { error } = await supabase.from(table).update({ status: decision }).eq('id', item.id);
-      if (error) ok = false;
+      // Отказ RLS приходит без ошибки и с нулём строк — это тоже неудача.
+      const { data, error } = await supabase.from(table).update({ status: decision }).eq('id', item.id).select('id');
+      if (error || !data?.length) ok = false;
     }
     setBusy(false);
     if (!ok) setFailed('error');
@@ -484,12 +485,13 @@ function MaterialInfo({ id, info }: { id: string; info: { taskCount: number; has
           disabled={busy}
           onClick={async () => {
             setBusy(true);
+            // Обрыв сети — тоже ответ: иначе кнопка крутилась бы вечно.
             const res = await fetch('/api/archive/extract', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ materialId: id }),
-            });
-            const data = (await res.json().catch(() => null)) as { status?: string; total?: number } | null;
+            }).catch(() => null);
+            const data = res ? ((await res.json().catch(() => null)) as { status?: string; total?: number } | null) : null;
             setBusy(false);
             setState((current) => ({
               ...current,

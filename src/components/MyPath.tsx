@@ -13,8 +13,9 @@
  * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
  */
 
+import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   EVENT_KIND,
@@ -286,14 +287,23 @@ export function MyPath() {
   }).format(new Date());
 
   const all = useMemo(() => events ?? [], [events]);
+  /*
+    Событие, по которому только что нажали «Я подал заявку». Пока идут
+    восемь секунд на «Отменить», плашка держится на нём: иначе статус
+    applied сразу выбирал новым ближайшим следующее событие, плашка
+    пересоздавалась и шаг с отменой никто не видел.
+  */
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const saved = all.filter((event) => savedIds?.has(event.id));
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
 
   // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — в афише.
   const pending = saved.filter((event) => running(event) && statusOf(event) === 'saved').sort(byDeadline);
   const openAll = all.filter(running).sort(byDeadline);
-  const hero = pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
-  const heroSaved = !!hero && pending[0]?.id === hero.id;
+  const pinned = pinnedId ? all.find((event) => event.id === pinnedId) ?? null : null;
+  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
+  const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
+  const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
   // Неделя: сохранённые сроки на 7 дней вперёд.
   const weekEnd = shiftIso(today, 6);
@@ -326,6 +336,8 @@ export function MyPath() {
         </Link>
       </header>
 
+      <SchoolPrompt />
+
       {events === null ? (
         <div className="mt-5 space-y-4">
           <Skeleton className="h-56 w-full" />
@@ -340,12 +352,19 @@ export function MyPath() {
                 key={hero?.id ?? 'none'}
                 event={hero}
                 saved={heroSaved}
-                next={pending[1] ?? null}
+                next={heroNext}
                 lang={lang}
                 t={t}
                 onSave={() => hero && void toggle(hero.id)}
-                onApplied={(id) => setStatus(id, 'applied')}
-                onUndo={(id) => setStatus(id, 'saved')}
+                onApplied={(id) => {
+                  setPinnedId(id);
+                  setStatus(id, 'applied');
+                }}
+                onUndo={(id) => {
+                  setPinnedId(null);
+                  setStatus(id, 'saved');
+                }}
+                onSettled={() => setPinnedId(null)}
               />
               <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
             </div>
@@ -446,6 +465,7 @@ function DeadlineHero({
   onSave,
   onApplied,
   onUndo,
+  onSettled,
 }: {
   event: SchoolEvent | null;
   saved: boolean;
@@ -455,16 +475,25 @@ function DeadlineHero({
   onSave: () => void;
   onApplied: (id: string) => void;
   onUndo: (id: string) => void;
+  /** Время на отмену вышло — плашка может перейти к следующему сроку. */
+  onSettled: () => void;
 }) {
   const [step, setStep] = useState<'idle' | 'confirm' | 'done'>('idle');
   const [left, setLeft] = useState(8);
+  // Через ref: новая стрелка onSettled на каждом рендере родителя не должна сбрасывать отсчёт.
+  const settledRef = useRef(onSettled);
+  useEffect(() => {
+    settledRef.current = onSettled;
+  });
 
   // Восемь секунд на «Отменить», потом плашка уступает место следующему сроку.
   useEffect(() => {
     if (step !== 'done') return;
     const timer = setTimeout(() => {
-      if (left <= 1) setStep('idle');
-      else setLeft(left - 1);
+      if (left <= 1) {
+        setStep('idle');
+        settledRef.current();
+      } else setLeft(left - 1);
     }, 1000);
     return () => clearTimeout(timer);
   }, [step, left]);

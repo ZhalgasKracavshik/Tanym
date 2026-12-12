@@ -348,6 +348,9 @@ export default function EventsPage() {
   const shown = sorted.slice(0, limit);
   const soon = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7) : [];
   const rest = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) > 7) : shown;
+  // Счётчики секций — по всему найденному, а не по первой странице: иначе
+  // скрытые «на этой неделе» попадали в число «дальше по сроку».
+  const soonTotal = sort === 'deadline' ? sorted.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7).length : 0;
   const past = events
     .filter((event) => !isRunning(event) && matches(event, { ...filters, grade: null }, q, savedIds, lang))
     .sort((a, b) => b.registrationDeadline.localeCompare(a.registrationDeadline));
@@ -599,13 +602,13 @@ export default function EventsPage() {
             <div className="space-y-6">
               {soon.length > 0 && (
                 <section>
-                  <SectionTitle icon="flame" tone="text-hot" title={t.thisWeek} count={soon.length} />
+                  <SectionTitle icon="flame" tone="text-hot" title={t.thisWeek} count={soonTotal} />
                   {grid(soon)}
                 </section>
               )}
               {rest.length > 0 && (
                 <section>
-                  {sort === 'deadline' && <SectionTitle title={t.later} count={found.length - soon.length} />}
+                  {sort === 'deadline' && <SectionTitle title={t.later} count={found.length - soonTotal} />}
                   {grid(rest)}
                 </section>
               )}

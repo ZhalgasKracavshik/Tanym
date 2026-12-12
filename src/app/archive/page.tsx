@@ -22,6 +22,7 @@ import { EmptyState } from '@/components/ui';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { isStaff } from '@/lib/roles';
 import { eventSubjectTitle, gradesLabel } from '@/lib/events';
+import { pluralRu } from '@/lib/plural';
 
 const TEXT: Dict<{
   kicker: string;
@@ -48,7 +49,7 @@ const TEXT: Dict<{
     title: 'Архив заданий',
     subtitle: 'Задания прошлых лет и подготовка к экзаменам с наставником, который не даёт ответ.',
     all: 'Все',
-    tasks: (n) => `${n} заданий`,
+    tasks: (n) => `${n} ${pluralRu(n, 'задание', 'задания', 'заданий')}`,
     open: 'Разобрать',
     empty: 'В этой категории пока нет материалов.',
     socratic: 'Метод Сократа',
@@ -90,7 +91,7 @@ const TEXT: Dict<{
     title: 'Task archive',
     subtitle: 'Past papers and exam prep with a mentor that refuses to hand you the answer.',
     all: 'All',
-    tasks: (n) => `${n} tasks`,
+    tasks: (n) => `${n} ${n === 1 ? 'task' : 'tasks'}`,
     open: 'Work through it',
     empty: 'No materials in this category yet.',
     socratic: 'Socratic method',
@@ -211,7 +212,8 @@ export default function ArchivePage() {
           taskCount: Array.isArray(row.tasks) ? row.tasks.length : 0,
           hasFile: Boolean(row.file_path),
           fromTeacher: true,
-          subject: row.subject ?? '',
+          // В базе хранится id предмета (math) — показываем его название, как у встроенных материалов.
+          subject: eventSubjectTitle(row.subject ?? undefined, 'ru') ?? row.subject ?? '',
           grades: row.grades ?? [],
         })),
       );
