@@ -491,7 +491,7 @@ export default function LeaderboardPage() {
           {/* Иконка вынесена рядом: проп icon в EmptyState принимает строку,
               а строкой иконку из набора не передать. */}
           <div className="mb-3 flex justify-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] border-2 border-edge bg-surface text-ink-400">
+            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-card)] bg-surface text-ink-400">
               <Icon name="trophy" size={24} />
             </span>
           </div>

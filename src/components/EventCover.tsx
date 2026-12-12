@@ -19,7 +19,7 @@ export const KIND_COLOR: Record<EventType, string> = {
 export function coverBackground(type: EventType): string {
   // Мягкий оттенок вида события на карточке, а не сплошная заливка:
   // цвет подсказывает вид, но не спорит со сроком за внимание.
-  return `color-mix(in oklab, ${KIND_COLOR[type]} 16%, var(--surface))`;
+  return `color-mix(in oklab, ${KIND_COLOR[type]} 18%, var(--surface))`;
 }
 
 export function EventCover({

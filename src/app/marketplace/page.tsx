@@ -345,7 +345,7 @@ export default function MarketplacePage() {
             return (
               <article
                 key={listing.id}
-                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
+                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
               >
                 <div
                   className="relative aspect-[16/8] w-full"

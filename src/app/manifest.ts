@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Олимпиады, конкурсы и курсы для школьников Казахстана с датой окончания регистрации.',
     start_url: '/events',
     display: 'standalone',
-    background_color: '#fbf8f1',
-    theme_color: '#1b2540',
+    background_color: '#f4f6ef',
+    theme_color: '#0e0f0c',
     lang: 'ru',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

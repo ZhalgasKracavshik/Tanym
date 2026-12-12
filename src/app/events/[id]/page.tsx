@@ -674,7 +674,7 @@ function EventBody({
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 shadow-[var(--shadow-1)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-1)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>
@@ -877,7 +877,7 @@ function EventBody({
           <div className="mt-5 lg:hidden">{deadlineCard}</div>
 
           {/* Сетка фактов: внешние линии ячеек срезает рамка (-mr-px -mb-px), чтобы не было двойных. */}
-          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface">
+          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-surface">
           <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3">
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
             <Fact icon="pin" label={t.place} value={event.online ? t.online : event.location || t.unknown} />

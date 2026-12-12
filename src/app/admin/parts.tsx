@@ -138,7 +138,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   return (
     <section className="mt-8 first:mt-0">
       <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
-      <div className="mt-3 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">{children}</div>
+      <div className="mt-3 rounded-[var(--radius-card)] bg-surface p-4">{children}</div>
     </section>
   );
 }

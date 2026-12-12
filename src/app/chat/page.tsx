@@ -481,7 +481,7 @@ export default function ChatPage() {
                 а не просто пузырь с текстом: разбор задачи читают дольше
                 реплики в переписке, и ему нужен воздух и структура.
               */
-              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface shadow-[var(--shadow-rest)]">
+              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-rest)]">
                 <div className="flex items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/60 px-4 py-2">
                   <AiBadge live={message.live ?? false} />
                   <button
@@ -508,7 +508,7 @@ export default function ChatPage() {
           и в две строки, и в двадцать.
         */}
         {loading && (
-          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] border-2 border-edge bg-surface px-4 py-3">
+          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] bg-surface px-4 py-3">
             <Icon name="sparkles" size={16} className="text-brand-500" />
             <span className="text-sm font-semibold text-ink-500">Наставник думает…</span>
           </div>

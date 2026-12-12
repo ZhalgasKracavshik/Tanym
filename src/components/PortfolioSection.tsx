@@ -37,7 +37,7 @@ export function PortfolioSection({ language }: { language: Language }) {
     return (
       <section className="mt-12">
         <Kicker>Портфолио</Kicker>
-        <div className="mt-4 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-6">
+        <div className="mt-4 rounded-[var(--radius-card)] bg-surface p-6">
           <p className="text-sm text-ink-500">
             Войдите со школьным аккаунтом, чтобы собирать портфолио достижений и получать за них баллы
             в рейтинге школы.

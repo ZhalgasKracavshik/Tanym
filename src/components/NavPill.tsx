@@ -18,7 +18,9 @@
 
 import { motion, useReducedMotion } from 'framer-motion';
 
-const SLIDE = { type: 'spring', stiffness: 520, damping: 38, mass: 0.8 } as const;
+import { SPRING } from '@/lib/motion-config';
+
+const SLIDE = SPRING;
 
 export function NavPill({ id, className = '' }: { id: string; className?: string }) {
   const reduce = useReducedMotion();
@@ -27,7 +29,7 @@ export function NavPill({ id, className = '' }: { id: string; className?: string
       aria-hidden="true"
       layoutId={reduce ? undefined : id}
       transition={SLIDE}
-      className={`pointer-events-none absolute inset-0 -z-10 border-2 border-edge bg-marker ${className}`}
+      className={`pointer-events-none absolute inset-0 -z-10 bg-marker ${className}`}
     />
   );
 }

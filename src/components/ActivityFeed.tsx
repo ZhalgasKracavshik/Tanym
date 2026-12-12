@@ -187,7 +187,7 @@ export function ActivityFeedItem({ item, footer }: { item: FeedItem; footer?: Re
   const videoUrl = safeExternalUrl(item.video_url);
 
   return (
-    <LiftCard className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge/80 bg-surface shadow-[var(--shadow-rest)]">
+    <LiftCard className="overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-rest)]">
       <Link href={item.link} className="block">
         <div className="flex items-start gap-3 p-5">
           {/*

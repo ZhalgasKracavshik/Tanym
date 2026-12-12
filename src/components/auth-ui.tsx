@@ -52,7 +52,7 @@ function ProductPreview() {
     { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
   ];
   return (
-    <motion.div variants={heroChild} className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface text-ink-900 shadow-[5px_5px_0_#05070c]">
+    <motion.div variants={heroChild} className="overflow-hidden rounded-[var(--radius-card)] bg-surface text-ink-900 shadow-[var(--shadow-2)]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">
         <span className="flex items-center gap-1.5">
           <span className="t-live-dot h-2 w-2 rounded-full bg-hot" aria-hidden />
@@ -190,8 +190,8 @@ export function SegmentedToggle<T extends string>({
               onClick={() => onChange(option.value)}
               className={`flex items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 py-3 text-sm font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 active
-                  ? 'border-edge bg-marker text-on-marker shadow-[var(--hard)]'
-                  : 'border-ink-300 text-ink-500 hover:border-edge'
+                  ? 'border-line-2 bg-marker text-on-marker'
+                  : 'border-ink-300 text-ink-500 hover:border-ink-3'
               }`}
             >
               <Icon name={option.icon} size={16} className={active ? 'text-on-marker' : 'text-ink-400'} />
@@ -438,7 +438,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-[var(--radius-control)] border-2 border-edge text-[15px] font-bold bg-marker text-on-marker shadow-[var(--hard)] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
+      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-full text-[15px] font-bold bg-marker text-on-marker focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -561,7 +561,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border-2 border-edge bg-surface text-sm font-semibold text-ink-900"
+        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] bg-surface text-sm font-semibold text-ink-900"
       >
         <GoogleMark />
         Google

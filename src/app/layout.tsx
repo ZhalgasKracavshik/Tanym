@@ -1,5 +1,6 @@
+import { MotionRoot } from '@/components/motion';
 import type { Metadata, Viewport } from 'next';
-import { Caveat, Geologica, Golos_Text } from 'next/font/google';
+import { Golos_Text, Unbounded } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
@@ -15,13 +16,12 @@ import { SavedEventsProvider } from '@/lib/supabase/events';
 import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 
 /**
- * Шрифты направления «Тетрадь».
+ * Шрифты направления «Сочный».
  *
- * Golos Text: основной текст. Рисовался от кириллицы, поэтому русский и
- * казахский набор в нём ровный.
- * Geologica: заголовки, крупные цифры дат. Плотный, с характером, хорошо
- * держит вес 800–900.
- * Caveat: только короткие рукописные пометки на полях. Не для интерфейса.
+ * Golos Text: весь интерфейс и текст. Рисовался от кириллицы, поэтому
+ * русский и казахский набор в нём ровный.
+ * Unbounded: только крупные заголовки и цифры отсчёта, вес 700–800.
+ * Широкий и плотный, держит характер продукта, как фирменный шрифт Wise.
  */
 const golos = Golos_Text({
   variable: '--font-golos',
@@ -29,17 +29,10 @@ const golos = Golos_Text({
   display: 'swap',
 });
 
-const geologica = Geologica({
-  variable: '--font-geologica',
+const unbounded = Unbounded({
+  variable: '--font-unbounded',
   subsets: ['latin', 'cyrillic'],
-  weight: ['600', '800', '900'],
-  display: 'swap',
-});
-
-const caveat = Caveat({
-  variable: '--font-caveat',
-  subsets: ['latin', 'cyrillic'],
-  weight: ['600', '700'],
+  weight: ['700', '800'],
   display: 'swap',
 });
 
@@ -105,8 +98,8 @@ const SITE_JSON_LD = JSON.stringify({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fbf8f1' },
-    { media: '(prefers-color-scheme: dark)', color: '#12151e' },
+    { media: '(prefers-color-scheme: light)', color: '#e8ebe6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e0f0c' },
   ],
 };
 
@@ -128,7 +121,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="ru"
-      className={`${golos.variable} ${geologica.variable} ${caveat.variable} h-full`}
+      className={`${golos.variable} ${unbounded.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
       suppressHydrationWarning
     >
@@ -149,7 +142,9 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
           >
             {LEARNING_ENABLED && <ProgressSync />}
             <SavedEventsProvider>
-              <AppShell>{children}</AppShell>
+              <MotionRoot>
+                <AppShell>{children}</AppShell>
+              </MotionRoot>
             </SavedEventsProvider>
           </SchoolAuthProvider>
         </StoreProvider>

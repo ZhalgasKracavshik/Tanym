@@ -264,7 +264,7 @@ export function SiteSidebar() {
             href="/publish"
             title={collapsed ? nt.publish : undefined}
             aria-label={collapsed ? nt.publish : undefined}
-            className={`flex h-10 items-center justify-center gap-2 t-lift rounded-[var(--radius-control)] border-2 border-edge bg-marker text-sm font-bold text-on-marker shadow-[var(--hard)] outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
+            className={`flex h-10 items-center justify-center gap-2 t-lift rounded-full bg-marker text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
               collapsed ? 'w-10 self-center' : ''
             }`}
           >

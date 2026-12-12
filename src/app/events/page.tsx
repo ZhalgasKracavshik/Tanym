@@ -273,6 +273,25 @@ export default function EventsPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  /*
+    Ссылки с главной ведут сюда с предметом или классом в адресе
+    (/events?subject=math, /events?grade=9). Читаем адрес после монтирования,
+    а не через useSearchParams: тому нужна обёртка Suspense, а страница
+    и без неё рендерится целиком.
+  */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const subject = params.get('subject');
+    const grade = Number(params.get('grade'));
+    const id = window.setTimeout(() => {
+      if (subject && EVENT_SUBJECTS.some((item) => item.id === subject)) {
+        setFilters((current) => ({ ...current, subjects: [subject] }));
+      }
+      if (grade >= 1 && grade <= 11) setFilters((current) => ({ ...current, grade: grade as Filters['grade'] }));
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
   // Лупа в верхней полосе телефона ведёт сюда с ?focus=search.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('focus') === 'search') searchRef.current?.focus();
@@ -403,7 +422,7 @@ export default function EventsPage() {
           <Link
             href="/events/new"
             aria-label={isStaff(profile?.role) ? t.add : t.propose}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-edge bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
           >
             <Icon name="plus" size={17} />
             <span className="hidden sm:inline">{isStaff(profile?.role) ? t.add : t.propose}</span>
@@ -414,7 +433,7 @@ export default function EventsPage() {
       {/* --- Поиск, сортировка, вид --- */}
       <div className="mt-4 flex flex-col gap-2.5 lg:flex-row">
         <label className="relative flex min-w-0 flex-1 items-center">
-          <Icon name="search" size={18} className="pointer-events-none absolute left-3.5 text-ink-3" />
+          <Icon name="search" size={18} className="pointer-events-none absolute left-4 text-ink-3" />
           <input
             ref={searchRef}
             type="search"
@@ -425,7 +444,7 @@ export default function EventsPage() {
             }}
             placeholder={t.search}
             aria-label={t.search}
-            className="h-11 w-full rounded-[var(--radius-control)] border-2 border-edge bg-surface pl-10 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:shadow-[var(--hard)]"
+            className="h-12 w-full rounded-full bg-surface pl-11 pr-4 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
           />
         </label>
         <div className="hidden gap-2.5 lg:flex">
@@ -433,8 +452,8 @@ export default function EventsPage() {
             type="button"
             onClick={() => setFiltersOpen((value) => !value)}
             aria-expanded={filtersOpen}
-            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors ${
-              filtersOpen || activeCount ? 'border-2 border-edge bg-marker text-on-marker' : 'border-2 border-edge bg-surface text-ink-2 hover:text-ink-900'
+            className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+              filtersOpen || activeCount ? 'bg-marker text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
             }`}
           >
             <Icon name="sliders" size={16} />
@@ -458,7 +477,7 @@ export default function EventsPage() {
               onClick={() => update({ type: id })}
               aria-pressed={active}
               className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                active ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge' : 'bg-surface text-ink-2 ring-2 ring-inset ring-line-2 hover:ring-edge hover:text-ink-900'
+                active ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface text-ink-2 hover:bg-brand-soft hover:text-ink-900'
               }`}
             >
               {label}
@@ -471,7 +490,7 @@ export default function EventsPage() {
         <button
           type="button"
           onClick={() => setSheet(true)}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-sm font-semibold ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold ${
             activeCount ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
           }`}
         >
@@ -495,12 +514,12 @@ export default function EventsPage() {
               onClick={() => update({ type: id })}
               aria-pressed={active}
               className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge shadow-[var(--hard)]' : 'bg-surface ring-2 ring-inset ring-line-2 hover:ring-edge'
+                active ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface hover:bg-brand-soft'
               }`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  meta ? 'text-white' : active ? 'bg-on-marker text-marker' : 'bg-ink-900 text-bg'
+                  meta ? 'text-white' : active ? 'bg-marker text-on-marker' : 'bg-ink-900 text-bg'
                 }`}
                 style={meta ? { background: KIND_COLOR[meta.id] } : undefined}
               >
@@ -524,7 +543,7 @@ export default function EventsPage() {
       {/* --- Фильтры слева и лента --- */}
       <div className={`mt-5 ${filtersOpen ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
         {filtersOpen && (
-          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 shadow-[var(--hard)] lg:block">
+          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] bg-surface p-4 lg:block">
             <FilterPanel
               t={t}
               lang={lang}
@@ -645,7 +664,7 @@ export default function EventsPage() {
             <button
               type="button"
               onClick={() => setSheet(false)}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] border-2 border-edge bg-marker text-[15px] font-bold text-on-marker shadow-[var(--hard)]"
+              className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-marker text-[15px] font-bold text-on-marker"
             >
               {t.apply(found.length)}
             </button>
@@ -672,7 +691,7 @@ function SortSelect({ t, sort, setSort, compact = false }: { t: T; sort: Sort; s
   return (
     <label
       className={`relative inline-flex min-w-0 items-center rounded-[10px] text-sm ${
-        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 border-2 border-edge bg-surface px-3'
+        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 bg-surface px-3'
       }`}
     >
       {!compact && <span className="mr-1.5 text-ink-3">{t.sortLabel}</span>}
@@ -786,7 +805,7 @@ function FilterPanel({
               onClick={() => update({ grade: filters.grade === grade ? null : grade })}
               aria-pressed={filters.grade === grade}
               className={`h-9 rounded-[10px] text-sm font-semibold tabular-nums transition-colors ${
-                filters.grade === grade ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
+                filters.grade === grade ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
               }`}
             >
               {grade}

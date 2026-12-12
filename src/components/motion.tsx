@@ -16,10 +16,11 @@
  * тогда остаётся мгновенная смена состояния без сдвигов и масштабирования.
  */
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import type { HTMLMotionProps, Transition, Variants } from 'framer-motion';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { ENTER, RISE, SPRING as SPRING_CONFIG, STAGGER, VIEWPORT } from '@/lib/motion-config';
 
 /**
  * Пружина для отклика на курсор и нажатие.
@@ -28,10 +29,10 @@ import type { CSSProperties, ReactNode } from 'react';
  * останавливается мёртво. Пружина с небольшим перелётом ощущается как
  * физический предмет, который встал на место.
  */
-export const SPRING: Transition = { type: 'spring', stiffness: 420, damping: 30, mass: 0.7 };
+export const SPRING: Transition = SPRING_CONFIG;
 
 /** Плавная кривая для появления крупных блоков. */
-export const EASE_OUT: Transition = { duration: 0.5, ease: [0.16, 1, 0.3, 1] };
+export const EASE_OUT: Transition = ENTER;
 
 /* ------------------------------------------------------------------ */
 /*  Появление при прокрутке                                            */
@@ -65,7 +66,7 @@ export function Reveal({
   immediate?: boolean;
 }) {
   const reduced = useReducedMotion();
-  const from = reduced ? { opacity: 0 } : { opacity: 0, y: 24 };
+  const from = reduced ? { opacity: 0 } : { opacity: 0, y: RISE };
   const to = { opacity: 1, y: 0 };
 
   return (
@@ -74,7 +75,7 @@ export function Reveal({
       initial={from}
       {...(immediate
         ? { animate: to }
-        : { whileInView: to, viewport: { once: true, amount: 0.2 } })}
+        : { whileInView: to, viewport: VIEWPORT })}
       transition={{ ...EASE_OUT, delay }}
     >
       {children}
@@ -85,11 +86,11 @@ export function Reveal({
 /** Контейнер, который выпускает детей по очереди, а не все разом. */
 export const staggerParent: Variants = {
   hidden: {},
-  show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
+  show: { transition: { staggerChildren: STAGGER, delayChildren: 0.05 } },
 };
 
 export const staggerChild: Variants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: RISE },
   show: { opacity: 1, y: 0, transition: EASE_OUT },
 };
 
@@ -100,7 +101,7 @@ export function StaggerGroup({ children, className = '' }: { children: ReactNode
       variants={staggerParent}
       initial="hidden"
       whileInView="show"
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={VIEWPORT}
     >
       {children}
     </motion.div>
@@ -264,3 +265,47 @@ export function SuccessCheck({ size = 20 }: { size?: number }) {
 }
 
 export { motion };
+
+/* ------------------------------------------------------------------ */
+/*  Корень движения и свечение под курсором                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Общая настройка framer-motion для всего приложения: при системной
+ * настройке «уменьшить движение» сдвиги и масштаб отключаются сами,
+ * остаётся только прозрачность.
+ */
+export function MotionRoot({ children }: { children: ReactNode }) {
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
+}
+
+/**
+ * Карточка со свечением, которое следует за курсором (класс t-spot).
+ *
+ * Координаты пишутся в CSS-переменные напрямую, без состояния React:
+ * движение мыши не вызывает перерисовку. На сенсорном экране обработчик
+ * ничего не делает, а сам CSS показывает свечение только при pointer: fine.
+ */
+export function Spotlight({
+  children,
+  className = '',
+  as: Tag = 'div',
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: 'div' | 'section' | 'article';
+}) {
+  return (
+    <Tag
+      className={`t-spot ${className}`}
+      onPointerMove={(event) => {
+        if (event.pointerType !== 'mouse') return;
+        const box = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`);
+        event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`);
+      }}
+    >
+      {children}
+    </Tag>
+  );
+}

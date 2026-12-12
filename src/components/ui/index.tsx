@@ -21,39 +21,22 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
- * Кнопка слегка проседает под нажатием.
- *
- * Это не украшение: на телефоне палец закрывает кнопку целиком, и смещение
- * на один пиксель остаётся единственным подтверждением, что нажатие засчитано.
- * Смену цвета в этот момент не видно из-под пальца.
- */
-/*
-  Кнопка — капсула, а не прямоугольник со скруглением.
+  Кнопка «Сочного»: всегда капсула.
 
-  Это подпись взятой за образец системы: основное действие выглядит
-  капсулой почти чёрного цвета, второстепенное — белым контуром. Форма
-  здесь работает вместо цвета, поэтому фирменный оранжевый освобождается
-  для того, ради чего он и нужен, — для цветных полос и акцентов, а не
-  для каждой кнопки на экране.
+  Основное действие одно на экран, оно лаймовое. Второстепенное обведено
+  тонким чернильным кольцом и заливается чернилами при наведении. Под
+  нажатием кнопка сжимается до 97 процентов: на телефоне палец закрывает
+  её целиком, и это единственное видимое подтверждение нажатия.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-all duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0';
+  'inline-flex items-center justify-center gap-2 rounded-full font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  /*
-    Основное действие — жёлтый маркер в чернильной рамке, с жёсткой тенью
-    без размытия: кнопка как наклейка на странице тетради.
-
-    Главная кнопка на экране одна; второстепенные — светлые с рамкой.
-    Тёмная «почти чёрная» кнопка, что стояла тут раньше, в тёмной теме
-    превращалась в светлое пятно и спорила с контентом.
-  */
-  primary:
-    'border-2 border-edge bg-marker text-on-marker shadow-[var(--hard)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard-lift)] active:translate-x-px active:shadow-none disabled:hover:translate-x-0 disabled:hover:translate-y-0 disabled:hover:shadow-[var(--hard)]',
+  primary: 'bg-marker text-on-marker',
   secondary:
-    'border-2 border-edge bg-surface text-ink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard)] active:translate-x-px active:shadow-none',
+    'bg-transparent text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-ink hover:text-bg',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
-  danger: 'border-2 border-edge bg-hot text-bg shadow-[var(--hard)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard-lift)] active:translate-x-px active:shadow-none',
+  danger: 'bg-hot text-white',
 };
 
 /*
@@ -150,7 +133,7 @@ export function Card({
   as?: 'div' | 'section' | 'article' | 'li';
 }) {
   return (
-    <Tag className={`rounded-[var(--radius-card)] border-2 border-edge bg-surface p-5 shadow-[var(--hard)] sm:p-6 ${className}`}>
+    <Tag className={`rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 ${className}`}>
       {children}
     </Tag>
   );
@@ -320,7 +303,7 @@ export function Stat({
   const percent = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100);
 
   return (
-    <div className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 shadow-[var(--hard)] transition-[transform,box-shadow] duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard-lift)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</span>
         {icon && <Icon name={icon} size={16} className="text-ink-300" />}

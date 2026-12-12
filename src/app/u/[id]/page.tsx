@@ -126,7 +126,7 @@ function StudentProfile({ id }: { id: string }) {
   };
 
   const common = (
-    <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold text-ink-900">Общее с тобой</h2>
         <span className="text-xs text-ink-3">{sharedInterests.length + sameEvents.length + mutual.length} совпадений</span>
@@ -182,7 +182,7 @@ function StudentProfile({ id }: { id: string }) {
         <span className="truncate">{card.name}</span>
       </nav>
 
-      <section className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface">
+      <section className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
         <div className="h-28 sm:h-40" style={{ background: coverFor(card.cover_style) }} />
         <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
           <div className="-mt-12 shrink-0 sm:-mt-14">
@@ -235,7 +235,7 @@ function StudentProfile({ id }: { id: string }) {
                   [counts.applied, 'заявки поданы', 'text-ok'],
                   [counts.participated, 'участие', 'text-gold-ink'],
                 ].map(([value, label, tone]) => (
-                  <div key={label as string} className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 sm:p-4">
+                  <div key={label as string} className="rounded-[var(--radius-card)] bg-surface p-3 sm:p-4">
                     <p className={`font-display text-[26px] font-semibold leading-none ${tone}`}>{value}</p>
                     <p className="mt-1.5 text-xs text-ink-2 sm:text-sm">{label}</p>
                   </div>
@@ -258,7 +258,7 @@ function StudentProfile({ id }: { id: string }) {
               </section>
             </>
           ) : (
-            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-6 text-center">
+            <section className="rounded-[var(--radius-card)] bg-surface p-6 text-center">
               <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-ink-3">
                 <Icon name="lock" size={18} />
               </span>
@@ -272,7 +272,7 @@ function StudentProfile({ id }: { id: string }) {
           )}
 
           {isFriend && card.bio && (
-            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">О себе</h2>
               <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{card.bio}</p>
             </section>
@@ -284,7 +284,7 @@ function StudentProfile({ id }: { id: string }) {
         <aside className="mt-5 space-y-4 lg:mt-0">
           <div className="hidden lg:block">{common}</div>
           {card.interests.length > 0 && (
-            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">Интересы</h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {card.interests.map((item) => (
@@ -296,7 +296,7 @@ function StudentProfile({ id }: { id: string }) {
             </section>
           )}
           {socials.length > 0 && (
-            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">Где найти</h2>
               <ul className="mt-2.5 space-y-2">
                 {socials.map((link) => {

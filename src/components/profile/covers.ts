@@ -13,7 +13,7 @@ export const COVERS: { id: CoverStyle; title: Record<'ru' | 'kk' | 'en', string>
     id: 'indigo',
     title: { ru: 'Чернила', kk: 'Сия', en: 'Ink' },
     background:
-      '#1b2540',
+      '#0e0f0c',
   },
   {
     id: 'waves',

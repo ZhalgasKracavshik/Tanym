@@ -396,7 +396,7 @@ export function MyPath() {
           <aside className="mt-7 hidden space-y-4 lg:sticky lg:top-6 lg:mt-0 lg:block">
             <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
             <QuickActions t={t} role={profile?.role} />
-            <p className="flex gap-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 text-xs leading-relaxed text-ink-3">
+            <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs leading-relaxed text-ink-3">
               <Icon name="bell" size={15} className="mt-px shrink-0" />
               <span>
                 {t.reminders}{' '}
@@ -653,7 +653,7 @@ function WeekCard({
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
   const fmtDay = new Intl.DateTimeFormat(locale(lang), { weekday: 'short', timeZone: 'UTC' });
   return (
-    <section className="flex flex-col rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center gap-3">
         <span className="font-display text-[34px] font-semibold leading-none text-ink-900">{events.length}</span>
         <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>
@@ -834,7 +834,7 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
   const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
 
   return (
-    <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold capitalize text-ink-900">{title}</h2>
         <div className="flex gap-1">
@@ -916,7 +916,7 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
         <Link
           key={item.href}
           href={item.href}
-          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors hover:border-line-2 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors hover:border-line-2 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <Icon name={item.icon} size={18} className="text-brand-ink" />
           {item.label}

@@ -41,7 +41,7 @@ export const SECTIONS: { id: SettingsSection; title: string; icon: IconName; lea
   { id: 'privacy', title: 'Приватность и данные', icon: 'shield', lead: 'Кто что видит и как устроены данные.' },
 ];
 
-const rowCard = 'overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface';
+const rowCard = 'overflow-hidden rounded-[var(--radius-card)] bg-surface';
 
 export function SettingsView({ section }: { section: SettingsSection | null }) {
   const { state } = useStore();
@@ -410,14 +410,14 @@ function LookSection() {
 
 /** Мини-экран в выборе темы: светлый, тёмный или пополам. */
 function ThemePreview({ kind, active }: { kind: ThemeChoice; active: boolean }) {
-  const light = { bg: '#fbf8f1', card: '#ffffff', line: '#e2d9c4', hero: '#1b2540' };
-  const dark = { bg: '#12151e', card: '#1a1e2a', line: '#2b3142', hero: '#ffe14d' };
+  const light = { bg: '#f4f6ef', card: '#ffffff', line: '#e3e7dc', hero: '#0e0f0c' };
+  const dark = { bg: '#0e0f0c', card: '#1a1c16', line: '#2c2f27', hero: '#9fe870' };
   const pane = (c: typeof light) => (
     <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: c.bg }}>
       <div className="h-5 rounded" style={{ background: c.hero }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
-      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#6860f2' }} />
+      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#9fe870' }} />
     </div>
   );
   return (

@@ -254,7 +254,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <h1 className="text-2xl font-bold text-ink-900 sm:text-3xl">{material.title}</h1>
         {material.source && <p className="mt-1 text-sm text-ink-3">{material.source}</p>}
-        <div className="mt-6 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-5">
+        <div className="mt-6 rounded-[var(--radius-card)] bg-surface p-5">
           <p className="text-sm text-ink-2">
             {material.extraction_status === 'pending'
               ? 'Задания из файла ещё разбираются — наставник появится здесь через минуту. А пока файл можно скачать.'
@@ -327,7 +327,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       </div>
 
       <div className="mt-10 space-y-2">
-        <div className="rounded-[var(--radius-card)] border-2 border-edge bg-surface px-4 py-3">
+        <div className="rounded-[var(--radius-card)] bg-surface px-4 py-3">
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
@@ -349,7 +349,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
                 {message.content}
               </p>
             ) : (
-              <div className="max-w-[92%] rounded-[var(--radius-card)] border-2 border-edge bg-surface px-4 py-3">
+              <div className="max-w-[92%] rounded-[var(--radius-card)] bg-surface px-4 py-3">
                 <div className="mb-2">
                   <AiBadge live={message.live ?? false} />
                 </div>
@@ -362,7 +362,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ))}
 
         {loading && (
-          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface px-4 py-3">
+          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] bg-surface px-4 py-3">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-8/12" />
           </div>
@@ -400,7 +400,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ошибиться там, где ошибаться нечем.
       */}
       {!solved && task && archiveTaskKind(task) !== 'open' && task.options && (
-        <div className="mt-8 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
+        <div className="mt-8 rounded-[var(--radius-card)] bg-surface p-4">
           <p className="text-sm font-medium text-ink-800">{t.chooseAnswer}</p>
           <div className="mt-3 space-y-2">
             {task.options.map((option, index) => {
@@ -459,7 +459,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       {!solved && (
         <div className="mt-10">
           <p className="mb-2 text-sm text-ink-400">{messages.length === 0 ? t.startHint : t.yourTurn}</p>
-          <div className="flex items-end gap-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
+          <div className="flex items-end gap-2 rounded-[var(--radius-card)] bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
