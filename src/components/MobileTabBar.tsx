@@ -18,11 +18,12 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { Icon } from './Icon';
 import { NavIcon } from './Loaders';
+import { NavPill } from './NavPill';
 import { usePendingPath } from '@/lib/navPending';
 import { NAV_TEXT, isActive, tabLinks } from './nav';
 
 const item =
-  'relative flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold leading-none outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500';
+  'relative isolate flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[18px] text-[10.5px] font-semibold leading-none outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500';
 
 export function MobileTabBar({
   onMore,
@@ -63,8 +64,9 @@ export function MobileTabBar({
                 aria-current={active ? 'page' : undefined}
                 aria-busy={pending || undefined}
                 data-press
-                className={`t-tab ${item} ${active ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
+                className={`t-tab ${item} ${active ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
               >
+                {active && <NavPill id="tabbar-pill" className="rounded-[18px]" />}
                 <span className="t-tab-icon relative">
                   <NavIcon name={tab.icon} size={20} pending={pending} />
                   {tab.queue && queue > 0 && (
@@ -84,8 +86,9 @@ export function MobileTabBar({
             onClick={onMore}
             aria-expanded={moreOpen}
             aria-haspopup="dialog"
-            className={`${item} ${moreOpen ? 'bg-brand-soft text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
+            className={`${item} ${moreOpen ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
           >
+            {moreOpen && <NavPill id="tabbar-pill" className="rounded-[18px]" />}
             <span className="relative">
               <Icon name="menu" size={20} />
               {requests > 0 && (

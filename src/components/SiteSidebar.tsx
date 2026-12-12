@@ -25,6 +25,7 @@ import { canPropose, isStaff, ROLE_LABELS } from '@/lib/roles';
 import type { Dict } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { NavIcon } from './Loaders';
+import { NavPill } from './NavPill';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { MobileTabBar } from './MobileTabBar';
@@ -108,10 +109,11 @@ function SidebarLink({
       data-press
       title={collapsed ? link.label : undefined}
       aria-label={collapsed ? link.label : undefined}
-      className={`relative flex h-10 items-center rounded-[var(--radius-control)] text-sm outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
+      className={`relative isolate flex h-10 items-center rounded-[var(--radius-control)] text-sm outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
         collapsed ? 'justify-center' : 'gap-3 px-3'
-      } ${active ? 'bg-brand-soft font-semibold text-brand-ink' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
+      } ${active ? 'font-semibold text-brand-ink' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
     >
+      {active && <NavPill id="sidebar-pill" className="rounded-[var(--radius-control)]" />}
       <NavIcon name={link.icon} size={18} pending={pending} className={active ? '' : 'text-ink-3'} />
       {!collapsed && <span className="min-w-0 flex-1 truncate">{link.label}</span>}
       {(link.queue || link.requests) &&

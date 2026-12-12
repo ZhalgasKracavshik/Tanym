@@ -205,7 +205,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         От md панели нет, поэтому и отступ снимается.
       */}
       <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
-        <main className="flex-1">{children}</main>
+        {/* t-page: новая страница проявляется, а не возникает рывком (globals.css). */}
+        <main className="t-page flex-1">{children}</main>
       </div>
     </div>
   );
