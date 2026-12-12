@@ -56,6 +56,8 @@ const TEXT: Dict<{
   emailRequired: string;
   passwordRequired: string;
   alreadyRegistered: string;
+  alreadyRegisteredParent: string;
+  emailSendFailed: string;
   weakPassword: string;
   invalidEmail: string;
   rateLimit: string;
@@ -99,6 +101,8 @@ const TEXT: Dict<{
     emailRequired: 'Введите почту.',
     passwordRequired: 'Введите пароль.',
     alreadyRegistered: 'Такая почта уже зарегистрирована — попробуйте войти.',
+    emailSendFailed: 'Не получилось отправить письмо подтверждения. Попробуйте через несколько минут или войдите через Google.',
+    alreadyRegisteredParent: 'На эту почту уже есть аккаунт (например, ученика или через Google) — письмо не придёт. Для родителя укажите другую почту или войдите в существующий аккаунт.',
     weakPassword: PASSWORD_TEXT.ru.short,
     invalidEmail: 'Проверьте адрес почты.',
     rateLimit: 'Слишком много попыток. Подождите минуту.',
@@ -142,6 +146,8 @@ const TEXT: Dict<{
     emailRequired: 'Поштаңызды енгізіңіз.',
     passwordRequired: 'Құпия сөзді енгізіңіз.',
     alreadyRegistered: 'Бұл пошта тіркелген — кіріп көріңіз.',
+    emailSendFailed: 'Растау хатын жіберу мүмкін болмады. Бірнеше минуттан кейін қайталаңыз немесе Google арқылы кіріңіз.',
+    alreadyRegisteredParent: 'Бұл поштада аккаунт бар (мысалы, оқушы немесе Google арқылы) — хат келмейді. Ата-ана үшін басқа пошта көрсетіңіз немесе бар аккаунтқа кіріңіз.',
     weakPassword: PASSWORD_TEXT.kk.short,
     invalidEmail: 'Пошта мекенжайын тексеріңіз.',
     rateLimit: 'Тым көп әрекет. Бір минуттан кейін қайталаңыз.',
@@ -185,6 +191,8 @@ const TEXT: Dict<{
     emailRequired: 'Enter your email.',
     passwordRequired: 'Enter your password.',
     alreadyRegistered: 'This email is already registered — try logging in.',
+    emailSendFailed: 'We could not send the confirmation email. Try again in a few minutes or sign in with Google.',
+    alreadyRegisteredParent: 'This email already has an account (for example a student or Google one), so no email will be sent. Use another email for the parent account or log in to the existing one.',
     weakPassword: PASSWORD_TEXT.en.short,
     invalidEmail: 'Check your email address.',
     rateLimit: 'Too many attempts. Wait a minute.',
@@ -250,11 +258,13 @@ function RegisterForm() {
   const [agreeError, setAgreeError] = useState<string | null>(null);
 
   function translateSignUpError(message: string): string {
-    if (/already registered|already exists/i.test(message)) return t.alreadyRegistered;
+    if (/already registered|already exists/i.test(message)) return isParent ? t.alreadyRegisteredParent : t.alreadyRegistered;
     if (/should contain at least one character/i.test(message)) return PASSWORD_TEXT[lang].classes;
     if (/password.*at least|weak password/i.test(message)) return t.weakPassword;
     if (/invalid email/i.test(message)) return t.invalidEmail;
     if (/rate limit|too many/i.test(message)) return t.rateLimit;
+    // Почтовый сервер Supabase отказал (адрес не разрешён встроенным SMTP или сбой отправки).
+    if (/not authorized|sending .*email|confirmation email|smtp/i.test(message)) return t.emailSendFailed;
     /*
       Текст RLS наружу не пускаем ни при каких обстоятельствах: он всё равно
       ничего не объясняет человеку, а выглядит как поломка сайта.
@@ -335,7 +345,7 @@ function RegisterForm() {
         Supabase не различает их структурно в этом ответе.
       */
       if (message === t.weakPassword) setPasswordError(message);
-      else if (message === t.alreadyRegistered || message === t.invalidEmail || message === t.domainBlocked) {
+      else if (message === t.alreadyRegistered || message === t.alreadyRegisteredParent || message === t.invalidEmail || message === t.domainBlocked) {
         setEmailError(message);
       } else {
         setFormError(message);

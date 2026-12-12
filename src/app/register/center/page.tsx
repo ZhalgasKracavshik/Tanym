@@ -43,6 +43,7 @@ const TEXT: Dict<{
   contactShort: string;
   passwordShort: string;
   failed: string;
+  taken: string;
   success: string;
 }> = {
   ru: {
@@ -69,6 +70,7 @@ const TEXT: Dict<{
     contactShort: 'Укажите контакт, по которому с вами свяжутся',
     passwordShort: 'Пароль должен быть не короче 6 символов.',
     failed: 'Не удалось зарегистрировать центр.',
+    taken: 'На эту почту уже есть аккаунт — войдите или укажите другую почту.',
     success: 'Центр зарегистрирован. Открываем «Возможности»…',
   },
   kk: {
@@ -95,6 +97,7 @@ const TEXT: Dict<{
     contactShort: 'Сізбен байланысатын байланысты көрсетіңіз',
     passwordShort: 'Құпия сөз 6 таңбадан кем болмауы керек.',
     failed: 'Орталықты тіркеу мүмкін болмады.',
+    taken: 'Бұл поштада аккаунт бар — кіріңіз немесе басқа пошта көрсетіңіз.',
     success: 'Орталық тіркелді. «Мүмкіндіктер» ашылуда…',
   },
   en: {
@@ -121,6 +124,7 @@ const TEXT: Dict<{
     contactShort: 'Enter a contact students can reach you on',
     passwordShort: 'Password must be at least 6 characters.',
     failed: 'Could not register the centre.',
+    taken: 'This email already has an account — log in or use another email.',
     success: 'Centre registered. Opening Opportunities…',
   },
 };
@@ -157,7 +161,7 @@ export default function RegisterCenterPage() {
     const signUp = await signUpWithPassword(email.trim(), password, org.trim());
     if (!signUp.ok) {
       setStatus('idle');
-      setFormError(signUp.error ?? t.failed);
+      setFormError(/already registered|already exists/i.test(signUp.error ?? '') ? t.taken : (signUp.error ?? t.failed));
       setShakeKey((key) => key + 1);
       return;
     }
