@@ -103,6 +103,12 @@ interface SchoolAuthValue {
    * нажатие кнопки выглядело как полная перезагрузка страницы.
    */
   refresh: (silent?: boolean) => Promise<void>;
+  /**
+   * Подставить поля в уже загруженный профиль без запроса к серверу.
+   * Нужен после успешного сохранения: экран сразу показывает новые данные,
+   * а тихий refresh(true) в фоне сверяет их с тем, что записала база.
+   */
+  patchProfile: (partial: Partial<SchoolProfile>) => void;
   signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<void>;
   /** Оставлено ради существующих вызовов; внутри — signInWithProvider('google'). */
   signInWithGoogle: (nextPath: string) => Promise<void>;
@@ -242,6 +248,10 @@ export function SchoolAuthProvider({
     return () => sub.subscription.unsubscribe();
   }, [refresh]);
 
+  const patchProfile = useCallback((partial: Partial<SchoolProfile>) => {
+    setProfile((current) => (current ? { ...current, ...partial } : current));
+  }, []);
+
   const value = useMemo<SchoolAuthValue>(() => {
     async function signInWithProvider(provider: OAuthProvider, nextPath: string) {
       const supabase = createClient();
@@ -365,6 +375,7 @@ export function SchoolAuthProvider({
       schoolClass,
       isSignedIn: email !== null,
       refresh,
+      patchProfile,
       signInWithProvider,
       signInWithGoogle,
       signInWithPassword,
@@ -374,7 +385,7 @@ export function SchoolAuthProvider({
       signOut,
       chooseRole,
     };
-  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, router]);
+  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, patchProfile, router]);
 
   return <SchoolAuthContext.Provider value={value}>{children}</SchoolAuthContext.Provider>;
 }

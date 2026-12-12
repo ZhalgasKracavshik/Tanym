@@ -11,7 +11,7 @@
  */
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -54,7 +54,7 @@ const input =
 export default function EditProfilePage() {
   const router = useRouter();
   const { state, updateProfile } = useStore();
-  const { profile, loading, refresh } = useSchoolAuth();
+  const { profile, loading, refresh, patchProfile } = useSchoolAuth();
   const { save, error, setError, busy } = useProfileSave();
   const [draft, setDraft] = useState<Draft>({});
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -62,6 +62,12 @@ export default function EditProfilePage() {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   // Сохранено, идёт переход в профиль: кнопка остаётся «занятой», пока страница не сменится.
   const [leaving, setLeaving] = useState(false);
+
+  // Профиль — единственный выход после «Сохранить»: грузим его заранее,
+  // чтобы переход не ждал сети после ответа сервера.
+  useEffect(() => {
+    router.prefetch('/profile');
+  }, [router]);
 
   if (loading || !profile) {
     return (
@@ -113,12 +119,27 @@ export default function EditProfilePage() {
     if (draft.avatarColor !== undefined) remote.avatarColor = draft.avatarColor;
     if (draft.coverStyle !== undefined) remote.coverStyle = draft.coverStyle;
 
-    const ok = await save(remote);
+    const ok = await save(remote, { background: true });
     if (ok) {
       // Локальная копия: имя и класс читают страницы, которые не ждут сервера.
       updateProfile({
         ...(remote.name ? { name: remote.name as string } : {}),
         ...(draft.grade ? { grade: draft.grade } : {}),
+      });
+      /*
+        Сервер ответил «записано» — кладём правки в профиль сразу и уходим,
+        не дожидаясь повторного GET /api/profile: раньше именно он держал
+        кнопку «Сохраняем…» вторую половину времени. Тихая сверка уже идёт
+        в фоне и поправит то, что сервер нормализовал (телефон, ссылки).
+      */
+      patchProfile({
+        ...(remote.name !== undefined ? { name: remote.name as string } : {}),
+        ...(draft.grade !== undefined ? { grade: draft.grade } : {}),
+        ...(draft.interests !== undefined ? { interests: draft.interests } : {}),
+        ...(draft.bio !== undefined ? { bio: draft.bio } : {}),
+        ...(draft.socialLinks !== undefined ? { social_links: draft.socialLinks } : {}),
+        ...(draft.avatarColor !== undefined ? { avatar_color: draft.avatarColor } : {}),
+        ...(draft.coverStyle !== undefined ? { cover_style: draft.coverStyle } : {}),
       });
       setLeaving(true);
       startNav('/profile');
