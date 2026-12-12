@@ -4,6 +4,7 @@
  * Публикация материала архива учителем или администратором.
  */
 
+import { startNav } from '@/lib/navPending';
 import { useRouter } from 'next/navigation';
 import { isStaff } from '@/lib/roles';
 import { useStore } from '@/components/StoreProvider';
@@ -35,7 +36,7 @@ export default function NewArchiveMaterialPage() {
           */
           onPublished={() => {
             // Учитель остаётся на форме с сообщением «отправлено на проверку».
-            if (isStaff(profile.role)) router.push('/archive');
+            if (isStaff(profile.role)) { startNav('/archive'); router.push('/archive'); }
           }}
         />
       )}

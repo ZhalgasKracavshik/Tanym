@@ -92,7 +92,7 @@ function ProfileView() {
           <span aria-hidden className="absolute -top-10 right-[18%] h-[180%] w-24 rotate-[20deg] rounded-full bg-white/[0.08]" />
         </div>
         <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
-          <div className="-mt-12 shrink-0 sm:-mt-14">
+          <div className="relative z-10 -mt-12 shrink-0 sm:-mt-14">
             <Avatar
               name={profile.name}
               colorId={profile.avatar_color}

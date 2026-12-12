@@ -7,6 +7,7 @@
  * администрация, а не каждый учитель.
  */
 
+import { startNav } from '@/lib/navPending';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/components/StoreProvider';
 import { CreatePageShell } from '@/components/CreatePageShell';
@@ -34,7 +35,7 @@ export default function NewAnnouncementPage() {
             форме: результат находится там, и человеку нужно увидеть, что
             запись появилась, а не гадать, отправилось ли.
           */
-          onPublished={() => router.push('/announcements')}
+          onPublished={() => { startNav('/announcements'); router.push('/announcements'); }}
         />
       )}
     </CreatePageShell>

@@ -9,6 +9,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
+import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
 import Link from 'next/link';
 
@@ -73,14 +74,21 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Идёт действие: кнопка блокируется и показывает кольцо, ширина не меняется. */
+  loading?: boolean;
 }
 
-export function Button({ variant = 'primary', size = 'md', className = '', ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', className = '', loading = false, children, disabled, ...props }: ButtonProps) {
   return (
     <button
       className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading && <RingSpinner size={size === 'sm' ? 14 : 16} />}
+      {children}
+    </button>
   );
 }
 
@@ -112,14 +120,14 @@ export function ButtonLink({
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+      <a href={href} target="_blank" rel="noopener noreferrer" data-press className={cls}>
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} className={cls}>
+    <Link href={href} data-press className={cls}>
       {children}
     </Link>
   );
