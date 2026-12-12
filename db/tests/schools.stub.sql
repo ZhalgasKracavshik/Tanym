@@ -11,3 +11,11 @@ grant usage on schema public, auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
 insert into auth.users values ('00000000-0000-0000-0000-00000000000a'),('00000000-0000-0000-0000-00000000000b'),('00000000-0000-0000-0000-00000000000c'),('00000000-0000-0000-0000-00000000000d');
 insert into profiles values ('00000000-0000-0000-0000-00000000000a','teacher','Учитель А',null,null),('00000000-0000-0000-0000-00000000000b','student','Ученик Б',null,null),('00000000-0000-0000-0000-00000000000c','student','Будущий учитель',null,null),('00000000-0000-0000-0000-00000000000d','parent','Родитель',null,null);
+
+-- Для миграции school_recommendations.
+create table public.published_events(id uuid primary key, title text not null, status text not null, registration_deadline date not null);
+create table public.event_saves(user_id uuid references auth.users(id), event_id uuid references public.published_events(id), status text not null default 'saved', primary key (user_id, event_id));
+insert into public.published_events values
+  ('eeeeeeee-0000-4000-8000-000000000001', 'Олимпиада', 'approved', current_date + 10),
+  ('eeeeeeee-0000-4000-8000-000000000002', 'На проверке', 'pending', current_date + 10),
+  ('eeeeeeee-0000-4000-8000-000000000003', 'Прошедшая', 'approved', current_date - 1);

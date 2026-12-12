@@ -12,6 +12,7 @@
  * что без кода ему чего-то не хватает.
  */
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -40,6 +41,7 @@ import { isStaff } from '@/lib/roles';
 import { Icon } from '@/components/Icon';
 import { Button, Skeleton } from '@/components/ui';
 import { ClassPicker, type ClassChoice } from './ClassPicker';
+import { SchoolSummary } from './SchoolSummary';
 
 const noSubscribe = () => () => {};
 
@@ -81,6 +83,22 @@ export function SchoolSettings() {
       {school.role === 'student' && <MyClass school={school} onDone={after} />}
       {school.role !== 'student' && school.status === 'pending' && (
         <p className={`${card} p-4 text-sm text-ink-2`}>Заявка ждёт подтверждения владельца школы. Как только он нажмёт «Подтвердить», здесь появится ссылка для учеников.</p>
+      )}
+      {school.role !== 'student' && school.status === 'active' && <SchoolSummary />}
+      {school.studentCode && (
+        <Link
+          href="/school/poster"
+          className={`${card} flex items-center gap-3 p-4 transition-colors hover:border-line-2`}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
+            <Icon name="qr" size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink-900">Плакат с QR-кодом</span>
+            <span className="block text-xs text-ink-3">A4 для коридора или классного уголка: навели камеру — и в школе.</span>
+          </span>
+          <Icon name="chevron-right" size={16} className="text-ink-3" />
+        </Link>
       )}
       {school.studentCode && <InviteLink key={school.studentCode} kind="student" code={school.studentCode} owner={school.role === 'owner'} onDone={after} />}
       {school.role === 'owner' && school.teacherCode && (

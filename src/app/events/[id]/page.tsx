@@ -18,6 +18,7 @@
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
+import { RecommendToClass } from '@/components/school/RecommendToClass';
 import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
@@ -790,6 +791,8 @@ function EventBody({
           WhatsApp
         </a>
       </div>
+
+      {registrationRuns && <RecommendToClass eventId={event.id} />}
 
       {registered && saveStatus === 'saved' && registrationRuns && (
         <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-3">
