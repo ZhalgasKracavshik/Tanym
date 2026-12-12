@@ -24,7 +24,6 @@ import { StudentOnlyNotice } from '@/components/StudentOnlyNotice';
 import { useChatHistory } from '@/lib/supabase/chat';
 import { AiBadge } from '@/components/AiBadge';
 import { AiAnswer, AiTextScaleControl, useAiTextScale } from '@/components/AiAnswer';
-import { ShimmerText } from '@/components/ShimmerText';
 import { Icon } from '@/components/Icon';
 import { PressButton } from '@/components/motion';
 import { Button, ButtonLink, Card, EmptyState, Kicker, Skeleton } from '@/components/ui';
@@ -475,14 +474,14 @@ export default function ChatPage() {
             className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
           >
             {message.role === 'user' ? (
-              <p className="max-w-[85%] rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-white">{message.content}</p>
+              <p className="max-w-[85%] rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-on-brand">{message.content}</p>
             ) : (
               /*
                 Ответ наставника — отдельная карточка с полем и подписью,
                 а не просто пузырь с текстом: разбор задачи читают дольше
                 реплики в переписке, и ему нужен воздух и структура.
               */
-              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-surface shadow-[var(--shadow-rest)]">
+              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-rest)]">
                 <div className="flex items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/60 px-4 py-2">
                   <AiBadge live={message.live ?? false} />
                   <button
@@ -509,9 +508,9 @@ export default function ChatPage() {
           и в две строки, и в двадцать.
         */}
         {loading && (
-          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
+          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] bg-surface px-4 py-3">
             <Icon name="sparkles" size={16} className="text-brand-500" />
-            <ShimmerText className="text-sm font-semibold">Наставник думает</ShimmerText>
+            <span className="text-sm font-semibold text-ink-500">Наставник думает…</span>
           </div>
         )}
 

@@ -123,7 +123,7 @@ export function SocialLinks({
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-3 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-4 shadow-[var(--shadow-rest)]"
+          className="mt-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-rest)]"
         >
           <div className="flex flex-wrap gap-2">
             {SOCIAL_PLATFORMS.map((item) => (

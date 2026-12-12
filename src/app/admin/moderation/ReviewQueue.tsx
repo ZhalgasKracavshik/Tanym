@@ -155,7 +155,7 @@ export function ReviewQueue({ reviewerId }: { reviewerId: string }) {
     <div>
       <div className="grid grid-cols-3 gap-2.5">
         {statCards.map(([label, value, tone]) => (
-          <div key={label} className="rounded-[var(--radius-card)] border border-line bg-surface p-3 sm:p-4">
+          <div key={label} className="rounded-[var(--radius-card)] bg-surface p-3 sm:p-4">
             <p className="text-xs text-ink-3">{label}</p>
             <p className={`font-display mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</p>
           </div>
@@ -290,7 +290,7 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
 
   return (
     <>
-      <section className="min-w-0 overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+      <section className="min-w-0 overflow-hidden rounded-[var(--radius-card)] bg-surface">
         {event && <EventCover type={event.type} photo={event.coverUrls?.[0]} iconSize={48} className="aspect-[16/8] w-full" />}
         <div className="p-4">
           <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">
@@ -346,7 +346,7 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
       </section>
 
       <div className="space-y-4">
-        <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+        <section className="rounded-[var(--radius-card)] bg-surface p-4">
           <h3 className="text-[15px] font-semibold text-ink-900">Проверка</h3>
           {item.kind === 'event' && (
             <ul className="mt-2.5 space-y-2">
@@ -451,7 +451,7 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
         </section>
 
         {author && (
-          <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <section className="rounded-[var(--radius-card)] bg-surface p-4">
             <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-3">Автор</h3>
             <p className="mt-1 font-semibold text-ink-900">{author}</p>
           </section>

@@ -35,7 +35,6 @@ import { Icon } from '@/components/Icon';
 import { Spinner } from '@/components/motion';
 import { SuccessCheckMark } from '@/components/SuccessCheckMark';
 import { OtpInput, type OtpStatus } from '@/components/ui/otp-input';
-import { fireCelebration } from '@/components/ui/confetti';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 import { INTERESTS } from '@/lib/profileFields';
 
@@ -356,13 +355,12 @@ export default function OnboardingPage() {
     if (!ok) return;
 
     /*
-      Галочка, конфетти и только потом переход. Мгновенный уход без
+      Галочка и только потом переход. Мгновенный уход без
       подтверждения читается как «ничего не сохранилось», а поздравить
       человека имеет смысл ровно один раз — когда анкета действительно
       заполнена, а не на каждом шаге.
     */
     setDone(true);
-    fireCelebration();
     setTimeout(() => {
       const returnTo = safeNextPath(new URLSearchParams(window.location.search).get('next'), '');
       router.replace(returnTo || (isTeacher && LEARNING_ENABLED ? '/teacher' : '/dashboard'));

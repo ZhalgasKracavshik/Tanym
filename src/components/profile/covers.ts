@@ -11,9 +11,9 @@ export type CoverStyle = 'indigo' | 'waves' | 'circles' | 'stars';
 export const COVERS: { id: CoverStyle; title: Record<'ru' | 'kk' | 'en', string>; background: string }[] = [
   {
     id: 'indigo',
-    title: { ru: 'Индиго', kk: 'Индиго', en: 'Indigo' },
+    title: { ru: 'Чернила', kk: 'Сия', en: 'Ink' },
     background:
-      'radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.2px) 0 0/16px 16px, linear-gradient(120deg, #1f1b4e 0%, #2e2785 55%, #4338ca 100%)',
+      '#0e0f0c',
   },
   {
     id: 'waves',

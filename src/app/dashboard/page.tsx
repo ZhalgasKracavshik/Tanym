@@ -333,7 +333,7 @@ function LearningDashboard() {
             </div>
 
             {daysLeft !== null && daysLeft >= 0 && (
-              <div className="rounded-[var(--radius-control)] border border-white/15 bg-white/10 px-5 py-3 backdrop-blur">
+              <div className="rounded-[var(--radius-control)] border border-white/15 bg-white/10 px-5 py-3">
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/50">
                   {t.daysLeftLabel}
                 </p>

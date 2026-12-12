@@ -1,7 +1,13 @@
 @import "tailwindcss";
 
 /**
- * Дизайн-токены AltynJol (макет Claude Design, «Дизайн-система»).
+ * Дизайн-токены AltynJol: направление «Сочный» (холст Claude Design,
+ * страница «Раунд 4»).
+ *
+ * Шалфейный фон, белые карточки без рамок, почти чёрный текст и один
+ * акцент, лайм. Лайм только для главного действия и активного состояния.
+ * Красный и жёлтый только для срочности срока. События оформлены как
+ * билеты с корешком даты. Без смайликов и картинок-заглушек.
  *
  * Два слоя.
  * 1. Семантические переменные (--bg, --surface, --ink, --brand, --gold…)
@@ -20,6 +26,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-sage: var(--sage);
   --color-raised: var(--raised);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
@@ -27,6 +34,11 @@
   --color-hero-ink: var(--hero-ink);
   --color-hero-ink-2: var(--hero-ink-2);
   --color-on-brand: var(--on-brand);
+  --color-link: var(--link);
+  --color-edge: var(--edge);
+  --color-marker: var(--marker);
+  --color-margin-line: var(--margin-line);
+  --color-on-marker: var(--on-marker);
 
   /* Бренд — индиго */
   --color-brand: var(--brand);
@@ -88,10 +100,10 @@
   --color-danger-700: var(--hot);
 
   /* Цвета видов событий — обложки и метки */
-  --color-kind-olymp: #4338ca;
-  --color-kind-contest: #b0406a;
-  --color-kind-school: #1c7466;
-  --color-kind-course: #2b62a6;
+  --color-kind-olymp: #2f54eb;
+  --color-kind-contest: #ff4d8b;
+  --color-kind-school: #12a150;
+  --color-kind-course: #ff8a3d;
 
   /* Акценты предметов (учебный модуль) */
   --color-subject-math: #2b62a6;
@@ -102,14 +114,15 @@
   --color-subject-english: #b0406a;
 
   --font-sans: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
-  /* Крупные цифры (дни до дедлайна, счётчики) — Unbounded. */
+  /* Заголовки и крупные цифры — Unbounded. */
   --font-display: var(--font-unbounded), var(--font-golos), ui-sans-serif, system-ui, sans-serif;
+  
   /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
   --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
   /* Радиусы: карточка 16, элемент управления 12, капсула */
-  --radius-card: 16px;
-  --radius-control: 12px;
+  --radius-card: 24px;
+  --radius-control: 14px;
   --radius-pill: 999px;
 
   --shadow-rest: var(--shadow-1);
@@ -120,100 +133,127 @@
   --surface-brand: var(--brand);
   --surface-warm: var(--bg);
   --surface-ink: var(--hero);
-  --gradient-sheen: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 50%, transparent 80%);
+  --gradient-sheen: none;
 }
 
 /* Светлая тема (по умолчанию) */
 :root {
   color-scheme: light;
-  --bg: #efeef5;
-  --surface: #fafafd;
-  --surface-2: #e8e7f1;
+  --bg: #f4f6ef;
+  --surface: #ffffff;
+  --surface-2: #ecefe6;
+  --sage: #e8ebe6;
   --raised: #ffffff;
-  --line: #dddbe8;
-  --line-2: #c7c4d8;
-  --ink: #17152c;
-  --ink-2: #46435e;
-  --ink-3: #6c6985;
-  --brand: #4f46e5;
-  --brand-strong: #3f37c9;
-  --brand-ink: #3730a3;
-  --brand-soft: #e1dffb;
-  --on-brand: #ffffff;
-  --gold: #f2b33a;
-  --gold-soft: #faebc8;
-  --gold-ink: #8f5c0b;
-  --hot: #c93e33;
-  --hot-soft: #f9dfda;
-  --ok: #0f7f63;
-  --ok-soft: #d6efe5;
-  --hero: #1f1b4e;
-  --hero-ink: #f2f1ff;
-  --hero-ink-2: #b9b5e8;
-  --shadow-1: 0 1px 2px rgba(23, 21, 44, 0.05), 0 2px 8px -2px rgba(23, 21, 44, 0.06);
-  --shadow-2: 0 2px 4px rgba(23, 21, 44, 0.05), 0 18px 36px -12px rgba(23, 21, 44, 0.18);
+  --line: #e3e7dc;
+  --line-2: #cdd3c4;
+  --ink: #0e0f0c;
+  --ink-2: #454745;
+  --ink-3: #6b6e68;
+  --brand: #0e0f0c;
+  --brand-strong: #25271f;
+  --brand-ink: #163300;
+  --brand-soft: #e2f6d5;
+  --on-brand: #9fe870;
+  --link: #1f6b2d;
+  --gold: #ffd11a;
+  --gold-soft: #fff4c2;
+  --gold-ink: #6b5200;
+  --hot: #d03238;
+  --hot-soft: #fde4e4;
+  --ok: #1f8a3d;
+  --ok-soft: #e2f6d5;
+  --hero: #0e0f0c;
+  --hero-ink: #ffffff;
+  --hero-ink-2: #bfc3ba;
+  --edge: #e3e7dc;
+  --grid: transparent;
+  --margin-line: transparent;
+  --marker: #9fe870;
+  --on-marker: #163300;
+  --hard: 0 1px 0 #e3e7dc;
+  --hard-lift: 0 14px 30px -12px rgba(14, 15, 12, 0.22);
+  --shadow-1: 0 1px 0 #e3e7dc;
+  --shadow-2: 0 14px 30px -12px rgba(14, 15, 12, 0.22);
 }
 
 /* Тёмная тема: выбрана явно или «как в системе» при тёмной системе */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0d0c18;
-  --surface: #161526;
-  --surface-2: #201e34;
-  --raised: #232139;
-  --line: #2a2842;
-  --line-2: #3a3757;
-  --ink: #eeedf8;
-  --ink-2: #bab7d2;
-  --ink-3: #8e8baa;
-  --brand: #6860f2;
-  --brand-strong: #7b74ff;
-  --brand-ink: #b5b0ff;
-  --brand-soft: #25225a;
-  --on-brand: #ffffff;
-  --gold: #f4c150;
-  --gold-soft: #3a2d12;
-  --gold-ink: #f5cb6a;
-  --hot: #ff7d6e;
-  --hot-soft: #3c1b19;
-  --ok: #4ccfa0;
-  --ok-soft: #11302a;
-  --hero: #1c1946;
-  --hero-ink: #f2f1ff;
-  --hero-ink-2: #aba6e0;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+  --bg: #0e0f0c;
+  --surface: #1a1c16;
+  --surface-2: #25271f;
+  --sage: #161813;
+  --raised: #1f211b;
+  --line: #2c2f27;
+  --line-2: #3d4136;
+  --ink: #f2f4ee;
+  --ink-2: #c4c8bd;
+  --ink-3: #9a9e95;
+  --brand: #9fe870;
+  --brand-strong: #cdffad;
+  --brand-ink: #9fe870;
+  --brand-soft: #1f3312;
+  --on-brand: #0e0f0c;
+  --link: #9fe870;
+  --gold: #ffd11a;
+  --gold-soft: #3a3210;
+  --gold-ink: #ffe066;
+  --hot: #ff6b6b;
+  --hot-soft: #3a1616;
+  --ok: #6fd08a;
+  --ok-soft: #173020;
+  --hero: #1a1c16;
+  --hero-ink: #f2f4ee;
+  --hero-ink-2: #9a9e95;
+  --edge: #2c2f27;
+  --grid: transparent;
+  --margin-line: transparent;
+  --marker: #9fe870;
+  --on-marker: #163300;
+  --hard: 0 1px 0 #2c2f27;
+  --hard-lift: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
+  --shadow-1: 0 1px 0 #2c2f27;
+  --shadow-2: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0d0c18;
-    --surface: #161526;
-    --surface-2: #201e34;
-    --raised: #232139;
-    --line: #2a2842;
-    --line-2: #3a3757;
-    --ink: #eeedf8;
-    --ink-2: #bab7d2;
-    --ink-3: #8e8baa;
-    --brand: #6860f2;
-    --brand-strong: #7b74ff;
-    --brand-ink: #b5b0ff;
-    --brand-soft: #25225a;
-    --on-brand: #ffffff;
-    --gold: #f4c150;
-    --gold-soft: #3a2d12;
-    --gold-ink: #f5cb6a;
-    --hot: #ff7d6e;
-    --hot-soft: #3c1b19;
-    --ok: #4ccfa0;
-    --ok-soft: #11302a;
-    --hero: #1c1946;
-    --hero-ink: #f2f1ff;
-    --hero-ink-2: #aba6e0;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+    --bg: #0e0f0c;
+    --surface: #1a1c16;
+    --surface-2: #25271f;
+    --sage: #161813;
+    --raised: #1f211b;
+    --line: #2c2f27;
+    --line-2: #3d4136;
+    --ink: #f2f4ee;
+    --ink-2: #c4c8bd;
+    --ink-3: #9a9e95;
+    --brand: #9fe870;
+    --brand-strong: #cdffad;
+    --brand-ink: #9fe870;
+    --brand-soft: #1f3312;
+    --on-brand: #0e0f0c;
+    --link: #9fe870;
+    --gold: #ffd11a;
+    --gold-soft: #3a3210;
+    --gold-ink: #ffe066;
+    --hot: #ff6b6b;
+    --hot-soft: #3a1616;
+    --ok: #6fd08a;
+    --ok-soft: #173020;
+    --hero: #1a1c16;
+    --hero-ink: #f2f4ee;
+    --hero-ink-2: #9a9e95;
+    --edge: #2c2f27;
+    --grid: transparent;
+    --margin-line: transparent;
+    --marker: #9fe870;
+    --on-marker: #163300;
+    --hard: 0 1px 0 #2c2f27;
+    --hard-lift: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
+    --shadow-1: 0 1px 0 #2c2f27;
+    --shadow-2: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
   }
 }
 
@@ -238,14 +278,16 @@ body {
  * буквы, тем заметнее просветы между ними. Небольшое отрицательное значение
  * возвращает заголовку плотность, а тексту оставляет привычную читаемость.
  */
-h1,
+/* Unbounded только у заголовка страницы: подзаголовки и названия в карточках
+   набраны Golos 800, широкий акцидентный шрифт в мелком кегле читается хуже. */
 h2,
 h3 {
-  letter-spacing: -0.018em;
+  letter-spacing: -0.012em;
 }
 
 h1 {
-  letter-spacing: -0.026em;
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
 }
 
 /*
@@ -276,7 +318,7 @@ h1 {
 */
 @layer base {
   :where(:focus-visible) {
-    outline: 2px solid var(--color-brand-500);
+    outline: 2px solid var(--link);
     outline-offset: 2px;
   }
 }
@@ -641,56 +683,6 @@ h1 {
   }
 }
 
-/*
-  Точечный индикатор загрузки: сетка 4×4, по которой пробегает подсветка.
-
-  Задержка у каждой точки своя и приходит из JS переменной --d — сам
-  «вариант» анимации это просто таблица задержек, а не отдельные кадры.
-*/
-:root {
-  --matrix-cycle: 1200ms;
-  --matrix-base: #d3e0e8;
-  --matrix-active: #4f46e5;
-  --matrix-ease: ease-in-out;
-}
-
-.t-matrix {
-  display: grid;
-  grid-template-columns: repeat(4, 6px);
-  grid-auto-rows: 6px;
-  gap: 5px;
-}
-
-.t-matrix i {
-  display: block;
-  border-radius: 2px;
-  background: var(--matrix-base);
-  animation: t-matrix-pulse var(--matrix-cycle) var(--matrix-ease) infinite;
-  animation-delay: calc(var(--d, 0) * 1ms);
-}
-
-/* Углы у скруглённых вариантов не рисуются вовсе. */
-.t-matrix i.is-gap {
-  visibility: hidden;
-  animation: none;
-}
-
-@keyframes t-matrix-pulse {
-  0%,
-  45%,
-  100% {
-    background-color: var(--matrix-base);
-  }
-  15% {
-    background-color: var(--matrix-active);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-matrix i {
-    animation: none !important;
-  }
-}
 
 /* Уважаем системную настройку «уменьшить движение». */
 @media (prefers-reduced-motion: reduce) {
@@ -757,73 +749,6 @@ h1 {
   bottom: -0.2em;
 }
 
-/*
- * Мерцающая подпись на время ответа модели.
- *
- * Скелетон из серых полос обещает текст определённой формы, а ответ
- * наставника бывает и в две строки, и в двадцать: полосы либо схлопнутся,
- * либо оставят пустоту. Бегущий по словам блик ничего не обещает про
- * размер и честнее показывает, что работа идёт.
- *
- * Устройство в два слоя: сам текст красится базовым цветом, а ::before
- * повторяет его через content: attr(data-text), красит градиентом и
- * обрезает градиент по буквам через background-clip. Двигая позицию фона,
- * гоним блик по строке.
- *
- * Поэтому надпись обязана дублироваться в data-text — см. ShimmerText,
- * где это сделано один раз и разойтись копии не могут.
- */
-:root {
-  --shimmer-dur: 2000ms;
-  --shimmer-base: var(--color-ink-400);
-  --shimmer-highlight: var(--color-brand-500);
-  --shimmer-band: 400%;
-  --shimmer-ease: linear;
-}
-
-.t-shimmer {
-  position: relative;
-  display: inline-block;
-  color: var(--shimmer-base);
-}
-
-.t-shimmer::before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    transparent 40%,
-    var(--shimmer-highlight) 50%,
-    transparent 60%,
-    transparent 100%
-  );
-  background-size: var(--shimmer-band) 100%;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: t-shimmer var(--shimmer-dur) var(--shimmer-ease) infinite;
-}
-
-@keyframes t-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: 0% 0;
-  }
-}
-
-/* Уважаем системную настройку «меньше движения». */
-@media (prefers-reduced-motion: reduce) {
-  .t-shimmer::before {
-    animation: none !important;
-  }
-}
 
 /*
  * Тряска поля с ошибкой.
@@ -861,14 +786,14 @@ h1 {
 }
 
 .t-input {
-  border-color: var(--color-ink-200);
+  border-color: var(--color-ink-300);
   transition:
     border-color 150ms ease-out,
     transform var(--revert-dur) ease-out;
   will-change: transform;
 }
 .t-input:focus {
-  border-color: var(--color-brand-500);
+  border-color: var(--ink);
 }
 .t-input.is-error,
 .t-input.is-error:focus {
@@ -1173,6 +1098,287 @@ h1 {
   .t-cap-back,
   .t-cap-front,
   .t-tab[aria-current='page'] .t-tab-icon {
+    animation: none;
+  }
+}
+
+/*
+  Движение «Тёплого табло».
+
+  t-press — кнопка слегка «проседает» под пальцем: подтверждение нажатия
+  без цвета и звука. t-row-in — строки списка появляются лесенкой при
+  первом показе (задержку даёт style). t-live-dot — точка «живых» сроков
+  спокойно пульсирует. Всё отключается при «уменьшить движение».
+*/
+.t-press {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 160ms;
+}
+.t-press:active {
+  transform: scale(0.97);
+}
+
+@keyframes t-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.t-row-in {
+  animation: t-row-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes t-live-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--hot) 45%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+.t-live-dot {
+  animation: t-live-dot 2.4s ease-out infinite;
+}
+
+/* Закладка «впрыгивает», когда событие сохранено. */
+@keyframes t-pop {
+  40% {
+    transform: scale(0.8);
+  }
+  75% {
+    transform: scale(1.15);
+  }
+}
+.t-pop {
+  animation: t-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-press:active {
+    transform: none;
+  }
+  .t-row-in,
+  .t-live-dot,
+  .t-pop {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* «Сочный»: тактильные кнопки, билеты, свечение, подчёркивание, шум   */
+/* Кривые и длительности те же, что в src/lib/motion-config.ts.        */
+/* ------------------------------------------------------------------ */
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-micro: 180ms;
+  --dur-enter: 450ms;
+}
+
+/* Кнопка: на наведении приподнимается, на нажатии вдавливается. */
+.t-lift {
+  transition:
+    transform var(--dur-micro) var(--ease-out-expo),
+    background-color var(--dur-micro) var(--ease-out-expo),
+    color var(--dur-micro) var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .t-lift:hover {
+    transform: translateY(-2px);
+  }
+}
+.t-lift:active {
+  transform: scale(0.97);
+}
+
+/* Билет: карточка события с корешком даты и вырезами по краям перфорации. */
+.t-ticket {
+  position: relative;
+  transition: transform 220ms var(--ease-out-expo);
+}
+.t-ticket::after {
+  /* Тень живёт на псевдоэлементе: анимируем её прозрачность, а не box-shadow. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out-expo);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .t-ticket:hover {
+    transform: translateY(-4px);
+  }
+  .t-ticket:hover::after {
+    opacity: 1;
+  }
+}
+.t-notch {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--notch-bg, var(--bg));
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* Свечение под курсором у крупных карточек. Только мышь, не палец. */
+.t-spot {
+  position: relative;
+  isolation: isolate;
+}
+.t-spot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--marker) 38%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity 250ms var(--ease-out-expo);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .t-spot:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Подчёркивание ссылок прочерчивается слева направо. */
+.t-ul {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+  transition: background-size 250ms var(--ease-out-expo);
+}
+.t-ul:hover,
+.t-ul:focus-visible {
+  background-size: 100% 2px;
+}
+
+/* Лёгкий шум на крупных цветных полосах: 4%, без картинок, одним SVG. */
+.t-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Индикатор прокрутки: полоска сверху, ведёт её сам браузер, без JS. */
+.t-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 80;
+  height: 3px;
+  background: var(--marker);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .t-progress {
+    animation: t-progress linear both;
+    animation-timeline: scroll(root);
+  }
+  /* Параллакс декоративных кругов: медленнее текста. */
+  .t-parallax {
+    animation: t-parallax linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100vh;
+  }
+}
+@keyframes t-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes t-parallax {
+  to {
+    transform: translateY(var(--parallax, 80px));
+  }
+}
+@supports not (animation-timeline: scroll()) {
+  .t-progress {
+    display: none;
+  }
+}
+
+/* Полоска прогресса регистрации заполняется слева. */
+.t-grow {
+  transform-origin: left center;
+  animation: t-grow 0.9s var(--ease-out-expo) 0.35s both;
+}
+@keyframes t-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-lift,
+  .t-ticket,
+  .t-ticket::after,
+  .t-spot::before,
+  .t-ul {
+    transition: none;
+  }
+  .t-lift:hover,
+  .t-lift:active,
+  .t-ticket:hover {
+    transform: none;
+  }
+  .t-progress,
+  .t-parallax,
+  .t-grow {
+    animation: none;
+  }
+  .t-progress {
+    display: none;
+  }
+}
+
+/* Живой фон панели входа: размытые лаймовые пятна и зерно поверх. */
+.t-blob {
+  filter: blur(70px);
+  opacity: 0.9;
+  will-change: transform;
+}
+.t-blob-a {
+  animation: t-blob-a 22s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.t-blob-b {
+  animation: t-blob-b 26s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.t-blob-c {
+  opacity: 0.55;
+  animation: t-blob-c 18s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes t-blob-a {
+  to {
+    transform: translate(-18%, 22%) scale(1.15);
+  }
+}
+@keyframes t-blob-b {
+  to {
+    transform: translate(22%, -16%) scale(0.9);
+  }
+}
+@keyframes t-blob-c {
+  to {
+    transform: translate(-35%, -30%) scale(1.3);
+  }
+}
+.t-grain {
+  pointer-events: none;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 -0.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-blob {
     animation: none;
   }
 }

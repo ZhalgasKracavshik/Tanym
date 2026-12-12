@@ -19,11 +19,10 @@ import { AnimatePresence } from 'framer-motion';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
-import { EventCover } from './EventCover';
 import { LanguageSwitch } from './Switches';
 
 /* ------------------------------------------------------------------ */
-/*  Оболочка: форма слева, индиговая панель с превью продукта справа   */
+/*  Оболочка: форма слева, бирюзовая панель с табло сроков справа      */
 /* ------------------------------------------------------------------ */
 
 interface HeroFeature {
@@ -41,40 +40,21 @@ const heroChild = {
 };
 
 /**
- * Превью продукта в правой панели: тот же «ближайший дедлайн» и строки
- * афиши, что человек увидит после входа. Раньше здесь была WebGL-дымка —
- * красиво, но ни слова о том, что внутри, и лишний вес на каждой загрузке.
+ * Живой фон правой панели: лаймовые пятна медленно плывут по чернильному
+ * полю, сверху зернистая текстура. Ни данных, ни картинок, ни видеофайла:
+ * панель не устаревает и не весит ничего. Раньше здесь был список сроков
+ * с выдуманными событиями, он устаревал и путал.
+ *
+ * Пятна двигаются только transform (кривые и длительности в globals.css,
+ * классы t-blob-*), при «уменьшить движение» стоят на месте.
  */
-function ProductPreview() {
-  const rows: { type: 'olympiad' | 'contest' | 'course'; title: string; meta: string; days: string; hot?: boolean }[] = [
-    { type: 'olympiad', title: 'Олимпиада по математике, областной этап', meta: 'до 1 дек · 9–11 кл', days: '3 дня', hot: true },
-    { type: 'contest', title: 'Хакатон для школьников', meta: 'до 10 дек · 8–11 кл', days: '12 дней' },
-    { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
-  ];
+function GrainField() {
   return (
-    <div className="space-y-2.5">
-      <motion.div variants={heroChild} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-inset ring-white/10">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
-          <Icon name="flame" size={12} />
-          Ближайший дедлайн
-        </p>
-        <div className="mt-1 flex items-end gap-2">
-          <span className="font-display text-5xl font-semibold leading-[0.9] text-gold">3</span>
-          <span className="pb-0.5 text-lg font-semibold text-hero-ink">дня</span>
-          <span className="pb-1 text-xs text-hero-ink-2">до 1 декабря</span>
-        </div>
-        <p className="mt-2 text-sm font-semibold text-hero-ink">Республиканская олимпиада по математике</p>
-      </motion.div>
-      {rows.slice(1).map((row) => (
-        <motion.div key={row.title} variants={heroChild} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2.5 ring-1 ring-inset ring-white/10">
-          <EventCover type={row.type} iconSize={18} className="h-11 w-11 shrink-0 rounded-xl" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-hero-ink">{row.title}</span>
-            <span className="block text-xs text-hero-ink-2">{row.meta}</span>
-          </span>
-          <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-hero-ink">{row.days}</span>
-        </motion.div>
-      ))}
+    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0e0f0c]">
+      <span className="t-blob t-blob-a absolute -right-[18%] -top-[12%] h-[70%] w-[80%] rounded-full bg-[#9fe870]" />
+      <span className="t-blob t-blob-b absolute -bottom-[22%] -left-[20%] h-[65%] w-[75%] rounded-full bg-[#5fb83a]" />
+      <span className="t-blob t-blob-c absolute bottom-[18%] right-[8%] h-[34%] w-[40%] rounded-full bg-[#e2f6d5]" />
+      <span className="t-grain absolute inset-0" />
     </div>
   );
 }
@@ -111,7 +91,7 @@ export function AuthShell({
         {/* items-center-safe: длинная форма регистрации доскролливается до заголовка. */}
         <div className="flex flex-1 items-center-safe justify-center px-5 py-10 sm:px-8">
           <Reveal immediate className="w-full max-w-[400px]">
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink-900">{title}</h1>
+            <h1 className="text-[32px] font-extrabold leading-tight text-ink-900">{title}</h1>
             <p className="mt-1.5 text-[15px] text-ink-3">{subtitle}</p>
             <div className="mt-7">{children}</div>
             {footer && <p className="mt-6 text-center text-sm text-ink-3">{footer}</p>}
@@ -119,29 +99,38 @@ export function AuthShell({
         </div>
       </div>
 
-      {/* --- Панель продукта (ПК) --- */}
-      <div className="relative isolate hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-hero p-10 text-hero-ink lg:flex lg:flex-col lg:justify-center xl:p-14">
-        <span aria-hidden className="absolute -right-24 -top-32 -z-10 h-[140%] w-64 rotate-[20deg] rounded-full bg-white/[0.05]" />
-        <span aria-hidden className="absolute -bottom-40 left-10 -z-10 h-[90%] w-40 rotate-[20deg] rounded-full bg-gold/[0.07]" />
-        <motion.div variants={heroParent} initial="hidden" animate="show" className="mx-auto w-full max-w-md">
-          <motion.div variants={heroChild}>
-            <h2 className="text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-balance">{heroTitle}</h2>
-            {heroText && <p className="mt-3 text-[15px] leading-relaxed text-hero-ink-2">{heroText}</p>}
+      {/* --- Живая панель (ПК) --- */}
+      <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
+        <div className="relative isolate flex h-full flex-col justify-end overflow-hidden rounded-[28px] p-10 text-white xl:p-14">
+          <GrainField />
+          <motion.div variants={heroParent} initial="hidden" animate="show" className="max-w-md">
+            <motion.h2
+              variants={heroChild}
+              className="font-display text-[clamp(34px,3.1vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-balance"
+            >
+              {heroTitle}
+            </motion.h2>
+            {heroText && (
+              <motion.p variants={heroChild} className="mt-4 text-[16px] leading-relaxed text-white/80">
+                {heroText}
+              </motion.p>
+            )}
+            {heroFeatures && (
+              <ul className="mt-8 flex flex-wrap gap-2">
+                {heroFeatures.map((feature) => (
+                  <motion.li
+                    key={feature.text}
+                    variants={heroChild}
+                    className="inline-flex items-center gap-2 rounded-full bg-black/35 px-3.5 py-2 text-[13.5px] font-medium text-white backdrop-blur-md"
+                  >
+                    <Icon name={feature.icon} size={15} className="shrink-0 text-[#9fe870]" />
+                    {feature.text}
+                  </motion.li>
+                ))}
+              </ul>
+            )}
           </motion.div>
-          <div className="mt-8">
-            <ProductPreview />
-          </div>
-          {heroFeatures && (
-            <ul className="mt-8 space-y-3">
-              {heroFeatures.map((feature) => (
-                <motion.li key={feature.text} variants={heroChild} className="flex items-start gap-3">
-                  <Icon name={feature.icon} size={17} className="mt-0.5 shrink-0 text-gold" />
-                  <span className="text-[15px] leading-snug text-hero-ink-2">{feature.text}</span>
-                </motion.li>
-              ))}
-            </ul>
-          )}
-        </motion.div>
+        </div>
       </div>
     </div>
   );
@@ -185,11 +174,11 @@ export function SegmentedToggle<T extends string>({
               onClick={() => onChange(option.value)}
               className={`flex items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 py-3 text-sm font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 active
-                  ? 'border-brand-500 bg-brand-50 text-brand-700'
-                  : 'border-ink-200 text-ink-500 hover:border-ink-300'
+                  ? 'border-line-2 bg-marker text-on-marker'
+                  : 'border-ink-300 text-ink-500 hover:border-ink-3'
               }`}
             >
-              <Icon name={option.icon} size={16} className={active ? 'text-brand-600' : 'text-ink-400'} />
+              <Icon name={option.icon} size={16} className={active ? 'text-on-marker' : 'text-ink-400'} />
               {option.label}
             </button>
           );
@@ -433,7 +422,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] text-[15px] font-semibold bg-brand text-on-brand hover:bg-brand-600 shadow-[var(--shadow-1)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
+      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-full text-[15px] font-bold bg-marker text-on-marker focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -556,7 +545,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-surface text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
+        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] bg-surface text-sm font-semibold text-ink-900"
       >
         <GoogleMark />
         Google

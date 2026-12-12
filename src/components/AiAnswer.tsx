@@ -250,7 +250,7 @@ export function AiTextScaleControl({
             // min-h/min-w 8 (32px) — по букве «А» нужно попадать пальцем.
             'flex min-h-8 min-w-8 items-center justify-center rounded-[var(--radius-pill)] px-2 font-medium transition-colors ' +
             (option === 's' ? 'text-[11px] ' : option === 'm' ? 'text-[13px] ' : 'text-[15px] ') +
-            (scale === option ? 'bg-brand-500 text-white' : 'text-ink-400 hover:bg-ink-50 hover:text-ink-700')
+            (scale === option ? 'bg-brand-500 text-on-brand' : 'text-ink-400 hover:bg-ink-50 hover:text-ink-700')
           }
         >
           А

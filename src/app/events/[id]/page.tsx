@@ -700,7 +700,7 @@ function EventBody({
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-1)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>
@@ -905,7 +905,7 @@ function EventBody({
           <div className="mt-5 lg:hidden">{deadlineCard}</div>
 
           {/* Сетка фактов: внешние линии ячеек срезает рамка (-mr-px -mb-px), чтобы не было двойных. */}
-          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-surface">
           <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3">
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
             <Fact icon="pin" label={t.place} value={event.online ? t.online : event.location || t.unknown} />
@@ -965,7 +965,7 @@ function EventBody({
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
       {registrationRuns && (
-        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
           <div className="mx-auto flex max-w-md items-center gap-3">
             <div className="min-w-0 shrink-0">
               <p className="text-[11px] text-ink-3">
@@ -1094,7 +1094,7 @@ function Gallery({
           <GalleryButton side="left" label={prevLabel} onClick={() => move(-1)} />
           <GalleryButton side="right" label={nextLabel} onClick={() => move(1)} />
 
-          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg backdrop-blur-sm">
+          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg">
             {countLabel(shown + 1, images.length)}
           </span>
 
@@ -1133,7 +1133,7 @@ function GalleryButton({
     <button
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
+      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
         side === 'left' ? 'left-3' : 'right-3'
       }`}
     >

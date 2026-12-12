@@ -201,7 +201,7 @@ const TYPE_COLOR: Record<ListingType, string> = {
 
 function typeBackground(type: ListingType): string {
   const color = TYPE_COLOR[type];
-  return `radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1.2px) 0 0 / 14px 14px, linear-gradient(140deg, color-mix(in oklab, ${color} 82%, white), color-mix(in oklab, ${color} 75%, black))`;
+  return color;
 }
 
 export default function MarketplacePage() {
@@ -345,7 +345,7 @@ export default function MarketplacePage() {
             return (
               <article
                 key={listing.id}
-                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
+                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
               >
                 <div
                   className="relative aspect-[16/8] w-full"
@@ -360,11 +360,11 @@ export default function MarketplacePage() {
                     </span>
                   )}
                   <span className="absolute left-2.5 top-2.5 flex gap-1.5">
-                    <span className="rounded-md bg-[#0d0c18]/45 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+                    <span className="rounded-md bg-surface px-2 py-1 text-[11px] font-semibold text-ink-900">
                       {meta?.title[lang]}
                     </span>
                     {listing.type === 'external-center' && (
-                      <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#3a2a06]">
+                      <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#2a1e04]">
                         {t.ad}
                       </span>
                     )}

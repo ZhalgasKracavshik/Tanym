@@ -509,7 +509,7 @@ function TaskFields({
   }
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-ink-200 p-4">
+    <div className="rounded-[var(--radius-card)] border border-line p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-xs font-medium tabular-nums text-ink-400">#{index + 1}</span>
         <div className="flex items-center gap-2">
