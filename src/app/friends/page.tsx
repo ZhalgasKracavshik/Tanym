@@ -141,7 +141,7 @@ export default function FriendsPage() {
                 {item.count !== undefined && item.count > 0 && (
                   <span
                     className={`rounded-full px-1.5 text-[11px] ${
-                      item.id === 'requests' ? 'bg-gold text-[#3a2a06]' : 'text-ink-3'
+                      item.id === 'requests' ? 'bg-gold text-[#2a1e04]' : 'text-ink-3'
                     }`}
                   >
                     {item.count}

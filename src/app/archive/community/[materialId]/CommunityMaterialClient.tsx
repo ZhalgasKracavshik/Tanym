@@ -345,7 +345,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
             className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
           >
             {message.role === 'user' ? (
-              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-white">
+              <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-on-brand">
                 {message.content}
               </p>
             ) : (

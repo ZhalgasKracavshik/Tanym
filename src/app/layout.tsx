@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Golos_Text, Unbounded } from 'next/font/google';
+import { Golos_Text } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
@@ -40,17 +40,6 @@ const golos = Golos_Text({
   display: 'swap',
 });
 
-/*
-  Unbounded — только для крупных цифр: дни до дедлайна, счётчики профиля.
-  Цифра — главный факт на этих экранах, и широкий гротеск выделяет её, не
-  требуя ни цвета, ни рамки.
-*/
-const unbounded = Unbounded({
-  variable: '--font-unbounded',
-  subsets: ['latin', 'cyrillic'],
-  weight: ['500', '600', '700'],
-  display: 'swap',
-});
 
 const DESCRIPTION =
   `${SITE_NAME} — афиша олимпиад, конкурсов и курсов для школьников Казахстана с датой, до которой нужно подать заявку. Сохраняй события и получай напоминания о дедлайнах.`;
@@ -113,8 +102,8 @@ const SITE_JSON_LD = JSON.stringify({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#efeef5' },
-    { media: '(prefers-color-scheme: dark)', color: '#0d0c18' },
+    { media: '(prefers-color-scheme: light)', color: '#f7f4ee' },
+    { media: '(prefers-color-scheme: dark)', color: '#141311' },
   ],
 };
 
@@ -136,7 +125,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="ru"
-      className={`${golos.variable} ${unbounded.variable} h-full`}
+      className={`${golos.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
       suppressHydrationWarning
     >

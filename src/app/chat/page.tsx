@@ -24,7 +24,6 @@ import { StudentOnlyNotice } from '@/components/StudentOnlyNotice';
 import { useChatHistory } from '@/lib/supabase/chat';
 import { AiBadge } from '@/components/AiBadge';
 import { AiAnswer, AiTextScaleControl, useAiTextScale } from '@/components/AiAnswer';
-import { ShimmerText } from '@/components/ShimmerText';
 import { Icon } from '@/components/Icon';
 import { PressButton } from '@/components/motion';
 import { Button, ButtonLink, Card, EmptyState, Kicker, Skeleton } from '@/components/ui';
@@ -475,7 +474,7 @@ export default function ChatPage() {
             className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
           >
             {message.role === 'user' ? (
-              <p className="max-w-[85%] rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-white">{message.content}</p>
+              <p className="max-w-[85%] rounded-[var(--radius-card)] bg-brand-500 px-4 py-3 text-on-brand">{message.content}</p>
             ) : (
               /*
                 Ответ наставника — отдельная карточка с полем и подписью,
@@ -511,7 +510,7 @@ export default function ChatPage() {
         {loading && (
           <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
             <Icon name="sparkles" size={16} className="text-brand-500" />
-            <ShimmerText className="text-sm font-semibold">Наставник думает</ShimmerText>
+            <span className="text-sm font-semibold text-ink-500">Наставник думает…</span>
           </div>
         )}
 

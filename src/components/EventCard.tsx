@@ -6,16 +6,18 @@
  *  - «card»: обложка сверху, под ней вид · место, название, организатор,
  *    срок регистрации с числом дней и плашки (классы, бесплатно, приз,
  *    «сверено»). Для сетки на ПК.
- *  - «row»: превью 84×84 слева, справа то же самое в три строки. На
+ *  - «row»: колонка даты слева, справа то же самое в три строки. На
  *    телефоне в экран входит 4–5 событий вместо полутора.
  *  - «auto»: строка на телефоне, плитка от sm.
  *
  * Главный факт — срок регистрации, а цвет плашки дней — срочность:
- * три дня и меньше — красная с огоньком, до двух недель — золотая.
+ * три дня и меньше — коралловая с огоньком, до двух недель — бирюзовая.
+ * Золото в карточке не используется: оно для наград.
  * Вся карточка — одна ссылка (растянутая ссылка заголовка), «сохранить» —
  * отдельная кнопка поверх: отметить можно, не открывая событие.
  */
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   EVENT_KIND,
@@ -29,7 +31,7 @@ import {
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
 import { Icon } from './Icon';
-import { EventCover } from './EventCover';
+import { EventCover, KIND_COLOR } from './EventCover';
 
 const TEXT: Dict<{
   deadline: string;
@@ -93,12 +95,35 @@ const TEXT: Dict<{
   },
 };
 
+/**
+ * Колонка даты в строке афиши: число крупно, месяц под ним — как в
+ * расписании. Дата — день закрытия регистрации, главный факт строки.
+ */
+function DateBlock({ iso, lang, muted }: { iso: string; lang: Language; muted: boolean }) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const ok = Boolean(y && m && d);
+  const locale = lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU';
+  const month = ok
+    ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
+        .format(new Date(Date.UTC(y, m - 1, d, 12)))
+        .replace('.', '')
+        .slice(0, 3)
+        .toUpperCase()
+    : '';
+  return (
+    <span className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] bg-surface-2 leading-none ${muted ? 'text-ink-3' : 'text-ink-900'}`}>
+      <span className="text-[20px] font-extrabold tabular-nums">{ok ? String(d).padStart(2, '0') : '—'}</span>
+      <span className="mt-1 text-[10.5px] font-semibold text-ink-3">{month}</span>
+    </span>
+  );
+}
+
 /** Плашка «сколько дней осталось». Цвет — срочность. */
 export function DaysChip({ days, lang, className = '' }: { days: number; lang: Language; className?: string }) {
   const t = TEXT[lang];
   if (days < 0) return null;
   const tone =
-    days <= 3 ? 'bg-hot-soft text-hot' : days <= 14 ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-2';
+    days <= 3 ? 'bg-hot-soft text-hot' : days <= 14 ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-2';
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${tone} ${className}`}
@@ -123,7 +148,9 @@ function SaveButton({
   compact: boolean;
 }) {
   const t = TEXT[lang];
-  const size = compact ? 'h-8 w-8' : 'h-9 w-9';
+  // «Впрыгивание» звезды — только в момент сохранения, не при каждом рендере.
+  const [pop, setPop] = useState(false);
+  const size = compact ? 'h-10 w-10' : 'h-11 w-11';
   // relative z-10 — поверх растянутой ссылки заголовка.
   if (saved === null) {
     return (
@@ -131,7 +158,7 @@ function SaveButton({
         href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}
         aria-label={t.saveLogin}
         title={t.saveLogin}
-        className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full bg-raised/95 text-ink-2 shadow-[var(--shadow-1)] transition-colors hover:text-ink-900`}
+        className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line bg-raised text-ink-2 transition-colors hover:text-ink-900`}
       >
         <Icon name="star" size={16} />
       </Link>
@@ -140,13 +167,17 @@ function SaveButton({
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={() => {
+        if (!saved) setPop(true);
+        onToggle?.();
+      }}
+      onAnimationEnd={() => setPop(false)}
       aria-pressed={saved}
       aria-label={saved ? t.saved : t.save}
       title={saved ? t.saved : t.save}
-      className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full shadow-[var(--shadow-1)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
-        saved ? 'bg-brand text-on-brand' : 'bg-raised/95 text-ink-2 hover:text-ink-900'
-      }`}
+      className={`t-press relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+        saved ? 'border-brand bg-brand text-on-brand' : 'border-line bg-raised text-ink-2 hover:text-ink-900'
+      } ${pop ? 't-pop' : ''}`}
     >
       <Icon name="star" size={16} className={saved ? 'fill-current' : ''} />
     </button>
@@ -203,11 +234,14 @@ export function EventCard({
   if (variant === 'row') {
     return (
       <article
-        className={`group relative flex min-w-0 gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-2.5 transition-shadow duration-200 hover:shadow-[var(--shadow-2)] ${dim}`}
+        className={`group relative flex min-w-0 items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 transition-colors duration-200 hover:border-line-2 ${dim}`}
       >
-        <EventCover type={event.type} photo={photo} iconSize={26} className="h-[84px] w-[84px] shrink-0 rounded-xl" />
-        <div className="flex min-w-0 flex-1 flex-col justify-center py-0.5 pr-9">
-          <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">{meta}</p>
+        <DateBlock iso={event.registrationDeadline} lang={lang} muted={!running} />
+        <div className="flex min-w-0 flex-1 flex-col justify-center py-0.5 pr-11">
+          <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-ink-3">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: KIND_COLOR[event.type] }} />
+            <span className="truncate">{meta}</span>
+          </p>
           <h3 className="mt-0.5 line-clamp-2 text-[14.5px] font-semibold leading-snug text-ink-900">{title}</h3>
           <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-3">
             {running ? (
@@ -226,7 +260,7 @@ export function EventCard({
             {event.verifiedAt && <Icon name="shieldCheck" size={13} className="text-ok" aria-label={t.verified} />}
           </p>
         </div>
-        <div className="absolute right-2.5 top-2.5">
+        <div className="absolute right-3 top-1/2 -translate-y-1/2">
           <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} compact />
         </div>
       </article>
@@ -235,10 +269,10 @@ export function EventCard({
 
   return (
     <article
-      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)] ${dim}`}
+      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-2 hover:shadow-[var(--shadow-2)] ${dim}`}
     >
-      <EventCover type={event.type} photo={photo} iconSize={36} className="aspect-[16/8.5] w-full">
-        <span className="absolute left-2.5 top-2.5 rounded-md bg-[#0d0c18]/45 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+      <EventCover type={event.type} photo={photo} iconSize={36} className="aspect-[16/7] w-full">
+        <span className="absolute left-2.5 top-2.5 rounded-md bg-surface px-2 py-1 text-[11px] font-semibold text-ink-900">
           {running ? kind : status === 'past' ? t.past : t.closed}
         </span>
         <span className="absolute right-2.5 top-2.5">

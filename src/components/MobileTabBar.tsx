@@ -50,9 +50,9 @@ export function MobileTabBar({
   return (
     <nav
       aria-label={NAV_TEXT[lang].tabs}
-      className="fixed inset-x-0 bottom-0 z-[60] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
     >
-      <ul className="mx-auto flex max-w-md items-stretch gap-0.5 rounded-[26px] border border-line bg-surface/90 p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl">
+      <ul className="mx-auto flex max-w-md items-stretch gap-0.5">
         {tabs.map((tab) => {
           // Нажатая вкладка подсвечивается сразу, не дожидаясь загрузки страницы.
           const active = !moreOpen && isActive(tab, pendingPath ?? pathname);
@@ -66,11 +66,11 @@ export function MobileTabBar({
                 data-press
                 className={`t-tab ${item} ${active ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
               >
-                {active && <NavPill id="tabbar-pill" className="rounded-[18px]" />}
+                {active && <NavPill id="tabbar-pill" className="rounded-[var(--radius-control)]" />}
                 <span className="t-tab-icon relative">
                   <NavIcon name={tab.icon} size={20} pending={pending} />
                   {tab.queue && queue > 0 && (
-                    <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2a06]">
+                    <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#2a1e04]">
                       {queue > 99 ? '99+' : queue}
                     </span>
                   )}
@@ -88,11 +88,11 @@ export function MobileTabBar({
             aria-haspopup="dialog"
             className={`${item} ${moreOpen ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
           >
-            {moreOpen && <NavPill id="tabbar-pill" className="rounded-[18px]" />}
+            {moreOpen && <NavPill id="tabbar-pill" className="rounded-[var(--radius-control)]" />}
             <span className="relative">
               <Icon name="menu" size={20} />
               {requests > 0 && (
-                <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2a06]">
+                <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#2a1e04]">
                   {requests}
                 </span>
               )}

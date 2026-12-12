@@ -52,15 +52,15 @@ export function LogoMark({ size = 32, className = '', animated = false }: LogoPr
           штриха, а не поперёк него.
         */}
         <linearGradient id={back} x1="72%" y1="0%" x2="18%" y2="100%">
-          <stop offset="0%" stopColor="#6366F1" />
-          <stop offset="52%" stopColor="#4F46E5" />
-          <stop offset="100%" stopColor="#3730A3" />
+          <stop offset="0%" stopColor="#0B6E73" />
+          <stop offset="52%" stopColor="#0B6E73" />
+          <stop offset="100%" stopColor="#0B6E73" />
         </linearGradient>
-        {/* Золото — «Altyn» в названии: индиго держит палитру, золото даёт акцент. */}
+        {/* Ровные цвета без перелива: бирюза держит палитру, золото — «Altyn» в названии. */}
         <linearGradient id={front} x1="65%" y1="0%" x2="25%" y2="100%">
-          <stop offset="0%" stopColor="#FDE68A" />
-          <stop offset="55%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#D97706" />
+          <stop offset="0%" stopColor="#F2B33D" />
+          <stop offset="55%" stopColor="#F2B33D" />
+          <stop offset="100%" stopColor="#F2B33D" />
         </linearGradient>
       </defs>
 

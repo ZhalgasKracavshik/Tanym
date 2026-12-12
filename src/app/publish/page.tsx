@@ -210,7 +210,7 @@ export default function PublishPage() {
               <li key={title} className="flex gap-3">
                 <span
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                    index === 0 ? 'bg-gold text-[#3a2a06]' : 'bg-surface-2 text-ink-2'
+                    index === 0 ? 'bg-gold text-[#2a1e04]' : 'bg-surface-2 text-ink-2'
                   }`}
                 >
                   {index + 1}

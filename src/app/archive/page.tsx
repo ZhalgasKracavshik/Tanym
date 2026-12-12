@@ -346,7 +346,7 @@ export default function ArchivePage() {
                   <div className="flex gap-3">
                     <span
                       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
-                      style={{ background: `linear-gradient(140deg, color-mix(in oklab, ${color} 80%, white), ${color})` }}
+                      style={{ background: color }}
                     >
                       {meta && <Icon name={meta.icon} size={22} />}
                     </span>

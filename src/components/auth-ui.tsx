@@ -23,7 +23,7 @@ import { EventCover } from './EventCover';
 import { LanguageSwitch } from './Switches';
 
 /* ------------------------------------------------------------------ */
-/*  Оболочка: форма слева, индиговая панель с превью продукта справа   */
+/*  Оболочка: форма слева, бирюзовая панель с табло сроков справа      */
 /* ------------------------------------------------------------------ */
 
 interface HeroFeature {
@@ -52,30 +52,37 @@ function ProductPreview() {
     { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
   ];
   return (
-    <div className="space-y-2.5">
-      <motion.div variants={heroChild} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-inset ring-white/10">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
-          <Icon name="flame" size={12} />
-          Ближайший дедлайн
-        </p>
-        <div className="mt-1 flex items-end gap-2">
-          <span className="font-display text-5xl font-semibold leading-[0.9] text-gold">3</span>
-          <span className="pb-0.5 text-lg font-semibold text-hero-ink">дня</span>
-          <span className="pb-1 text-xs text-hero-ink-2">до 1 декабря</span>
-        </div>
-        <p className="mt-2 text-sm font-semibold text-hero-ink">Республиканская олимпиада по математике</p>
-      </motion.div>
-      {rows.slice(1).map((row) => (
-        <motion.div key={row.title} variants={heroChild} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2.5 ring-1 ring-inset ring-white/10">
-          <EventCover type={row.type} iconSize={18} className="h-11 w-11 shrink-0 rounded-xl" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-hero-ink">{row.title}</span>
-            <span className="block text-xs text-hero-ink-2">{row.meta}</span>
-          </span>
-          <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-hero-ink">{row.days}</span>
-        </motion.div>
-      ))}
-    </div>
+    <motion.div variants={heroChild} className="overflow-hidden rounded-[var(--radius-card)] bg-surface text-ink-900 shadow-[var(--shadow-2)]">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">
+        <span className="flex items-center gap-1.5">
+          <span className="t-live-dot h-2 w-2 rounded-full bg-hot" aria-hidden />
+          Ближайшие сроки
+        </span>
+        <span>Осталось</span>
+      </div>
+      <ul>
+        {rows.map((row, index) => (
+          <li
+            key={row.title}
+            className="t-row-in flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0"
+            style={{ animationDelay: `${250 + index * 70}ms` }}
+          >
+            <EventCover type={row.type} iconSize={17} className="h-10 w-10 shrink-0 rounded-[10px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{row.title}</span>
+              <span className="block text-xs text-ink-3">{row.meta}</span>
+            </span>
+            <span
+              className={`shrink-0 rounded-[var(--radius-pill)] px-2.5 py-1 text-xs font-bold tabular-nums ${
+                row.hot ? 'bg-hot-soft text-hot' : 'bg-surface-2 text-ink-900'
+              }`}
+            >
+              {row.days}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </motion.div>
   );
 }
 
@@ -121,8 +128,6 @@ export function AuthShell({
 
       {/* --- Панель продукта (ПК) --- */}
       <div className="relative isolate hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-hero p-10 text-hero-ink lg:flex lg:flex-col lg:justify-center xl:p-14">
-        <span aria-hidden className="absolute -right-24 -top-32 -z-10 h-[140%] w-64 rotate-[20deg] rounded-full bg-white/[0.05]" />
-        <span aria-hidden className="absolute -bottom-40 left-10 -z-10 h-[90%] w-40 rotate-[20deg] rounded-full bg-gold/[0.07]" />
         <motion.div variants={heroParent} initial="hidden" animate="show" className="mx-auto w-full max-w-md">
           <motion.div variants={heroChild}>
             <h2 className="text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-balance">{heroTitle}</h2>

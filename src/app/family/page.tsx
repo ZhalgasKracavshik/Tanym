@@ -149,7 +149,7 @@ export default function FamilyPage() {
                 >
                   <Avatar name={child.name} colorId={child.avatarColor} size={30} />
                   {firstName(child.name)}
-                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[11px] text-[#3a2a06]">{count}</span>}
+                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[11px] text-[#2a1e04]">{count}</span>}
                 </button>
               );
             })}
@@ -365,7 +365,7 @@ function ChildSummary({
         )}
       </h3>
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.07] p-2.5">
-        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#3a2a06]">
+        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#2a1e04]">
           <span className="font-display text-lg font-bold leading-none">{days}</span>
           <span className="text-[9px] font-semibold">{pluralRu(days, 'день', 'дня', 'дней')}</span>
         </span>
@@ -381,7 +381,7 @@ function ChildSummary({
           href={whatsapp(remind)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
         >
           <Icon name="bell" size={15} />
           Напомнить: {name}

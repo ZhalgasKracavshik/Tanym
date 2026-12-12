@@ -80,7 +80,7 @@ export function QueueBadge({ count, className = '' }: { count: number; className
   if (count <= 0) return null;
   return (
     <span
-      className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-[#3a2a06] ${className}`}
+      className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-[#2a1e04] ${className}`}
     >
       {count > 99 ? '99+' : count}
     </span>
@@ -167,7 +167,7 @@ export function SiteSidebar() {
   return (
     <>
       {/* Телефон: логотип, поиск по афише и аватар — вход в профиль. */}
-      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bg/85 px-4 backdrop-blur-xl md:hidden">
+      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bg px-4 md:hidden">
         <Link
           href={role === 'parent' ? '/family' : isStaff(role) ? '/admin' : '/dashboard'}
           className="flex min-w-0 flex-1 items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"

@@ -439,7 +439,7 @@ export default function EditProfilePage() {
       </div>
 
       {/* Телефон: действия под пальцем. */}
-      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 border-t border-line bg-surface/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {actions}
       </div>
     </div>

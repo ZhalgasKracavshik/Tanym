@@ -1,7 +1,12 @@
 @import "tailwindcss";
 
 /**
- * Дизайн-токены AltynJol (макет Claude Design, «Дизайн-система»).
+ * Дизайн-токены AltynJol: направление «Тёплое табло» (холст Claude Design
+ * «AltynJol — новое визуальное направление», вариант 2).
+ *
+ * Тёплый фон вместо холодного лавандового, один глубокий бирюзовый цвет
+ * действия вместо стандартного индиго, золото только для наград, коралловый
+ * только для сроков ≤ 3 дней. Без размытий, свечений и градиентов.
  *
  * Два слоя.
  * 1. Семантические переменные (--bg, --surface, --ink, --brand, --gold…)
@@ -27,6 +32,7 @@
   --color-hero-ink: var(--hero-ink);
   --color-hero-ink-2: var(--hero-ink-2);
   --color-on-brand: var(--on-brand);
+  --color-link: var(--link);
 
   /* Бренд — индиго */
   --color-brand: var(--brand);
@@ -88,10 +94,10 @@
   --color-danger-700: var(--hot);
 
   /* Цвета видов событий — обложки и метки */
-  --color-kind-olymp: #4338ca;
-  --color-kind-contest: #b0406a;
-  --color-kind-school: #1c7466;
-  --color-kind-course: #2b62a6;
+  --color-kind-olymp: #0b6e73;
+  --color-kind-contest: #b4532f;
+  --color-kind-school: #3f6b3a;
+  --color-kind-course: #3d5a80;
 
   /* Акценты предметов (учебный модуль) */
   --color-subject-math: #2b62a6;
@@ -103,12 +109,12 @@
 
   --font-sans: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
   /* Крупные цифры (дни до дедлайна, счётчики) — Unbounded. */
-  --font-display: var(--font-unbounded), var(--font-golos), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
   /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
   --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
   /* Радиусы: карточка 16, элемент управления 12, капсула */
-  --radius-card: 16px;
+  --radius-card: 14px;
   --radius-control: 12px;
   --radius-pill: 999px;
 
@@ -120,100 +126,103 @@
   --surface-brand: var(--brand);
   --surface-warm: var(--bg);
   --surface-ink: var(--hero);
-  --gradient-sheen: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.35) 50%, transparent 80%);
+  --gradient-sheen: none;
 }
 
 /* Светлая тема (по умолчанию) */
 :root {
   color-scheme: light;
-  --bg: #efeef5;
-  --surface: #fafafd;
-  --surface-2: #e8e7f1;
+  --bg: #f7f4ee;
+  --surface: #ffffff;
+  --surface-2: #efebe3;
   --raised: #ffffff;
-  --line: #dddbe8;
-  --line-2: #c7c4d8;
-  --ink: #17152c;
-  --ink-2: #46435e;
-  --ink-3: #6c6985;
-  --brand: #4f46e5;
-  --brand-strong: #3f37c9;
-  --brand-ink: #3730a3;
-  --brand-soft: #e1dffb;
+  --line: #e7e1d6;
+  --line-2: #d3cbbd;
+  --ink: #1e1b16;
+  --ink-2: #4a453c;
+  --ink-3: #6f685c;
+  --brand: #0b6e73;
+  --brand-strong: #095a5e;
+  --brand-ink: #084f53;
+  --brand-soft: #dcefee;
   --on-brand: #ffffff;
-  --gold: #f2b33a;
-  --gold-soft: #faebc8;
-  --gold-ink: #8f5c0b;
-  --hot: #c93e33;
-  --hot-soft: #f9dfda;
-  --ok: #0f7f63;
-  --ok-soft: #d6efe5;
-  --hero: #1f1b4e;
-  --hero-ink: #f2f1ff;
-  --hero-ink-2: #b9b5e8;
-  --shadow-1: 0 1px 2px rgba(23, 21, 44, 0.05), 0 2px 8px -2px rgba(23, 21, 44, 0.06);
-  --shadow-2: 0 2px 4px rgba(23, 21, 44, 0.05), 0 18px 36px -12px rgba(23, 21, 44, 0.18);
+  --link: #0b6e73;
+  --gold: #f2b33d;
+  --gold-soft: #fcefd2;
+  --gold-ink: #7a5208;
+  --hot: #c93d22;
+  --hot-soft: #fbe3dc;
+  --ok: #2e8a57;
+  --ok-soft: #dcefe3;
+  --hero: #0a4f53;
+  --hero-ink: #ffffff;
+  --hero-ink-2: #c4e2e0;
+  --shadow-1: 0 1px 2px rgba(30, 27, 22, 0.04);
+  --shadow-2: 0 1px 2px rgba(30, 27, 22, 0.05), 0 12px 28px -14px rgba(30, 27, 22, 0.22);
 }
 
 /* Тёмная тема: выбрана явно или «как в системе» при тёмной системе */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0d0c18;
-  --surface: #161526;
-  --surface-2: #201e34;
-  --raised: #232139;
-  --line: #2a2842;
-  --line-2: #3a3757;
-  --ink: #eeedf8;
-  --ink-2: #bab7d2;
-  --ink-3: #8e8baa;
-  --brand: #6860f2;
-  --brand-strong: #7b74ff;
-  --brand-ink: #b5b0ff;
-  --brand-soft: #25225a;
-  --on-brand: #ffffff;
-  --gold: #f4c150;
-  --gold-soft: #3a2d12;
-  --gold-ink: #f5cb6a;
-  --hot: #ff7d6e;
-  --hot-soft: #3c1b19;
-  --ok: #4ccfa0;
-  --ok-soft: #11302a;
-  --hero: #1c1946;
-  --hero-ink: #f2f1ff;
-  --hero-ink-2: #aba6e0;
+  --bg: #141311;
+  --surface: #1c1a17;
+  --surface-2: #26231f;
+  --raised: #23211d;
+  --line: #302d28;
+  --line-2: #413c35;
+  --ink: #f1ede4;
+  --ink-2: #c9c3b6;
+  --ink-3: #9d968a;
+  --brand: #3bb3b0;
+  --brand-strong: #5cc6c3;
+  --brand-ink: #8ed8d4;
+  --brand-soft: #143130;
+  --on-brand: #0b1f20;
+  --link: #6fd0cc;
+  --gold: #f2b33d;
+  --gold-soft: #3a2c10;
+  --gold-ink: #f6ca6e;
+  --hot: #f07a5c;
+  --hot-soft: #3b1d15;
+  --ok: #5dbe85;
+  --ok-soft: #15291d;
+  --hero: #123a3c;
+  --hero-ink: #f1ede4;
+  --hero-ink-2: #a9cfcc;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 32px -14px rgba(0, 0, 0, 0.7);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0d0c18;
-    --surface: #161526;
-    --surface-2: #201e34;
-    --raised: #232139;
-    --line: #2a2842;
-    --line-2: #3a3757;
-    --ink: #eeedf8;
-    --ink-2: #bab7d2;
-    --ink-3: #8e8baa;
-    --brand: #6860f2;
-    --brand-strong: #7b74ff;
-    --brand-ink: #b5b0ff;
-    --brand-soft: #25225a;
-    --on-brand: #ffffff;
-    --gold: #f4c150;
-    --gold-soft: #3a2d12;
-    --gold-ink: #f5cb6a;
-    --hot: #ff7d6e;
-    --hot-soft: #3c1b19;
-    --ok: #4ccfa0;
-    --ok-soft: #11302a;
-    --hero: #1c1946;
-    --hero-ink: #f2f1ff;
-    --hero-ink-2: #aba6e0;
+    --bg: #141311;
+    --surface: #1c1a17;
+    --surface-2: #26231f;
+    --raised: #23211d;
+    --line: #302d28;
+    --line-2: #413c35;
+    --ink: #f1ede4;
+    --ink-2: #c9c3b6;
+    --ink-3: #9d968a;
+    --brand: #3bb3b0;
+    --brand-strong: #5cc6c3;
+    --brand-ink: #8ed8d4;
+    --brand-soft: #143130;
+    --on-brand: #0b1f20;
+    --link: #6fd0cc;
+    --gold: #f2b33d;
+    --gold-soft: #3a2c10;
+    --gold-ink: #f6ca6e;
+    --hot: #f07a5c;
+    --hot-soft: #3b1d15;
+    --ok: #5dbe85;
+    --ok-soft: #15291d;
+    --hero: #123a3c;
+    --hero-ink: #f1ede4;
+    --hero-ink-2: #a9cfcc;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.6);
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 32px -14px rgba(0, 0, 0, 0.7);
   }
 }
 
@@ -276,7 +285,7 @@ h1 {
 */
 @layer base {
   :where(:focus-visible) {
-    outline: 2px solid var(--color-brand-500);
+    outline: 2px solid var(--link);
     outline-offset: 2px;
   }
 }
@@ -641,56 +650,6 @@ h1 {
   }
 }
 
-/*
-  Точечный индикатор загрузки: сетка 4×4, по которой пробегает подсветка.
-
-  Задержка у каждой точки своя и приходит из JS переменной --d — сам
-  «вариант» анимации это просто таблица задержек, а не отдельные кадры.
-*/
-:root {
-  --matrix-cycle: 1200ms;
-  --matrix-base: #d3e0e8;
-  --matrix-active: #4f46e5;
-  --matrix-ease: ease-in-out;
-}
-
-.t-matrix {
-  display: grid;
-  grid-template-columns: repeat(4, 6px);
-  grid-auto-rows: 6px;
-  gap: 5px;
-}
-
-.t-matrix i {
-  display: block;
-  border-radius: 2px;
-  background: var(--matrix-base);
-  animation: t-matrix-pulse var(--matrix-cycle) var(--matrix-ease) infinite;
-  animation-delay: calc(var(--d, 0) * 1ms);
-}
-
-/* Углы у скруглённых вариантов не рисуются вовсе. */
-.t-matrix i.is-gap {
-  visibility: hidden;
-  animation: none;
-}
-
-@keyframes t-matrix-pulse {
-  0%,
-  45%,
-  100% {
-    background-color: var(--matrix-base);
-  }
-  15% {
-    background-color: var(--matrix-active);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-matrix i {
-    animation: none !important;
-  }
-}
 
 /* Уважаем системную настройку «уменьшить движение». */
 @media (prefers-reduced-motion: reduce) {
@@ -757,73 +716,6 @@ h1 {
   bottom: -0.2em;
 }
 
-/*
- * Мерцающая подпись на время ответа модели.
- *
- * Скелетон из серых полос обещает текст определённой формы, а ответ
- * наставника бывает и в две строки, и в двадцать: полосы либо схлопнутся,
- * либо оставят пустоту. Бегущий по словам блик ничего не обещает про
- * размер и честнее показывает, что работа идёт.
- *
- * Устройство в два слоя: сам текст красится базовым цветом, а ::before
- * повторяет его через content: attr(data-text), красит градиентом и
- * обрезает градиент по буквам через background-clip. Двигая позицию фона,
- * гоним блик по строке.
- *
- * Поэтому надпись обязана дублироваться в data-text — см. ShimmerText,
- * где это сделано один раз и разойтись копии не могут.
- */
-:root {
-  --shimmer-dur: 2000ms;
-  --shimmer-base: var(--color-ink-400);
-  --shimmer-highlight: var(--color-brand-500);
-  --shimmer-band: 400%;
-  --shimmer-ease: linear;
-}
-
-.t-shimmer {
-  position: relative;
-  display: inline-block;
-  color: var(--shimmer-base);
-}
-
-.t-shimmer::before {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    transparent 40%,
-    var(--shimmer-highlight) 50%,
-    transparent 60%,
-    transparent 100%
-  );
-  background-size: var(--shimmer-band) 100%;
-  background-repeat: no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: t-shimmer var(--shimmer-dur) var(--shimmer-ease) infinite;
-}
-
-@keyframes t-shimmer {
-  0% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: 0% 0;
-  }
-}
-
-/* Уважаем системную настройку «меньше движения». */
-@media (prefers-reduced-motion: reduce) {
-  .t-shimmer::before {
-    animation: none !important;
-  }
-}
 
 /*
  * Тряска поля с ошибкой.
@@ -1173,6 +1065,69 @@ h1 {
   .t-cap-back,
   .t-cap-front,
   .t-tab[aria-current='page'] .t-tab-icon {
+    animation: none;
+  }
+}
+
+/*
+  Движение «Тёплого табло».
+
+  t-press — кнопка слегка «проседает» под пальцем: подтверждение нажатия
+  без цвета и звука. t-row-in — строки списка появляются лесенкой при
+  первом показе (задержку даёт style). t-live-dot — точка «живых» сроков
+  спокойно пульсирует. Всё отключается при «уменьшить движение».
+*/
+.t-press {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 160ms;
+}
+.t-press:active {
+  transform: scale(0.97);
+}
+
+@keyframes t-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.t-row-in {
+  animation: t-row-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes t-live-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--hot) 45%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+.t-live-dot {
+  animation: t-live-dot 2.4s ease-out infinite;
+}
+
+/* Закладка «впрыгивает», когда событие сохранено. */
+@keyframes t-pop {
+  40% {
+    transform: scale(0.8);
+  }
+  75% {
+    transform: scale(1.15);
+  }
+}
+.t-pop {
+  animation: t-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-press:active {
+    transform: none;
+  }
+  .t-row-in,
+  .t-live-dot,
+  .t-pop {
     animation: none;
   }
 }

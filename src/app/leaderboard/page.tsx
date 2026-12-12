@@ -275,8 +275,8 @@ export default function LeaderboardPage() {
               entry.rank === 1
                 ? 'var(--surface-brand)'
                 : entry.rank === 2
-                  ? 'linear-gradient(135deg, #d3e0e8, #a8bcc8)'
-                  : 'linear-gradient(135deg, #f6c0a8, #e57545)';
+                  ? 'var(--line-2)'
+                  : 'var(--gold-soft)';
 
             return (
               <div key={entry.id} className="flex flex-col items-center">

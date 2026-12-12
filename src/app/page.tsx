@@ -22,12 +22,10 @@ import { Reveal } from '@/components/motion';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import { daysLeftUntil, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
 import { pluralRu } from '@/lib/plural';
-import { EventCard } from '@/components/EventCard';
 import { EventCover } from '@/components/EventCover';
 import { SITE_NAME } from '@/lib/site';
 
 const TEXT: Dict<{
-  badge: string;
   titleA: string;
   titleAccent: string;
   titleB: string;
@@ -46,8 +44,6 @@ const TEXT: Dict<{
   allEvents: string;
   forTitle: string;
   roles: { icon: IconName; title: string; text: string; points: string[]; href: string; cta: string }[];
-  stepsTitle: string;
-  steps: { title: string; text: string }[];
   archiveTitle: string;
   archiveText: string;
   archiveCta: string;
@@ -60,7 +56,6 @@ const TEXT: Dict<{
   footer: { events: string; archive: string; privacy: string; login: string };
 }> = {
   ru: {
-    badge: 'Афиша для школьников Казахстана · бесплатно',
     titleA: 'Все олимпиады и конкурсы —',
     titleAccent: 'со сроками',
     titleB: 'на виду',
@@ -104,12 +99,6 @@ const TEXT: Dict<{
         cta: 'Присоединиться',
       },
     ],
-    stepsTitle: 'Как это работает',
-    steps: [
-      { title: 'Найди', text: 'Фильтр по классу, предмету и формату. У каждого события — срок регистрации и источник.' },
-      { title: 'Сохрани', text: 'Звёздочка — и событие в «Моём пути» с отсчётом дней до дедлайна.' },
-      { title: 'Успей', text: 'Ближайший срок всегда наверху, а письмо придёт за неделю и за день.' },
-    ],
     archiveTitle: 'Готовься на заданиях прошлых лет',
     archiveText: 'ЕНТ, олимпиады, SAT, IELTS и СОР/СОЧ. Наставник не выдаёт ответ, а задаёт наводящие вопросы.',
     archiveCta: 'Открыть архив',
@@ -122,7 +111,6 @@ const TEXT: Dict<{
     footer: { events: 'Афиша', archive: 'Архив', privacy: 'Конфиденциальность', login: 'Войти' },
   },
   kk: {
-    badge: 'Қазақстан оқушыларына арналған афиша · тегін',
     titleA: 'Барлық олимпиадалар мен байқаулар —',
     titleAccent: 'мерзімдері',
     titleB: 'көз алдыңда',
@@ -166,12 +154,6 @@ const TEXT: Dict<{
         cta: 'Қосылу',
       },
     ],
-    stepsTitle: 'Қалай жұмыс істейді',
-    steps: [
-      { title: 'Тап', text: 'Сынып, пән және формат бойынша сүзгі. Әр іс-шарада тіркелу мерзімі мен дереккөзі бар.' },
-      { title: 'Сақта', text: 'Жұлдызша — және іс-шара «Менің жолымда», мерзімге дейінгі күндер санағымен.' },
-      { title: 'Үлгер', text: 'Ең жақын мерзім әрдайым жоғарыда, ал хат бір апта және бір күн бұрын келеді.' },
-    ],
     archiveTitle: 'Өткен жылдардың тапсырмаларымен дайындал',
     archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS және БЖБ/ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
     archiveCta: 'Мұрағатты ашу',
@@ -184,7 +166,6 @@ const TEXT: Dict<{
     footer: { events: 'Афиша', archive: 'Мұрағат', privacy: 'Құпиялылық', login: 'Кіру' },
   },
   en: {
-    badge: 'Events for school students in Kazakhstan · free',
     titleA: 'Every olympiad and contest —',
     titleAccent: 'deadlines',
     titleB: 'in plain sight',
@@ -228,12 +209,6 @@ const TEXT: Dict<{
         cta: 'Join',
       },
     ],
-    stepsTitle: 'How it works',
-    steps: [
-      { title: 'Find', text: 'Filter by grade, subject and format. Every event shows its deadline and source.' },
-      { title: 'Save', text: 'Tap the star and it lands in “My path”, counting down to the deadline.' },
-      { title: 'Make it', text: 'The nearest deadline stays on top, and an email arrives a week and a day before.' },
-    ],
     archiveTitle: 'Practise on past tasks',
     archiveText: 'UNT, olympiads, SAT, IELTS and term tests. The mentor asks guiding questions instead of giving the answer.',
     archiveCta: 'Open the archive',
@@ -247,11 +222,12 @@ const TEXT: Dict<{
   },
 };
 
-/** Пример для превью, пока афиша грузится или в ней нет открытых событий. */
-const DEMO: Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[] = [
-  { title: 'Республиканская олимпиада по математике', type: 'olympiad', registrationDeadline: '' },
-  { title: 'Хакатон для школьников', type: 'contest', registrationDeadline: '' },
-  { title: 'Зимняя школа олимпиадной математики', type: 'course', registrationDeadline: '' },
+/** Пример для табло, пока афиша грузится или в ней нет открытых событий. */
+const DEMO: { title: string; type: SchoolEvent['type']; days: number }[] = [
+  { title: 'Республиканская олимпиада по математике', type: 'olympiad', days: 3 },
+  { title: 'Хакатон для школьников', type: 'contest', days: 12 },
+  { title: 'Зимняя школа олимпиадной математики', type: 'course', days: 20 },
+  { title: 'Олимпиада по физике, областной этап', type: 'olympiad', days: 42 },
 ];
 
 export default function HomePage() {
@@ -266,120 +242,60 @@ export default function HomePage() {
 
   return (
     <div className="overflow-x-hidden">
-      {/* --- Первый экран --- */}
-      <section className="relative isolate">
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] bg-[radial-gradient(60%_60%_at_70%_20%,var(--brand-soft),transparent_70%)] opacity-80" />
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20 lg:pt-16">
-          <Reveal immediate className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 ring-1 ring-inset ring-line">
-              <span className="h-1.5 w-1.5 rounded-full bg-gold" />
-              {t.badge}
-            </p>
-            <h1 className="mt-5 text-[38px] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 text-balance sm:text-[52px] lg:text-[58px]">
-              {t.titleA}{' '}
-              <span className="relative whitespace-nowrap">
-                <span className="relative z-10">{t.titleAccent}</span>
-                <span aria-hidden className="absolute inset-x-0 bottom-[0.08em] -z-0 h-[0.3em] rounded-sm bg-gold/45" />
-              </span>{' '}
-              {t.titleB}
-            </h1>
-            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">{t.lead}</p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                href="/events"
-                className="inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-[15px] font-semibold text-on-brand shadow-[var(--shadow-2)] transition-colors hover:bg-brand-600"
-              >
-                {t.ctaEvents}
-                <Icon name="arrow-right" size={17} />
-              </Link>
-              <Link
-                href="/register"
-                className="inline-flex h-12 items-center rounded-[var(--radius-control)] border border-line-2 bg-raised px-5 text-[15px] font-semibold text-ink-900 hover:bg-surface-2"
-              >
-                {t.ctaSignup}
-              </Link>
-            </div>
-            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-3">
-              {t.trust.map((item) => (
-                <li key={item} className="flex items-center gap-1.5">
-                  <Icon name="check" size={15} className="text-ok" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </Reveal>
-
-          <Reveal immediate className="min-w-0">
-            <HeroPreview events={upcoming} t={t} lang={lang} />
-          </Reveal>
-        </div>
-      </section>
-
-      {/* --- Живые события --- */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="mb-4 flex items-baseline justify-between gap-3">
-          <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">
-            {t.liveTitle}
-            <span className="ml-2 text-sm font-normal text-ink-3">{t.liveSub}</span>
-          </h2>
-          <Link href="/events" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
-            {t.allEvents}
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        </div>
-        {events !== null && upcoming.length === 0 ? (
-          <p className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-6 text-sm text-ink-3">{t.liveEmpty}</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {upcoming.slice(0, 4).map((event) => (
-              <EventCard key={event.id} event={event} lang={lang} saved={null} variant="auto" />
-            ))}
+      {/* --- Первый экран: заголовок и живое табло сроков --- */}
+      <section className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:pb-20 lg:pt-20">
+        <Reveal immediate className="min-w-0">
+          <h1 className="text-[38px] font-extrabold leading-[1.05] tracking-[-0.03em] text-ink-900 text-balance sm:text-[52px] lg:text-[56px]">
+            {t.titleA} <span className="text-brand">{t.titleAccent}</span> {t.titleB}
+          </h1>
+          <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">{t.lead}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href="/events"
+              className="t-press inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-[15px] font-semibold text-on-brand shadow-[0_1px_0_var(--brand-ink)] transition-colors hover:bg-brand-600"
+            >
+              {t.ctaEvents}
+              <Icon name="arrow-right" size={17} />
+            </Link>
+            <Link
+              href="/register"
+              className="t-press inline-flex h-12 items-center rounded-[var(--radius-control)] border border-line bg-surface px-5 text-[15px] font-semibold text-ink-900 transition-colors hover:border-line-2"
+            >
+              {t.ctaSignup}
+            </Link>
           </div>
-        )}
+          <p className="mt-6 text-sm text-ink-3">{t.trust.join(' · ')}</p>
+        </Reveal>
+
+        <Reveal immediate className="min-w-0">
+          <DeadlineBoard events={upcoming} loaded={events !== null} t={t} lang={lang} />
+        </Reveal>
       </section>
 
-      {/* --- Кому и зачем --- */}
+      {/* --- Кому и зачем: строки вместо трёх одинаковых карточек --- */}
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">{t.forTitle}</h2>
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <h2 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink-900">{t.forTitle}</h2>
+        <ul className="mt-6 divide-y divide-line border-y border-line">
           {t.roles.map((role) => (
-            <div key={role.title}>
-              <article className="flex h-full flex-col rounded-[22px] border border-line bg-surface p-5">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                  <Icon name={role.icon} size={21} />
-                </span>
-                <h3 className="mt-4 text-lg font-bold text-ink-900">{role.title}</h3>
+            <li key={role.title} className="grid grid-cols-1 gap-3 py-6 md:grid-cols-[220px_minmax(0,1fr)_auto] md:items-center md:gap-8">
+              <div>
+                <h3 className="text-lg font-bold text-ink-900">{role.title}</h3>
                 <p className="text-sm text-ink-3">{role.text}</p>
-                <ul className="mt-4 space-y-2">
-                  {role.points.map((point) => (
-                    <li key={point} className="flex gap-2 text-sm text-ink-2">
-                      <Icon name="check" size={15} className="mt-0.5 shrink-0 text-ok" />
-                      {point}
-                    </li>
-                  ))}
-                </ul>
-                <Link href={role.href} className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-brand-ink hover:underline">
-                  {role.cta}
-                  <Icon name="arrow-right" size={14} />
-                </Link>
-              </article>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* --- Три шага --- */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">{t.stepsTitle}</h2>
-        <ol className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {t.steps.map((step, index) => (
-            <li key={step.title} className="relative rounded-[22px] bg-surface-2/70 p-5">
-              <span className="font-display text-4xl font-semibold text-gold">{index + 1}</span>
-              <h3 className="mt-2 text-lg font-bold text-ink-900">{step.title}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-ink-2">{step.text}</p>
+              </div>
+              <ul className="flex flex-wrap gap-2">
+                {role.points.map((point) => (
+                  <li key={point} className="rounded-[var(--radius-pill)] bg-surface px-3 py-1.5 text-sm text-ink-2 ring-1 ring-inset ring-line">
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <Link href={role.href} className="group inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
+                {role.cta}
+                <Icon name="arrow-right" size={14} className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
 
       {/* --- Архив и «предложить» --- */}
@@ -391,18 +307,14 @@ export default function HomePage() {
           <Link
             key={item.href}
             href={item.href}
-            className="group flex gap-4 rounded-[22px] border border-line bg-surface p-5 transition-shadow hover:shadow-[var(--shadow-2)]"
+            className="group flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-6 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-line-2"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-gold-ink">
-              <Icon name={item.icon} size={20} />
-            </span>
-            <span>
-              <span className="block text-lg font-bold text-ink-900">{item.title}</span>
-              <span className="mt-1 block text-sm leading-relaxed text-ink-2">{item.text}</span>
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">
-                {item.cta}
-                <Icon name="arrow-right" size={14} className="transition-transform group-hover:translate-x-0.5" />
-              </span>
+            <Icon name={item.icon} size={22} className="text-brand" />
+            <span className="mt-4 block text-xl font-bold text-ink-900">{item.title}</span>
+            <span className="mt-1.5 block text-[15px] leading-relaxed text-ink-2">{item.text}</span>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">
+              {item.cta}
+              <Icon name="arrow-right" size={14} className="transition-transform group-hover:translate-x-0.5" />
             </span>
           </Link>
         ))}
@@ -410,20 +322,15 @@ export default function HomePage() {
 
       {/* --- Финал --- */}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-        <div className="relative isolate overflow-hidden rounded-[28px] bg-hero px-6 py-10 text-hero-ink sm:px-10 sm:py-14">
-          <span aria-hidden className="absolute -right-16 -top-24 -z-10 h-[160%] w-56 rotate-[20deg] rounded-full bg-white/[0.06]" />
-          <span aria-hidden className="absolute -bottom-32 right-40 -z-10 h-[120%] w-32 rotate-[20deg] rounded-full bg-gold/10" />
-          <h2 className="max-w-xl text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]">{t.finalTitle}</h2>
-          <p className="mt-3 max-w-lg text-hero-ink-2">{t.finalText}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/register" className="inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-gold px-5 text-[15px] font-semibold text-[#3a2a06]">
-              {t.finalCta}
-              <Icon name="arrow-right" size={17} />
-            </Link>
-            <Link href="/events" className="inline-flex h-12 items-center rounded-[var(--radius-control)] border border-white/20 px-5 text-[15px] font-semibold hover:bg-white/10">
-              {t.ctaEvents}
-            </Link>
+        <div className="flex flex-col gap-6 rounded-[var(--radius-card)] bg-hero px-6 py-10 text-hero-ink sm:px-10 sm:py-12 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h2 className="max-w-xl text-[28px] font-extrabold leading-tight tracking-[-0.02em] sm:text-[34px]">{t.finalTitle}</h2>
+            <p className="mt-3 max-w-lg text-hero-ink-2">{t.finalText}</p>
           </div>
+          <Link href="/register" className="t-press inline-flex h-12 shrink-0 items-center gap-2 self-start rounded-[var(--radius-control)] bg-gold px-5 text-[15px] font-semibold text-[#2a1e04] md:self-auto">
+            {t.finalCta}
+            <Icon name="arrow-right" size={17} />
+          </Link>
         </div>
       </section>
 
@@ -452,66 +359,92 @@ export default function HomePage() {
   );
 }
 
+type BoardRow = { key: string; href: string; title: string; type: SchoolEvent['type']; days: number; date: string | null };
+
+/** День и короткий месяц для колонки даты: «01 / ДЕК». */
+function dateParts(iso: string | null, lang: 'ru' | 'kk' | 'en') {
+  const [y, m, d] = (iso ?? '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return { day: '—', month: '' };
+  const date = new Date(Date.UTC(y, m - 1, d, 12));
+  const locale = lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU';
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(date).replace('.', '').slice(0, 3).toUpperCase();
+  return { day: String(d).padStart(2, '0'), month };
+}
+
 /**
- * Превью продукта справа от заголовка: тёмная плашка ближайшего дедлайна,
- * полоска недели и две строки афиши. Данные — живые, если в афише есть
- * открытые события; иначе — пример, чтобы первый экран не был пустым.
+ * Табло сроков справа от заголовка: ближайшие закрытия регистрации строками,
+ * как расписание. Данные живые, если в афише есть открытые события; иначе —
+ * пример, чтобы первый экран не был пустым. Срок ≤ 3 дней — коралловый.
  */
-function HeroPreview({ events, t, lang }: { events: SchoolEvent[]; t: (typeof TEXT)['ru']; lang: 'ru' | 'kk' | 'en' }) {
-  const first = events[0];
-  const days = first ? daysLeftUntil(first.registrationDeadline) : 3;
-  const rows = (events.length > 1 ? events.slice(1, 3) : DEMO.slice(1)) as Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[];
-  const weekdays = lang === 'en' ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : lang === 'kk' ? ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн', 'Жс'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+function DeadlineBoard({
+  events,
+  loaded,
+  t,
+  lang,
+}: {
+  events: SchoolEvent[];
+  loaded: boolean;
+  t: (typeof TEXT)['ru'];
+  lang: 'ru' | 'kk' | 'en';
+}) {
+  const live: BoardRow[] = events.slice(0, 4).map((event) => ({
+    key: event.id,
+    href: `/events/${event.id}`,
+    title: event.title,
+    type: event.type,
+    days: daysLeftUntil(event.registrationDeadline),
+    date: event.registrationDeadline,
+  }));
+  const rows: BoardRow[] = live.length
+    ? live
+    : DEMO.map((row) => ({ key: row.title, href: '/events', title: row.title, type: row.type, days: row.days, date: null }));
+  const showEmpty = loaded && live.length === 0;
 
   return (
-    <div className="relative mx-auto w-full max-w-[460px]">
-      <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-brand-soft via-transparent to-gold-soft opacity-70 blur-2xl" />
-      <div className="relative isolate overflow-hidden rounded-[26px] bg-hero p-6 text-hero-ink shadow-[var(--shadow-2)]">
-        <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[160%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
-          <Icon name="flame" size={13} />
-          {t.nearest}
-        </p>
-        <div className="mt-2 flex items-end gap-2">
-          <span className="font-display text-[72px] font-semibold leading-[0.85] tabular-nums text-gold">{days}</span>
-          <span className="pb-1 text-xl font-semibold">{t.days(days)}</span>
-          {first && <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(first.registrationDeadline, lang))}</span>}
-        </div>
-        <p className="mt-3 text-lg font-semibold leading-snug">{first?.title ?? DEMO[0].title}</p>
-        <span className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]">
-          {t.apply}
-          <Icon name="external" size={14} />
+    <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-2)]">
+      <div className="flex items-center justify-between border-b border-line px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">
+        <span className="flex items-center gap-1.5">
+          <span className="t-live-dot h-2 w-2 rounded-full bg-hot" aria-hidden />
+          {t.liveTitle}
         </span>
+        <span className="hidden sm:inline">{t.nearest}</span>
       </div>
-
-      <div className="relative -mt-4 ml-6 mr-2 rounded-[20px] border border-line bg-surface p-3.5 shadow-[var(--shadow-2)] sm:ml-10">
-        <p className="text-xs font-semibold text-ink-2">{t.week}</p>
-        <div className="mt-2 grid grid-cols-7 gap-1 text-center">
-          {weekdays.map((day, index) => (
-            <span
-              key={day}
-              className={`rounded-lg py-1.5 text-[11px] font-semibold ${
-                index === 1 ? 'bg-hot-soft text-hot' : index === 4 ? 'bg-gold-soft text-gold-ink' : 'text-ink-3'
-              }`}
-            >
-              {day}
-            </span>
-          ))}
-        </div>
-        <ul className="mt-3 space-y-2">
-          {rows.map((row) => (
-            <li key={row.title} className="flex items-center gap-2.5">
-              <EventCover type={row.type} iconSize={15} className="h-9 w-9 shrink-0 rounded-[10px]" />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{row.title}</span>
-              {row.registrationDeadline && (
-                <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
-                  {daysLeftUntil(row.registrationDeadline)} {t.days(daysLeftUntil(row.registrationDeadline))}
+      <ul>
+        {rows.map((row, index) => {
+          const { day, month } = dateParts(row.date, lang);
+          const hot = row.days <= 3;
+          return (
+            <li key={row.key} className="t-row-in border-b border-line last:border-b-0" style={{ animationDelay: `${120 + index * 60}ms` }}>
+              <Link href={row.href} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-surface-2/60">
+                {row.date ? (
+                  <span className="w-11 shrink-0 text-center leading-none">
+                    <span className="block text-[22px] font-extrabold tabular-nums text-ink-900">{day}</span>
+                    <span className="mt-1 block text-[11px] font-semibold text-ink-3">{month}</span>
+                  </span>
+                ) : (
+                  <EventCover type={row.type} iconSize={16} className="h-11 w-11 shrink-0 rounded-[10px]" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block text-[15px] font-semibold leading-snug text-ink-900">{row.title}</span>
+                  {row.date && <span className="block text-xs text-ink-3">{t.until(formatEventDate(row.date, lang))}</span>}
                 </span>
-              )}
+                <span
+                  className={`shrink-0 rounded-[var(--radius-pill)] px-2.5 py-1 text-sm font-bold tabular-nums ${
+                    hot ? 'bg-hot-soft text-hot' : 'bg-surface-2 text-ink-900'
+                  }`}
+                >
+                  {row.days} {t.days(row.days)}
+                </span>
+              </Link>
             </li>
-          ))}
-        </ul>
-      </div>
+          );
+        })}
+      </ul>
+      {showEmpty && <p className="border-t border-line px-5 py-3 text-sm text-ink-3">{t.liveEmpty}</p>}
+      <Link href="/events" className="flex items-center justify-between bg-surface-2/60 px-5 py-3.5 text-sm font-semibold text-brand-ink hover:bg-surface-2">
+        {t.allEvents}
+        <Icon name="arrow-right" size={15} />
+      </Link>
     </div>
   );
 }

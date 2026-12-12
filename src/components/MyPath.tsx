@@ -484,7 +484,7 @@ function DeadlineHero({
         <p className="mt-1.5 max-w-md text-sm text-hero-ink-2">{t.noDeadlineText}</p>
         <Link
           href="/events"
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
         >
           {t.openEvents}
           <Icon name="arrow-right" size={16} />
@@ -565,7 +565,7 @@ function DeadlineHero({
                   setLeft(8);
                   setStep('done');
                 }}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#3a2a06]"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#2a1e04]"
               >
                 <Icon name="check" size={16} />
                 {t.yes}
@@ -598,7 +598,7 @@ function DeadlineHero({
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c] transition-opacity hover:opacity-90"
+                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16] transition-opacity hover:opacity-90"
               >
                 {t.apply}
                 <Icon name="external" size={15} />
@@ -606,7 +606,7 @@ function DeadlineHero({
             ) : (
               <Link
                 href={`/events/${event.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
               >
                 {t.openEvents}
               </Link>

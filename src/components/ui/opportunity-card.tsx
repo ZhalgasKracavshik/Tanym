@@ -113,7 +113,7 @@ export function OpportunityCard({
         */}
         <div className="absolute inset-x-3 top-3 flex flex-wrap items-start gap-2">
           {tag && (
-            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] bg-surface/85 px-2.5 py-1 text-xs font-semibold text-ink-800 backdrop-blur-sm">
+            <span className="flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] bg-surface px-2.5 py-1 text-xs font-semibold text-ink-800">
               {tagIcon && <Icon name={tagIcon} size={13} />}
               {tag}
             </span>
@@ -178,7 +178,7 @@ export function OpportunityCard({
           )}
 
           {action && (
-            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white transition-colors duration-200 group-hover:bg-brand-700">
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-600 px-3.5 py-2 text-sm font-semibold text-on-brand transition-colors duration-200 group-hover:bg-brand-700">
               {action}
               <Icon
                 name="arrow-right"

@@ -108,10 +108,8 @@ export const CLAY = {
 const TONE_FILL: Record<AchievementCardTone, string> = {
   brand: 'var(--surface-brand)',
   ink: 'var(--surface-ink)',
-  accent:
-    'linear-gradient(135deg, var(--color-accent-400) 0%, var(--color-accent-600) 55%, var(--color-brand-700) 100%)',
-  success:
-    'linear-gradient(135deg, var(--color-success-500) 0%, var(--color-success-700) 60%, var(--color-ink-800) 100%)',
+  accent: 'var(--gold-ink)',
+  success: 'var(--ok)',
 };
 
 /*
@@ -276,14 +274,6 @@ export function AchievementCard({
             за края, а на узкой карточке их края всё равно проступали
             заметными пятнами.
           */}
-          <span
-            aria-hidden
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(160deg, rgb(255 255 255 / 0.18) 0%, transparent 45%, rgb(0 0 0 / 0.22) 100%)',
-            }}
-          />
         </div>
       )}
 
@@ -318,14 +308,14 @@ export function AchievementCard({
           {/* Подложка значка тёмная, а не белая: верх кадра почти не притемнён,
               и светлый значок на светлой фотографии пропадал. */}
           {icon && (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 text-bg backdrop-blur-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 text-bg">
               <Icon name={icon} size={16} />
             </span>
           )}
 
           {statusMeta && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[11px] font-medium backdrop-blur-sm ${statusMeta.className}`}
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[11px] font-medium ${statusMeta.className}`}
             >
               <Icon name={statusMeta.icon} size={12} />
               {statusMeta.label[language]}
@@ -334,7 +324,7 @@ export function AchievementCard({
         </div>
 
         {/* Место надписи LIVE из образца — здесь стоит дата события. */}
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-bg backdrop-blur-sm">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-bg">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-400" />
           {formatAchievementDate(date, language)}
         </span>

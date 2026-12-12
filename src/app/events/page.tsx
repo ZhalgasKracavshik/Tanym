@@ -32,7 +32,7 @@ import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { EventCard } from '@/components/EventCard';
-import { coverBackground } from '@/components/EventCover';
+import { KIND_COLOR } from '@/components/EventCover';
 import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
@@ -502,9 +502,9 @@ export default function EventsPage() {
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
                   meta ? 'text-white' : active ? 'bg-bg/15 text-bg' : 'bg-ink-900 text-bg'
                 }`}
-                style={meta ? { background: coverBackground(meta.id) } : undefined}
+                style={meta ? { background: KIND_COLOR[meta.id] } : undefined}
               >
-                <Icon name={meta?.icon ?? 'sparkles'} size={18} />
+                <Icon name={meta?.icon ?? 'calendar'} size={18} />
               </span>
               <span className="min-w-0">
                 <span className={`block truncate text-sm font-semibold ${active ? '' : 'text-ink-900'}`}>
@@ -632,7 +632,7 @@ export default function EventsPage() {
             aria-label={t.close}
             data-nopress
             onClick={() => setSheet(false)}
-            className="t-sheet-backdrop absolute inset-0 bg-[#0d0c18]/45"
+            className="t-sheet-backdrop absolute inset-0 bg-[#14110c]/45"
           />
           <div
             role="dialog"

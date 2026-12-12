@@ -410,8 +410,8 @@ function LookSection() {
 
 /** Мини-экран в выборе темы: светлый, тёмный или пополам. */
 function ThemePreview({ kind, active }: { kind: ThemeChoice; active: boolean }) {
-  const light = { bg: '#efeef5', card: '#fafafd', line: '#dddbe8', hero: '#1f1b4e' };
-  const dark = { bg: '#0d0c18', card: '#161526', line: '#2a2842', hero: '#1c1946' };
+  const light = { bg: '#f7f4ee', card: '#ffffff', line: '#e7e1d6', hero: '#0a4f53' };
+  const dark = { bg: '#141311', card: '#1c1a17', line: '#302d28', hero: '#123a3c' };
   const pane = (c: typeof light) => (
     <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: c.bg }}>
       <div className="h-5 rounded" style={{ background: c.hero }} />
