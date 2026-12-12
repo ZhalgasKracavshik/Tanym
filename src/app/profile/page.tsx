@@ -87,7 +87,7 @@ function ProfileView() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
       {/* --- Обложка, аватар, имя --- */}
-      <section className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+      <section className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface">
         <div className="relative h-28 overflow-hidden sm:h-40" style={{ background: coverFor(profile.cover_style) }}>
         </div>
         <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
@@ -119,7 +119,7 @@ function ProfileView() {
           {!isParent && (
             <div className="grid grid-cols-3 gap-2.5">
               {groups.map((group) => (
-                <div key={group.id} className={`rounded-[var(--radius-card)] border border-line p-3 sm:p-4 ${group.box}`}>
+                <div key={group.id} className={`rounded-[var(--radius-card)] border-2 border-edge p-3 sm:p-4 ${group.box}`}>
                   <div className="flex items-start justify-between">
                     <span className={`font-display text-[28px] font-semibold leading-none tabular-nums ${group.tone}`}>
                       {events === null ? '–' : group.list.length}
@@ -183,7 +183,7 @@ function ProfileView() {
           {isParent && (
             <Link
               href="/family"
-              className="flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 hover:border-line-2"
+              className="flex items-center gap-3 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 hover:border-line-2"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                 <Icon name="users" size={20} />
@@ -197,7 +197,7 @@ function ProfileView() {
           )}
 
           {profile.bio && !isParent && (
-            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">О себе</h2>
               <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{profile.bio}</p>
             </section>
@@ -206,7 +206,7 @@ function ProfileView() {
 
         <aside className="mt-6 space-y-4 lg:mt-0">
           {interests.length > 0 && (
-            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
               <h2 className="text-[15px] font-semibold text-ink-900">Интересы</h2>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {interests.map((title) => (
@@ -218,7 +218,7 @@ function ProfileView() {
             </section>
           )}
 
-          <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-semibold text-ink-900">Где найти</h2>
               <Link href="/profile/edit#contacts" className="text-sm font-semibold text-brand-ink hover:underline">
@@ -262,7 +262,7 @@ function ProfileView() {
 
           <Link
             href="/settings"
-            className="flex items-center gap-2.5 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-sm hover:border-line-2"
+            className="flex items-center gap-2.5 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 text-sm hover:border-line-2"
           >
             <Icon name="settings" size={17} className="text-ink-3" />
             <span className="flex-1 font-semibold text-ink-900">Настройки</span>

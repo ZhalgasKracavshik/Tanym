@@ -50,7 +50,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label={NAV_TEXT[lang].tabs}
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t-2 border-edge bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
     >
       <ul className="mx-auto flex max-w-md items-stretch gap-0.5">
         {tabs.map((tab) => {
@@ -64,7 +64,7 @@ export function MobileTabBar({
                 aria-current={active ? 'page' : undefined}
                 aria-busy={pending || undefined}
                 data-press
-                className={`t-tab ${item} ${active ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
+                className={`t-tab ${item} ${active ? 'text-on-marker' : 'text-ink-3 hover:text-ink-900'}`}
               >
                 {active && <NavPill id="tabbar-pill" className="rounded-[var(--radius-control)]" />}
                 <span className="t-tab-icon relative">
@@ -86,7 +86,7 @@ export function MobileTabBar({
             onClick={onMore}
             aria-expanded={moreOpen}
             aria-haspopup="dialog"
-            className={`${item} ${moreOpen ? 'text-brand-ink' : 'text-ink-3 hover:text-ink-900'}`}
+            className={`${item} ${moreOpen ? 'text-on-marker' : 'text-ink-3 hover:text-ink-900'}`}
           >
             {moreOpen && <NavPill id="tabbar-pill" className="rounded-[var(--radius-control)]" />}
             <span className="relative">

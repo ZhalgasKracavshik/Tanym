@@ -252,7 +252,7 @@ function AutoStudentProfile() {
   if (parentRetry) {
     return (
       <form
-        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-6 shadow-[var(--shadow-rest)]"
+        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-6 shadow-[var(--shadow-rest)]"
         onSubmit={(event) => {
           event.preventDefault();
           void create('parent', normalizeParentCode(code));

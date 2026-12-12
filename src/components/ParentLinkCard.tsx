@@ -46,7 +46,7 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-ink-900">Родителям</h2>
         <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">

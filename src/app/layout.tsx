@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Golos_Text } from 'next/font/google';
+import { Caveat, Geologica, Golos_Text } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
@@ -15,28 +15,31 @@ import { SavedEventsProvider } from '@/lib/supabase/events';
 import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 
 /**
- * Гротеск Golos Text — один на весь продукт.
+ * Шрифты направления «Тетрадь».
  *
- * Почему не Inter. Он стоял здесь раньше и создавал сразу две проблемы.
- * Первая: это шрифт по умолчанию у половины интерфейсов, собранных за
- * последние два года, и он мгновенно читается как «сделано по шаблону».
- * Вторая, важнее: его кириллица — латинские формы с приделанными
- * элементами, и русский текст в нём заметно суше казахского и русского
- * набора, ради которого продукт и существует.
- *
- * Golos Text рисовался от кириллицы, а не к ней. По складу это тот же
- * нейтральный швейцарский гротеск, на котором держится взятая за образец
- * типографика Airtable: спокойный, без характера в буквах, вся выразительность
- * отдана размеру и цвету.
- *
- * Второго шрифта в системе нет намеренно. Раньше рядом жил Playfair Display —
- * подключался в каждой загрузке страницы и не применялся нигде: переменная
- * --font-playfair не встречалась ни в одном стиле. Это был чистый вес,
- * который скачивал каждый посетитель.
+ * Golos Text: основной текст. Рисовался от кириллицы, поэтому русский и
+ * казахский набор в нём ровный.
+ * Geologica: заголовки, крупные цифры дат. Плотный, с характером, хорошо
+ * держит вес 800–900.
+ * Caveat: только короткие рукописные пометки на полях. Не для интерфейса.
  */
 const golos = Golos_Text({
   variable: '--font-golos',
   subsets: ['latin', 'cyrillic'],
+  display: 'swap',
+});
+
+const geologica = Geologica({
+  variable: '--font-geologica',
+  subsets: ['latin', 'cyrillic'],
+  weight: ['600', '800', '900'],
+  display: 'swap',
+});
+
+const caveat = Caveat({
+  variable: '--font-caveat',
+  subsets: ['latin', 'cyrillic'],
+  weight: ['600', '700'],
   display: 'swap',
 });
 
@@ -102,8 +105,8 @@ const SITE_JSON_LD = JSON.stringify({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7f4ee' },
-    { media: '(prefers-color-scheme: dark)', color: '#141311' },
+    { media: '(prefers-color-scheme: light)', color: '#fbf8f1' },
+    { media: '(prefers-color-scheme: dark)', color: '#12151e' },
   ],
 };
 
@@ -125,7 +128,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="ru"
-      className={`${golos.variable} h-full`}
+      className={`${golos.variable} ${geologica.variable} ${caveat.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
       suppressHydrationWarning
     >

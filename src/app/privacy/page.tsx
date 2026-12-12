@@ -62,7 +62,7 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-medium text-ink-900">Что хранится</h2>
         <ul className="mt-5 flex flex-col gap-4">
           {COLLECTED.map((item) => (
-            <li key={item.what} className="rounded-[var(--radius-card)] border border-ink-200 bg-surface p-5">
+            <li key={item.what} className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-5">
               <p className="font-medium text-ink-900">{item.what}</p>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-600">{item.why}</p>
             </li>
@@ -103,7 +103,7 @@ export default function PrivacyPage() {
         </div>
       </section>
 
-      <section className="mt-12 rounded-[var(--radius-card)] border border-ink-200 bg-ink-50 p-6">
+      <section className="mt-12 rounded-[var(--radius-card)] border-2 border-edge bg-ink-50 p-6">
         <h2 className="text-xl font-medium text-ink-900">Если ученику нет 18 лет</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-600">
           Регистрируясь, ученик подтверждает, что родители или законные представители знают о его занятиях

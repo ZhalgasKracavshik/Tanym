@@ -99,7 +99,7 @@ const TEXT: Dict<{
  * Колонка даты в строке афиши: число крупно, месяц под ним — как в
  * расписании. Дата — день закрытия регистрации, главный факт строки.
  */
-function DateBlock({ iso, lang, muted }: { iso: string; lang: Language; muted: boolean }) {
+function DateBlock({ iso, lang, muted, tint }: { iso: string; lang: Language; muted: boolean; tint: string }) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   const ok = Boolean(y && m && d);
   const locale = lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU';
@@ -111,8 +111,11 @@ function DateBlock({ iso, lang, muted }: { iso: string; lang: Language; muted: b
         .toUpperCase()
     : '';
   return (
-    <span className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] bg-surface-2 leading-none ${muted ? 'text-ink-3' : 'text-ink-900'}`}>
-      <span className="text-[20px] font-extrabold tabular-nums">{ok ? String(d).padStart(2, '0') : '—'}</span>
+    <span
+      className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] border-2 border-edge leading-none ${muted ? 'text-ink-3' : 'text-ink-900'}`}
+      style={{ background: muted ? 'var(--surface-2)' : `color-mix(in oklab, ${tint} 20%, var(--surface))` }}
+    >
+      <span className="font-display text-[20px] font-black tabular-nums">{ok ? String(d).padStart(2, '0') : '—'}</span>
       <span className="mt-1 text-[10.5px] font-semibold text-ink-3">{month}</span>
     </span>
   );
@@ -123,7 +126,7 @@ export function DaysChip({ days, lang, className = '' }: { days: number; lang: L
   const t = TEXT[lang];
   if (days < 0) return null;
   const tone =
-    days <= 3 ? 'bg-hot-soft text-hot' : days <= 14 ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-2';
+    days <= 3 ? 'bg-hot text-bg' : days <= 14 ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2';
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${tone} ${className}`}
@@ -158,7 +161,7 @@ function SaveButton({
         href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}
         aria-label={t.saveLogin}
         title={t.saveLogin}
-        className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line bg-raised text-ink-2 transition-colors hover:text-ink-900`}
+        className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-line-2 bg-raised text-ink-2 transition-colors hover:border-edge hover:text-ink-900`}
       >
         <Icon name="star" size={16} />
       </Link>
@@ -175,8 +178,8 @@ function SaveButton({
       aria-pressed={saved}
       aria-label={saved ? t.saved : t.save}
       title={saved ? t.saved : t.save}
-      className={`t-press relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-        saved ? 'border-brand bg-brand text-on-brand' : 'border-line bg-raised text-ink-2 hover:text-ink-900'
+      className={`t-press relative z-10 flex ${size} shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+        saved ? 'border-edge bg-marker text-on-marker' : 'border-line-2 bg-raised text-ink-2 hover:border-edge hover:text-ink-900'
       } ${pop ? 't-pop' : ''}`}
     >
       <Icon name="star" size={16} className={saved ? 'fill-current' : ''} />
@@ -234,9 +237,9 @@ export function EventCard({
   if (variant === 'row') {
     return (
       <article
-        className={`group relative flex min-w-0 items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 transition-colors duration-200 hover:border-line-2 ${dim}`}
+        className={`group relative flex min-w-0 items-center gap-3 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 transition-[transform,box-shadow] duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard)] ${dim}`}
       >
-        <DateBlock iso={event.registrationDeadline} lang={lang} muted={!running} />
+        <DateBlock iso={event.registrationDeadline} lang={lang} muted={!running} tint={KIND_COLOR[event.type]} />
         <div className="flex min-w-0 flex-1 flex-col justify-center py-0.5 pr-11">
           <p className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-ink-3">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: KIND_COLOR[event.type] }} />
@@ -269,10 +272,10 @@ export function EventCard({
 
   return (
     <article
-      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-2 hover:shadow-[var(--shadow-2)] ${dim}`}
+      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface shadow-[var(--hard)] transition-[box-shadow,transform] duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--hard-lift)] ${dim}`}
     >
-      <EventCover type={event.type} photo={photo} iconSize={36} className="aspect-[16/7] w-full">
-        <span className="absolute left-2.5 top-2.5 rounded-md bg-surface px-2 py-1 text-[11px] font-semibold text-ink-900">
+      <EventCover type={event.type} photo={photo} iconSize={36} className="aspect-[16/7] w-full border-b-2 border-edge">
+        <span className="absolute left-2.5 top-2.5 rounded-md border-2 border-edge bg-surface px-2 py-0.5 text-[11px] font-bold text-ink-900">
           {running ? kind : status === 'past' ? t.past : t.closed}
         </span>
         <span className="absolute right-2.5 top-2.5">
@@ -282,7 +285,7 @@ export function EventCard({
 
       <div className="flex min-w-0 flex-1 flex-col p-3.5">
         <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">{meta}</p>
-        <h3 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">{title}</h3>
+        <h3 className="mt-1 line-clamp-2 text-[15.5px] font-bold leading-snug text-ink-900">{title}</h3>
         {event.organizer && <p className="mt-0.5 truncate text-xs text-ink-3">{event.organizer}</p>}
 
         <div className="mt-auto pt-3">

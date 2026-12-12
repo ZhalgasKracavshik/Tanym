@@ -197,7 +197,7 @@ export default function FamilyPage() {
                   Открытых сроков у детей сейчас нет. Новые появятся, когда они сохранят события из афиши.
                 </p>
               ) : (
-                <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+                <div className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface">
                   {buckets
                     .filter((bucket) => bucket.list.length > 0)
                     .map((bucket) => (
@@ -217,7 +217,7 @@ export default function FamilyPage() {
             </section>
 
             <aside className="mt-6 space-y-4 lg:mt-0">
-              <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+              <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
                 <h2 className="text-[15px] font-semibold text-ink-900">Дети</h2>
                 <ul className="mt-2 space-y-2.5">
                   {members.map((child) => {
@@ -254,7 +254,7 @@ export default function FamilyPage() {
                 </ul>
               </section>
               <AddChildForm onAdded={reload} />
-              <ul className="space-y-1.5 rounded-[var(--radius-card)] border border-line bg-surface p-4 text-xs text-ink-3">
+              <ul className="space-y-1.5 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 text-xs text-ink-3">
                 <li className="flex gap-1.5">
                   <Icon name="check" size={13} className="mt-px shrink-0 text-ok" />
                   Видите сохранённые события, статусы и сроки
@@ -301,7 +301,7 @@ function ChildSummary({
     const pick = forGrade[0];
     const text = `${name}, посмотри — олимпиады и конкурсы со сроками регистрации: ${SITE_URL}/events`;
     return (
-      <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-ink-900">
+      <section className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-5 text-ink-900">
         <div className="text-ink-2">{head}</div>
         <h3 className="mt-3 text-lg font-semibold">Пока ничего не сохранено</h3>
         <p className="mt-1 text-sm text-ink-3">
@@ -430,7 +430,7 @@ function AddChildForm({ onAdded }: { onAdded: () => void }) {
   const clean = normalizeParentCode(code);
 
   return (
-    <section id="add" className="scroll-mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <section id="add" className="scroll-mt-6 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4">
       <h2 className="text-[15px] font-semibold text-ink-900">Добавить ребёнка</h2>
       <p className="mt-1 text-xs text-ink-3">Ребёнок создаёт код в своём профиле: «Профиль → Родителям». Код действует сутки.</p>
       <form

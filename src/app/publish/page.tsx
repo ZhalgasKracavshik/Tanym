@@ -109,7 +109,7 @@ export default function PublishPage() {
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {tiles.map((tile) =>
           tile.locked ? (
-            <div key={tile.href} className="rounded-[var(--radius-card)] border border-line bg-surface p-4 opacity-60">
+            <div key={tile.href} className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 opacity-60">
               <div className="flex items-start justify-between">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                   <Icon name={tile.icon} size={19} />
@@ -126,7 +126,7 @@ export default function PublishPage() {
             <Link
               key={tile.href}
               href={tile.href}
-              className="group rounded-[var(--radius-card)] border border-line bg-surface p-4 outline-none transition-colors hover:border-brand hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="group rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 outline-none transition-colors hover:border-brand hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                 <Icon name={tile.icon} size={19} />
@@ -158,7 +158,7 @@ export default function PublishPage() {
               {mine.map((item) => {
                 const status = STATUS[item.status] ?? STATUS.pending;
                 return (
-                  <li key={`${item.kind}-${item.id}`} className="rounded-[var(--radius-card)] border border-line bg-surface p-3.5">
+                  <li key={`${item.kind}-${item.id}`} className="rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3.5">
                     <div className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">
                         <Link href={hrefOf(item)} className="block truncate font-semibold text-ink-900 hover:underline">
@@ -199,7 +199,7 @@ export default function PublishPage() {
           )}
         </section>
 
-        <aside className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:mt-11">
+        <aside className="mt-6 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 lg:mt-11">
           <h2 className="text-[15px] font-semibold text-ink-900">Как проходит проверка</h2>
           <ol className="mt-3 space-y-3">
             {[

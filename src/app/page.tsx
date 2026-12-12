@@ -41,6 +41,7 @@ const TEXT: Dict<{
   liveTitle: string;
   liveSub: string;
   liveEmpty: string;
+  note: string;
   allEvents: string;
   forTitle: string;
   roles: { icon: IconName; title: string; text: string; points: string[]; href: string; cta: string }[];
@@ -70,6 +71,7 @@ const TEXT: Dict<{
     week: 'На этой неделе',
     liveTitle: 'Скоро закрывается регистрация',
     liveSub: 'живые события из афиши',
+    note: 'успей подать заявку ↓',
     liveEmpty: 'Новые олимпиады появятся в афише совсем скоро — загляни позже или предложи свою.',
     allEvents: 'Вся афиша',
     forTitle: 'Кому и зачем',
@@ -125,6 +127,7 @@ const TEXT: Dict<{
     week: 'Осы аптада',
     liveTitle: 'Тіркеу жақында жабылады',
     liveSub: 'афишадағы нақты іс-шаралар',
+    note: 'өтінімді уақытында бер ↓',
     liveEmpty: 'Жаңа олимпиадалар жақында афишада пайда болады — кейінірек кіріңіз немесе өзіңіз ұсыныңыз.',
     allEvents: 'Бүкіл афиша',
     forTitle: 'Кімге және не үшін',
@@ -180,6 +183,7 @@ const TEXT: Dict<{
     week: 'This week',
     liveTitle: 'Registration closing soon',
     liveSub: 'live events from the list',
+    note: 'apply before it closes ↓',
     liveEmpty: 'New olympiads will appear soon — check back later or suggest one.',
     allEvents: 'All events',
     forTitle: 'Who it is for',
@@ -243,23 +247,25 @@ export default function HomePage() {
   return (
     <div className="overflow-x-hidden">
       {/* --- Первый экран: заголовок и живое табло сроков --- */}
-      <section className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:pb-20 lg:pt-20">
+      <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-start gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:pb-20 lg:pt-20">
+        {/* Красная линия полей, как в тетради. Только на широком экране, где есть поле. */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-6 hidden w-0.5 bg-margin-line xl:block" />
         <Reveal immediate className="min-w-0">
-          <h1 className="text-[38px] font-extrabold leading-[1.05] tracking-[-0.03em] text-ink-900 text-balance sm:text-[52px] lg:text-[56px]">
-            {t.titleA} <span className="text-brand">{t.titleAccent}</span> {t.titleB}
+          <h1 className="text-[38px] font-black leading-[1.05] tracking-[-0.03em] text-ink-900 text-balance sm:text-[52px] lg:text-[58px]">
+            {t.titleA} <span className="t-marker">{t.titleAccent}</span> {t.titleB}
           </h1>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">{t.lead}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/events"
-              className="t-press inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-[15px] font-semibold text-on-brand shadow-[0_1px_0_var(--brand-ink)] transition-colors hover:bg-brand-600"
+              className="t-lift inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] border-2 border-edge bg-marker px-5 text-[15px] font-bold text-on-marker shadow-[var(--hard)]"
             >
               {t.ctaEvents}
               <Icon name="arrow-right" size={17} />
             </Link>
             <Link
               href="/register"
-              className="t-press inline-flex h-12 items-center rounded-[var(--radius-control)] border border-line bg-surface px-5 text-[15px] font-semibold text-ink-900 transition-colors hover:border-line-2"
+              className="t-lift inline-flex h-12 items-center rounded-[var(--radius-control)] border-2 border-edge bg-surface px-5 text-[15px] font-bold text-ink-900"
             >
               {t.ctaSignup}
             </Link>
@@ -267,15 +273,18 @@ export default function HomePage() {
           <p className="mt-6 text-sm text-ink-3">{t.trust.join(' · ')}</p>
         </Reveal>
 
-        <Reveal immediate className="min-w-0">
+        <Reveal immediate className="relative min-w-0">
+          <p aria-hidden className="t-hand mb-2 -rotate-2 pl-2 text-[22px] leading-none lg:absolute lg:-top-9 lg:right-4 lg:mb-0">
+            {t.note}
+          </p>
           <DeadlineBoard events={upcoming} loaded={events !== null} t={t} lang={lang} />
         </Reveal>
       </section>
 
       {/* --- Кому и зачем: строки вместо трёх одинаковых карточек --- */}
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <h2 className="text-[28px] font-extrabold tracking-[-0.02em] text-ink-900">{t.forTitle}</h2>
-        <ul className="mt-6 divide-y divide-line border-y border-line">
+        <h2 className="text-[30px] font-black tracking-[-0.02em] text-ink-900">{t.forTitle}</h2>
+        <ul className="mt-6 divide-y-2 divide-dashed divide-line-2 border-y-2 border-edge">
           {t.roles.map((role) => (
             <li key={role.title} className="grid grid-cols-1 gap-3 py-6 md:grid-cols-[220px_minmax(0,1fr)_auto] md:items-center md:gap-8">
               <div>
@@ -284,7 +293,7 @@ export default function HomePage() {
               </div>
               <ul className="flex flex-wrap gap-2">
                 {role.points.map((point) => (
-                  <li key={point} className="rounded-[var(--radius-pill)] bg-surface px-3 py-1.5 text-sm text-ink-2 ring-1 ring-inset ring-line">
+                  <li key={point} className="rounded-[var(--radius-pill)] border-2 border-line-2 bg-surface px-3 py-1 text-sm font-medium text-ink-2">
                     {point}
                   </li>
                 ))}
@@ -303,16 +312,18 @@ export default function HomePage() {
         {[
           { icon: 'folder' as IconName, title: t.archiveTitle, text: t.archiveText, cta: t.archiveCta, href: '/archive' },
           { icon: 'send' as IconName, title: t.suggestTitle, text: t.suggestText, cta: t.suggestCta, href: '/publish' },
-        ].map((item) => (
+        ].map((item, index) => (
           <Link
             key={item.href}
             href={item.href}
-            className="group flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-6 transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-line-2"
+            className={`t-sticker group flex flex-col rounded-[var(--radius-card)] border-2 border-edge p-6 shadow-[var(--hard)] ${
+              index === 0 ? 'bg-gold-soft md:-rotate-1' : 'bg-surface md:rotate-1'
+            }`}
           >
-            <Icon name={item.icon} size={22} className="text-brand" />
+            <Icon name={item.icon} size={24} className="text-ink-900" />
             <span className="mt-4 block text-xl font-bold text-ink-900">{item.title}</span>
             <span className="mt-1.5 block text-[15px] leading-relaxed text-ink-2">{item.text}</span>
-            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-ink-900 underline decoration-marker decoration-4 underline-offset-4">
               {item.cta}
               <Icon name="arrow-right" size={14} className="transition-transform group-hover:translate-x-0.5" />
             </span>
@@ -322,12 +333,12 @@ export default function HomePage() {
 
       {/* --- Финал --- */}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-        <div className="flex flex-col gap-6 rounded-[var(--radius-card)] bg-hero px-6 py-10 text-hero-ink sm:px-10 sm:py-12 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-6 rounded-[var(--radius-card)] border-2 border-edge bg-hero px-6 py-10 text-hero-ink shadow-[var(--hard-lift)] sm:px-10 sm:py-12 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="max-w-xl text-[28px] font-extrabold leading-tight tracking-[-0.02em] sm:text-[34px]">{t.finalTitle}</h2>
+            <h2 className="max-w-xl text-[28px] font-black leading-tight tracking-[-0.02em] sm:text-[36px]">{t.finalTitle}</h2>
             <p className="mt-3 max-w-lg text-hero-ink-2">{t.finalText}</p>
           </div>
-          <Link href="/register" className="t-press inline-flex h-12 shrink-0 items-center gap-2 self-start rounded-[var(--radius-control)] bg-gold px-5 text-[15px] font-semibold text-[#2a1e04] md:self-auto">
+          <Link href="/register" className="t-lift inline-flex h-12 shrink-0 items-center gap-2 self-start rounded-[var(--radius-control)] border-2 border-on-marker bg-marker px-5 text-[15px] font-bold text-on-marker shadow-[3px_3px_0_#05070c] md:self-auto">
             {t.finalCta}
             <Icon name="arrow-right" size={17} />
           </Link>
@@ -401,8 +412,8 @@ function DeadlineBoard({
   const showEmpty = loaded && live.length === 0;
 
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-2)]">
-      <div className="flex items-center justify-between border-b border-line px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-3">
+    <div className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface shadow-[var(--hard-lift)]">
+      <div className="flex items-center justify-between border-b-2 border-edge bg-marker px-5 py-3 text-xs font-bold uppercase tracking-[0.08em] text-on-marker">
         <span className="flex items-center gap-1.5">
           <span className="t-live-dot h-2 w-2 rounded-full bg-hot" aria-hidden />
           {t.liveTitle}
@@ -414,12 +425,15 @@ function DeadlineBoard({
           const { day, month } = dateParts(row.date, lang);
           const hot = row.days <= 3;
           return (
-            <li key={row.key} className="t-row-in border-b border-line last:border-b-0" style={{ animationDelay: `${120 + index * 60}ms` }}>
+            <li key={row.key} className="t-row-in border-b-2 border-dashed border-line last:border-b-0" style={{ animationDelay: `${120 + index * 60}ms` }}>
               <Link href={row.href} className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-surface-2/60">
                 {row.date ? (
-                  <span className="w-11 shrink-0 text-center leading-none">
-                    <span className="block text-[22px] font-extrabold tabular-nums text-ink-900">{day}</span>
-                    <span className="mt-1 block text-[11px] font-semibold text-ink-3">{month}</span>
+                  <span
+                    className="flex h-13 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] border-2 border-edge text-center leading-none"
+                    style={{ background: index % 2 ? 'color-mix(in oklab, var(--link) 18%, var(--surface))' : 'var(--gold-soft)' }}
+                  >
+                    <span className="block font-display text-[21px] font-black tabular-nums text-ink-900">{day}</span>
+                    <span className="mt-1 block text-[10.5px] font-bold text-ink-2">{month}</span>
                   </span>
                 ) : (
                   <EventCover type={row.type} iconSize={16} className="h-11 w-11 shrink-0 rounded-[10px]" />
@@ -430,7 +444,7 @@ function DeadlineBoard({
                 </span>
                 <span
                   className={`shrink-0 rounded-[var(--radius-pill)] px-2.5 py-1 text-sm font-bold tabular-nums ${
-                    hot ? 'bg-hot-soft text-hot' : 'bg-surface-2 text-ink-900'
+                    hot ? 'border-2 border-edge bg-hot text-bg' : 'border-2 border-line-2 bg-surface text-ink-900'
                   }`}
                 >
                   {row.days} {t.days(row.days)}
@@ -441,7 +455,7 @@ function DeadlineBoard({
         })}
       </ul>
       {showEmpty && <p className="border-t border-line px-5 py-3 text-sm text-ink-3">{t.liveEmpty}</p>}
-      <Link href="/events" className="flex items-center justify-between bg-surface-2/60 px-5 py-3.5 text-sm font-semibold text-brand-ink hover:bg-surface-2">
+      <Link href="/events" className="flex items-center justify-between border-t-2 border-edge px-5 py-3.5 text-sm font-bold text-ink-900 hover:bg-surface-2">
         {t.allEvents}
         <Icon name="arrow-right" size={15} />
       </Link>

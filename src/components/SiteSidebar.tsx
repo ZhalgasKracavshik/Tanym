@@ -111,7 +111,7 @@ function SidebarLink({
       aria-label={collapsed ? link.label : undefined}
       className={`relative isolate flex h-10 items-center rounded-[var(--radius-control)] text-sm outline-none transition-[background-color,color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
         collapsed ? 'justify-center' : 'gap-3 px-3'
-      } ${active ? 'font-semibold text-brand-ink' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
+      } ${active ? 'font-semibold text-on-marker' : 'font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900'}`}
     >
       {active && <NavPill id="sidebar-pill" className="rounded-[var(--radius-control)]" />}
       <NavIcon name={link.icon} size={18} pending={pending} className={active ? '' : 'text-ink-3'} />
@@ -264,7 +264,7 @@ export function SiteSidebar() {
             href="/publish"
             title={collapsed ? nt.publish : undefined}
             aria-label={collapsed ? nt.publish : undefined}
-            className={`flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-sm font-semibold text-on-brand outline-none transition-colors duration-150 hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
+            className={`flex h-10 items-center justify-center gap-2 t-lift rounded-[var(--radius-control)] border-2 border-edge bg-marker text-sm font-bold text-on-marker shadow-[var(--hard)] outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
               collapsed ? 'w-10 self-center' : ''
             }`}
           >

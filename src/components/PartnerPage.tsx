@@ -113,7 +113,7 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-3">
             {problems.map((item) => (
               <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border-2 border-edge/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
                   <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] bg-ink-100 text-ink-600">
                     <Icon name={item.icon} size={22} />
                   </span>
@@ -137,7 +137,7 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-2">
             {offers.map((item) => (
               <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border-2 border-edge/80 bg-surface p-7 shadow-[var(--shadow-rest)]">
                   <span
                     className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800"
                                 >
@@ -161,7 +161,7 @@ export function PartnerPage({
           <StaggerGroup className="mt-12 grid gap-5 sm:grid-cols-3">
             {steps.map((step, index) => (
               <StaggerItem key={step.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-surface p-6 shadow-[var(--shadow-rest)]">
+                <LiftCard className="h-full rounded-[var(--radius-card)] border-2 border-edge/80 bg-surface p-6 shadow-[var(--shadow-rest)]">
                   <span className="text-4xl font-medium tabular-nums text-brand-200">
                     {String(index + 1).padStart(2, '0')}
                   </span>

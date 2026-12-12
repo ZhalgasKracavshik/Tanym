@@ -342,7 +342,7 @@ export default function ArchivePage() {
             const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
+                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
                   <div className="flex gap-3">
                     <span
                       className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
@@ -397,7 +397,7 @@ export default function ArchivePage() {
         </ul>
       )}
 
-      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 text-xs text-ink-3">
         <Icon name="info" size={14} className="mt-px shrink-0" />
         {t.note}
       </p>

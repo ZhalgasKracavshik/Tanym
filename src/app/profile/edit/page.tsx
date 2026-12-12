@@ -46,7 +46,7 @@ interface Draft {
   coverStyle?: CoverStyle;
 }
 
-const card = 'rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5';
+const card = 'rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 sm:p-5';
 const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
 const input =
   'h-11 w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20';
@@ -423,7 +423,7 @@ export default function EditProfilePage() {
 
         {/* --- Предпросмотр --- */}
         <aside className="sticky top-6 hidden space-y-3 lg:block">
-          <section className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
+          <section className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface">
             <p className="flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-ink-900">
               Так увидят другие
               <span className="inline-flex items-center gap-1 text-[11px] font-normal text-ink-3">
@@ -452,7 +452,7 @@ export default function EditProfilePage() {
               )}
             </div>
           </section>
-          <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+          <p className="flex gap-2 rounded-[var(--radius-card)] border-2 border-edge bg-surface p-3 text-xs text-ink-3">
             <Icon name="lock" size={14} className="mt-px shrink-0" />
             Телефон и код для родителей другие не видят.
           </p>

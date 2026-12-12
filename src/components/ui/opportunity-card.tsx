@@ -72,7 +72,7 @@ export function OpportunityCard({
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       // Подъём на пружине — как в афише: карточка отзывается как предмет.
       whileHover={reduce ? undefined : { y: -4, transition: { type: 'spring', stiffness: 300, damping: 22 } }}
-      className="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-surface shadow-[var(--shadow-rest)] transition-shadow duration-300 hover:shadow-[var(--shadow-float)]"
+      className="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface shadow-[var(--shadow-rest)] transition-shadow duration-300 hover:shadow-[var(--shadow-float)]"
     >
       {/* --- Шапка --- */}
       <div className={`relative h-48 shrink-0 overflow-hidden ${cover ? 'bg-ink-900' : fallbackClassName}`}>

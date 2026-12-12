@@ -52,7 +52,7 @@ function ProductPreview() {
     { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
   ];
   return (
-    <motion.div variants={heroChild} className="overflow-hidden rounded-[var(--radius-card)] bg-surface text-ink-900 shadow-[var(--shadow-2)]">
+    <motion.div variants={heroChild} className="overflow-hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface text-ink-900 shadow-[5px_5px_0_#05070c]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">
         <span className="flex items-center gap-1.5">
           <span className="t-live-dot h-2 w-2 rounded-full bg-hot" aria-hidden />
@@ -130,7 +130,7 @@ export function AuthShell({
       <div className="relative isolate hidden w-[46%] max-w-[640px] shrink-0 overflow-hidden bg-hero p-10 text-hero-ink lg:flex lg:flex-col lg:justify-center xl:p-14">
         <motion.div variants={heroParent} initial="hidden" animate="show" className="mx-auto w-full max-w-md">
           <motion.div variants={heroChild}>
-            <h2 className="text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-balance">{heroTitle}</h2>
+            <h2 className="text-[32px] font-black leading-[1.1] tracking-[-0.02em] text-balance">{heroTitle}</h2>
             {heroText && <p className="mt-3 text-[15px] leading-relaxed text-hero-ink-2">{heroText}</p>}
           </motion.div>
           <div className="mt-8">
@@ -190,11 +190,11 @@ export function SegmentedToggle<T extends string>({
               onClick={() => onChange(option.value)}
               className={`flex items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 py-3 text-sm font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 active
-                  ? 'border-brand-500 bg-brand-50 text-brand-700'
-                  : 'border-ink-200 text-ink-500 hover:border-ink-300'
+                  ? 'border-edge bg-marker text-on-marker shadow-[var(--hard)]'
+                  : 'border-ink-300 text-ink-500 hover:border-edge'
               }`}
             >
-              <Icon name={option.icon} size={16} className={active ? 'text-brand-600' : 'text-ink-400'} />
+              <Icon name={option.icon} size={16} className={active ? 'text-on-marker' : 'text-ink-400'} />
               {option.label}
             </button>
           );
@@ -438,7 +438,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] text-[15px] font-semibold bg-brand text-on-brand hover:bg-brand-600 shadow-[var(--shadow-1)] transition-all duration-300 hover:brightness-105 focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
+      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-[var(--radius-control)] border-2 border-edge text-[15px] font-bold bg-marker text-on-marker shadow-[var(--hard)] focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -561,7 +561,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-ink-200 bg-surface text-sm font-semibold text-ink-700 transition-all hover:bg-ink-50"
+        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border-2 border-edge bg-surface text-sm font-semibold text-ink-900"
       >
         <GoogleMark />
         Google

@@ -94,7 +94,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-[var(--radius-control)] bg-brand px-4 py-2 text-sm font-semibold text-on-brand outline-none transition-colors hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                className="t-lift rounded-[var(--radius-control)] border-2 border-edge bg-marker px-4 py-1.5 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
               >
                 {t.signup}
               </Link>

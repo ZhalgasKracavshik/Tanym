@@ -27,7 +27,7 @@ export function NavPill({ id, className = '' }: { id: string; className?: string
       aria-hidden="true"
       layoutId={reduce ? undefined : id}
       transition={SLIDE}
-      className={`pointer-events-none absolute inset-0 -z-10 bg-brand-soft ${className}`}
+      className={`pointer-events-none absolute inset-0 -z-10 border-2 border-edge bg-marker ${className}`}
     />
   );
 }

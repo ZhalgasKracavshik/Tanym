@@ -403,7 +403,7 @@ export default function EventsPage() {
           <Link
             href="/events/new"
             aria-label={isStaff(profile?.role) ? t.add : t.propose}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-edge bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
           >
             <Icon name="plus" size={17} />
             <span className="hidden sm:inline">{isStaff(profile?.role) ? t.add : t.propose}</span>
@@ -425,7 +425,7 @@ export default function EventsPage() {
             }}
             placeholder={t.search}
             aria-label={t.search}
-            className="h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-10 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20"
+            className="h-11 w-full rounded-[var(--radius-control)] border-2 border-edge bg-surface pl-10 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:shadow-[var(--hard)]"
           />
         </label>
         <div className="hidden gap-2.5 lg:flex">
@@ -434,7 +434,7 @@ export default function EventsPage() {
             onClick={() => setFiltersOpen((value) => !value)}
             aria-expanded={filtersOpen}
             className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors ${
-              filtersOpen || activeCount ? 'bg-brand-soft text-brand-ink' : 'border border-line bg-surface text-ink-2 hover:text-ink-900'
+              filtersOpen || activeCount ? 'border-2 border-edge bg-marker text-on-marker' : 'border-2 border-edge bg-surface text-ink-2 hover:text-ink-900'
             }`}
           >
             <Icon name="sliders" size={16} />
@@ -458,7 +458,7 @@ export default function EventsPage() {
               onClick={() => update({ type: id })}
               aria-pressed={active}
               className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                active ? 'bg-ink-900 text-bg' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+                active ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge' : 'bg-surface text-ink-2 ring-2 ring-inset ring-line-2 hover:ring-edge hover:text-ink-900'
               }`}
             >
               {label}
@@ -495,12 +495,12 @@ export default function EventsPage() {
               onClick={() => update({ type: id })}
               aria-pressed={active}
               className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active ? 'bg-ink-900 text-bg' : 'bg-surface ring-1 ring-inset ring-line hover:ring-line-2'
+                active ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge shadow-[var(--hard)]' : 'bg-surface ring-2 ring-inset ring-line-2 hover:ring-edge'
               }`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  meta ? 'text-white' : active ? 'bg-bg/15 text-bg' : 'bg-ink-900 text-bg'
+                  meta ? 'text-white' : active ? 'bg-on-marker text-marker' : 'bg-ink-900 text-bg'
                 }`}
                 style={meta ? { background: KIND_COLOR[meta.id] } : undefined}
               >
@@ -524,7 +524,7 @@ export default function EventsPage() {
       {/* --- Фильтры слева и лента --- */}
       <div className={`mt-5 ${filtersOpen ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
         {filtersOpen && (
-          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border border-line bg-surface p-4 lg:block">
+          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] border-2 border-edge bg-surface p-4 shadow-[var(--hard)] lg:block">
             <FilterPanel
               t={t}
               lang={lang}
@@ -645,7 +645,7 @@ export default function EventsPage() {
             <button
               type="button"
               onClick={() => setSheet(false)}
-              className="mt-4 flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand"
+              className="mt-4 flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] border-2 border-edge bg-marker text-[15px] font-bold text-on-marker shadow-[var(--hard)]"
             >
               {t.apply(found.length)}
             </button>
@@ -672,7 +672,7 @@ function SortSelect({ t, sort, setSort, compact = false }: { t: T; sort: Sort; s
   return (
     <label
       className={`relative inline-flex min-w-0 items-center rounded-[10px] text-sm ${
-        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 border border-line bg-surface px-3'
+        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 border-2 border-edge bg-surface px-3'
       }`}
     >
       {!compact && <span className="mr-1.5 text-ink-3">{t.sortLabel}</span>}
@@ -786,7 +786,7 @@ function FilterPanel({
               onClick={() => update({ grade: filters.grade === grade ? null : grade })}
               aria-pressed={filters.grade === grade}
               className={`h-9 rounded-[10px] text-sm font-semibold tabular-nums transition-colors ${
-                filters.grade === grade ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
+                filters.grade === grade ? 'bg-marker text-on-marker ring-2 ring-inset ring-edge' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
               }`}
             >
               {grade}
