@@ -31,6 +31,11 @@ export function schoolInviteUrl(origin: string, code: string): string {
   return `${origin.replace(/\/$/, '')}/s/${code}`;
 }
 
+/** Ссылка для родителя: /consent/<код>. */
+export function consentUrl(origin: string, code: string): string {
+  return `${origin.replace(/\/$/, '')}/consent/${code}`;
+}
+
 /** Параллели: с 1 по 12 — платформа не только для старших. */
 export const SCHOOL_GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
@@ -69,6 +74,10 @@ export function describeSchoolError(message: string | undefined): string {
   if (text.includes('school_staff_only')) return 'Рекомендовать могут учителя школы.';
   if (text.includes('event_not_found')) return 'Событие не найдено или ещё на проверке.';
   if (text.includes('note_too_long')) return 'Комментарий — до 200 символов.';
+  if (text.includes('consent_link_invalid')) return 'Ссылка устарела или уже использована. Попросите ребёнка прислать новую.';
+  if (text.includes('bad_parent_name')) return 'Напишите своё имя, от 2 до 80 символов.';
+  if (text.includes('parent_only')) return 'Это ссылка для родителя. Перешлите её маме или папе.';
+  if (text.includes('already_confirmed')) return 'Родитель уже подтвердил согласие.';
   if (text.includes('owner_only')) return 'Это может только владелец школы.';
   return 'Не получилось. Проверьте связь и попробуйте ещё раз.';
 }

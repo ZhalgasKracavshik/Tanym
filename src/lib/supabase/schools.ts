@@ -205,6 +205,7 @@ export interface ClassSummary {
   withSaves: number;
   applied: number;
   joinedWeek: number;
+  consented: number;
 }
 
 export async function recommendEvent(
@@ -270,5 +271,54 @@ export async function fetchSchoolSummary(): Promise<ClassSummary[]> {
     withSaves: row.with_saves,
     applied: row.applied,
     joinedWeek: row.joined_week,
+    consented: row.consented ?? 0,
   }));
+}
+
+// --- Согласие родителя (миграция parent_consent) ---------------------------
+
+export interface MyConsent {
+  method: 'parent_link' | 'school';
+  parentName: string | null;
+  confirmedAt: string;
+}
+
+export interface ConsentPreview {
+  childName: string;
+  grade: number | null;
+  schoolName: string | null;
+  confirmed: boolean;
+}
+
+/** null — согласия ещё нет; undefined не бывает: ошибку чтения считаем «нет». */
+export async function fetchMyConsent(): Promise<MyConsent | null> {
+  const { data, error } = await createClient().rpc('my_consent');
+  const row = Array.isArray(data) ? data[0] : null;
+  if (error || !row) return null;
+  return { method: row.method, parentName: row.parent_name ?? null, confirmedAt: row.confirmed_at };
+}
+
+export async function createConsentRequest(): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const { data, error } = await createClient().rpc('create_consent_request');
+  if (error || typeof data !== 'string') return { ok: false, error: error?.message ?? 'unknown' };
+  return { ok: true, code: data };
+}
+
+export async function fetchConsentPreview(code: string): Promise<ConsentPreview | null> {
+  const { data, error } = await createClient().rpc('consent_preview', { p_code: code });
+  const row = Array.isArray(data) ? data[0] : null;
+  if (error || !row) return null;
+  return { childName: row.child_name, grade: row.grade ?? null, schoolName: row.school_name ?? null, confirmed: Boolean(row.confirmed) };
+}
+
+export async function confirmConsent(code: string, parentName: string): Promise<Result> {
+  const { error } = await createClient().rpc('confirm_consent', { p_code: code, p_parent_name: parentName });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** Владелец школы: бумажные согласия класса собраны. Возвращает, скольких отметили. */
+export async function markClassConsent(grade: number, letter: string | null): Promise<{ ok: true; marked: number } | { ok: false; error: string }> {
+  const { data, error } = await createClient().rpc('mark_class_consent', { p_grade: grade, p_letter: letter });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, marked: typeof data === 'number' ? data : 0 };
 }
