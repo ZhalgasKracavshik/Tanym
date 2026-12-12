@@ -11,27 +11,22 @@ import { getSubject, getTopic } from '@/data';
 import { AiUnavailableError, generateText, isAiConfigured } from '@/lib/ai/gemini';
 import { chatPrompt, chatSystem, type ChatInput } from '@/lib/ai/prompts';
 import { chatFallback } from '@/lib/ai/fallback';
-import { checkRateLimit, clientKeyFromRequest } from '@/lib/ai/rate-limit';
+import { guardAiRequest } from '@/lib/security/aiGuard';
+import { ChatBody, parseBody } from '@/lib/security/schemas';
 import type { ChatRequest, ChatResponse } from '@/lib/ai/contracts';
 import { clampHistory, sanitizeProfile } from '@/lib/ai/sanitize';
 
 const MAX_QUESTION_LENGTH = 600;
 
 export async function POST(request: Request): Promise<NextResponse<ChatResponse | { error: string }>> {
-  const limit = checkRateLimit(clientKeyFromRequest(request));
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: `Слишком много запросов. Повторите через ${limit.retryAfterSeconds} с.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds ?? 60) } },
-    );
-  }
+  const guard = await guardAiRequest(request, 'chat');
+  if (!guard.ok) return guard.response;
 
-  let body: ChatRequest;
-  try {
-    body = (await request.json()) as ChatRequest;
-  } catch {
-    return NextResponse.json({ error: 'Некорректный JSON в теле запроса' }, { status: 400 });
+  const parsed = await parseBody(request, ChatBody);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'Некорректное тело запроса' }, { status: 400 });
   }
+  const body = parsed.data as unknown as ChatRequest;
 
   const question = typeof body?.question === 'string' ? body.question.trim() : '';
   if (!question) {

@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "check-ai": "node scripts/check-ai.mjs",
+    "test:security": "node scripts/test-security.mjs",
     "validate": "node scripts/validate-content.mjs",
     "test:answers": "node scripts/test-answers.mjs",
     "test:leaderboard": "node scripts/test-leaderboard.mjs",
@@ -40,7 +41,8 @@
     "framer-motion": "^13.1.1",
     "next": "16.4.6",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

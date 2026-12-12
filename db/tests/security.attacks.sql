@@ -1,0 +1,218 @@
+-- Тесты на взлом уровня базы (RLS, гранты, SECURITY DEFINER-функции).
+--
+-- Как запускать: целиком в SQL Editor Supabase или через execute_sql.
+-- Скрипт НИЧЕГО не оставляет в базе: всё идёт в одной транзакции, и в конце
+-- он сам бросает исключение с отчётом — транзакция откатывается всегда,
+-- даже при успехе. Отчёт — текст ошибки «SECURITY_TEST_RESULTS: …».
+--
+-- Создаются временные пользователи (ученики A и B, учитель T), от их имени
+-- подставляется JWT (request.jwt.claims) и роль authenticated — ровно так,
+-- как запрос приходит через PostgREST из браузера.
+--
+-- Чтобы проверить ещё не применённую миграцию, вставьте её текст (без
+-- begin/commit) в отмеченное место ниже.
+
+begin;
+
+-- >>> место для проверяемой миграции <<<
+
+do $$
+declare
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  t uuid := gen_random_uuid();
+  ev uuid;
+  n int;
+  results text[] := '{}';
+  failed int := 0;
+
+  procedure_ok boolean;
+  tbl text;
+begin
+  -- ---------- фикстуры (от имени владельца базы) ----------
+  insert into auth.users (id, email, aud, role) values
+    (a, 'sec-test-a-' || a || '@example.invalid', 'authenticated', 'authenticated'),
+    (b, 'sec-test-b-' || b || '@example.invalid', 'authenticated', 'authenticated'),
+    (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated');
+  insert into public.profiles (id, role, name) values
+    (a, 'student', 'Тест Ученик А'),
+    (b, 'student', 'Тест Ученик Б'),
+    (t, 'teacher', 'Тест Учитель');
+  insert into public.chat_messages (student_id, role, content) values (b, 'user', 'секрет Б');
+  insert into public.student_progress (student_id) values (b), (a);
+  insert into public.task_attempts (student_id, task_id, difficulty, correct) values (b, 'sec-test', 1, true);
+  insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
+    values (b, 'Черновик Б', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev;
+
+  -- ---------- дальше всё от имени ученика A ----------
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform set_config('role', 'authenticated', true);
+
+  -- IDOR: чтение чужих данных
+  select count(*) into n from public.chat_messages where student_id = b;
+  results := results || format('IDOR read chat_messages(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_progress where student_id = b;
+  results := results || format('IDOR read student_progress(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_progress where student_id = a;
+  results := results || format('Own student_progress readable: %s', case when n = 1 then 'PASS' else 'FAIL' end);
+  if n <> 1 then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    update public.student_progress set student_id = b where student_id = a;
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Move own progress row to B: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  select count(*) into n from public.task_attempts where student_id = b;
+  results := results || format('IDOR read task_attempts(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.profiles where id = b;
+  results := results || format('IDOR read profile(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.published_events where id = ev;
+  results := results || format('IDOR read pending event(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  -- IDOR: изменение и удаление чужого
+  update public.profiles set name = 'Взломан' where id = b;
+  get diagnostics n = row_count;
+  results := results || format('IDOR update profile(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  update public.student_progress set points = 0 where student_id = b;
+  get diagnostics n = row_count;
+  results := results || format('IDOR update student_progress(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  delete from public.chat_messages where student_id = b;
+  get diagnostics n = row_count;
+  results := results || format('IDOR delete chat_messages(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  delete from public.published_events where id = ev;
+  get diagnostics n = row_count;
+  results := results || format('IDOR delete event(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  -- Подделка баллов: запись попытки в обход сервера
+  procedure_ok := false;
+  begin
+    insert into public.task_attempts (student_id, task_id, difficulty, correct) values (a, 'forged', 5, true);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Forge task_attempts insert: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Mass assignment / повышение прав
+  procedure_ok := false;
+  begin
+    update public.profiles set role = 'admin' where id = a;
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Escalate own role=admin: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    update public.profiles set class_id = gen_random_uuid() where id = a;
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Set own class_id directly: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
+    values (a, 'Сразу одобрено', 'approved', 'olympiad', current_date + 30, current_date + 10);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Self-approve event: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, verified, type, format)
+    values (a, 'Фейк', 'pending', true, 'student-service', 'online');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Self-verify listing: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.portfolio_achievements (student_id, title, status, points, reviewed_by, reviewed_at, level, place, happened_on)
+    values (a, 'Фейк', 'pending', 0, t, now(), 'school', 'first', current_date);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Pre-reviewed portfolio insert: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- RBAC: админские функции и служебные таблицы
+  select count(*) into n from public.admin_list_users();
+  results := results || format('RBAC admin_list_users as student: %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    perform public.admin_set_role(a, 'admin');
+  exception when others then procedure_ok := true;
+  end;
+  results := results || format('RBAC admin_set_role as student: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  foreach tbl in array array['parent_invites', 'school_invites', 'deadline_reminders', 'weekly_digests', 'digest_posts'] loop
+    procedure_ok := false;
+    begin
+      execute format('select count(*) from public.%I', tbl) into n;
+      procedure_ok := (n = 0);
+    exception when insufficient_privilege then procedure_ok := true;
+    end;
+    results := results || format('RBAC service table %s: %s', tbl, case when procedure_ok then 'PASS' else 'FAIL' end);
+    if not procedure_ok then failed := failed + 1; end if;
+  end loop;
+
+  -- SQL-инъекция через RPC: параметры не склеиваются в запрос
+  procedure_ok := true;
+  begin
+    select count(*) into n from public.search_students($q$' OR 1=1 --$q$, null);
+    if n <> 0 then procedure_ok := false; end if;
+    select count(*) into n from public.search_students($q$%'; drop table public.profiles; --$q$, null);
+    if n <> 0 then procedure_ok := false; end if;
+  exception when others then procedure_ok := true;
+  end;
+  select count(*) into n from pg_class where oid = 'public.profiles'::regclass;
+  procedure_ok := procedure_ok and n = 1;
+  results := results || format('SQLi via search_students: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Гость (anon) не видит профилей и черновиков
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  procedure_ok := false;
+  begin
+    select count(*) into n from public.profiles;
+    procedure_ok := (n = 0);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Anon read profiles: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  select count(*) into n from public.published_events where id = ev;
+  results := results || format('Anon read pending event: %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  perform set_config('role', 'none', true);
+
+  raise exception 'SECURITY_TEST_RESULTS: failed=% total=% | %', failed, array_length(results, 1), array_to_string(results, ' | ');
+end
+$$;
+
+rollback;

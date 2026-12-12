@@ -22,6 +22,7 @@ import type { Grade } from '@/lib/types';
 import { checkPersonName } from '@/lib/personName';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { SUBJECTS } from '@/data';
+import { AVATAR_COLOR_RE, ProfileCreateBody, ProfilePatchBody, isOwnStoragePath, parseBody } from '@/lib/security/schemas';
 
 export async function GET() {
   // Та же функция, что вызывает layout при серверном рендере — иначе две
@@ -46,8 +47,14 @@ export async function PATCH(request: Request) {
 
   if (!user) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
-  if (!body) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  /*
+    Строгая схема: неизвестное поле (role, class_id, id…) — сразу 400.
+    Раньше такие поля молча отбрасывались; теперь попытка Mass Assignment
+    видна в ответе и в логах, а не теряется.
+  */
+  const parsed = await parseBody(request, ProfilePatchBody);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error, fields: parsed.fields }, { status: 400 });
+  const body = parsed.data;
 
   const patch: Record<string, unknown> = {};
 
@@ -166,9 +173,21 @@ export async function PATCH(request: Request) {
     patch.target_label =
       typeof body.targetLabel === 'string' ? body.targetLabel.trim().slice(0, 120) || null : null;
   }
-  if (typeof body.avatarColor === 'string') patch.avatar_color = body.avatarColor;
-  if (typeof body.avatarPhotoPath === 'string' || body.avatarPhotoPath === null) patch.avatar_photo_path = body.avatarPhotoPath;
-  if (typeof body.avatar_photo_path === 'string' || body.avatar_photo_path === null) patch.avatar_photo_path = body.avatar_photo_path;
+  if (typeof body.avatarColor === 'string') {
+    if (!AVATAR_COLOR_RE.test(body.avatarColor)) return NextResponse.json({ error: 'invalid_avatar_color' }, { status: 400 });
+    patch.avatar_color = body.avatarColor;
+  }
+  /*
+    Путь к фото — только в собственной папке пользователя. Иначе в профиль
+    можно было записать чужой файл (чужое фото как своё) или путь с «..».
+  */
+  for (const value of [body.avatarPhotoPath, body.avatar_photo_path]) {
+    if (value === undefined) continue;
+    if (value !== null && !isOwnStoragePath(value, user.id)) {
+      return NextResponse.json({ error: 'invalid_avatar_path' }, { status: 400 });
+    }
+    patch.avatar_photo_path = value;
+  }
   /*
     Ссылки чистим на сервере повторно, а не доверяем клиенту.
     Форма уже проверяет адрес, но PATCH — обычный HTTP-запрос: его можно
@@ -290,9 +309,11 @@ export async function POST(request: Request) {
 
   if (!user) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
-  let role = body?.role;
-  let inviteCode: string = typeof body?.inviteCode === 'string' ? body.inviteCode : '';
+  const parsed = await parseBody(request, ProfileCreateBody);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error === 'invalid_body' ? 'invalid_role' : parsed.error, fields: parsed.fields }, { status: 400 });
+  const body = parsed.data;
+  let role: string = body.role;
+  let inviteCode: string = body.inviteCode ?? '';
 
   /*
     'auto' — первый вход после регистрации. Родитель, подтвердивший почту

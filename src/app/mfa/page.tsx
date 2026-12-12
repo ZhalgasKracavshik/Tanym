@@ -62,7 +62,7 @@ const TEXT: Dict<{
     submit: 'Подтвердить',
     wrongCode: 'Код не подошёл. Проверьте, что время на телефоне выставлено автоматически, и введите новый код.',
     loadError: 'Не удалось связаться с сервером. Обновите страницу.',
-    lostPhone: 'Потеряли телефон? Второй фактор снимается в Supabase (см. db/migrations/…_pilot_admin_mfa.sql).',
+    lostPhone: 'Потеряли телефон? Напишите главному администратору: он снимет второй фактор и вы подключите его заново.',
     signOut: 'Выйти',
   },
   kk: {
@@ -82,7 +82,7 @@ const TEXT: Dict<{
     submit: 'Растау',
     wrongCode: 'Код сәйкес келмеді. Телефондағы уақыт автоматты екенін тексеріп, жаңа кодты енгізіңіз.',
     loadError: 'Сервермен байланыс жоқ. Бетті жаңартыңыз.',
-    lostPhone: 'Телефон жоғалды ма? Екінші факторды Supabase-та өшіруге болады.',
+    lostPhone: 'Телефон жоғалды ма? Бас әкімшіге жазыңыз: ол екінші факторды өшіреді, сосын қайта қосасыз.',
     signOut: 'Шығу',
   },
   en: {
@@ -102,7 +102,7 @@ const TEXT: Dict<{
     submit: 'Confirm',
     wrongCode: "The code didn't match. Make sure your phone's time is set automatically and try a fresh code.",
     loadError: 'Could not reach the server. Reload the page.',
-    lostPhone: 'Lost your phone? The second factor can be removed in Supabase.',
+    lostPhone: 'Lost your phone? Ask the main administrator to reset your second factor, then set it up again.',
     signOut: 'Log out',
   },
 };
@@ -132,7 +132,7 @@ function MfaForm() {
       const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled) return;
       if (level?.currentLevel === 'aal2') {
-        router.replace(next);
+        window.location.replace(next);
         return;
       }
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
@@ -189,9 +189,17 @@ function MfaForm() {
       return;
     }
     setDone(true);
-    // Сессия уже aal2 в куках — прокси пустит в админку.
-    router.replace(next);
-    router.refresh();
+    /*
+      Полная навигация, а не router.replace.
+
+      Клиентский роутер Next.js кэширует ответ прокси: адрес из next
+      (например /dashboard) уже был запрошен до ввода кода и сохранён как
+      «редирект на /mfa». router.replace брал его из кэша, возвращал на эту
+      же страницу, а эффект загрузки не перезапускался — кнопка навсегда
+      оставалась в состоянии «Готово ✓». Полная загрузка идёт на сервер со
+      свежими куками aal2 и честно проходит прокси.
+    */
+    window.location.replace(next);
   }
 
   const enrolling = mode === 'enroll';

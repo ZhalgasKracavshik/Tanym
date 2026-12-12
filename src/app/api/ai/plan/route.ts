@@ -13,26 +13,21 @@ import { AiUnavailableError, generateText, isAiConfigured } from '@/lib/ai/gemin
 import { planPrompt, planSystem, type PlanInput } from '@/lib/ai/prompts';
 import type { PlanTopicLine } from '@/lib/ai/prompts';
 import { planFallback } from '@/lib/ai/fallback';
-import { checkRateLimit, clientKeyFromRequest } from '@/lib/ai/rate-limit';
+import { guardAiRequest } from '@/lib/security/aiGuard';
+import { PlanBody, parseBody } from '@/lib/security/schemas';
 import type { PlanRequest, PlanResponse } from '@/lib/ai/contracts';
 import { LIMITS, clampNumber, clampTextList, clampText, sanitizeProfile } from '@/lib/ai/sanitize';
 import type { SkillMasteryEntry } from '@/lib/types';
 
 export async function POST(request: Request): Promise<NextResponse<PlanResponse | { error: string }>> {
-  const limit = checkRateLimit(clientKeyFromRequest(request));
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: `Слишком много запросов. Повторите через ${limit.retryAfterSeconds} с.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds ?? 60) } },
-    );
-  }
+  const guard = await guardAiRequest(request, 'chat');
+  if (!guard.ok) return guard.response;
 
-  let body: PlanRequest;
-  try {
-    body = (await request.json()) as PlanRequest;
-  } catch {
-    return NextResponse.json({ error: 'Некорректный JSON в теле запроса' }, { status: 400 });
+  const parsed = await parseBody(request, PlanBody);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'Некорректное тело запроса' }, { status: 400 });
   }
+  const body = parsed.data as unknown as PlanRequest;
 
   const subject = getSubject(body?.subjectId);
   if (!subject) {

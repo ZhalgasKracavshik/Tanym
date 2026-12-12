@@ -19,6 +19,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { isDisabledPath } from '@/lib/pilot';
 import { buildCsp, generateNonce } from '@/lib/security/csp';
 import { checkWriteRateLimit } from '@/lib/security/rate-limit';
+import { isAllowedOrigin } from '@/lib/security/origin';
 
 /**
  * Страницы, доступные без входа.
@@ -88,6 +89,10 @@ export async function proxy(request: NextRequest) {
     значит отнимать у ученика попытки сохранить событие из-за чужой ошибки.
   */
   if (pathname.startsWith('/api/') && pathname !== '/api/csp-report' && WRITE_METHODS.has(request.method)) {
+    // CSRF: запись в API — только со страниц самого сайта (lib/security/origin.ts).
+    if (!isAllowedOrigin(request.headers, request.nextUrl.host)) {
+      return NextResponse.json({ error: 'forbidden_origin' }, { status: 403 });
+    }
     const verdict = await checkWriteRateLimit(request);
     if (!verdict.allowed) {
       return NextResponse.json(

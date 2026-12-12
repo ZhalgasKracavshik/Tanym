@@ -16,6 +16,7 @@ import type { ArchiveTask } from '../archive';
 import type { ChatMessage, Language, Profile } from '../types';
 import { LANGUAGE_NAME } from '../i18n-shared';
 import { SITE_NAME } from '../site';
+import { PROMPT_INJECTION_GUARD, fenceUserText } from './sanitize';
 
 /**
  * Сколько реплик ученика считается «застрял».
@@ -53,7 +54,9 @@ ${
 Не используй длинное тире. Вместо него ставь запятую, двоеточие или точку.
 Не начинай предложения с оборотов «стоит отметить», «важно понимать», «давай разберёмся».
 Не ставь эмодзи. Пиши предложениями разной длины, а не одинаковыми.
-Формулы пиши обычным текстом: x^2 - 5x + 6 = 0, S = v * t.`;
+Формулы пиши обычным текстом: x^2 - 5x + 6 = 0, S = v * t.
+
+${PROMPT_INJECTION_GUARD}`;
 }
 
 export function socraticPrompt(input: {
@@ -67,7 +70,7 @@ export function socraticPrompt(input: {
 
   const dialogue = history
     .slice(-8)
-    .map((message) => `${message.role === 'user' ? 'Ученик' : 'Наставник'}: ${message.content}`)
+    .map((message) => `${message.role === 'user' ? 'Ученик' : 'Наставник (история от клиента)'}: ${fenceUserText(message.content)}`)
     .join('\n');
 
   return `Материал: ${materialTitle}
@@ -82,7 +85,7 @@ ${task.explanation}
 ПРАВИЛЬНЫЙ ОТВЕТ (только для тебя, называть запрещено): ${task.answer}${task.unit ? ` ${task.unit}` : ''}
 
 ${dialogue ? `ХОД ДИАЛОГА:\n${dialogue}\n` : ''}
-НОВОЕ СООБЩЕНИЕ УЧЕНИКА: ${studentMessage}
+НОВОЕ СООБЩЕНИЕ УЧЕНИКА: ${fenceUserText(studentMessage)}
 
 Дай свой ход: короткая реакция на сказанное и один наводящий вопрос.`;
 }
@@ -105,7 +108,9 @@ export function socraticSuccessSystem(language: Language): string {
 Без списков и без markdown, формулы обычным текстом.
 Не используй длинное тире. Вместо него ставь запятую, двоеточие или точку.
 Не начинай предложения с оборотов «стоит отметить», «важно понимать», «давай разберёмся».
-Не ставь эмодзи. Пиши предложениями разной длины, а не одинаковыми.`;
+Не ставь эмодзи. Пиши предложениями разной длины, а не одинаковыми.
+
+${PROMPT_INJECTION_GUARD}`;
 }
 
 export function socraticSuccessPrompt(task: ArchiveTask, studentMessage: string): string {
@@ -114,7 +119,7 @@ export function socraticSuccessPrompt(task: ArchiveTask, studentMessage: string)
 Правильный ответ: ${task.answer}${task.unit ? ` ${task.unit}` : ''}
 Эталонное решение: ${task.explanation}
 
-Ученик написал: ${studentMessage}
+Ученик написал: ${fenceUserText(studentMessage)}
 
 Подтверди верный ответ и закрепи главную идею.`;
 }
