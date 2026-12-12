@@ -111,3 +111,45 @@ export function normalizePhone(raw: string): string | null {
 
   return trimmed.startsWith('+') ? `+${bare}` : bare;
 }
+
+type L3 = { ru: string; kk: string; en: string };
+
+/** Названия интересов на трёх языках: id стабильны, подписи переводим тут. */
+const INTEREST_I18N: Record<InterestId, Omit<L3, 'ru'>> = {
+  programming: { kk: 'Бағдарламалау', en: 'Programming' },
+  math: { kk: 'Математика', en: 'Math' },
+  physics: { kk: 'Физика', en: 'Physics' },
+  chemistry: { kk: 'Химия', en: 'Chemistry' },
+  biology: { kk: 'Биология және медицина', en: 'Biology and medicine' },
+  robotics: { kk: 'Робототехника', en: 'Robotics' },
+  design: { kk: 'Дизайн', en: 'Design' },
+  languages: { kk: 'Тілдер', en: 'Languages' },
+  history: { kk: 'Тарих және құқық', en: 'History and law' },
+  economics: { kk: 'Экономика', en: 'Economics' },
+  ecology: { kk: 'Экология', en: 'Ecology' },
+  media: { kk: 'Журналистика және медиа', en: 'Journalism and media' },
+  music: { kk: 'Музыка', en: 'Music' },
+  sport: { kk: 'Спорт', en: 'Sport' },
+  entrepreneurship: { kk: 'Кәсіпкерлік', en: 'Entrepreneurship' },
+};
+
+export function interestTitle(id: string, lang: keyof L3): string | null {
+  const item = INTERESTS.find((entry) => entry.id === id);
+  if (!item) return null;
+  return lang === 'ru' ? item.title : INTEREST_I18N[item.id][lang];
+}
+
+const LEVEL_I18N: Record<KnowledgeLevel, { kk: [string, string]; en: [string, string] }> = {
+  beginner: { kk: ['Бастап жатырмын', 'Тақырыппен енді танысып жүрмін'], en: ['Just starting', 'Getting to know the topic'] },
+  growing: { kk: ['Түсінемін', 'Негізін білемін, жаттығу керек'], en: ['Getting there', 'I know the basics, need practice'] },
+  confident: { kk: ['Сенімді', 'Көп есепті өзім шығарамын'], en: ['Confident', 'I solve most problems myself'] },
+  advanced: { kk: ['Тереңдетіп', 'Олимпиадаға дайындалып жүрмін'], en: ['Advanced', 'Preparing for olympiads'] },
+};
+
+export function knowledgeLevelText(id: string | null | undefined, lang: keyof L3): { title: string; hint: string } | null {
+  const item = KNOWLEDGE_LEVELS.find((entry) => entry.id === id);
+  if (!item) return null;
+  if (lang === 'ru') return { title: item.title, hint: item.hint };
+  const [title, hint] = LEVEL_I18N[item.id][lang];
+  return { title, hint };
+}

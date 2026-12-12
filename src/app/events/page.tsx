@@ -517,14 +517,20 @@ export default function EventsPage() {
               onClick={() => update({ type: id })}
               aria-pressed={active}
               className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface hover:bg-brand-soft'
+                active ? 'bg-ink text-bg ring-1 ring-inset ring-ink' : 'bg-surface ring-1 ring-inset ring-line hover:ring-ink-3/40'
               }`}
             >
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  meta ? 'text-white' : active ? 'bg-marker text-on-marker' : 'bg-ink-900 text-bg'
+                  meta ? '' : active ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-900'
                 }`}
-                style={meta ? { background: KIND_COLOR[meta.id] } : undefined}
+                style={
+                  meta
+                    ? active
+                      ? { background: 'rgba(255,255,255,0.12)', color: '#fff' }
+                      : { background: `color-mix(in srgb, ${KIND_COLOR[meta.id]} 13%, transparent)`, color: KIND_COLOR[meta.id] }
+                    : undefined
+                }
               >
                 <Icon name={meta?.icon ?? 'calendar'} size={18} />
               </span>

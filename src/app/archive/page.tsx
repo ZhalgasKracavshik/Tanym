@@ -344,17 +344,16 @@ export default function ArchivePage() {
             const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                <article className="relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-3.5 transition-shadow hover:shadow-[var(--shadow-2)]">
+                <article className="t-lift group relative flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 transition-colors hover:border-ink-3/40">
                   <div className="flex gap-3">
                     <span
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
-                      style={{ background: color }}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                      style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
                     >
-                      {meta && <Icon name={meta.icon} size={22} />}
+                      {meta && <Icon name={meta.icon} size={20} />}
                     </span>
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+                      <p className="text-[12px] font-medium text-ink-3">
                         {meta?.title[state.language]} · {material.year}
                       </p>
                       <h2 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">
@@ -366,7 +365,7 @@ export default function ArchivePage() {
                   </div>
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
                     {material.subject && <span>{material.subject}</span>}
-                    {material.grades.length > 0 && <span>· {gradesLabel(material.grades, 'кл')}</span>}
+                    {material.grades.length > 0 && <span>· {gradesLabel(material.grades, state.language === 'kk' ? 'сын' : state.language === 'en' ? 'gr.' : 'кл')}</span>}
                     <span className="inline-flex items-center gap-0.5" title={t.difficulty[material.difficulty]} aria-label={t.difficulty[material.difficulty]}>
                       ·
                       {[1, 2, 3, 4, 5].map((dot) => (
@@ -388,10 +387,15 @@ export default function ArchivePage() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-auto pt-3 text-xs text-ink-3">{t.tasks(material.taskCount)} · {material.source}</p>
-                  <span className="mt-2.5 flex h-10 items-center justify-center rounded-[var(--radius-control)] bg-brand text-sm font-semibold text-on-brand">
-                    {t.open}
-                  </span>
+                  <div className="mt-auto pt-4">
+                  <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                    <p className="min-w-0 truncate text-xs text-ink-3">{t.tasks(material.taskCount)} · {material.source}</p>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink-900">
+                      {t.open}
+                      <Icon name="arrowRight" size={14} className="transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                  </div>
                 </article>
               </li>
             );

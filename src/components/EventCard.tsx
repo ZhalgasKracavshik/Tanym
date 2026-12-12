@@ -1,21 +1,17 @@
 'use client';
 
 /**
- * Карточка события в виде билета.
+ * Карточка события. Спокойная: белая плитка с тонкой рамкой, без цветных
+ * корешков и крупных цифр.
  *
- * Слева корешок с датой закрытия регистрации: крупное число, месяц и
- * подпись «заявки до». Его отделяет пунктир перфорации с двумя вырезами.
- * Справа вид события, название, место и классы, а в углу плашка дней.
- *
- *  - «card»: высокий билет для сетки на ПК, с организатором и плашками.
- *  - «row»: компактный билет для списка на телефоне.
+ *  - «card»: плитка для сетки на ПК.
+ *  - «row»: компактная строка для списка на телефоне.
  *  - «auto»: строка на телефоне, плитка от sm.
  *
- * Цвет здесь означает только срочность. Корешок ярко-лаймовый, когда до
- * закрытия три дня и меньше, бледно-лаймовый, пока запись открыта, и серый,
- * когда она закрыта. Плашка дней красная до трёх дней, жёлтая до недели.
- * Вся карточка одна ссылка (растянутая ссылка заголовка), «сохранить»
- * отдельная кнопка поверх: отметить можно, не открывая событие.
+ * Цвет означает только срочность и занимает мало места: точка и текст
+ * «3 дня» красные до трёх дней, янтарные до недели, серые дальше. Вся
+ * карточка одна ссылка (растянутая ссылка заголовка), «сохранить»
+ * отдельная кнопка поверх.
  */
 
 import { useState } from 'react';
@@ -49,7 +45,7 @@ const TEXT: Dict<{
   ru: {
     days: (n) => `${n} ${pluralRu(n, 'день', 'дня', 'дней')}`,
     lastDay: 'сегодня',
-    stub: 'заявки до',
+    stub: 'до',
     closed: 'Запись закрыта',
     past: 'Прошло',
     online: 'Онлайн',
@@ -63,7 +59,7 @@ const TEXT: Dict<{
   kk: {
     days: (n) => `${n} күн`,
     lastDay: 'бүгін',
-    stub: 'өтінім',
+    stub: 'дейін',
     closed: 'Тіркеу жабық',
     past: 'Өтті',
     online: 'Онлайн',
@@ -77,7 +73,7 @@ const TEXT: Dict<{
   en: {
     days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
     lastDay: 'today',
-    stub: 'apply by',
+    stub: 'by',
     closed: 'Sign-up closed',
     past: 'Past',
     online: 'Online',
@@ -101,15 +97,17 @@ function monthShort(iso: string, lang: Language) {
   return { day: String(d).padStart(2, '0'), month };
 }
 
-/** Плашка «сколько дней осталось». Цвет означает срочность. */
+/** Тихая плашка «сколько дней осталось»: точка и текст, цвет означает срочность. */
 export function DaysChip({ days, lang, className = '' }: { days: number; lang: Language; className?: string }) {
   const t = TEXT[lang];
   if (days < 0) return null;
-  const tone = days <= 3 ? 'bg-hot text-white' : days <= 7 ? 'bg-gold text-[#3d3000]' : 'bg-surface-2 text-ink-2';
+  const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-3';
+  const dot = days <= 3 ? 'bg-hot' : days <= 7 ? 'bg-gold' : 'bg-ink-3/50';
   return (
     <span
-      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold leading-none tabular-nums ${tone} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold leading-none tabular-nums ${tone} ${className}`}
     >
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
       {days === 0 ? t.lastDay : t.days(days)}
     </span>
   );
@@ -120,26 +118,23 @@ function SaveButton({
   onToggle,
   lang,
   eventId,
-  compact,
 }: {
   saved: boolean | null;
   onToggle?: () => void;
   lang: Language;
   eventId: string;
-  compact: boolean;
 }) {
   const t = TEXT[lang];
-  // «Впрыгивание» звезды только в момент сохранения, не при каждом рендере.
   const [pop, setPop] = useState(false);
-  const size = compact ? 'h-10 w-10' : 'h-11 w-11';
-  // relative z-10: поверх растянутой ссылки заголовка.
+  const base =
+    't-lift relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink';
   if (saved === null) {
     return (
       <Link
         href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}
         aria-label={t.saveLogin}
         title={t.saveLogin}
-        className={`t-lift relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-2 hover:text-ink-900`}
+        className={`${base} text-ink-3 hover:bg-surface-2 hover:text-ink-900`}
       >
         <Icon name="star" size={16} />
       </Link>
@@ -156,35 +151,16 @@ function SaveButton({
       aria-pressed={saved}
       aria-label={saved ? t.saved : t.save}
       title={saved ? t.saved : t.save}
-      className={`t-lift relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-        saved ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
-      } ${pop ? 't-pop' : ''}`}
+      className={`${base} ${saved ? 'text-ink-900' : 'text-ink-3 hover:bg-surface-2 hover:text-ink-900'} ${pop ? 't-pop' : ''}`}
     >
-      <Icon name="star" size={16} className={saved ? 'fill-current' : ''} />
+      <Icon name="star" size={16} className={saved ? 'fill-[var(--marker)] text-[color:var(--on-marker)]' : ''} />
     </button>
   );
 }
 
-/** Корешок билета с датой и пунктир перфорации с вырезами. */
-function Stub({ iso, lang, tone, wide }: { iso: string; lang: Language; tone: 'hot' | 'open' | 'off'; wide: boolean }) {
-  const t = TEXT[lang];
+function shortDate(iso: string, lang: Language) {
   const { day, month } = monthShort(iso, lang);
-  const bg = tone === 'hot' ? 'bg-marker text-on-marker' : tone === 'open' ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-3';
-  return (
-    <div
-      className={`relative flex shrink-0 flex-col items-center justify-center rounded-l-[var(--radius-card)] text-center leading-none ${bg} ${
-        wide ? 'w-[92px] py-5' : 'w-[72px] py-3'
-      }`}
-    >
-      <span className={`font-display font-extrabold tabular-nums tracking-[-0.04em] ${wide ? 'text-[34px]' : 'text-[26px]'}`}>{day}</span>
-      <span className="mt-1 text-[12px] font-bold">{month}</span>
-      {wide && <span className="mt-1.5 text-[10px] font-semibold opacity-70">{t.stub}</span>}
-      {/* Перфорация: пунктир по правому краю корешка и два полукруглых выреза. */}
-      <span aria-hidden className="absolute inset-y-3 right-0 border-r-2 border-dashed border-[color:var(--bg)] opacity-90" />
-      <span aria-hidden className="t-notch -top-2 left-full" />
-      <span aria-hidden className="t-notch -bottom-2 left-full" />
-    </div>
-  );
+  return `${Number(day) || day} ${month}`;
 }
 
 export function EventCard({
@@ -221,9 +197,10 @@ export function EventCard({
   const grades = gradesLabel(event.grades, t.gradeShort);
   const kind = EVENT_KIND[event.type][lang];
   const where = event.online ? t.online : event.location;
-  const tone = !running ? 'off' : days <= 3 ? 'hot' : 'open';
   const dim = status === 'past' ? 'opacity-60' : '';
   const wide = variant === 'card';
+  const deadline = `${t.stub} ${shortDate(event.registrationDeadline, lang)}`;
+  const deadlineText = lang === 'kk' ? `${shortDate(event.registrationDeadline, lang)} ${t.stub}` : deadline;
 
   const title = (
     <Link
@@ -237,57 +214,77 @@ export function EventCard({
   const statusLine = running ? (
     <DaysChip days={days} lang={lang} />
   ) : (
-    <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-bold leading-none text-ink-3">
-      {status === 'past' ? t.past : t.closed}
-    </span>
+    <span className="text-[12px] font-semibold leading-none text-ink-3">{status === 'past' ? t.past : t.closed}</span>
   );
 
-  return (
-    <article className={`t-ticket group flex min-w-0 rounded-[var(--radius-card)] bg-surface ${wide ? 'h-full' : ''} ${dim}`}>
-      <Stub iso={event.registrationDeadline} lang={lang} tone={tone} wide={wide} />
-      <div className={`flex min-w-0 flex-1 flex-col ${wide ? 'p-5' : 'py-3 pl-4 pr-3'}`}>
-        <div className="flex items-start justify-between gap-2">
-          <p className="flex min-w-0 items-center gap-1.5 truncate pt-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-3">
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: KIND_COLOR[event.type] }} />
-            <span className="truncate">{kind}</span>
+  const kindLine = (
+    <p className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-3">
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-[3px]" style={{ background: KIND_COLOR[event.type] }} />
+      <span className="truncate">{kind}</span>
+    </p>
+  );
+
+  const meta = [where, grades].filter(Boolean) as string[];
+
+  if (!wide) {
+    return (
+      <article
+        className={`t-lift relative flex min-w-0 gap-3 rounded-[var(--radius-card)] border border-line bg-surface py-3 pl-4 pr-2 transition-colors hover:border-ink-3/40 ${dim}`}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3">
+            {kindLine}
+            <span className="ml-auto shrink-0">{statusLine}</span>
+          </div>
+          <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-[1.3] text-ink-900">{title}</h3>
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
+            <span className="whitespace-nowrap">{deadlineText}</span>
+            {meta.map((part) => (
+              <span key={part} className="truncate before:mr-2 before:content-['·']">
+                {part}
+              </span>
+            ))}
           </p>
-          {wide ? statusLine : null}
         </div>
-        <h3
-          className={`mt-1 line-clamp-2 font-extrabold leading-[1.2] tracking-[-0.01em] text-ink-900 ${
-            wide ? 'text-[17px]' : 'pr-10 text-[15px]'
-          }`}
-        >
-          {title}
-        </h3>
-        {wide && event.organizer && <p className="mt-1 truncate text-[13px] text-ink-3">{event.organizer}</p>}
-        <p className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-ink-3 ${wide ? 'mt-auto pt-4' : 'mt-1.5'}`}>
-          {!wide && statusLine}
-          {[where, grades].filter(Boolean).map((part) => (
-            <span key={part} className="truncate">
-              {part}
-            </span>
-          ))}
-          {wide && event.free && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-semibold text-ok">{t.free}</span>}
-          {wide && event.prize && (
-            <span className="inline-flex min-w-0 max-w-[10rem] items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
-              <Icon name="trophy" size={11} className="shrink-0" />
-              <span className="truncate">{event.prize}</span>
-            </span>
-          )}
-          {event.verifiedAt && <Icon name="shieldCheck" size={13} className="text-ok" aria-label={t.verified} />}
-          {wide && (
-            <span className="ml-auto">
-              <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} compact />
-            </span>
-          )}
-        </p>
+        <div className="self-center">
+          <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} />
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={`t-lift relative flex h-full min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-surface p-5 transition-colors hover:border-ink-3/40 ${dim}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        {kindLine}
+        {statusLine}
       </div>
-      {!wide && (
-        <div className="absolute right-3 top-3">
-          <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} compact />
+      <h3 className="mt-3 line-clamp-3 text-[16.5px] font-bold leading-[1.3] tracking-[-0.005em] text-ink-900">{title}</h3>
+      {event.organizer && <p className="mt-1.5 line-clamp-1 text-[13px] text-ink-3">{event.organizer}</p>}
+      <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+        <div className="min-w-0 space-y-1 text-[12.5px] text-ink-2">
+          <p className="flex items-center gap-1.5">
+            <Icon name="calendar" size={13} className="shrink-0 text-ink-3" />
+            <span className="truncate">{deadlineText}</span>
+            {event.verifiedAt && <Icon name="shieldCheck" size={13} className="shrink-0 text-ok" aria-label={t.verified} />}
+          </p>
+          {meta.length > 0 && (
+            <p className="flex items-center gap-1.5">
+              <Icon name="pin" size={13} className="shrink-0 text-ink-3" />
+              <span className="truncate">{meta.join(' · ')}</span>
+            </p>
+          )}
+          {(event.free || event.prize) && (
+            <p className="flex min-w-0 items-center gap-1.5 text-ink-3">
+              <Icon name="trophy" size={13} className="shrink-0" />
+              <span className="truncate">{[event.free ? t.free : null, event.prize].filter(Boolean).join(' · ')}</span>
+            </p>
+          )}
         </div>
-      )}
+        <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} />
+      </div>
     </article>
   );
 }

@@ -16,19 +16,55 @@ import { createParentInvite, formatParentCode, useFamily } from '@/lib/supabase/
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { Skeleton } from './ui';
+import { useLang, type Dict, type Language } from '@/lib/i18n';
 
-function expiresText(iso: string): string {
-  const time = new Intl.DateTimeFormat('ru-RU', {
+const T: Dict<Record<string, string>> = {
+  ru: {
+    title: 'Родителям', onlyYou: 'видно только тебе',
+    intro: 'Родитель вводит код при регистрации и видит твои сохранённые олимпиады, статусы и сроки.',
+    code: 'Код для привязки', copied: 'Скопировано', copy: 'Скопировать код', newCode: 'Новый код',
+    creating: 'Создаём…', create: 'Создать код', failed: 'Не получилось. Попробуй ещё раз.',
+    sees: 'видит твои события и сроки', unlinkQ: 'Отвязать {name}? Родитель перестанет видеть твои события.',
+    unlink: 'Отвязать', none: 'Пока никто не привязан. Отдай код родителю, он появится здесь.',
+    yes: 'Видит сохранённые события, статусы и сроки', no: 'Не видит ответы в архиве, контакты и переписку',
+    until: 'Действует до {time}, один раз',
+  },
+  kk: {
+    title: 'Ата-аналарға', onlyYou: 'тек саған көрінеді',
+    intro: 'Ата-ана тіркелу кезінде кодты енгізеді де, сақталған олимпиадаларыңды, мәртебелер мен мерзімдерді көреді.',
+    code: 'Байланыстыру коды', copied: 'Көшірілді', copy: 'Кодты көшіру', newCode: 'Жаңа код',
+    creating: 'Жасап жатырмыз…', create: 'Код жасау', failed: 'Болмады. Қайта көріп көр.',
+    sees: 'іс-шараларың мен мерзімдерді көреді', unlinkQ: '{name} ажыратылсын ба? Ата-ана іс-шараларыңды көрмейтін болады.',
+    unlink: 'Ажырату', none: 'Әзірге ешкім байланыспаған. Кодты ата-анаңа бер, ол осында шығады.',
+    yes: 'Сақталған іс-шараларды, мәртебелер мен мерзімдерді көреді', no: 'Архивтегі жауаптарды, байланыстар мен хаттарды көрмейді',
+    until: '{time} дейін жарамды, бір рет',
+  },
+  en: {
+    title: 'For parents', onlyYou: 'only you see this',
+    intro: 'A parent enters the code when signing up and sees your saved olympiads, statuses and deadlines.',
+    code: 'Linking code', copied: 'Copied', copy: 'Copy code', newCode: 'New code',
+    creating: 'Creating…', create: 'Create code', failed: 'That didn’t work. Try again.',
+    sees: 'sees your events and deadlines', unlinkQ: 'Unlink {name}? They will stop seeing your events.',
+    unlink: 'Unlink', none: 'No one is linked yet. Give the code to a parent and they will show up here.',
+    yes: 'Sees saved events, statuses and deadlines', no: 'Does not see archive answers, contacts or messages',
+    until: 'Valid until {time}, single use',
+  },
+};
+
+function expiresText(iso: string, lang: Language): string {
+  const time = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU', {
     day: 'numeric',
     month: 'long',
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'Asia/Almaty',
   }).format(new Date(iso));
-  return `Действует до ${time}, один раз`;
+  return T[lang].until.replace('{time}', time);
 }
 
 export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
+  const lang = useLang();
+  const t = T[lang];
   const { members, unlink } = useFamily();
   const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,39 +82,39 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
   }
 
   return (
-    <section className="rounded-[var(--radius-card)] bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-ink-900">Родителям</h2>
+        <h2 className="text-[15px] font-semibold text-ink-900">{t.title}</h2>
         <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">
           <Icon name="lock" size={12} />
-          видно только тебе
+          {t.onlyYou}
         </span>
       </div>
       {!compact && (
         <p className="mt-1 text-sm text-ink-3">
-          Родитель вводит код при регистрации и видит твои сохранённые олимпиады, статусы и сроки.
+          {t.intro}
         </p>
       )}
 
       <div className="mt-3 rounded-xl bg-surface-2 p-3">
-        <p className="text-[11px] text-ink-3">Код для привязки</p>
+        <p className="text-[11px] text-ink-3">{t.code}</p>
         {invite ? (
           <>
             <div className="mt-1 flex items-center justify-between gap-2">
               <code className="font-mono text-2xl font-bold tracking-[0.18em] text-ink-900">{formatParentCode(invite.code)}</code>
               <button
                 type="button"
-                aria-label={copied ? 'Скопировано' : 'Скопировать код'}
+                aria-label={copied ? t.copied : t.copy}
                 onClick={() => void navigator.clipboard?.writeText(invite.code).then(() => setCopied(true))}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand text-on-brand"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-marker text-on-marker"
               >
                 <Icon name={copied ? 'check' : 'copy'} size={16} />
               </button>
             </div>
             <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
-              <span className="text-ink-3">{expiresText(invite.expiresAt)}</span>
-              <button type="button" onClick={() => void generate()} disabled={busy} className="font-semibold text-brand-ink hover:underline">
-                Новый код
+              <span className="text-ink-3">{expiresText(invite.expiresAt, lang)}</span>
+              <button type="button" onClick={() => void generate()} disabled={busy} className="font-semibold text-ink-900 hover:underline">
+                {t.newCode}
               </button>
             </div>
           </>
@@ -87,13 +123,13 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
             type="button"
             onClick={() => void generate()}
             disabled={busy}
-            className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-brand text-sm font-semibold text-on-brand disabled:opacity-60"
+            className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-full bg-marker text-sm font-semibold text-on-marker disabled:opacity-60"
           >
             <Icon name="key" size={16} />
-            {busy ? 'Создаём…' : 'Создать код'}
+            {busy ? t.creating : t.create}
           </button>
         )}
-        {failed && <p className="mt-2 text-xs text-hot">Не получилось. Попробуй ещё раз.</p>}
+        {failed && <p className="mt-2 text-xs text-hot">{t.failed}</p>}
       </div>
 
       {members === null ? (
@@ -105,32 +141,32 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
               <Avatar name={parent.name} colorId={parent.avatarColor} size={30} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-ink-900">{parent.name}</span>
-                <span className="block text-[11px] text-ink-3">видит твои события и сроки</span>
+                <span className="block text-[11px] text-ink-3">{t.sees}</span>
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(`Отвязать ${parent.name}? Родитель перестанет видеть твои события.`)) void unlink(parent.id);
+                  if (window.confirm(t.unlinkQ.replace('{name}', parent.name))) void unlink(parent.id);
                 }}
                 className="rounded-lg px-2 py-1 text-xs font-semibold text-ink-3 hover:bg-surface-2 hover:text-hot"
               >
-                Отвязать
+                {t.unlink}
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        !compact && <p className="mt-3 text-sm text-ink-3">Пока никто не привязан. Отдай код родителю — он появится здесь.</p>
+        !compact && <p className="mt-3 text-sm text-ink-3">{t.none}</p>
       )}
 
       <ul className="mt-3 space-y-1 border-t border-line pt-3 text-xs text-ink-3">
         <li className="flex gap-1.5">
           <Icon name="check" size={13} className="mt-px shrink-0 text-ok" />
-          Видит сохранённые события, статусы и сроки
+          {t.yes}
         </li>
         <li className="flex gap-1.5">
           <Icon name="close" size={13} className="mt-px shrink-0" />
-          Не видит ответы в архиве, контакты и переписку
+          {t.no}
         </li>
       </ul>
     </section>

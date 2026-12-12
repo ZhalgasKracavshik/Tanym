@@ -16,7 +16,8 @@
  *    под пальцем (MobileTabBar), редкое — в шторке «Ещё» (MoreSheet).
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useStore } from './StoreProvider';
@@ -30,7 +31,7 @@ import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { MobileTabBar } from './MobileTabBar';
 import { MoreSheet } from './MoreSheet';
-import { LanguageSwitch } from './Switches';
+import { LanguageSwitch, ThemeSwitch } from './Switches';
 import { useSidebarCollapsed } from '@/lib/localSetting';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { useIncomingRequests } from '@/lib/supabase/friends';
@@ -44,6 +45,10 @@ const TEXT: Dict<{
   expand: string;
   search: string;
   profile: string;
+  menu: string;
+  language: string;
+  theme: string;
+  signOut: string;
   grade: (n: number) => string;
 }> = {
   ru: {
@@ -53,6 +58,10 @@ const TEXT: Dict<{
     expand: 'Развернуть меню',
     search: 'Поиск по афише',
     profile: 'Мой профиль',
+    menu: 'Меню профиля',
+    language: 'Язык',
+    theme: 'Тема',
+    signOut: 'Выйти',
     grade: (n) => `${n} класс`,
   },
   kk: {
@@ -62,6 +71,10 @@ const TEXT: Dict<{
     expand: 'Мәзірді жаю',
     search: 'Афишадан іздеу',
     profile: 'Менің профилім',
+    menu: 'Профиль мәзірі',
+    language: 'Тіл',
+    theme: 'Тақырып',
+    signOut: 'Шығу',
     grade: (n) => `${n}-сынып`,
   },
   en: {
@@ -71,6 +84,10 @@ const TEXT: Dict<{
     expand: 'Expand menu',
     search: 'Search events',
     profile: 'My profile',
+    menu: 'Profile menu',
+    language: 'Language',
+    theme: 'Theme',
+    signOut: 'Sign out',
     grade: (n) => `Grade ${n}`,
   },
 };
@@ -277,42 +294,156 @@ export function SiteSidebar() {
 
         <div className="flex-1" />
 
-        {displayName &&
-          (collapsed ? (
-            <Link
-              href="/profile"
-              title={displayName}
-              aria-label={displayName}
-              className="mx-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            >
-              {avatar(34)}
-            </Link>
-          ) : (
-            <div className="flex flex-col gap-3 border-t border-line pt-3">
-              <div className="flex items-center gap-1">
-                <Link
-                  href="/profile"
-                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius-control)] px-1.5 py-1.5 outline-none transition-colors duration-150 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  {avatar(34)}
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-ink-900">{displayName}</span>
-                    {subLabel && <span className="block truncate text-xs text-ink-3">{subLabel}</span>}
-                  </span>
-                </Link>
-                <Link
-                  href={SETTINGS_HREF}
-                  title={t.settings}
-                  aria-label={t.settings}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-ink-3 outline-none transition-colors duration-150 hover:bg-surface-2 hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  <Icon name="settings" size={17} />
-                </Link>
-              </div>
-              <LanguageSwitch />
-            </div>
-          ))}
+        {displayName && (
+          <ProfileMenu
+            collapsed={collapsed}
+            name={displayName}
+            subLabel={subLabel}
+            avatar={avatar}
+            t={t}
+          />
+        )}
       </aside>
     </>
+  );
+}
+
+/**
+ * Низ бокового меню: одна кнопка профиля. Язык, тема, настройки и выход
+ * живут во всплывающем меню над ней, а не отдельными рядами под аватаром.
+ * Меню позиционируется fixed от кнопки: в свёрнутом сайдбаре оно открывается
+ * вправо и не обрезается его overflow.
+ */
+function ProfileMenu({
+  collapsed,
+  name,
+  subLabel,
+  avatar,
+  t,
+}: {
+  collapsed: boolean;
+  name: string;
+  subLabel: string | null;
+  avatar: (size: number) => React.ReactNode;
+  t: (typeof TEXT)['ru'];
+}) {
+  const { signOut } = useSchoolAuth();
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    const onResize = () => setOpen(false);
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open]);
+
+  // Переход по ссылке из меню закрывает его.
+  useEffect(() => {
+    const id = window.setTimeout(() => setOpen(false), 0);
+    return () => window.clearTimeout(id);
+  }, [pathname]);
+
+  function toggle() {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) {
+      setPos(
+        collapsed
+          ? { left: rect.right + 10, bottom: window.innerHeight - rect.bottom, width: 248 }
+          : { left: rect.left, bottom: window.innerHeight - rect.top + 8, width: Math.max(rect.width, 232) },
+      );
+    }
+    setOpen((value) => !value);
+  }
+
+  const item =
+    'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-ink-900 outline-none hover:bg-surface-2 focus-visible:bg-surface-2';
+
+  return (
+    <div className={collapsed ? 'flex justify-center' : 'border-t border-line pt-3'}>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={toggle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={collapsed ? `${name}. ${t.menu}` : t.menu}
+        title={collapsed ? name : undefined}
+        className={`flex items-center gap-2.5 rounded-2xl text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink ${
+          collapsed ? 'p-0.5' : 'w-full px-1.5 py-1.5'
+        } ${open ? 'bg-surface-2' : 'hover:bg-surface-2'}`}
+      >
+        {avatar(34)}
+        {!collapsed && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink-900">{name}</span>
+              {subLabel && <span className="block truncate text-xs text-ink-3">{subLabel}</span>}
+            </span>
+            <Icon name="chevron-up" size={16} className={`shrink-0 text-ink-3 transition-transform ${open ? '' : 'rotate-180'}`} />
+          </>
+        )}
+      </button>
+
+      <AnimatePresence>
+        {open && pos && (
+          <motion.div
+            ref={menuRef}
+            role="menu"
+            aria-label={t.menu}
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{ left: pos.left, bottom: pos.bottom, width: pos.width, transformOrigin: collapsed ? 'left bottom' : 'center bottom' }}
+            className="fixed z-[80] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_40px_-12px_rgba(14,15,12,0.28)]"
+          >
+            <Link href="/profile" role="menuitem" className={item}>
+              <Icon name="user" size={17} className="text-ink-3" />
+              {t.profile}
+            </Link>
+            <Link href={SETTINGS_HREF} role="menuitem" className={item}>
+              <Icon name="settings" size={17} className="text-ink-3" />
+              {t.settings}
+            </Link>
+            <div className="my-1.5 h-px bg-line" />
+            <div className="space-y-2 px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-ink-3">{t.language}</span>
+                <LanguageSwitch className="w-[132px]" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-ink-3">{t.theme}</span>
+                <ThemeSwitch className="w-[132px]" />
+              </div>
+            </div>
+            <div className="my-1.5 h-px bg-line" />
+            <button type="button" role="menuitem" onClick={() => void signOut()} className={`${item} text-ink-2 hover:text-hot`}>
+              <Icon name="logout" size={17} className="text-ink-3" />
+              {t.signOut}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

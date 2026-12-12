@@ -308,6 +308,15 @@ export function SchoolAuthProvider({
         },
       });
       if (error) return { ok: false, error: error.message };
+      /*
+        Почта уже занята: Supabase не говорит об этом прямо (защита от
+        перебора адресов), а отвечает «успехом» с пользователем без
+        identities и письма не шлёт. Человек ждал бы письмо вечно, поэтому
+        говорим прямо: этот адрес уже зарегистрирован.
+      */
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return { ok: false, error: 'User already registered' };
+      }
 
       // Если подтверждение почты включено, сессии сразу не будет — и это
       // не ошибка, а другой сценарий: человеку нужно сходить в почту.
