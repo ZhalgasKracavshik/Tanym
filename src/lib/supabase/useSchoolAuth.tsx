@@ -308,7 +308,6 @@ export function SchoolAuthProvider({
         },
       });
       if (error) return { ok: false, error: error.message };
-
       /*
         Почта уже занята — Supabase в этом случае НЕ возвращает ошибку.
         Чтобы не раскрывать, какие адреса зарегистрированы, он отвечает 200

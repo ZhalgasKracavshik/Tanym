@@ -18,7 +18,8 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { createClient } from '@/lib/supabase/client';
 import { AVATAR_COLORS } from '@/lib/avatar';
-import { INTERESTS, normalizePhone } from '@/lib/profileFields';
+import { INTERESTS, KNOWLEDGE_LEVELS, interestTitle, knowledgeLevelText, normalizePhone } from '@/lib/profileFields';
+import type { Dict } from '@/lib/i18n';
 import { parseSocialLinks, type SocialLink } from '@/lib/social';
 import { checkPersonName } from '@/lib/personName';
 import { ROLE_LABELS } from '@/lib/roles';
@@ -27,7 +28,6 @@ import { Avatar } from '@/components/Avatar';
 import { Icon } from '@/components/Icon';
 import { SocialLinks } from '@/components/SocialLinks';
 import { COVER_TYPES, coverError } from '@/components/ImageField';
-import { COVERS, coverFor, type CoverStyle } from '@/components/profile/covers';
 import { useProfileSave } from '@/components/profile/useProfileSave';
 import { Skeleton } from '@/components/ui';
 import { RingSpinner } from '@/components/Loaders';
@@ -43,17 +43,109 @@ interface Draft {
   phone?: string;
   socialLinks?: SocialLink[];
   avatarColor?: string;
-  coverStyle?: CoverStyle;
+  knowledgeLevel?: string | null;
+  availability?: string;
+  profileVisible?: boolean;
+  discoverable?: boolean;
+  friendsSeeEvents?: boolean;
+  progressVisible?: boolean;
 }
 
-const card = 'rounded-[var(--radius-card)] bg-surface p-4 sm:p-5';
+const T: Dict<Record<string, string>> = {
+  ru: {
+    crumbs: 'Профиль / Редактирование', title: 'Редактирование профиля', back: 'Назад в профиль', unsaved: 'Есть несохранённые изменения',
+    cancel: 'Отмена', save: 'Сохранить', saving: 'Сохраняем…',
+    photo: 'Фото профиля', photoHint: 'Нет фото? Выбери цвет, аватар с инициалами тоже выглядит живым.', upload: 'Загрузить фото', uploading: 'Загрузка…',
+    removePhoto: 'Убрать фото', photoRules: 'JPG, PNG или WebP, до 4 МБ. Лицо крупно, так видно в списках.', initials: 'Инициалы на цвете',
+    basics: 'Основное', name: 'Имя и фамилия', grade: 'Класс', level: 'Уровень подготовки', levelHint: 'Помогает подобрать задачи и олимпиады по силам.',
+    interests: 'Интересы', interestsHint: 'по ним подбираем события, выбрано {n}', bio: 'О себе',
+    bioPh: 'Например: готовлюсь к олимпиаде по математике и собираю робота. Ищу команду на хакатон.',
+    availability: 'Когда свободен для команды', availabilityPh: 'Например: будни после 16:00, выходные днём',
+    contacts: 'Контакты и соцсети', contactsHint: 'Одна ссылка на сеть. Телефон видишь только ты и модераторы.', phone: 'Телефон',
+    phoneBad: 'Проверь номер: нужно от 10 до 15 цифр.',
+    privacy: 'Приватность', privacyHint: 'Что видят другие ученики. Родители и учителя видят своё по отдельным правилам.',
+    profileVisible: 'Открытый профиль', profileVisibleHint: 'Одноклассники могут открыть твою страницу',
+    discoverable: 'Находить меня в поиске', discoverableHint: 'Тебя можно найти по имени и добавить в друзья',
+    friendsSeeEvents: 'Друзья видят мои события', friendsSeeEventsHint: 'Сохранённые олимпиады и статусы',
+    progressVisible: 'Показывать прогресс', progressVisibleHint: 'Баллы и уровень на странице профиля',
+    preview: 'Так увидят другие', previewTag: 'предпросмотр', privateNote: 'Телефон и код для родителей другие не видят.',
+    sections: 'Разделы', photoFail: 'Не удалось загрузить фото. Попробуй ещё раз.', readFail: 'Не удалось прочитать файл изображения.',
+    gradeWord: 'класс', none: 'Не указан',
+  },
+  kk: {
+    crumbs: 'Профиль / Өңдеу', title: 'Профильді өңдеу', back: 'Профильге оралу', unsaved: 'Сақталмаған өзгерістер бар',
+    cancel: 'Болдырмау', save: 'Сақтау', saving: 'Сақтап жатырмыз…',
+    photo: 'Профиль фотосы', photoHint: 'Фото жоқ па? Түс таңда, инициалды аватар да тірі көрінеді.', upload: 'Фото жүктеу', uploading: 'Жүктелуде…',
+    removePhoto: 'Фотоны алып тастау', photoRules: 'JPG, PNG не WebP, 4 МБ-қа дейін. Бет ірі болсын, тізімде солай көрінеді.', initials: 'Түстегі инициалдар',
+    basics: 'Негізгі', name: 'Аты-жөні', grade: 'Сынып', level: 'Дайындық деңгейі', levelHint: 'Шамаңа сай есептер мен олимпиадаларды табуға көмектеседі.',
+    interests: 'Қызығушылықтар', interestsHint: 'осы бойынша іс-шара іріктейміз, таңдалды {n}', bio: 'Өзім туралы',
+    bioPh: 'Мысалы: математикадан олимпиадаға дайындалып, робот жинап жүрмін. Хакатонға команда іздеймін.',
+    availability: 'Командаға қашан бос боласың', availabilityPh: 'Мысалы: жұмыс күндері 16:00-ден кейін, демалыста күндіз',
+    contacts: 'Байланыс және желілер', contactsHint: 'Әр желіге бір сілтеме. Телефонды тек сен және модераторлар көреді.', phone: 'Телефон',
+    phoneBad: 'Нөмірді тексер: 10-нан 15-ке дейін цифр керек.',
+    privacy: 'Құпиялық', privacyHint: 'Басқа оқушылар не көреді. Ата-аналар мен мұғалімдер өз ережесімен көреді.',
+    profileVisible: 'Ашық профиль', profileVisibleHint: 'Сыныптастар бетіңді аша алады',
+    discoverable: 'Іздеуде табылу', discoverableHint: 'Сені аты бойынша тауып, досқа қосуға болады',
+    friendsSeeEvents: 'Достар іс-шараларымды көреді', friendsSeeEventsHint: 'Сақталған олимпиадалар мен мәртебелер',
+    progressVisible: 'Прогресті көрсету', progressVisibleHint: 'Профиль бетіндегі ұпай мен деңгей',
+    preview: 'Басқалар осылай көреді', previewTag: 'алдын ала көру', privateNote: 'Телефон мен ата-анаға арналған кодты басқалар көрмейді.',
+    sections: 'Бөлімдер', photoFail: 'Фото жүктелмеді. Қайта көріп көр.', readFail: 'Сурет файлын оқу мүмкін болмады.',
+    gradeWord: 'сынып', none: 'Көрсетілмеген',
+  },
+  en: {
+    crumbs: 'Profile / Edit', title: 'Edit profile', back: 'Back to profile', unsaved: 'You have unsaved changes',
+    cancel: 'Cancel', save: 'Save', saving: 'Saving…',
+    photo: 'Profile photo', photoHint: 'No photo? Pick a colour, an initials avatar looks lively too.', upload: 'Upload photo', uploading: 'Uploading…',
+    removePhoto: 'Remove photo', photoRules: 'JPG, PNG or WebP, up to 4 MB. A close-up face reads best in lists.', initials: 'Initials on colour',
+    basics: 'Basics', name: 'Full name', grade: 'Grade', level: 'Skill level', levelHint: 'Helps us suggest problems and olympiads that fit.',
+    interests: 'Interests', interestsHint: 'we pick events by these, {n} selected', bio: 'About me',
+    bioPh: 'For example: preparing for the math olympiad and building a robot. Looking for a hackathon team.',
+    availability: 'When you are free for a team', availabilityPh: 'For example: weekdays after 4 pm, weekend afternoons',
+    contacts: 'Contacts and social links', contactsHint: 'One link per network. Only you and moderators see the phone.', phone: 'Phone',
+    phoneBad: 'Check the number: it needs 10 to 15 digits.',
+    privacy: 'Privacy', privacyHint: 'What other students see. Parents and teachers follow their own rules.',
+    profileVisible: 'Public profile', profileVisibleHint: 'Classmates can open your page',
+    discoverable: 'Show me in search', discoverableHint: 'People can find you by name and add you as a friend',
+    friendsSeeEvents: 'Friends see my events', friendsSeeEventsHint: 'Saved olympiads and statuses',
+    progressVisible: 'Show progress', progressVisibleHint: 'Points and level on your profile page',
+    preview: 'How others see you', previewTag: 'preview', privateNote: 'Others never see your phone or the parent code.',
+    sections: 'Sections', photoFail: 'Could not upload the photo. Try again.', readFail: 'Could not read the image file.',
+    gradeWord: 'grade', none: 'Not set',
+  },
+};
+
+function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left hover:bg-surface-2/60"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-ink-900">{label}</span>
+        <span className="block text-xs text-ink-3">{hint}</span>
+      </span>
+      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-ink-900' : 'bg-line-2'}`}>
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+const card = 'scroll-mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5';
 const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
 const input =
-  'h-11 w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand focus:ring-2 focus:ring-brand/20';
+  'h-11 w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-ink focus:ring-2 focus:ring-ink/10';
 
 export default function EditProfilePage() {
   const router = useRouter();
   const { state, updateProfile } = useStore();
+  const lang = state.language;
+  const t = T[lang];
   const { profile, loading, refresh, patchProfile } = useSchoolAuth();
   const { save, error, setError, busy } = useProfileSave();
   const [draft, setDraft] = useState<Draft>({});
@@ -82,6 +174,7 @@ export default function EditProfilePage() {
   const role = profile.role;
   const isStudent = role === 'student';
   const showAbout = isStudent || role === 'teacher';
+  const isParentRole = role === 'parent';
   const name = draft.name ?? profile.name;
   const grade = (draft.grade ?? profile.grade ?? null) as Grade | null;
   const interests = draft.interests ?? profile.interests ?? [];
@@ -89,7 +182,14 @@ export default function EditProfilePage() {
   const phone = draft.phone ?? profile.phone ?? '';
   const socials = draft.socialLinks ?? parseSocialLinks(profile.social_links);
   const color = draft.avatarColor ?? profile.avatar_color;
-  const cover = draft.coverStyle ?? (profile.cover_style as CoverStyle | null) ?? 'indigo';
+  const knowledge = draft.knowledgeLevel !== undefined ? draft.knowledgeLevel : profile.knowledge_level;
+  const availability = draft.availability ?? profile.availability ?? '';
+  const flags = {
+    profileVisible: draft.profileVisible ?? profile.profile_visible,
+    discoverable: draft.discoverable ?? profile.discoverable ?? true,
+    friendsSeeEvents: draft.friendsSeeEvents ?? profile.friends_see_events ?? true,
+    progressVisible: draft.progressVisible ?? profile.progress_visible,
+  };
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
   const dirty = Object.keys(draft).length > 0;
   const patch = (next: Draft) => setDraft((current) => ({ ...current, ...next }));
@@ -106,7 +206,7 @@ export default function EditProfilePage() {
     }
     if (draft.phone !== undefined) {
       if (draft.phone.trim() !== '' && normalizePhone(draft.phone) === null) {
-        setPhoneError('Проверь номер: нужно от 10 до 15 цифр.');
+        setPhoneError(t.phoneBad);
         return;
       }
       remote.phone = draft.phone.trim() === '' ? null : draft.phone;
@@ -117,7 +217,11 @@ export default function EditProfilePage() {
     if (draft.bio !== undefined) remote.bio = draft.bio;
     if (draft.socialLinks !== undefined) remote.socialLinks = draft.socialLinks;
     if (draft.avatarColor !== undefined) remote.avatarColor = draft.avatarColor;
-    if (draft.coverStyle !== undefined) remote.coverStyle = draft.coverStyle;
+    if (draft.knowledgeLevel !== undefined) remote.knowledgeLevel = draft.knowledgeLevel;
+    if (draft.availability !== undefined) remote.availability = draft.availability;
+    for (const key of ['profileVisible', 'discoverable', 'friendsSeeEvents', 'progressVisible'] as const) {
+      if (draft[key] !== undefined) remote[key] = draft[key];
+    }
 
     const ok = await save(remote, { background: true });
     if (ok) {
@@ -139,7 +243,12 @@ export default function EditProfilePage() {
         ...(draft.bio !== undefined ? { bio: draft.bio } : {}),
         ...(draft.socialLinks !== undefined ? { social_links: draft.socialLinks } : {}),
         ...(draft.avatarColor !== undefined ? { avatar_color: draft.avatarColor } : {}),
-        ...(draft.coverStyle !== undefined ? { cover_style: draft.coverStyle } : {}),
+        ...(draft.knowledgeLevel !== undefined ? { knowledge_level: draft.knowledgeLevel } : {}),
+        ...(draft.availability !== undefined ? { availability: draft.availability || null } : {}),
+        ...(draft.profileVisible !== undefined ? { profile_visible: draft.profileVisible } : {}),
+        ...(draft.discoverable !== undefined ? { discoverable: draft.discoverable } : {}),
+        ...(draft.friendsSeeEvents !== undefined ? { friends_see_events: draft.friendsSeeEvents } : {}),
+        ...(draft.progressVisible !== undefined ? { progress_visible: draft.progressVisible } : {}),
       });
       setLeaving(true);
       startNav('/profile');
@@ -168,14 +277,14 @@ export default function EditProfilePage() {
         const ok = await save({ avatarPhotoPath: path });
         if (ok) updateProfile({ avatarPhotoPath: path, avatarPhotoUrl: supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl });
       } catch {
-        setPhotoError('Не удалось загрузить фото. Попробуй ещё раз.');
+        setPhotoError(t.photoFail);
         updateProfile({ avatarPhotoUrl: null });
       }
       setPhotoBusy(false);
     };
     reader.onerror = () => {
       setPhotoBusy(false);
-      setPhotoError('Не удалось прочитать файл изображения.');
+      setPhotoError(t.readFail);
     };
     reader.readAsDataURL(file);
   }
@@ -190,9 +299,9 @@ export default function EditProfilePage() {
     <>
       <Link
         href="/profile"
-        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink"
+        className="t-lift inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold text-ink-900 shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:bg-surface-2"
       >
-        Отмена
+        {t.cancel}
       </Link>
       <button
         type="button"
@@ -200,10 +309,10 @@ export default function EditProfilePage() {
         disabled={!dirty || busy || leaving}
         aria-busy={busy || leaving}
         data-press
-        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-600 sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
+        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 t-lift rounded-full bg-marker px-6 text-sm font-semibold text-on-marker sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
       >
         {busy || leaving ? <RingSpinner size={16} /> : <Icon name="check" size={16} />}
-        {busy || leaving ? 'Сохраняем…' : 'Сохранить'}
+        {busy || leaving ? t.saving : t.save}
       </button>
     </>
   );
@@ -213,20 +322,20 @@ export default function EditProfilePage() {
       <header className="flex items-center gap-3">
         <Link
           href="/profile"
-          aria-label="Назад в профиль"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface text-ink-2 hover:text-ink-900"
+          aria-label={t.back}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink-2 hover:text-ink-900"
         >
           <Icon name="arrow-left" size={18} />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-ink-3">Профиль / Редактирование</p>
-          <h1 className="truncate text-xl font-bold tracking-[-0.01em] text-ink-900 sm:text-2xl">Редактирование профиля</h1>
+          <p className="text-xs text-ink-3">{t.crumbs}</p>
+          <h1 className="truncate text-xl font-bold tracking-[-0.01em] text-ink-900 sm:text-2xl">{t.title}</h1>
         </div>
         <div className="hidden items-center gap-3 lg:flex">
           {dirty && (
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
               <Icon name="info" size={14} />
-              Есть несохранённые изменения
+              {t.unsaved}
             </span>
           )}
           {actions}
@@ -243,16 +352,16 @@ export default function EditProfilePage() {
       <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-5">
         <div className="min-w-0 space-y-4">
           {/* --- Фото --- */}
-          <section className={card}>
-            <h2 className="text-base font-semibold text-ink-900">Фото профиля</h2>
-            <p className="mt-0.5 text-sm text-ink-3">Нет фото? Выбери цвет — аватар с инициалами тоже выглядит живым.</p>
+          <section id="photo" className={card}>
+            <h2 className="text-base font-semibold text-ink-900">{t.photo}</h2>
+            <p className="mt-0.5 text-sm text-ink-3">{t.photoHint}</p>
             <div className="mt-4 flex items-center gap-4">
               <Avatar name={name} colorId={color} photoUrl={photo} size={80} />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] bg-brand px-3.5 text-sm font-semibold text-on-brand">
+                  <label className="t-lift inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-ink-900 px-4 text-sm font-semibold text-bg">
                     <Icon name="camera" size={16} />
-                    {photoBusy ? 'Загрузка…' : 'Загрузить фото'}
+                    {photoBusy ? t.uploading : t.upload}
                     <input
                       type="file"
                       accept={COVER_TYPES.join(',')}
@@ -267,16 +376,16 @@ export default function EditProfilePage() {
                   </label>
                   {photo && (
                     <button type="button" onClick={() => void removePhoto()} className="h-10 px-2 text-sm font-semibold text-ink-2 hover:text-hot">
-                      Убрать фото
+                      {t.removePhoto}
                     </button>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-3">JPG, PNG или WebP, до 4 МБ. Лицо крупно — так видно в списках.</p>
+                <p className="mt-1.5 text-xs text-ink-3">{t.photoRules}</p>
                 {photoError && <p className="mt-1 text-xs text-hot">{photoError}</p>}
               </div>
             </div>
-            <p className="mt-5 text-center text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Инициалы на цвете</p>
-            <div className="mt-2.5 flex flex-wrap justify-center gap-2.5">
+            <p className="mt-5 text-xs font-semibold text-ink-3">{t.initials}</p>
+            <div className="mt-2 flex flex-wrap gap-2.5">
               {AVATAR_COLORS.map((item) => (
                 <button
                   key={item.id}
@@ -286,7 +395,7 @@ export default function EditProfilePage() {
                   aria-pressed={color === item.id}
                   onClick={() => patch({ avatarColor: item.id })}
                   className={`h-8 w-8 rounded-full transition-transform hover:scale-110 ${
-                    color === item.id ? 'ring-2 ring-brand ring-offset-2 ring-offset-[var(--surface)]' : ''
+                    color === item.id ? 'ring-2 ring-ink ring-offset-2 ring-offset-[var(--surface)]' : ''
                   }`}
                   style={{ background: item.value }}
                 />
@@ -294,43 +403,19 @@ export default function EditProfilePage() {
             </div>
           </section>
 
-          {/* --- Обложка --- */}
-          <section className={card}>
-            <h2 className="text-base font-semibold text-ink-900">Обложка</h2>
-            <p className="mt-0.5 text-sm text-ink-3">Полоса над аватаром на странице профиля.</p>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {COVERS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={cover === item.id}
-                  onClick={() => patch({ coverStyle: item.id })}
-                  className={`relative h-16 overflow-hidden rounded-xl text-left ${
-                    cover === item.id ? 'ring-2 ring-brand ring-offset-2 ring-offset-[var(--surface)]' : ''
-                  }`}
-                  style={{ background: item.background }}
-                >
-                  <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/35 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                    {item.title.ru}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-
           {/* --- Основное --- */}
-          <section className={`${card} space-y-4`}>
-            <h2 className="text-base font-semibold text-ink-900">Основное</h2>
+          <section id="basics" className={`${card} space-y-4`}>
+            <h2 className="text-base font-semibold text-ink-900">{t.basics}</h2>
             <div>
               <label htmlFor="name" className={label}>
-                Имя и фамилия
+                {t.name}
               </label>
               <input id="name" value={name} maxLength={60} onChange={(event) => patch({ name: event.target.value })} className={input} />
             </div>
 
             {isStudent && (
               <div>
-                <p className={label}>Класс</p>
+                <p className={label}>{t.grade}</p>
                 <div className="grid grid-cols-6 gap-1.5">
                   {GRADES.map((item) => (
                     <button
@@ -339,7 +424,7 @@ export default function EditProfilePage() {
                       aria-pressed={grade === item}
                       onClick={() => patch({ grade: item })}
                       className={`h-10 rounded-[10px] border text-sm font-semibold tabular-nums transition-colors ${
-                        grade === item ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
+                        grade === item ? 'border-ink-900 bg-ink-900 text-bg' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
                       }`}
                     >
                       {item}
@@ -349,26 +434,26 @@ export default function EditProfilePage() {
               </div>
             )}
 
-            {showAbout && (
+            {isStudent && (
               <div>
-                <p className={label}>
-                  Интересы <span className="font-normal text-ink-3">— по ним подбираем события, выбрано {interests.length}</span>
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {INTERESTS.map((item) => {
-                    const on = interests.includes(item.id);
+                <p className={label}>{t.level}</p>
+                <p className="-mt-1 mb-2 text-xs text-ink-3">{t.levelHint}</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {KNOWLEDGE_LEVELS.map((item) => {
+                    const on = knowledge === item.id;
+                    const text = knowledgeLevelText(item.id, lang)!;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         aria-pressed={on}
-                        onClick={() => patch({ interests: on ? interests.filter((id) => id !== item.id) : [...interests, item.id] })}
-                        className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                          on ? 'border-brand bg-brand-soft text-brand-ink' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
+                        onClick={() => patch({ knowledgeLevel: on ? null : item.id })}
+                        className={`rounded-xl border p-2.5 text-left transition-colors ${
+                          on ? 'border-ink-900 bg-surface-2' : 'border-line-2 bg-raised hover:border-ink-3'
                         }`}
                       >
-                        {item.title}
-                        {on && <Icon name="check" size={12} />}
+                        <span className="block text-sm font-semibold text-ink-900">{text.title}</span>
+                        <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-3">{text.hint}</span>
                       </button>
                     );
                   })}
@@ -379,7 +464,7 @@ export default function EditProfilePage() {
             {showAbout && (
               <div>
                 <label htmlFor="bio" className={`${label} flex justify-between`}>
-                  О себе
+                  {t.bio}
                   <span className="font-normal tabular-nums text-ink-3">
                     {bio.length} / {BIO_MAX}
                   </span>
@@ -390,22 +475,63 @@ export default function EditProfilePage() {
                   value={bio}
                   maxLength={BIO_MAX}
                   onChange={(event) => patch({ bio: event.target.value })}
-                  placeholder="Например: готовлюсь к олимпиаде по математике и собираю робота. Ищу команду на хакатон."
+                  placeholder={t.bioPh}
                   className={`${input} h-auto py-2.5 leading-relaxed`}
+                />
+              </div>
+            )}
+            {showAbout && (
+              <div>
+                <label htmlFor="availability" className={label}>
+                  {t.availability}
+                </label>
+                <input
+                  id="availability"
+                  value={availability}
+                  maxLength={200}
+                  onChange={(event) => patch({ availability: event.target.value })}
+                  placeholder={t.availabilityPh}
+                  className={input}
                 />
               </div>
             )}
           </section>
 
+          {showAbout && (
+            <section id="interests" className={card}>
+              <h2 className="text-base font-semibold text-ink-900">{t.interests}</h2>
+              <p className="mt-0.5 text-sm text-ink-3">{t.interestsHint.replace('{n}', String(interests.length))}</p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {INTERESTS.map((item) => {
+                  const on = interests.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => patch({ interests: on ? interests.filter((id) => id !== item.id) : [...interests, item.id] })}
+                      className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                        on ? 'border-ink-900 bg-ink-900 text-bg' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
+                      }`}
+                    >
+                      {interestTitle(item.id, lang)}
+                      {on && <Icon name="check" size={12} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* --- Контакты --- */}
-          <section id="contacts" className={`${card} scroll-mt-6 space-y-4`}>
+          <section id="contacts" className={`${card} space-y-4`}>
             <div>
-              <h2 className="text-base font-semibold text-ink-900">Контакты и соцсети</h2>
-              <p className="mt-0.5 text-sm text-ink-3">Одна ссылка на сеть. Телефон видишь только ты и модераторы.</p>
+              <h2 className="text-base font-semibold text-ink-900">{t.contacts}</h2>
+              <p className="mt-0.5 text-sm text-ink-3">{t.contactsHint}</p>
             </div>
             <div>
               <label htmlFor="phone" className={label}>
-                Телефон
+                {t.phone}
               </label>
               <input
                 id="phone"
@@ -419,42 +545,72 @@ export default function EditProfilePage() {
             </div>
             <SocialLinks links={socials} editable onChange={(next) => patch({ socialLinks: next })} />
           </section>
+
+          {!isParentRole && (
+            <section id="privacy" className={card}>
+              <h2 className="text-base font-semibold text-ink-900">{t.privacy}</h2>
+              <p className="mt-0.5 text-sm text-ink-3">{t.privacyHint}</p>
+              <div className="mt-2 divide-y divide-line">
+                {(['profileVisible', 'discoverable', 'friendsSeeEvents', 'progressVisible'] as const).map((key) => (
+                  <Toggle
+                    key={key}
+                    on={Boolean(flags[key])}
+                    onChange={(value) => patch({ [key]: value })}
+                    label={t[key]}
+                    hint={t[`${key}Hint`]}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
-        {/* --- Предпросмотр --- */}
+        {/* --- Разделы и предпросмотр --- */}
         <aside className="sticky top-6 hidden space-y-3 lg:block">
-          <section className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
-            <p className="flex items-center justify-between px-4 py-2.5 text-sm font-semibold text-ink-900">
-              Так увидят другие
+          <nav aria-label={t.sections} className="rounded-[var(--radius-card)] border border-line bg-surface p-1.5">
+            {[
+              { id: 'photo', label: t.photo },
+              { id: 'basics', label: t.basics },
+              ...(showAbout ? [{ id: 'interests', label: t.interests }] : []),
+              { id: 'contacts', label: t.contacts },
+              ...(!isParentRole ? [{ id: 'privacy', label: t.privacy }] : []),
+            ].map((item) => (
+              <a key={item.id} href={`#${item.id}`} className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900">
+                {item.label}
+              </a>
+            ))}
+          </nav>
+          <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
+            <p className="flex items-center justify-between text-sm font-semibold text-ink-900">
+              {t.preview}
               <span className="inline-flex items-center gap-1 text-[11px] font-normal text-ink-3">
                 <Icon name="eye" size={12} />
-                предпросмотр
+                {t.previewTag}
               </span>
             </p>
-            <div className="h-20" style={{ background: coverFor(cover) }} />
-            <div className="px-4 pb-4">
-              <div className="-mt-8">
-                <Avatar name={name} colorId={color} photoUrl={photo} size={60} className="ring-4 ring-[var(--surface)]" />
+            <div className="mt-3 flex items-center gap-3">
+              <Avatar name={name} colorId={color} photoUrl={photo} size={52} />
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-ink-900">{name}</p>
+                <p className="text-xs text-ink-3">
+                  {[ROLE_LABELS[role]?.[lang], isStudent && grade ? `${grade} ${t.gradeWord}` : null].filter(Boolean).join(' · ')}
+                </p>
               </div>
-              <p className="mt-1.5 truncate font-semibold text-ink-900">{name}</p>
-              <p className="text-xs text-ink-3">
-                {[ROLE_LABELS[role]?.ru, isStudent && grade ? `${grade} класс` : null].filter(Boolean).join(' · ')}
-              </p>
-              {interests.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {interests.slice(0, 2).map((id) => (
-                    <span key={id} className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-ink-2">
-                      {INTERESTS.find((item) => item.id === id)?.title}
-                    </span>
-                  ))}
-                  {interests.length > 2 && <span className="text-[11px] text-ink-3">+{interests.length - 2}</span>}
-                </div>
-              )}
             </div>
+            {interests.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1">
+                {interests.slice(0, 3).map((id) => (
+                  <span key={id} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2">
+                    {interestTitle(id, lang)}
+                  </span>
+                ))}
+                {interests.length > 3 && <span className="text-[11px] text-ink-3">+{interests.length - 3}</span>}
+              </div>
+            )}
           </section>
-          <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs text-ink-3">
+          <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
             <Icon name="lock" size={14} className="mt-px shrink-0" />
-            Телефон и код для родителей другие не видят.
+            {t.privateNote}
           </p>
         </aside>
       </div>

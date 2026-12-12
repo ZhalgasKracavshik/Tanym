@@ -8,7 +8,8 @@
  * если почту нужно подтвердить, выбор и код ждут в метаданных пользователя.
  */
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import { useSearchParams } from 'next/navigation';
 import {
   AuthLink,
@@ -64,6 +65,10 @@ const TEXT: Dict<{
   domainBlocked: string;
   genericSignUpError: string;
   confirmEmailNotice: string;
+  resend: string;
+  resent: string;
+  resendWait: (n: number) => string;
+  spamHint: string;
   parentCodeRequired: string;
   genericProfileError: string;
   submit: string;
@@ -108,7 +113,11 @@ const TEXT: Dict<{
     rateLimit: 'Слишком много попыток. Подождите минуту.',
     domainBlocked: 'С этой почтой зарегистрироваться нельзя — домен не разрешён администратором.',
     genericSignUpError: 'Не удалось зарегистрироваться.',
-    confirmEmailNotice: 'Мы отправили письмо для подтверждения. Откройте ссылку из него — и аккаунт будет готов.',
+    confirmEmailNotice: 'Мы отправили письмо для подтверждения. Откройте ссылку из него, и аккаунт будет готов.',
+    resend: 'Отправить письмо ещё раз',
+    resent: 'Письмо отправлено повторно.',
+    resendWait: (n) => `Повторно можно через ${n} с`,
+    spamHint: 'Письма нет пару минут? Проверьте «Спам» и «Промоакции».',
     parentCodeRequired: 'Введите код от ребёнка — 8 символов.',
     genericProfileError: 'Не удалось создать профиль.',
     submit: 'Зарегистрироваться',
@@ -153,7 +162,11 @@ const TEXT: Dict<{
     rateLimit: 'Тым көп әрекет. Бір минуттан кейін қайталаңыз.',
     domainBlocked: 'Бұл поштамен тіркелу мүмкін емес — доменге әкімші рұқсат бермеген.',
     genericSignUpError: 'Тіркелу мүмкін болмады.',
-    confirmEmailNotice: 'Растау хатын жібердік. Хаттағы сілтемені ашыңыз — аккаунт дайын болады.',
+    confirmEmailNotice: 'Растау хатын жібердік. Хаттағы сілтемені ашыңыз, аккаунт дайын болады.',
+    resend: 'Хатты қайта жіберу',
+    resent: 'Хат қайта жіберілді.',
+    resendWait: (n) => `${n} с кейін қайта жіберуге болады`,
+    spamHint: 'Бірнеше минуттан кейін де хат жоқ па? «Спам» мен «Промоакциялар» қалтасын қараңыз.',
     parentCodeRequired: 'Баладан алған кодты енгізіңіз — 8 таңба.',
     genericProfileError: 'Профиль құру мүмкін болмады.',
     submit: 'Тіркелу',
@@ -199,6 +212,10 @@ const TEXT: Dict<{
     domainBlocked: "You can't sign up with this email — the domain isn't allowed.",
     genericSignUpError: 'Could not sign up.',
     confirmEmailNotice: 'We\'ve sent a confirmation email. Open the link in it and your account will be ready.',
+    resend: 'Send the email again',
+    resent: 'Email sent again.',
+    resendWait: (n) => `You can resend in ${n}s`,
+    spamHint: 'No email after a couple of minutes? Check Spam and Promotions.',
     parentCodeRequired: 'Enter the 8-character code from your child.',
     genericProfileError: 'Could not create the profile.',
     submit: 'Sign up',
@@ -240,6 +257,28 @@ function RegisterForm() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const [resent, setResent] = useState(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = window.setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldown]);
+
+  async function resendConfirmation() {
+    if (!sentTo || cooldown > 0) return;
+    setCooldown(60);
+    setResent(false);
+    const { error } = await createClient().auth.resend({
+      type: 'signup',
+      email: sentTo,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}` },
+    });
+    if (error) setFormError(translateSignUpError(error.message));
+    else setResent(true);
+  }
 
   /* Ошибки конкретных полей — см. пояснение в login/page.tsx. */
   const [nameError, setNameError] = useState<string | undefined>();
@@ -371,6 +410,8 @@ function RegisterForm() {
     if (signUp.needsConfirmation) {
       setStatus('idle');
       setNotice(t.confirmEmailNotice);
+      setSentTo(email.trim());
+      setCooldown(60);
       return;
     }
 
@@ -508,6 +549,20 @@ function RegisterForm() {
 
         {formError && <FormMessage tone="error">{formError}</FormMessage>}
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
+        {notice && sentTo && (
+          <div className="-mt-1 space-y-1.5 text-[13px] text-ink-3">
+            <p>{t.spamHint}</p>
+            <button
+              type="button"
+              onClick={() => void resendConfirmation()}
+              disabled={cooldown > 0}
+              className="font-semibold text-ink-900 underline underline-offset-2 disabled:cursor-default disabled:no-underline disabled:text-ink-3"
+            >
+              {cooldown > 0 ? t.resendWait(cooldown) : t.resend}
+            </button>
+            {resent && <p className="text-ok">{t.resent}</p>}
+          </div>
+        )}
 
         <label className="flex cursor-pointer items-start gap-3">
           <input
