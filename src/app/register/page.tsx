@@ -532,12 +532,7 @@ function RegisterForm() {
               return;
             }
             writePendingParentCode(isParent ? code : null);
-            // Ссылка, с которой пришли (например, на событие), не теряется и при входе через Google.
-            const returnTo = safeNextPath(searchParams.get('next'), '');
-            void signInWithProvider(
-              'google',
-              isParent ? '/family' : returnTo ? `/onboarding?next=${encodeURIComponent(returnTo)}` : '/dashboard'
-            );
+            void signInWithProvider('google', isParent ? '/family' : '/dashboard');
           }}
         />
       </div>

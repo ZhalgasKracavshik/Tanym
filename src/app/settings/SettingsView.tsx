@@ -73,7 +73,7 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
     look: `${state.language.toUpperCase()} · ${themeLabel(theme)}`,
     family: familyHint,
   };
-  const visibleSections = SECTIONS.filter((item) => item.id !== 'family' || familyAllowed);
+  const visibleSections = SECTIONS.filter((item) => item.id !== 'family' || profile.role === 'student' || profile.role === 'parent');
 
   const logout = (
     <button
