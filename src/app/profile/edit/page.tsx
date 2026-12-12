@@ -271,7 +271,7 @@ export default function EditProfilePage() {
                     </button>
                   )}
                 </div>
-                <p className="mt-1.5 text-xs text-ink-3">JPG или PNG, до 5 МБ. Лицо крупно — так видно в списках.</p>
+                <p className="mt-1.5 text-xs text-ink-3">JPG, PNG или WebP, до 4 МБ. Лицо крупно — так видно в списках.</p>
                 {photoError && <p className="mt-1 text-xs text-hot">{photoError}</p>}
               </div>
             </div>

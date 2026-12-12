@@ -92,7 +92,14 @@ export function PublishForm({ language, profile, defaultContact }: {
   const [error, setError] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const [type, setType] = useState<ListingType>('student-service');
+  /*
+    Тип по умолчанию — первый разрешённый роли. Раньше всегда стоял
+    student-service: учителю он не доступен, ни одна кнопка не была
+    выбрана, а объявление уходило с плашкой «От учеников».
+  */
+  const [type, setType] = useState<ListingType>(() =>
+    profile.role === 'teacher' ? 'teacher-course' : profile.role === 'center' ? 'external-center' : 'student-service'
+  );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');

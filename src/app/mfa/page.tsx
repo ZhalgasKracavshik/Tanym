@@ -62,7 +62,7 @@ const TEXT: Dict<{
     submit: 'Подтвердить',
     wrongCode: 'Код не подошёл. Проверьте, что время на телефоне выставлено автоматически, и введите новый код.',
     loadError: 'Не удалось связаться с сервером. Обновите страницу.',
-    lostPhone: 'Потеряли телефон? Напишите главному администратору: он снимет второй фактор и вы подключите его заново.',
+    lostPhone: 'Потеряли телефон? Напишите владельцу платформы — он сбросит второй фактор, и приложение можно будет подключить заново.',
     signOut: 'Выйти',
   },
   kk: {
@@ -82,7 +82,7 @@ const TEXT: Dict<{
     submit: 'Растау',
     wrongCode: 'Код сәйкес келмеді. Телефондағы уақыт автоматты екенін тексеріп, жаңа кодты енгізіңіз.',
     loadError: 'Сервермен байланыс жоқ. Бетті жаңартыңыз.',
-    lostPhone: 'Телефон жоғалды ма? Бас әкімшіге жазыңыз: ол екінші факторды өшіреді, сосын қайта қосасыз.',
+    lostPhone: 'Телефон жоғалды ма? Платформа иесіне жазыңыз — ол екінші факторды өшіреді, содан кейін қосымшаны қайта қосуға болады.',
     signOut: 'Шығу',
   },
   en: {
@@ -102,7 +102,7 @@ const TEXT: Dict<{
     submit: 'Confirm',
     wrongCode: "The code didn't match. Make sure your phone's time is set automatically and try a fresh code.",
     loadError: 'Could not reach the server. Reload the page.',
-    lostPhone: 'Lost your phone? Ask the main administrator to reset your second factor, then set it up again.',
+    lostPhone: 'Lost your phone? Contact the platform owner: they will reset the second factor so you can connect the app again.',
     signOut: 'Log out',
   },
 };
@@ -190,14 +190,12 @@ function MfaForm() {
     }
     setDone(true);
     /*
-      Полная навигация, а не router.replace.
-
-      Клиентский роутер Next.js кэширует ответ прокси: адрес из next
-      (например /dashboard) уже был запрошен до ввода кода и сохранён как
-      «редирект на /mfa». router.replace брал его из кэша, возвращал на эту
-      же страницу, а эффект загрузки не перезапускался — кнопка навсегда
-      оставалась в состоянии «Готово ✓». Полная загрузка идёт на сервер со
-      свежими куками aal2 и честно проходит прокси.
+      Полная навигация, а не router.replace + router.refresh. Связка из
+      двух вызовов гонялась: refresh() перерисовывал текущий /mfa и отменял
+      переход, а клиентский кэш роутера ещё помнил редирект «/dashboard →
+      /mfa», сделанный до ввода кода. Кнопка оставалась с галочкой, и
+      ничего не происходило. Новый запрос гарантированно уходит с куками
+      aal2, и прокси пускает дальше.
     */
     window.location.replace(next);
   }
@@ -242,8 +240,10 @@ function MfaForm() {
                     <button
                       type="button"
                       onClick={() => {
-                        void navigator.clipboard.writeText(secret);
-                        setCopied(true);
+                        navigator.clipboard?.writeText(secret).then(
+                          () => setCopied(true),
+                          () => setCopied(false)
+                        );
                       }}
                       className="shrink-0 rounded-lg border border-ink-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-surface"
                     >

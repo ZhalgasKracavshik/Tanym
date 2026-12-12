@@ -59,7 +59,13 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
   }
 
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
-  const current = SECTIONS.find((item) => item.id === section) ?? null;
+  /*
+    Раздел «Семья» есть только у ученика и родителя. Ссылка /profile?tab=family
+    вела туда любую роль, и учитель видел кнопку «Создать код», которая не
+    могла сработать.
+  */
+  const familyAllowed = profile.role === 'student' || profile.role === 'parent';
+  const current = SECTIONS.find((item) => item.id === section && (item.id !== 'family' || familyAllowed)) ?? null;
   const familyHint =
     family.members === null ? '' : family.members.length === 0 ? 'никого' : `${family.members.length}`;
   const hints: Partial<Record<SettingsSection, string>> = {
@@ -291,7 +297,11 @@ function SecuritySection() {
           autoComplete="new-password"
           placeholder={`Не менее ${MIN_PASSWORD_LENGTH} символов`}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            // Новый ввод — новая попытка: кнопка не должна остаться на «Готово».
+            if (status === 'success') setStatus('idle');
+          }}
         />
         {error && <p className="text-xs font-semibold text-hot">{error}</p>}
         <SubmitButton type="button" onClick={change} loading={status === 'loading'} success={status === 'success'}>

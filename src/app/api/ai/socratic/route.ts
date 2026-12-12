@@ -56,6 +56,16 @@ async function resolveTask(taskId: string): Promise<{ task: ArchiveTask; materia
         unit: rawTask.unit ? String(rawTask.unit) : undefined,
         explanation: String(rawTask.explanation ?? ''),
         opening: String(rawTask.opening ?? ''),
+        /*
+          Вид и варианты обязательны: без них задание с выбором проверялось
+          как открытое, поиском подстроки, и «2, 3, 4» засчитывалось при
+          верном «2, 3».
+        */
+        kind: rawTask.kind === 'single' || rawTask.kind === 'multiple' ? rawTask.kind : undefined,
+        options: Array.isArray(rawTask.options) ? rawTask.options.map(String) : undefined,
+        correctIndexes: Array.isArray(rawTask.correctIndexes)
+          ? rawTask.correctIndexes.filter((value): value is number => typeof value === 'number')
+          : undefined,
       },
       materialTitle: material.title,
     };
