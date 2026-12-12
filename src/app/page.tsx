@@ -40,6 +40,9 @@ const TEXT: Dict<{
   until: (date: string) => string;
   apply: string;
   week: string;
+  /** Заголовок превью, когда открытых событий нет: вместо выдуманного дедлайна. */
+  heroEmpty: string;
+  heroEmptyText: string;
   liveTitle: string;
   liveSub: string;
   liveEmpty: string;
@@ -73,6 +76,8 @@ const TEXT: Dict<{
     until: (date) => `до ${date}`,
     apply: 'Подать заявку',
     week: 'На этой неделе',
+    heroEmpty: 'Пока ни одного открытого события',
+    heroEmptyText: 'Как только модератор сверит сроки первой олимпиады, она появится здесь — с датой подачи заявки и напоминанием.',
     liveTitle: 'Скоро закрывается регистрация',
     liveSub: 'живые события из афиши',
     liveEmpty: 'Новые олимпиады появятся в афише совсем скоро — загляни позже или предложи свою.',
@@ -135,6 +140,8 @@ const TEXT: Dict<{
     until: (date) => `${date} дейін`,
     apply: 'Өтінім беру',
     week: 'Осы аптада',
+    heroEmpty: 'Әзірге ашық іс-шара жоқ',
+    heroEmptyText: 'Модератор алғашқы олимпиаданың мерзімін тексергеннен кейін ол осында шығады — өтінім мерзімімен және еске салумен.',
     liveTitle: 'Тіркеу жақында жабылады',
     liveSub: 'афишадағы нақты іс-шаралар',
     liveEmpty: 'Жаңа олимпиадалар жақында афишада пайда болады — кейінірек кіріңіз немесе өзіңіз ұсыныңыз.',
@@ -197,6 +204,8 @@ const TEXT: Dict<{
     until: (date) => `by ${date}`,
     apply: 'Apply',
     week: 'This week',
+    heroEmpty: 'No open events yet',
+    heroEmptyText: 'As soon as a moderator checks the dates of the first olympiad, it shows up here — with its deadline and a reminder.',
     liveTitle: 'Registration closing soon',
     liveSub: 'live events from the list',
     liveEmpty: 'New olympiads will appear soon — check back later or suggest one.',
@@ -246,13 +255,6 @@ const TEXT: Dict<{
     footer: { events: 'Events', archive: 'Archive', privacy: 'Privacy', login: 'Log in' },
   },
 };
-
-/** Пример для превью, пока афиша грузится или в ней нет открытых событий. */
-const DEMO: Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[] = [
-  { title: 'Республиканская олимпиада по математике', type: 'olympiad', registrationDeadline: '' },
-  { title: 'Хакатон для школьников', type: 'contest', registrationDeadline: '' },
-  { title: 'Зимняя школа олимпиадной математики', type: 'course', registrationDeadline: '' },
-];
 
 export default function HomePage() {
   const lang = useLang();
@@ -454,13 +456,20 @@ export default function HomePage() {
 
 /**
  * Превью продукта справа от заголовка: тёмная плашка ближайшего дедлайна,
- * полоска недели и две строки афиши. Данные — живые, если в афише есть
- * открытые события; иначе — пример, чтобы первый экран не был пустым.
+ * полоска недели и две строки афиши. Данные только живые.
+ *
+ * Пока открытых событий нет, вместо них — прямая надпись об этом. Раньше
+ * здесь подставлялся пример: «3 дня», «Республиканская олимпиада по
+ * математике» и кнопка «Подать заявку». Выглядело это не как образец, а
+ * как настоящее событие с обратным отсчётом, причём на том же экране
+ * ниже честно стояло «новых олимпиад пока нет». Ученик, пришедший по
+ * такому отсчёту, не находил ни олимпиады, ни способа подать заявку, а
+ * обещание «сроки сверяет модератор» обесценивалось первым же экраном.
  */
 function HeroPreview({ events, t, lang }: { events: SchoolEvent[]; t: (typeof TEXT)['ru']; lang: 'ru' | 'kk' | 'en' }) {
   const first = events[0];
-  const days = first ? daysLeftUntil(first.registrationDeadline) : 3;
-  const rows = (events.length > 1 ? events.slice(1, 3) : DEMO.slice(1)) as Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[];
+  const days = first ? daysLeftUntil(first.registrationDeadline) : 0;
+  const rows = events.slice(1, 3);
   const weekdays = lang === 'en' ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : lang === 'kk' ? ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн', 'Жс'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
   return (
@@ -468,50 +477,79 @@ function HeroPreview({ events, t, lang }: { events: SchoolEvent[]; t: (typeof TE
       <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-brand-soft via-transparent to-gold-soft opacity-70 blur-2xl" />
       <div className="relative isolate overflow-hidden rounded-[26px] bg-hero p-6 text-hero-ink shadow-[var(--shadow-2)]">
         <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[160%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
-          <Icon name="flame" size={13} />
-          {t.nearest}
-        </p>
-        <div className="mt-2 flex items-end gap-2">
-          <span className="font-display text-[72px] font-semibold leading-[0.85] tabular-nums text-gold">{days}</span>
-          <span className="pb-1 text-xl font-semibold">{t.days(days)}</span>
-          {first && <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(first.registrationDeadline, lang))}</span>}
-        </div>
-        <p className="mt-3 text-lg font-semibold leading-snug">{first?.title ?? DEMO[0].title}</p>
-        <span className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]">
-          {t.apply}
-          <Icon name="external" size={14} />
-        </span>
+        {first ? (
+          <>
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
+              <Icon name="flame" size={13} />
+              {t.nearest}
+            </p>
+            <div className="mt-2 flex items-end gap-2">
+              <span className="font-display text-[72px] font-semibold leading-[0.85] tabular-nums text-gold">{days}</span>
+              <span className="pb-1 text-xl font-semibold">{t.days(days)}</span>
+              <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(first.registrationDeadline, lang))}</span>
+            </div>
+            <p className="mt-3 text-lg font-semibold leading-snug">{first.title}</p>
+            <Link
+              href={`/events/${first.id}`}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+            >
+              {t.apply}
+              <Icon name="external" size={14} />
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
+              <Icon name="calendar" size={13} />
+              {t.heroEmpty}
+            </p>
+            <p className="mt-3 text-[15px] leading-relaxed text-hero-ink-2">{t.heroEmptyText}</p>
+            <Link
+              href="/events"
+              className="mt-5 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]"
+            >
+              {t.ctaEvents}
+              <Icon name="arrow-right" size={14} />
+            </Link>
+          </>
+        )}
       </div>
 
-      <div className="relative -mt-4 ml-6 mr-2 rounded-[20px] border border-line bg-surface p-3.5 shadow-[var(--shadow-2)] sm:ml-10">
-        <p className="text-xs font-semibold text-ink-2">{t.week}</p>
-        <div className="mt-2 grid grid-cols-7 gap-1 text-center">
-          {weekdays.map((day, index) => (
-            <span
-              key={day}
-              className={`rounded-lg py-1.5 text-[11px] font-semibold ${
-                index === 1 ? 'bg-hot-soft text-hot' : index === 4 ? 'bg-gold-soft text-gold-ink' : 'text-ink-3'
-              }`}
-            >
-              {day}
-            </span>
-          ))}
+      {/*
+        Полоска недели со строками афиши — только когда этих строк больше
+        одной. Пустой календарь с подсвеченными наугад днями показывал бы
+        занятую неделю там, где событий нет вовсе.
+      */}
+      {rows.length > 0 && (
+        <div className="relative -mt-4 ml-6 mr-2 rounded-[20px] border border-line bg-surface p-3.5 shadow-[var(--shadow-2)] sm:ml-10">
+          <p className="text-xs font-semibold text-ink-2">{t.week}</p>
+          <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+            {weekdays.map((day, index) => (
+              <span
+                key={day}
+                className={`rounded-lg py-1.5 text-[11px] font-semibold ${
+                  index === 1 ? 'bg-hot-soft text-hot' : index === 4 ? 'bg-gold-soft text-gold-ink' : 'text-ink-3'
+                }`}
+              >
+                {day}
+              </span>
+            ))}
+          </div>
+          <ul className="mt-3 space-y-2">
+            {rows.map((row) => (
+              <li key={row.title} className="flex items-center gap-2.5">
+                <EventCover type={row.type} iconSize={15} className="h-9 w-9 shrink-0 rounded-[10px]" />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{row.title}</span>
+                {row.registrationDeadline && (
+                  <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
+                    {daysLeftUntil(row.registrationDeadline)} {t.days(daysLeftUntil(row.registrationDeadline))}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="mt-3 space-y-2">
-          {rows.map((row) => (
-            <li key={row.title} className="flex items-center gap-2.5">
-              <EventCover type={row.type} iconSize={15} className="h-9 w-9 shrink-0 rounded-[10px]" />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{row.title}</span>
-              {row.registrationDeadline && (
-                <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
-                  {daysLeftUntil(row.registrationDeadline)} {t.days(daysLeftUntil(row.registrationDeadline))}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
+      )}
     </div>
   );
 }

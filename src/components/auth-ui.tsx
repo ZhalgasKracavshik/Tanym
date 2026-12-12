@@ -21,6 +21,10 @@ import { Logo } from './Logo';
 import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
 import { EventCover } from './EventCover';
 import { LanguageSwitch } from './Switches';
+import { useLang, type Dict } from '@/lib/i18n';
+import { usePublishedEvents } from '@/lib/supabase/events';
+import { daysLeftUntil, eventStatus, formatEventDate } from '@/lib/events';
+import { pluralRu } from '@/lib/plural';
 
 /* ------------------------------------------------------------------ */
 /*  Оболочка: форма слева, индиговая панель с превью продукта справа   */
@@ -40,39 +44,103 @@ const heroChild = {
   show: { opacity: 1, y: 0, transition: EASE_OUT },
 };
 
+const PREVIEW_TEXT: Dict<{
+  nearest: string;
+  days: (n: number) => string;
+  until: (date: string) => string;
+  empty: string;
+  emptyText: string;
+}> = {
+  ru: {
+    nearest: 'Ближайший дедлайн',
+    days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    until: (date) => `до ${date}`,
+    empty: 'Пока ни одного открытого события',
+    emptyText: 'Первые олимпиады появятся в афише, как только модератор сверит их сроки.',
+  },
+  kk: {
+    nearest: 'Ең жақын мерзім',
+    days: () => 'күн',
+    until: (date) => `${date} дейін`,
+    empty: 'Әзірге ашық іс-шара жоқ',
+    emptyText: 'Модератор мерзімдерін тексергеннен кейін алғашқы олимпиадалар афишада шығады.',
+  },
+  en: {
+    nearest: 'Nearest deadline',
+    days: (n) => (n === 1 ? 'day' : 'days'),
+    until: (date) => `by ${date}`,
+    empty: 'No open events yet',
+    emptyText: 'The first olympiads show up here once a moderator has checked their dates.',
+  },
+};
+
 /**
  * Превью продукта в правой панели: тот же «ближайший дедлайн» и строки
  * афиши, что человек увидит после входа. Раньше здесь была WebGL-дымка —
  * красиво, но ни слова о том, что внутри, и лишний вес на каждой загрузке.
+ *
+ * События берём из той же афиши, а не из списка в коде. Раньше здесь
+ * стояли три выдуманных строки с датами («до 1 декабря», «3 дня»):
+ * написанные однажды, они устарели молча, и человек регистрировался ради
+ * олимпиады, которой нет. Пока афиша пуста, об этом и говорим.
  */
 function ProductPreview() {
-  const rows: { type: 'olympiad' | 'contest' | 'course'; title: string; meta: string; days: string; hot?: boolean }[] = [
-    { type: 'olympiad', title: 'Олимпиада по математике, областной этап', meta: 'до 1 дек · 9–11 кл', days: '3 дня', hot: true },
-    { type: 'contest', title: 'Хакатон для школьников', meta: 'до 10 дек · 8–11 кл', days: '12 дней' },
-    { type: 'course', title: 'Зимняя школа олимпиадной математики', meta: 'до 18 дек · онлайн', days: '20 дней' },
-  ];
+  const lang = useLang();
+  const t = PREVIEW_TEXT[lang];
+  const events = usePublishedEvents();
+
+  // Только то, куда ещё можно успеть, — ближайшие сроки первыми.
+  const upcoming = (events ?? [])
+    .filter((event) => ['open', 'closing-soon'].includes(eventStatus(event)))
+    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
+
+  const first = upcoming[0];
+  const rows = upcoming.slice(1, 3);
+
+  /*
+    Пока список грузится, не показываем ни дедлайн, ни «событий нет»:
+    мигание пустым состоянием читалось бы как ответ, которого ещё нет.
+  */
+  if (events === null) return <div className="h-[196px]" aria-hidden />;
+
+  if (!first) {
+    return (
+      <motion.div variants={heroChild} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-inset ring-white/10">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
+          <Icon name="calendar" size={12} />
+          {t.empty}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-hero-ink-2">{t.emptyText}</p>
+      </motion.div>
+    );
+  }
+
+  const days = daysLeftUntil(first.registrationDeadline);
+
   return (
     <div className="space-y-2.5">
       <motion.div variants={heroChild} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-inset ring-white/10">
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-gold">
           <Icon name="flame" size={12} />
-          Ближайший дедлайн
+          {t.nearest}
         </p>
         <div className="mt-1 flex items-end gap-2">
-          <span className="font-display text-5xl font-semibold leading-[0.9] text-gold">3</span>
-          <span className="pb-0.5 text-lg font-semibold text-hero-ink">дня</span>
-          <span className="pb-1 text-xs text-hero-ink-2">до 1 декабря</span>
+          <span className="font-display text-5xl font-semibold leading-[0.9] tabular-nums text-gold">{days}</span>
+          <span className="pb-0.5 text-lg font-semibold text-hero-ink">{t.days(days)}</span>
+          <span className="pb-1 text-xs text-hero-ink-2">{t.until(formatEventDate(first.registrationDeadline, lang))}</span>
         </div>
-        <p className="mt-2 text-sm font-semibold text-hero-ink">Республиканская олимпиада по математике</p>
+        <p className="mt-2 text-sm font-semibold text-hero-ink">{first.title}</p>
       </motion.div>
-      {rows.slice(1).map((row) => (
-        <motion.div key={row.title} variants={heroChild} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2.5 ring-1 ring-inset ring-white/10">
+      {rows.map((row) => (
+        <motion.div key={row.id} variants={heroChild} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2.5 ring-1 ring-inset ring-white/10">
           <EventCover type={row.type} iconSize={18} className="h-11 w-11 shrink-0 rounded-xl" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-hero-ink">{row.title}</span>
-            <span className="block text-xs text-hero-ink-2">{row.meta}</span>
+            <span className="block text-xs text-hero-ink-2">{t.until(formatEventDate(row.registrationDeadline, lang))}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-hero-ink">{row.days}</span>
+          <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-hero-ink">
+            {daysLeftUntil(row.registrationDeadline)} {t.days(daysLeftUntil(row.registrationDeadline))}
+          </span>
         </motion.div>
       ))}
     </div>
