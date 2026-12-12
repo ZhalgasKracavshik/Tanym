@@ -529,7 +529,9 @@ function RegisterForm() {
               return;
             }
             writePendingParentCode(isParent ? code : null);
-            void signInWithProvider('google', isParent ? '/family' : '/dashboard');
+            // Пришёл по ссылке школы или к событию — вернём туда же.
+            const returnTo = safeNextPath(new URLSearchParams(window.location.search).get('next'), '');
+            void signInWithProvider('google', isParent ? '/family' : returnTo || '/dashboard');
           }}
         />
       </div>
