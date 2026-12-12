@@ -14,6 +14,7 @@
  */
 
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
+import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -338,6 +339,7 @@ export function MyPath() {
       </header>
 
       <SchoolPrompt />
+      <ConsentPrompt />
 
       {events === null ? (
         <div className="mt-5 space-y-4">

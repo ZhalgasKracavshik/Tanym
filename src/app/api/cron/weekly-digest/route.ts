@@ -6,6 +6,9 @@
  * письмо с событиями под его класс. Пустую подборку не отправляем: письмо
  * «на этой неделе ничего» учит не открывать следующие.
  *
+ * Владельцу каждой школы — недельные итоги в числах (school_weekly_stats,
+ * журнал school_reports). Ошибка в этой части не мешает дайджесту ученикам.
+ *
  * Защита и повторы — как у deadline-reminders: CRON_SECRET, журнал
  * weekly_digests (одно письмо на ученика в неделю), без RESEND_API_KEY —
  * вхолостую.
@@ -14,6 +17,7 @@
 import { NextResponse } from 'next/server';
 import { adminClient } from '@/lib/supabase/admin';
 import { almatyDateIso } from '@/lib/date';
+import { buildSchoolReportEmail, shouldSendSchoolReport } from '@/lib/notifications/schoolReport';
 import { buildDigestEmail, buildTelegramDigest, pickDigest, weekStartIso, type DigestEvent } from '@/lib/notifications/digest';
 import {
   SITE_URL,
@@ -116,15 +120,70 @@ export async function GET(request: Request) {
         if (logError) console.error(`${LOG} журнал:`, logError);
       });
 
-  console.log(`${LOG} ${today}: ${dryRun ? 'dry-run, ' : ''}${sent} писем, Telegram: ${telegram}`);
+  const schools = await sendSchoolReports(admin, week, dryRun);
+
+  console.log(`${LOG} ${today}: ${dryRun ? 'dry-run, ' : ''}${sent} писем, школам ${schools}, Telegram: ${telegram}`);
   return NextResponse.json({
     date: today,
     dryRun,
     sent,
+    schools,
     telegram,
     opened: common.opened.length,
     closing: common.closing.length,
   });
+}
+
+/** Недельные итоги владельцам школ. Возвращает число писем (в dry-run — сколько ушло бы). */
+async function sendSchoolReports(admin: NonNullable<ReturnType<typeof adminClient>>, week: string, dryRun: boolean): Promise<number> {
+  try {
+    const { data: stats, error } = await admin.rpc('school_weekly_stats');
+    if (error || !Array.isArray(stats)) {
+      if (error) console.error(`${LOG} школы:`, error);
+      return 0;
+    }
+    const { data: done } = await admin.from('school_reports').select('school_id').eq('week_start', week);
+    const skip = new Set((done ?? []).map((row) => String(row.school_id)));
+    const rows = (stats as Record<string, unknown>[])
+      .map((row) => ({
+        schoolId: String(row.school_id),
+        ownerId: String(row.owner_id),
+        stats: {
+          schoolName: String(row.school_name),
+          students: Number(row.students ?? 0),
+          joinedWeek: Number(row.joined_week ?? 0),
+          withSaves: Number(row.with_saves ?? 0),
+          applied: Number(row.applied ?? 0),
+          consented: Number(row.consented ?? 0),
+          recommendationsWeek: Number(row.recommendations_week ?? 0),
+        },
+      }))
+      .filter((row) => !skip.has(row.schoolId) && shouldSendSchoolReport(row.stats));
+    if (rows.length === 0) return 0;
+
+    const { data: owners } = await admin.from('profiles').select('id, name, notify_digest').in('id', rows.map((row) => row.ownerId));
+    const ownerById = new Map((owners ?? []).map((row) => [String(row.id), row]));
+    const emails = await confirmedEmails(admin, rows.map((row) => row.ownerId), LOG);
+
+    const outgoing: (OutgoingEmail & { schoolId: string })[] = [];
+    for (const row of rows) {
+      const owner = ownerById.get(row.ownerId);
+      const email = emails.get(row.ownerId);
+      if (!owner || owner.notify_digest === false || !email) continue;
+      const message = buildSchoolReportEmail(String(owner.name ?? '').split(' ')[0], row.stats, SITE_URL);
+      outgoing.push({ ...message, to: email, schoolId: row.schoolId });
+    }
+    if (dryRun) return outgoing.length;
+    return await sendEmailBatches(outgoing, LOG, async (batch) => {
+      const { error: logError } = await admin
+        .from('school_reports')
+        .upsert(batch.map((item) => ({ school_id: item.schoolId, week_start: week })), { ignoreDuplicates: true });
+      if (logError) console.error(`${LOG} журнал школ:`, logError);
+    });
+  } catch (error) {
+    console.error(`${LOG} отчёт школам:`, error);
+    return 0;
+  }
 }
 
 /** Все строки по страницам по 1000; null — если хоть одна страница не прочиталась. */
