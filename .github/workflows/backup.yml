@@ -34,13 +34,33 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Клиент Postgres 17 и age
-        if: steps.check.outputs.ready == 'true'
+        if: env.SUPABASE_DB_URL != ''
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -sSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17 age
+      - name: Проверка подключения к базе
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          # Значение секрета не печатается: только хост, порт и формат.
+          python3 - <<'PY'
+          import os, urllib.parse as u
+          url = os.environ["SUPABASE_DB_URL"]
+          p = u.urlsplit(url)
+          print("scheme:", p.scheme)
+          print("host:", p.hostname)
+          print("port:", p.port)
+          print("user looks like postgres.<ref>:", bool(p.username and p.username.startswith("postgres.")))
+          raw_pw = url.split("://", 1)[-1].rsplit("@", 1)[0].split(":", 1)[-1] if "@" in url else ""
+          print("password placeholder left:", "[YOUR-PASSWORD]" in url or "YOUR-PASSWORD" in url)
+          print("password has unencoded @/:#?%:", any(c in raw_pw for c in "@:/#?") or ("%" in raw_pw and not all(raw_pw[i+1:i+3].isalnum() for i,c in enumerate(raw_pw) if c=="%")))
+          print("extra @ in url:", url.count("@") > 1)
+          PY
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -Atc "select 'connected: ' || current_user || ' / ' || split_part(version(), ' ', 2)"
+          pg_dump "$SUPABASE_DB_URL" --schema-only --schema=public --no-owner -f /dev/null && echo "pg_dump --schema-only: OK"
       - name: Бэкап
         if: steps.check.outputs.ready == 'true'
         run: PATH="/usr/lib/postgresql/17/bin:$PATH" scripts/ops/backup-db.sh
