@@ -66,6 +66,9 @@ export function describeSchoolError(message: string | undefined): string {
   if (text.includes('bad_grade')) return 'Выберите класс от 1 до 12.';
   if (text.includes('bad_letter')) return 'Литера — одна или две буквы, например «Б» или «Ә».';
   if (text.includes('rate_limited')) return 'Слишком много школ за сутки. Попробуйте завтра.';
+  if (text.includes('school_staff_only')) return 'Рекомендовать могут учителя школы.';
+  if (text.includes('event_not_found')) return 'Событие не найдено или ещё на проверке.';
+  if (text.includes('note_too_long')) return 'Комментарий — до 200 символов.';
   if (text.includes('owner_only')) return 'Это может только владелец школы.';
   return 'Не получилось. Проверьте связь и попробуйте ещё раз.';
 }
@@ -95,4 +98,10 @@ export function writePendingSchoolCode(code: string | null) {
   } catch {
     // Приватный режим без хранилища: обойдёмся ссылкой.
   }
+}
+
+/** Кому адресована рекомендация: «всей школе», «9 параллели», «9 Б». */
+export function targetLabel(grade: number | null, letter: string | null): string {
+  if (grade == null) return 'всей школе';
+  return letter ? `${grade} ${letter}` : `${grade} параллели`;
 }

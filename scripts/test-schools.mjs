@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 register(new URL('./ts-resolver.mjs', import.meta.url));
 const load = (path) => import(pathToFileURL(join(root, path)).href);
 
-const { normalizeSchoolCode, isSchoolCode, formatSchoolCode, normalizeClassLetter, classLabel, schoolInviteUrl, describeSchoolError } =
+const { targetLabel, normalizeSchoolCode, isSchoolCode, formatSchoolCode, normalizeClassLetter, classLabel, schoolInviteUrl, describeSchoolError } =
   await load('src/lib/schools.ts');
 const { isDisabledPath } = await load('src/lib/pilot.ts');
 
@@ -31,6 +31,11 @@ expect(classLabel(9, 'Б') === '9 Б' && classLabel(10, null) === '10' && classL
 expect(schoolInviteUrl('https://x.kz/', 'ABCD2345') === 'https://x.kz/s/ABCD2345', 'ссылка приглашения');
 expect(describeSchoolError('ERROR: leave_first').includes('выйдите'), 'текст ошибки leave_first');
 expect(!isDisabledPath('/s/ABCD2345'), 'ссылка школы не закрыта пилотом');
+expect(!isDisabledPath('/school/poster'), 'плакат не закрыт пилотом');
+expect(targetLabel(null, null) === 'всей школе', 'вся школа');
+expect(targetLabel(9, null) === '9 параллели', 'параллель');
+expect(targetLabel(9, 'Б') === '9 Б', 'класс');
+expect(describeSchoolError('school_staff_only').includes('учителя'), 'ошибка рекомендации');
 
 if (problems.length) {
   console.error(`test-schools: ${problems.length} ошибок\n- ${problems.join('\n- ')}`);

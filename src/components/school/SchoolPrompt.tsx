@@ -33,7 +33,7 @@ function readHidden(): boolean {
 export function SchoolPrompt() {
   const { profile } = useSchoolAuth();
   const { school } = useMySchool();
-  const [pending, setPending] = useState<{ code: string; name: string } | null>(null);
+  const [pending, setPending] = useState<{ code: string; name: string; teacher: boolean } | null>(null);
   const storedHidden = useSyncExternalStore(noSubscribe, readHidden, () => true);
   const [hiddenNow, setHidden] = useState(false);
   const hidden = storedHidden || hiddenNow;
@@ -51,7 +51,7 @@ export function SchoolPrompt() {
     let cancelled = false;
     fetchSchoolPreview(code).then((preview) => {
       if (cancelled) return;
-      if (preview) setPending({ code, name: preview.name });
+      if (preview) setPending({ code, name: preview.name, teacher: preview.kind === 'teacher' });
       else writePendingSchoolCode(null);
     });
     return () => {
@@ -71,8 +71,8 @@ export function SchoolPrompt() {
           <Icon name="school" size={18} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold text-ink-900">Осталось выбрать класс</span>
-          <span className="block truncate text-sm text-ink-2">Вы пришли по ссылке школы «{pending.name}»</span>
+          <span className="block text-[15px] font-semibold text-ink-900">{pending.teacher ? 'Осталось подтвердить, что вы учитель' : 'Осталось выбрать класс'}</span>
+          <span className="block truncate text-sm text-ink-2">Вы пришли по {pending.teacher ? 'учительской ' : ''}ссылке школы «{pending.name}»</span>
         </span>
         <Icon name="chevron-right" size={18} className="text-ink-3" />
       </Link>
