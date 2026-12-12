@@ -46,7 +46,8 @@ const PUBLIC_PATHS = new Set([
  * со страниц входа, и он корректно отвечает {profile: null} гостю.
  */
 // /api/cron — вызывает Vercel Cron без сессии; роут сам проверяет CRON_SECRET.
-const PUBLIC_PREFIXES = ['/auth/callback', '/api/profile', '/api/csp-report', '/api/cron'];
+// /s/<код> — ссылка школы с QR-плаката: гость видит название школы до входа.
+const PUBLIC_PREFIXES = ['/auth/callback', '/api/profile', '/api/csp-report', '/api/cron', '/s'];
 
 /**
  * Афиша открыта гостям: ссылку на олимпиаду пересылают в чат класса, и

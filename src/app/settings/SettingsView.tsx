@@ -29,6 +29,7 @@ import { ParentLinkCard } from '@/components/ParentLinkCard';
 import { PasswordField, SubmitButton } from '@/components/auth-ui';
 import { useProfileSave } from '@/components/profile/useProfileSave';
 import { Skeleton } from '@/components/ui';
+import { SchoolSettings } from '@/components/school/SchoolSettings';
 
 import type { SettingsSection } from './sections';
 
@@ -38,6 +39,7 @@ export const SECTIONS: { id: SettingsSection; title: string; icon: IconName; lea
   { id: 'notifications', title: 'Уведомления', icon: 'bell', lead: 'Пишем только по делу: о сроках событий, которые ты сохранил.' },
   { id: 'look', title: 'Язык и вид', icon: 'palette', lead: 'Тема оформления и язык интерфейса.' },
   { id: 'family', title: 'Семья', icon: 'users', lead: 'Код для родителя и связанные аккаунты.' },
+  { id: 'school', title: 'Школа', icon: 'school', lead: 'Необязательно: платформа работает и без школы.' },
   { id: 'privacy', title: 'Приватность и данные', icon: 'shield', lead: 'Кто что видит и как устроены данные.' },
 ];
 
@@ -73,7 +75,11 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
     look: `${state.language.toUpperCase()} · ${themeLabel(theme)}`,
     family: familyHint,
   };
-  const visibleSections = SECTIONS.filter((item) => item.id !== 'family' || profile.role === 'student' || profile.role === 'parent');
+  const visibleSections = SECTIONS.filter(
+    (item) =>
+      (item.id !== 'family' || profile.role === 'student' || profile.role === 'parent') &&
+      (item.id !== 'school' || (profile.role !== 'parent' && profile.role !== 'center')),
+  );
 
   const logout = (
     <button
@@ -183,6 +189,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
       {id === 'notifications' && <NotificationsSection />}
       {id === 'look' && <LookSection />}
       {id === 'family' && <FamilySection />}
+      {id === 'school' && <SchoolSettings />}
       {id === 'privacy' && <PrivacySection />}
     </section>
   );

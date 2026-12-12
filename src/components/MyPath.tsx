@@ -13,6 +13,7 @@
  * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
  */
 
+import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
@@ -334,6 +335,8 @@ export function MyPath() {
           {t.search}
         </Link>
       </header>
+
+      <SchoolPrompt />
 
       {events === null ? (
         <div className="mt-5 space-y-4">
