@@ -13,6 +13,8 @@
  * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
  */
 
+import { SchoolPrompt } from '@/components/school/SchoolPrompt';
+import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
@@ -335,6 +337,8 @@ export function MyPath() {
         </Link>
       </header>
 
+      <SchoolPrompt />
+
       {events === null ? (
         <div className="mt-5 space-y-4">
           <Skeleton className="h-56 w-full" />
@@ -365,6 +369,8 @@ export function MyPath() {
               />
               <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
             </div>
+
+            <TeacherPicks events={all} lang={lang} />
 
             <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
 
