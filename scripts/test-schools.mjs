@@ -8,9 +8,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 register(new URL('./ts-resolver.mjs', import.meta.url));
 const load = (path) => import(pathToFileURL(join(root, path)).href);
 
-const { targetLabel, normalizeSchoolCode, isSchoolCode, formatSchoolCode, normalizeClassLetter, classLabel, schoolInviteUrl, describeSchoolError } =
+const { targetLabel, normalizeSchoolCode, isSchoolCode, formatSchoolCode, normalizeClassLetter, classLabel, schoolInviteUrl, consentUrl, describeSchoolError } =
   await load('src/lib/schools.ts');
 const { isDisabledPath } = await load('src/lib/pilot.ts');
+const { buildSchoolReportEmail, shouldSendSchoolReport } = await load('src/lib/notifications/schoolReport.ts');
 
 const problems = [];
 const expect = (condition, message) => {
@@ -36,6 +37,18 @@ expect(targetLabel(null, null) === 'всей школе', 'вся школа');
 expect(targetLabel(9, null) === '9 параллели', 'параллель');
 expect(targetLabel(9, 'Б') === '9 Б', 'класс');
 expect(describeSchoolError('school_staff_only').includes('учителя'), 'ошибка рекомендации');
+expect(consentUrl('https://x.kz', 'ABCD2345') === 'https://x.kz/consent/ABCD2345', 'ссылка согласия');
+expect(!isDisabledPath('/consent/ABCD2345'), 'согласие не закрыто пилотом');
+expect(describeSchoolError('consent_link_invalid').includes('новую'), 'ошибка ссылки согласия');
+expect(describeSchoolError('school_owner_only').includes('владелец'), 'ошибка отметки класса');
+
+const stats = { schoolName: 'Лицей <5>', students: 20, joinedWeek: 3, withSaves: 10, applied: 4, consented: 12, recommendationsWeek: 0 };
+const report = buildSchoolReportEmail('Айгуль', stats, 'https://x.kz');
+expect(report.subject.includes('+3'), 'тема с приростом');
+expect(report.html.includes('Лицей &lt;5&gt;') && !report.html.includes('Лицей <5>'), 'название экранировано');
+expect(report.text.includes('50%') && report.text.includes('12 из 20'), 'проценты и согласия');
+expect(report.text.includes('Рекомендовать классу'), 'подсказка без рекомендаций');
+expect(!shouldSendSchoolReport({ ...stats, students: 0 }), 'пустой школе не пишем');
 
 if (problems.length) {
   console.error(`test-schools: ${problems.length} ошибок\n- ${problems.join('\n- ')}`);

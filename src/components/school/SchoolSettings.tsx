@@ -84,7 +84,7 @@ export function SchoolSettings() {
       {school.role !== 'student' && school.status === 'pending' && (
         <p className={`${card} p-4 text-sm text-ink-2`}>Заявка ждёт подтверждения владельца школы. Как только он нажмёт «Подтвердить», здесь появится ссылка для учеников.</p>
       )}
-      {school.role !== 'student' && school.status === 'active' && <SchoolSummary />}
+      {school.role !== 'student' && school.status === 'active' && <SchoolSummary owner={school.role === 'owner'} />}
       {school.studentCode && (
         <Link
           href="/school/poster"
