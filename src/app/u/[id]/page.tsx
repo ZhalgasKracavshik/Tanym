@@ -182,7 +182,7 @@ function StudentProfile({ id }: { id: string }) {
         <span className="truncate">{card.name}</span>
       </nav>
 
-      <section className="overflow-hidden rounded-[22px] border border-line bg-surface">
+      <section className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface">
         <div className="h-28 sm:h-40" style={{ background: coverFor(card.cover_style) }} />
         <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
           <div className="-mt-12 shrink-0 sm:-mt-14">

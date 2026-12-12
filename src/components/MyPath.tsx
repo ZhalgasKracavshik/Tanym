@@ -470,15 +470,11 @@ function DeadlineHero({
   }, [step, left]);
 
   const shell =
-    'relative isolate overflow-hidden rounded-[22px] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
-  const stripe = (
-    <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[150%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
-  );
+    'relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
 
   if (!event) {
     return (
       <section className={shell}>
-        {stripe}
         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{t.nearest}</p>
         <h2 className="mt-3 text-xl font-semibold">{t.noDeadlineTitle}</h2>
         <p className="mt-1.5 max-w-md text-sm text-hero-ink-2">{t.noDeadlineText}</p>
@@ -502,7 +498,6 @@ function DeadlineHero({
   if (step === 'done') {
     return (
       <section className={shell}>
-        {stripe}
         <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#4ccfa0]">
           <Icon name="check" size={14} />
           {t.steps.applied}
@@ -538,7 +533,6 @@ function DeadlineHero({
 
   return (
     <section className={shell}>
-      {stripe}
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
         <Icon name="flame" size={14} />
         {saved ? t.nearest : t.nearestOpen}
@@ -659,7 +653,7 @@ function WeekCard({
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
   const fmtDay = new Intl.DateTimeFormat(locale(lang), { weekday: 'short', timeZone: 'UTC' });
   return (
-    <section className="flex flex-col rounded-[22px] border border-line bg-surface p-4">
+    <section className="flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4">
       <div className="flex items-center gap-3">
         <span className="font-display text-[34px] font-semibold leading-none text-ink-900">{events.length}</span>
         <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>

@@ -301,7 +301,7 @@ function ChildSummary({
     const pick = forGrade[0];
     const text = `${name}, посмотри — олимпиады и конкурсы со сроками регистрации: ${SITE_URL}/events`;
     return (
-      <section className="rounded-[22px] border border-line bg-surface p-5 text-ink-900">
+      <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-ink-900">
         <div className="text-ink-2">{head}</div>
         <h3 className="mt-3 text-lg font-semibold">Пока ничего не сохранено</h3>
         <p className="mt-1 text-sm text-ink-3">
@@ -348,8 +348,7 @@ function ChildSummary({
   )}. Заявка уже подана? ${SITE_URL}/events/${focus.event.id}`;
 
   return (
-    <section className="relative isolate overflow-hidden rounded-[22px] bg-hero p-5 text-hero-ink">
-      <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[150%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
+    <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink">
       <div className="text-hero-ink-2">{head}</div>
       <h3 className="mt-3 text-xl font-semibold leading-snug">
         {week.length > 0 ? (
