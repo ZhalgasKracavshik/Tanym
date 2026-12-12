@@ -18,6 +18,8 @@ import { adminClient } from '@/lib/supabase/admin';
 import { isStaff } from '@/lib/roles';
 import { AiUnavailableError, generateText, isAiConfigured } from '@/lib/ai/gemini';
 import { EXTRACT_PROMPT, EXTRACT_SYSTEM, parseExtractedTasks } from '@/lib/ai/extractTasks';
+import { chargeAiQuota } from '@/lib/security/aiGuard';
+import { ExtractBody, parseBody } from '@/lib/security/schemas';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -26,11 +28,9 @@ export const maxDuration = 60;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { materialId?: string } | null;
-  const materialId = body?.materialId;
-  if (!materialId || !/^[0-9a-f-]{36}$/i.test(materialId)) {
-    return NextResponse.json({ error: 'bad_request' }, { status: 400 });
-  }
+  const parsed = await parseBody(request, ExtractBody);
+  if (!parsed.ok) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
+  const { materialId } = parsed.data;
 
   const supabase = await createClient();
   const {
@@ -59,6 +59,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: 'unavailable', count: 0 });
   }
 
+  // Разбор PDF — самый дорогой запрос к модели: отдельная суточная квота на человека.
+  const refusal = await chargeAiQuota(user.id, 'extract');
+  if (refusal) return refusal;
+
   const { data: file, error: downloadError } = await admin.storage.from('archive-materials').download(material.file_path);
   if (downloadError || !file) {
     await setStatus('failed');
@@ -67,6 +71,17 @@ export async function POST(request: Request) {
   if (file.size > MAX_FILE_BYTES) {
     await setStatus('failed');
     return NextResponse.json({ status: 'too_large', count: 0 });
+  }
+
+  /*
+    Модели уходит только настоящий PDF: проверяем сигнатуру «%PDF-», а не
+    расширение и не MIME, который прислал браузер при загрузке. Бакет
+    принимает и картинки — их извлечение не поддерживает.
+  */
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (String.fromCharCode(...head) !== '%PDF-') {
+    await setStatus('failed');
+    return NextResponse.json({ status: 'not_pdf', count: 0 });
   }
 
   await setStatus('pending');

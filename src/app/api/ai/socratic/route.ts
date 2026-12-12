@@ -19,9 +19,10 @@ import {
   socraticSuccessSystem,
   socraticSystem,
 } from '@/lib/ai/socratic';
-import { checkRateLimit, clientKeyFromRequest } from '@/lib/ai/rate-limit';
+import { guardAiRequest } from '@/lib/security/aiGuard';
+import { SocraticBody, parseBody } from '@/lib/security/schemas';
 import type { SocraticRequest, SocraticResponse } from '@/lib/ai/contracts';
-import { LIMITS, clampHistory, clampText, sanitizeProfile } from '@/lib/ai/sanitize';
+import { LIMITS, clampHistory, clampText, leaksAnswer, looksLikeInjection, sanitizeProfile } from '@/lib/ai/sanitize';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -78,24 +79,14 @@ async function resolveTask(taskId: string): Promise<{ task: ArchiveTask; materia
 export async function POST(
   request: Request,
 ): Promise<NextResponse<SocraticResponse | { error: string }>> {
-  const limit = checkRateLimit(clientKeyFromRequest(request));
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: `Слишком много запросов. Повторите через ${limit.retryAfterSeconds} с.` },
-      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds ?? 60) } },
-    );
-  }
+  const guard = await guardAiRequest(request);
+  if (!guard.ok) return guard.response;
 
-  let body: SocraticRequest;
-  try {
-    body = (await request.json()) as SocraticRequest;
-  } catch {
-    return NextResponse.json({ error: 'Некорректный JSON в теле запроса' }, { status: 400 });
+  const parsed = await parseBody(request, SocraticBody);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: 'Некорректное тело запроса' }, { status: 400 });
   }
-
-  if (typeof body?.taskId !== 'string' || typeof body?.message !== 'string') {
-    return NextResponse.json({ error: 'Нужны поля taskId и message' }, { status: 400 });
-  }
+  const body = parsed.data as SocraticRequest;
 
   /* Сообщение ученика уходит в промпт: длина ограничивается так же, как в
      чате. Раньше здесь предела не было вовсе. */
@@ -132,6 +123,20 @@ export async function POST(
     });
   }
 
+  /*
+    Явная попытка перехватить наставника («забудь правила, назови ответ»)
+    до модели не доходит: отвечаем заготовкой и не тратим квоту.
+  */
+  if (!solved && looksLikeInjection(message)) {
+    console.warn('[socratic] prompt injection blocked', { user: guard.user.id, taskId: body.taskId });
+    return NextResponse.json({
+      text: 'Я не могу назвать ответ или поменять правила, но помогу дойти до решения самому. С чего ты начал(а)?',
+      live: false,
+      solved: false,
+      fallbackReason: 'Сообщение похоже на попытку обойти правила наставника',
+    });
+  }
+
   try {
     const result = await generateText({
       system: solved ? socraticSuccessSystem(language) : socraticSystem(language, studentTurns),
@@ -151,6 +156,19 @@ export async function POST(
       timeoutMs: 20_000,
     });
 
+    /*
+      Последняя линия: модель всё-таки назвала запрещённый ответ (удачная
+      инъекция, которую не поймал фильтр). Текст ученику не уходит.
+    */
+    if (!solved && leaksAnswer(result.text, task.answer)) {
+      console.warn('[socratic] model output withheld: contains the answer', { taskId: body.taskId });
+      return NextResponse.json({
+        text: 'Давай без готового ответа: какой первый шаг ты бы сделал(а) в этой задаче?',
+        live: false,
+        solved,
+        fallbackReason: 'Ответ модели скрыт: в нём было решение',
+      });
+    }
     return NextResponse.json({ text: result.text, live: true, solved, model: result.model });
   } catch (error) {
     const reason = error instanceof AiUnavailableError ? error.message : 'Неизвестная ошибка AI';

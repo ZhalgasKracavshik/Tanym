@@ -132,7 +132,7 @@ function MfaForm() {
       const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (cancelled) return;
       if (level?.currentLevel === 'aal2') {
-        router.replace(next);
+        window.location.replace(next);
         return;
       }
       const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();

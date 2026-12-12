@@ -1,0 +1,10 @@
+# gitleaks: стандартные правила + исключения для заведомо публичных значений.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Заглушки и публичные значения"
+paths = [
+  '''\.env\.example$''',
+  '''package-lock\.json$''',
+]

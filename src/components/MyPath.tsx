@@ -14,6 +14,7 @@
  */
 
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
+import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
@@ -368,6 +369,8 @@ export function MyPath() {
               />
               <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
             </div>
+
+            <TeacherPicks events={all} lang={lang} />
 
             <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
 

@@ -74,7 +74,7 @@ export default function SchoolInvitePage({ params }: { params: Promise<{ code: s
 
   const forTeachers = preview.kind === 'teacher';
   const next = encodeURIComponent(`/s/${code}`);
-  const alreadyHere = mine && mine.name === preview.name && (forTeachers ? mine.role !== 'student' : mine.role === 'student');
+  const alreadyHere = mine && mine.schoolId === preview.schoolId && (forTeachers ? mine.role !== 'student' : mine.role === 'student');
 
   async function join() {
     setError(null);
