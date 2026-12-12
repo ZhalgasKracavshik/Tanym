@@ -1136,6 +1136,28 @@ h1 {
   }
 }
 
+/*
+  Смена страницы: новое содержимое мягко проявляется.
+
+  Анимация на прямых потомках <main>, а не на самом <main>: CSS-анимация
+  запускается, когда элемент вставлен в DOM, то есть ровно тогда, когда
+  React подменяет старую страницу (или лоадер) новой. Ремоунта и потери
+  состояния нет, повторные рендеры той же страницы ничего не запускают.
+  Только прозрачность, без transform: transform сделал бы <main> опорой для
+  position: fixed, и нижние панели страниц на миг уезжали бы с места.
+  fill-mode backwards: после конца анимации стиль снимается полностью.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  .t-page > :not(.t-pageloader) {
+    animation: t-page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}
+@keyframes t-page-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .t-route-bar--run {
     animation: none;
