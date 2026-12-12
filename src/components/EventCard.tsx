@@ -1,284 +1,285 @@
 'use client';
 
 /**
- * Карточка события в афише.
+ * Карточка события — плиткой или строкой.
  *
- * Наверху — то, что прислал организатор: афиша, фото с прошлого года, схема
- * площадки. Их листают, потому что решение «идти или нет» по одной картинке
- * не принимают. Придуманных иллюстраций здесь нет намеренно: нарисованная
- * заставка вместо настоящего снимка — это украшение пустоты, и на десяти
- * карточках подряд она сразу читается как заглушка. Если организатор ничего
- * не прислал, шапка остаётся типографской: крупный вид события на плотной
- * заливке — честно и не притворяется фотографией.
+ *  - «card»: обложка сверху, под ней вид · место, название, организатор,
+ *    срок регистрации с числом дней и плашки (классы, бесплатно, приз,
+ *    «сверено»). Для сетки на ПК.
+ *  - «row»: превью 84×84 слева, справа то же самое в три строки. На
+ *    телефоне в экран входит 4–5 событий вместо полутора.
+ *  - «auto»: строка на телефоне, плитка от sm.
  *
- * Карточка больше не принимает решений. Раньше на ней стояла «Записаться»:
- * человек соглашался участвовать, прочитав три строки описания и не увидев
- * ни места, ни классов, ни того, что событие даёт. Теперь единственное
- * действие — «Подробнее», а запись живёт на странице события, где есть всё,
- * на чём это решение можно основывать. Заодно исчез и оборот с подробностями:
- * он дублировал ту же страницу, только в щели высотой в четыре строки.
+ * Главный факт — срок регистрации, а цвет плашки дней — срочность:
+ * три дня и меньше — красная с огоньком, до двух недель — золотая.
+ * Вся карточка — одна ссылка (растянутая ссылка заголовка), «сохранить» —
+ * отдельная кнопка поверх: отметить можно, не открывая событие.
  */
 
-import { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import type { EventStatus, SchoolEvent } from '@/lib/events';
-import { Badge, ButtonLink } from './ui';
+import Link from 'next/link';
+import {
+  EVENT_KIND,
+  daysLeftUntil,
+  eventStatus,
+  formatEventDate,
+  formatShortDate,
+  gradesLabel,
+  type SchoolEvent,
+} from '@/lib/events';
+import type { Dict, Language } from '@/lib/i18n';
+import { pluralRu } from '@/lib/plural';
 import { Icon } from './Icon';
-import type { IconName } from './Icon';
+import { EventCover } from './EventCover';
 
-/*
-  Направление приходит в variants через `custom`: кадр должен уезжать в ту
-  сторону, откуда пришёл следующий, иначе листание назад выглядит как
-  листание вперёд.
-*/
-const SLIDE = {
-  enter: (direction: number) => ({ x: direction > 0 ? '100%' : '-100%', opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (direction: number) => ({ x: direction < 0 ? '100%' : '-100%', opacity: 0 }),
-};
-
-export interface EventCardText {
-  daysLeft: (n: number) => string;
+const TEXT: Dict<{
+  deadline: string;
+  until: string;
+  days: (n: number) => string;
   lastDay: string;
+  closed: string;
+  past: string;
   online: string;
   free: string;
-  paid: string;
-  details: string;
-  prevImage: string;
-  nextImage: string;
+  verified: string;
+  save: string;
+  saved: string;
+  saveLogin: string;
+  gradeShort: string;
+}> = {
+  ru: {
+    deadline: 'Регистрация до',
+    until: 'до',
+    days: (n) => `${n} ${pluralRu(n, 'день', 'дня', 'дней')}`,
+    lastDay: 'сегодня',
+    closed: 'Запись закрыта',
+    past: 'Прошло',
+    online: 'Онлайн',
+    free: 'Бесплатно',
+    verified: 'Сверено',
+    save: 'Сохранить',
+    saved: 'Сохранено',
+    saveLogin: 'Войдите, чтобы сохранить',
+    gradeShort: 'кл',
+  },
+  kk: {
+    deadline: 'Тіркелу мерзімі',
+    until: 'дейін',
+    days: (n) => `${n} күн`,
+    lastDay: 'бүгін',
+    closed: 'Тіркеу жабық',
+    past: 'Өтті',
+    online: 'Онлайн',
+    free: 'Тегін',
+    verified: 'Тексерілді',
+    save: 'Сақтау',
+    saved: 'Сақталды',
+    saveLogin: 'Сақтау үшін кіріңіз',
+    gradeShort: 'сын',
+  },
+  en: {
+    deadline: 'Register by',
+    until: 'by',
+    days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
+    lastDay: 'today',
+    closed: 'Sign-up closed',
+    past: 'Past',
+    online: 'Online',
+    free: 'Free',
+    verified: 'Verified',
+    save: 'Save',
+    saved: 'Saved',
+    saveLogin: 'Log in to save',
+    gradeShort: 'gr.',
+  },
+};
+
+/** Плашка «сколько дней осталось». Цвет — срочность. */
+export function DaysChip({ days, lang, className = '' }: { days: number; lang: Language; className?: string }) {
+  const t = TEXT[lang];
+  if (days < 0) return null;
+  const tone =
+    days <= 3 ? 'bg-hot-soft text-hot' : days <= 14 ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-2';
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${tone} ${className}`}
+    >
+      {days <= 3 ? <Icon name="flame" size={12} /> : days <= 14 ? <Icon name="clock" size={12} /> : null}
+      {days === 0 ? t.lastDay : t.days(days)}
+    </span>
+  );
+}
+
+function SaveButton({
+  saved,
+  onToggle,
+  lang,
+  eventId,
+  compact,
+}: {
+  saved: boolean | null;
+  onToggle?: () => void;
+  lang: Language;
+  eventId: string;
+  compact: boolean;
+}) {
+  const t = TEXT[lang];
+  const size = compact ? 'h-8 w-8' : 'h-9 w-9';
+  // relative z-10 — поверх растянутой ссылки заголовка.
+  if (saved === null) {
+    return (
+      <Link
+        href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}
+        aria-label={t.saveLogin}
+        title={t.saveLogin}
+        className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full bg-raised/95 text-ink-2 shadow-[var(--shadow-1)] transition-colors hover:text-ink-900`}
+      >
+        <Icon name="star" size={16} />
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={saved}
+      aria-label={saved ? t.saved : t.save}
+      title={saved ? t.saved : t.save}
+      className={`relative z-10 flex ${size} shrink-0 items-center justify-center rounded-full shadow-[var(--shadow-1)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
+        saved ? 'bg-brand text-on-brand' : 'bg-raised/95 text-ink-2 hover:text-ink-900'
+      }`}
+    >
+      <Icon name="star" size={16} className={saved ? 'fill-current' : ''} />
+    </button>
+  );
 }
 
 export function EventCard({
   event,
-  status,
-  statusTone,
-  statusLabel,
-  bannerClass,
-  typeIcon,
-  typeTitle,
-  daysLeft,
-  deadlineLabel,
-  t,
+  lang,
+  saved,
+  onToggleSave,
+  variant = 'auto',
 }: {
   event: SchoolEvent;
-  status: EventStatus;
-  statusTone: 'success' | 'accent' | 'neutral';
-  statusLabel: string;
-  bannerClass: string;
-  typeIcon?: IconName;
-  typeTitle?: string;
-  daysLeft: number;
-  deadlineLabel: string;
-  t: EventCardText;
+  lang: Language;
+  /** null — гость или ещё грузим: вместо кнопки ссылка на вход. */
+  saved: boolean | null;
+  onToggleSave?: () => void;
+  variant?: 'card' | 'row' | 'auto';
 }) {
-  const reduce = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
+  if (variant === 'auto') {
+    return (
+      <>
+        <div className="sm:hidden">
+          <EventCard event={event} lang={lang} saved={saved} onToggleSave={onToggleSave} variant="row" />
+        </div>
+        <div className="hidden h-full sm:block">
+          <EventCard event={event} lang={lang} saved={saved} onToggleSave={onToggleSave} variant="card" />
+        </div>
+      </>
+    );
+  }
 
-  const images = event.coverUrls ?? [];
-  const hasImages = images.length > 0;
+  const t = TEXT[lang];
+  const status = eventStatus(event);
+  const days = daysLeftUntil(event.registrationDeadline);
+  const running = status === 'open' || status === 'closing-soon';
+  const grades = gradesLabel(event.grades, t.gradeShort);
+  const kind = EVENT_KIND[event.type][lang];
+  const where = event.online ? t.online : event.location;
+  const meta = [kind, where].filter(Boolean).join(' · ');
+  const photo = event.coverUrls?.[0];
+  const dim = status === 'past' ? 'opacity-60' : '';
 
-  /*
-    Считается здесь, а не приходит пропсом: значение полностью выводится из
-    статуса, который уже пришёл. Лишний проп — это ещё одно место, где
-    вызывающий может передать одно, а показать другое.
-  */
-  const registrationRuns = status === 'open' || status === 'closing-soon';
+  const title = (
+    <Link
+      href={`/events/${event.id}`}
+      className="outline-none after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand-500"
+    >
+      {event.title}
+    </Link>
+  );
 
-  function move(step: number) {
-    setDirection(step);
-    setIndex((current) => (current + step + images.length) % images.length);
+  if (variant === 'row') {
+    return (
+      <article
+        className={`group relative flex min-w-0 gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-2.5 transition-shadow duration-200 hover:shadow-[var(--shadow-2)] ${dim}`}
+      >
+        <EventCover type={event.type} photo={photo} iconSize={26} className="h-[84px] w-[84px] shrink-0 rounded-xl" />
+        <div className="flex min-w-0 flex-1 flex-col justify-center py-0.5 pr-9">
+          <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">{meta}</p>
+          <h3 className="mt-0.5 line-clamp-2 text-[14.5px] font-semibold leading-snug text-ink-900">{title}</h3>
+          <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-3">
+            {running ? (
+              <>
+                <span className="font-semibold text-ink-900">
+                  {lang === 'kk'
+                    ? `${formatShortDate(event.registrationDeadline, lang)} ${t.until}`
+                    : `${t.until} ${formatShortDate(event.registrationDeadline, lang)}`}
+                </span>
+                <DaysChip days={days} lang={lang} />
+              </>
+            ) : (
+              <span className="font-semibold">{status === 'past' ? t.past : t.closed}</span>
+            )}
+            {grades && <span>· {grades}</span>}
+            {event.verifiedAt && <Icon name="shieldCheck" size={13} className="text-ok" aria-label={t.verified} />}
+          </p>
+        </div>
+        <div className="absolute right-2.5 top-2.5">
+          <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} compact />
+        </div>
+      </article>
+    );
   }
 
   return (
-    <motion.article
-      initial={reduce ? false : { opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      /*
-        Подъём на пружине, а не на линейном переходе: карточка должна
-        отзываться как предмет, который приподняли, а не как слайд.
-      */
-      whileHover={reduce ? undefined : { y: -4, transition: { type: 'spring', stiffness: 300, damping: 22 } }}
-      className={`group flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-white shadow-[var(--shadow-rest)] transition-shadow duration-300 hover:shadow-[var(--shadow-float)] ${
-        status === 'past' ? 'opacity-60' : ''
-      }`}
+    <article
+      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)] ${dim}`}
     >
-      {/* --- Шапка --- */}
-      <div className={`relative h-48 shrink-0 overflow-hidden ${hasImages ? 'bg-ink-900' : bannerClass}`}>
-        {hasImages ? (
-          <AnimatePresence initial={false} custom={direction}>
-            <motion.img
-              key={index}
-              src={images[index]}
-              alt=""
-              loading="lazy"
-              custom={direction}
-              variants={SLIDE}
-              initial={reduce ? false : 'enter'}
-              animate="center"
-              exit={reduce ? { opacity: 0 } : 'exit'}
-              transition={{
-                x: { type: 'spring', stiffness: 300, damping: 30 },
-                opacity: { duration: 0.2 },
-              }}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </AnimatePresence>
-        ) : (
-          /*
-            Без фотографий — не иконка на цветной плашке, а название вида
-            события крупно. Иконка в пустом прямоугольнике сообщает «здесь
-            должна была быть картинка»; слово ничего не обещает и читается
-            как оформление.
-          */
-          <div className="flex h-full items-end p-5">
-            <span className="text-2xl font-medium leading-tight text-white/90">{typeTitle}</span>
-          </div>
-        )}
+      <EventCover type={event.type} photo={photo} iconSize={36} className="aspect-[16/8.5] w-full">
+        <span className="absolute left-2.5 top-2.5 rounded-md bg-[#0d0c18]/45 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+          {running ? kind : status === 'past' ? t.past : t.closed}
+        </span>
+        <span className="absolute right-2.5 top-2.5">
+          <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} compact={false} />
+        </span>
+      </EventCover>
 
-        {/* Затемнение снизу — иначе белые бейджи теряются на светлом снимке */}
-        {hasImages && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-900/45 via-transparent to-ink-900/25"
-          />
-        )}
+      <div className="flex min-w-0 flex-1 flex-col p-3.5">
+        <p className="truncate text-[10.5px] font-bold uppercase tracking-[0.06em] text-ink-3">{meta}</p>
+        <h3 className="mt-1 line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">{title}</h3>
+        {event.organizer && <p className="mt-0.5 truncate text-xs text-ink-3">{event.organizer}</p>}
 
-        {/*
-          Все плашки — вид события, формат и статус — лежат в одном
-          переносящемся ряду, а не двумя группами по углам.
-
-          Почему не две группы с justify-between. Так было, и статус всё
-          равно наезжал на вид события. Сжать левую группу через min-w-0
-          недостаточно: плашка внутри неё упирается в собственную
-          min-content ширину (самое длинное слово плюс поля) и дальше не
-          сжимается, а просто вылезает за границу группы — под бейдж, у
-          которого shrink-0. Замер на карточке 224px: «Курсы и вебинары»
-          против «Скоро закрытие» давали перекрытие в 19px, против «Запись
-          закрыта» — 16px, в английском «Sign-up open» — 2px. Не помещается
-          не текст, а сумма: карточка в сетке нигде не шире ~330px, и
-          130 + 8 + 118 в неё не влезает ни при каком сокращении подписей.
-
-          Один flex-wrap решает это тем, что лишнему просто некуда наехать:
-          не поместившийся бейдж переносится на вторую строку. ml-auto
-          держит его прижатым вправо и на своей строке, поэтому в обычном
-          случае (короткий вид события) ряд выглядит ровно как раньше —
-          вид слева, статус справа, одна строка. whitespace-nowrap на
-          плашках нужен затем, чтобы вместо переноса бейджа они не начали
-          ломаться пополам внутри себя.
-        */}
-        <div className="absolute inset-x-3 top-3 flex flex-wrap items-start gap-2">
-          <span className="flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-pill)] bg-white/85 px-2.5 py-1 text-xs font-semibold text-ink-800 backdrop-blur-sm">
-            {typeIcon && <Icon name={typeIcon} size={13} />}
-            {typeTitle}
-          </span>
-
-          {event.online && (
-            <span className="whitespace-nowrap rounded-[var(--radius-pill)] bg-white/85 px-2.5 py-1 text-xs font-semibold text-ink-800 backdrop-blur-sm">
-              {t.online}
-            </span>
-          )}
-
-          <Badge tone={statusTone} className="ml-auto shrink-0 whitespace-nowrap">
-            {statusLabel}
-          </Badge>
-        </div>
-
-        {/* Стрелки появляются при наведении и только когда листать есть что */}
-        {images.length > 1 && (
-          <>
-            <CarouselButton side="left" label={t.prevImage} onClick={() => move(-1)} />
-            <CarouselButton side="right" label={t.nextImage} onClick={() => move(1)} />
-
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-              {images.map((image, dot) => (
-                <button
-                  key={image}
-                  onClick={() => {
-                    setDirection(dot > index ? 1 : -1);
-                    setIndex(dot);
-                  }}
-                  aria-label={`${dot + 1}`}
-                  aria-current={dot === index}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    dot === index ? 'w-4 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/80'
-                  }`}
-                />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* --- Содержание --- */}
-      <div className="flex flex-1 flex-col p-5">
-        <h2 className="text-lg font-medium leading-snug break-words text-ink-900">{event.title}</h2>
-
-        <p className="mt-1.5 text-sm text-ink-400">
-          {deadlineLabel} · {event.organizer}
-        </p>
-
-        {/*
-          mb-4 у описания, а не mt у подвала: подвал прижат книзу через
-          mt-auto, и у самой высокой карточки в ряду это «авто» равно нулю —
-          линия подвала прилипла бы к последней строке текста.
-        */}
-        <p className="mt-3 mb-4 line-clamp-3 break-words text-sm leading-relaxed text-ink-600">{event.description}</p>
-
-        {/* --- Низ: цена, срок и переход на страницу события --- */}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-ink-200 pt-4">
-          <div>
-            <p className="font-medium text-ink-900">{event.free ? t.free : t.paid}</p>
-            {registrationRuns && (
-              <p
-                className={`text-xs font-semibold ${
-                  status === 'closing-soon' ? 'text-danger-600' : 'text-ink-400'
-                }`}
-              >
-                {daysLeft === 0 ? t.lastDay : t.daysLeft(daysLeft)}
+        <div className="mt-auto pt-3">
+          <div className="flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] text-ink-3">{t.deadline}</p>
+              <p className={`text-[15px] font-semibold tabular-nums ${running ? 'text-ink-900' : 'text-ink-3'}`}>
+                {formatEventDate(event.registrationDeadline, lang)}
               </p>
+            </div>
+            {running && <DaysChip days={days} lang={lang} />}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-[11px] font-semibold">
+            {grades && <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-ink-2">{grades}</span>}
+            {event.free && <span className="rounded-md bg-ok-soft px-1.5 py-0.5 text-ok">{t.free}</span>}
+            {event.prize && (
+              <span className="inline-flex min-w-0 max-w-[10rem] items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-ink-2">
+                <Icon name="trophy" size={11} className="shrink-0" />
+                <span className="truncate">{event.prize}</span>
+              </span>
+            )}
+            {event.verifiedAt && (
+              <span className="ml-auto inline-flex items-center gap-1 text-ok">
+                <Icon name="shieldCheck" size={12} />
+                {t.verified}
+              </span>
             )}
           </div>
-
-          <ButtonLink href={`/events/${event.id}`} size="sm" className="group/cta">
-            {t.details}
-            <Icon
-              name="arrow-right"
-              size={15}
-              className="transition-transform duration-300 group-hover/cta:translate-x-1"
-            />
-          </ButtonLink>
         </div>
       </div>
-    </motion.article>
-  );
-}
-
-function CarouselButton({
-  side,
-  label,
-  onClick,
-}: {
-  side: 'left' | 'right';
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      /*
-        opacity-0 только там, где наведение вообще есть. На телефоне
-        (hover:none) кнопки видны всегда — иначе листать было бы нечем:
-        карусель без стрелок и без свайпа осталась бы на первом кадре.
-      */
-      className={`absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/45 text-white backdrop-blur-sm transition-all duration-200 hover:bg-ink-900/70 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 ${
-        side === 'left' ? 'left-2' : 'right-2'
-      }`}
-    >
-      <Icon name={side === 'left' ? 'chevron-left' : 'chevron-right'} size={16} />
-    </button>
+    </article>
   );
 }

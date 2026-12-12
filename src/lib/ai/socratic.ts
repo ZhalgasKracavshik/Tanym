@@ -15,6 +15,7 @@
 import type { ArchiveTask } from '../archive';
 import type { ChatMessage, Language, Profile } from '../types';
 import { LANGUAGE_NAME } from '../i18n-shared';
+import { SITE_NAME } from '../site';
 
 /**
  * Сколько реплик ученика считается «застрял».
@@ -26,7 +27,7 @@ const STUCK_THRESHOLD = 4;
 export function socraticSystem(language: Language, studentTurns: number): string {
   const stuck = studentTurns >= STUCK_THRESHOLD;
 
-  return `Ты — наставник Tanym. Ты ведёшь ученика 7–12 класса к решению задачи методом Сократа.
+  return `Ты — наставник ${SITE_NAME}. Ты ведёшь ученика 7–12 класса к решению задачи методом Сократа.
 Отвечай ТОЛЬКО на ${LANGUAGE_NAME[language]} языке, обращайся на «ты».
 
 ГЛАВНЫЙ ЗАПРЕТ: не называй итоговый ответ и не выдавай готовое решение целиком.
@@ -93,7 +94,7 @@ ${dialogue ? `ХОД ДИАЛОГА:\n${dialogue}\n` : ''}
  * детерминированной проверкой, и скрывать больше нечего.
  */
 export function socraticSuccessSystem(language: Language): string {
-  return `Ты — наставник Tanym. Ученик только что САМ пришёл к правильному ответу.
+  return `Ты — наставник ${SITE_NAME}. Ученик только что САМ пришёл к правильному ответу.
 Отвечай ТОЛЬКО на ${LANGUAGE_NAME[language]} языке, обращайся на «ты».
 
 Сделай три вещи в 3–4 предложениях:

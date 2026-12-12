@@ -1,10 +1,6 @@
-import { redirect } from 'next/navigation';
+import { SettingsView } from './SettingsView';
 
-/**
- * Страница настроек перенаправляет в единый центр профиля и настроек.
- * Все параметры безопасности, языка, приватности и учебного плана
- * теперь объединены во вкладках `/profile`.
- */
+/** Настройки: на телефоне — список разделов, на ПК — меню слева и «Аккаунт». */
 export default function SettingsPage() {
-  redirect('/profile?tab=settings');
+  return <SettingsView section={null} />;
 }

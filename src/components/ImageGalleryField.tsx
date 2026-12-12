@@ -94,13 +94,13 @@ export function ImageGalleryField({
                 {/* eslint-disable-next-line @next/next/no-img-element -- blob-ссылка на локальный файл */}
                 <img src={previews[index]} alt="" className="h-full w-full object-cover" />
                 {index === 0 && (
-                  <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-white/90 px-2 py-0.5 text-[11px] font-medium text-ink-800">
+                  <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink-800">
                     обложка
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-2 bg-white px-2 py-1.5">
+              <div className="flex items-center justify-between gap-2 bg-surface px-2 py-1.5">
                 <div className="flex gap-1">
                   <IconButton
                     label="Левее"
@@ -134,7 +134,7 @@ export function ImageGalleryField({
           onClick={() => inputRef.current?.click()}
           className="mt-3 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-7 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-500 shadow-[var(--shadow-rest)]">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />
           </span>
           <span className="text-sm font-semibold text-ink-700">

@@ -14,6 +14,7 @@
  * которое всё равно завершится отказом.
  */
 
+import { isStaff } from '@/lib/roles';
 import { useState } from 'react';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -63,7 +64,7 @@ export function OwnerActions({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const canRemove = Boolean(profile && (profile.role === 'admin' || profile.id === authorId));
+  const canRemove = Boolean(profile && (isStaff(profile.role) || profile.id === authorId));
   if (!canRemove) return null;
 
   async function remove() {

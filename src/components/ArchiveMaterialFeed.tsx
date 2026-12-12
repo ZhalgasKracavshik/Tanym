@@ -45,6 +45,8 @@ export function ArchiveMaterialFeed({ language, refreshKey }: { language: Langua
       const { data } = await supabase
         .from('archive_materials')
         .select('id, title, subject, category, description, file_path, tasks, created_at, teacher_id')
+        // Автору и модератору политика отдаёт ещё и непроверенное — в общем списке его нет.
+        .eq('status', 'approved')
         .order('created_at', { ascending: false });
 
       if (cancelled) return;

@@ -45,6 +45,8 @@ interface CommunityMaterial {
   source: string;
   difficulty: Difficulty;
   tasks: CommunityTask[];
+  file_path: string | null;
+  extraction_status: string | null;
 }
 
 const TEXT: Dict<{
@@ -155,7 +157,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     const supabase = createClient();
     supabase
       .from('archive_materials')
-      .select('id, title, category, source, difficulty, tasks')
+      .select('id, title, category, source, difficulty, tasks, file_path, extraction_status')
       .eq('id', materialId)
       .maybeSingle()
       .then(({ data }) => setMaterial((data as CommunityMaterial | null) ?? null));
@@ -228,13 +230,49 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     );
   }
 
+  const fileUrl = material?.file_path
+    ? createClient().storage.from('archive-materials').getPublicUrl(material.file_path).data.publicUrl
+    : null;
+  const download = fileUrl && (
+    <a
+      href={fileUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+    >
+      <Icon name="download" size={16} />
+      Скачать PDF
+    </a>
+  );
+
+  /*
+    Материал без заданий — это не «не найдено»: у него есть файл. Раньше
+    такой материал открывался пустой ошибкой, хотя в архиве он был виден.
+  */
+  if (material && !task && fileUrl) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <h1 className="text-2xl font-bold text-ink-900 sm:text-3xl">{material.title}</h1>
+        {material.source && <p className="mt-1 text-sm text-ink-3">{material.source}</p>}
+        <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-5">
+          <p className="text-sm text-ink-2">
+            {material.extraction_status === 'pending'
+              ? 'Задания из файла ещё разбираются — наставник появится здесь через минуту. А пока файл можно скачать.'
+              : 'Этот материал — файл для самостоятельной подготовки: заданий для разбора с наставником в нём нет.'}
+          </p>
+          <div className="mt-4">{download}</div>
+        </div>
+      </div>
+    );
+  }
+
   if (!material || !task) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
         <EmptyState
           title={t.notFound}
           description={t.notFoundText}
-          action={<ButtonLink href="/archive/community">{t.back}</ButtonLink>}
+          action={<ButtonLink href="/archive">{t.back}</ButtonLink>}
         />
       </div>
     );
@@ -252,8 +290,13 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         <Badge>{t.difficulty[material.difficulty]}</Badge>
       </div>
 
-      <h1 className="mt-2 text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
-      <p className="mt-2 text-xs text-ink-400">{material.source}</p>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
+          <p className="mt-2 text-xs text-ink-400">{material.source}</p>
+        </div>
+        {download}
+      </div>
 
       <div className="mt-10">
         <p className="text-[13px] font-medium text-ink-500">{t.chooseTask}</p>
@@ -265,7 +308,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
               className={`h-11 w-11 rounded-xl border-2 font-medium tabular-nums transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 index === taskIndex
                   ? 'border-brand-500 bg-brand-50 text-brand-700'
-                  : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
+                  : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
               }`}
             >
               {index + 1}
@@ -284,7 +327,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       </div>
 
       <div className="mt-10 space-y-2">
-        <div className="rounded-[var(--radius-card)] border border-ink-200 bg-white px-4 py-3">
+        <div className="rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
@@ -306,7 +349,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
                 {message.content}
               </p>
             ) : (
-              <div className="max-w-[92%] rounded-[var(--radius-card)] border border-ink-200 bg-white px-4 py-3">
+              <div className="max-w-[92%] rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
                 <div className="mb-2">
                   <AiBadge live={message.live ?? false} />
                 </div>
@@ -319,7 +362,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ))}
 
         {loading && (
-          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] border border-ink-200 bg-white px-4 py-3">
+          <div className="max-w-[92%] space-y-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-8/12" />
           </div>
@@ -357,7 +400,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
         ошибиться там, где ошибаться нечем.
       */}
       {!solved && task && archiveTaskKind(task) !== 'open' && task.options && (
-        <div className="mt-8 rounded-[var(--radius-card)] border border-ink-200 bg-white p-4">
+        <div className="mt-8 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-4">
           <p className="text-sm font-medium text-ink-800">{t.chooseAnswer}</p>
           <div className="mt-3 space-y-2">
             {task.options.map((option, index) => {
@@ -416,7 +459,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       {!solved && (
         <div className="mt-10">
           <p className="mb-2 text-sm text-ink-400">{messages.length === 0 ? t.startHint : t.yourTurn}</p>
-          <div className="flex items-end gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-white p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
+          <div className="flex items-end gap-2 rounded-[var(--radius-card)] border border-ink-200 bg-surface p-2 shadow-[var(--shadow-rest)] transition-all duration-150 focus-within:border-brand-300 focus-within:shadow-[var(--shadow-lift)]">
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -429,7 +472,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
               rows={1}
               disabled={loading}
               placeholder={t.placeholder}
-              className="max-h-32 flex-1 resize-none px-3 py-2.5 outline-none disabled:bg-white"
+              className="max-h-32 flex-1 resize-none px-3 py-2.5 outline-none disabled:bg-surface"
             />
             <Button onClick={() => send(draft)} disabled={loading || draft.trim() === ''}>
               {t.send}

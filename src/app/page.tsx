@@ -1,606 +1,517 @@
 'use client';
 
 /**
- * Главная страница (лендинг).
+ * Лендинг AltynJol.
  *
- * Клиентский компонент: разметка статическая, но подписи берутся по текущему
- * языку интерфейса, а хук языка работает только на клиенте. Данные предметов
- * по-прежнему приходят из реестра контента и остаются на русском.
+ * Пилот собран вокруг одной проблемы: ученик из области узнаёт об
+ * олимпиаде, когда регистрация уже закрылась. Поэтому первый экран — не
+ * лозунг про будущее, а сам продукт: срок крупной цифрой, рядом живые
+ * события из афиши. Заголовок говорит, что здесь есть и чем это отличается
+ * от чата класса: сроки видны сразу.
+ *
+ * Дальше — что получает каждый (ученик, родитель, учитель), три шага,
+ * архив заданий и короткий финальный призыв. Картинок со стоков нет:
+ * вместо них — настоящие кусочки интерфейса, они честнее.
  */
 
 import Link from 'next/link';
-import { SUBJECTS } from '@/data';
 import { Icon, type IconName } from '@/components/Icon';
+import { Logo } from '@/components/Logo';
 import { useLang, type Dict } from '@/lib/i18n';
-import { LiftCard, PressLink, Reveal, StaggerGroup, StaggerItem, motion } from '@/components/motion';
+import { Reveal } from '@/components/motion';
+import { usePublishedEvents } from '@/lib/supabase/events';
+import { daysLeftUntil, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
+import { pluralRu } from '@/lib/plural';
+import { EventCard } from '@/components/EventCard';
+import { EventCover } from '@/components/EventCover';
+import { SITE_NAME } from '@/lib/site';
 
-/** Подписи лендинга на трёх языках. Ключи одинаковые — за этим следит TypeScript. */
 const TEXT: Dict<{
-  kicker: string;
-  heroTitle: string;
-  heroText: string;
-  ctaStart: string;
-  ctaDiagnostics: string;
-  proofLabel: string;
-  mockPlanTitle: string;
-  mockMentor: string;
-  mockWeak: string;
-  mockMastered: string;
-  mockMentorText: string;
-  problemsTitle: string;
-  /** Проблемы из кейса хакатона — то, ради чего продукт существует. */
-  problems: { icon: IconName; title: string; text: string }[];
+  badge: string;
+  titleA: string;
+  titleAccent: string;
+  titleB: string;
+  lead: string;
+  ctaEvents: string;
+  ctaSignup: string;
+  trust: string[];
+  nearest: string;
+  days: (n: number) => string;
+  until: (date: string) => string;
+  apply: string;
+  week: string;
+  liveTitle: string;
+  liveSub: string;
+  liveEmpty: string;
+  allEvents: string;
+  forTitle: string;
+  roles: { icon: IconName; title: string; text: string; points: string[]; href: string; cta: string }[];
   stepsTitle: string;
   steps: { title: string; text: string }[];
-  subjectsTitle: string;
-  counts: (topics: number, tasks: number) => string;
-  teacherTitle: string;
-  teacherText: string;
-  teacherCta: string;
-  partnersTitle: string;
-  partnersText: string;
-  partners: {
-    href: string;
-    title: string;
-    text: string;
-    cta: string;
-    badge: string;
-    /**
-     * Карточка целиком залита цветом — это подпись взятой за образец
-     * системы: не белый прямоугольник с цветной иконкой, а само пятно.
-     * Иконки здесь нет намеренно: скруглённый значок над заголовком —
-     * самый узнаваемый признак шаблонной вёрстки, и смысла он не несёт.
-     */
-    bg: string;
-  }[];
+  archiveTitle: string;
+  archiveText: string;
+  archiveCta: string;
+  suggestTitle: string;
+  suggestText: string;
+  suggestCta: string;
   finalTitle: string;
   finalText: string;
+  finalCta: string;
+  footer: { events: string; archive: string; privacy: string; login: string };
 }> = {
   ru: {
-    kicker: 'AI-наставник для школьников Казахстана',
-    heroTitle: 'Качественное образование не должно зависеть от того, где ты живёшь',
-    heroText:
-      'Tanym измеряет твой уровень по каждой теме, строит персональный план и разбирает каждую ошибку. Как репетитор, только бесплатно и в любое время.',
-    ctaStart: 'Начать обучение',
-    ctaDiagnostics: 'Пройти диагностику',
-    proofLabel: 'Уже готово к работе',
-    mockPlanTitle: 'Мой план',
-    mockMentor: 'Что говорит наставник',
-    mockWeak: 'Слабое место',
-    mockMastered: 'Освоено',
-    mockMentorText:
-      'Диагностика показала 34% по линейным уравнениям. Начни с них: на них опираются квадратные, и без этой базы дальше будет тяжело.',
-    problemsTitle: 'Почему это важно',
-    problems: [
+    badge: 'Афиша для школьников Казахстана · бесплатно',
+    titleA: 'Все олимпиады и конкурсы —',
+    titleAccent: 'со сроками',
+    titleB: 'на виду',
+    lead: 'Олимпиады, конкурсы, хакатоны и курсы в одной афише. У каждого события — дата, до которой нужно подать заявку, и напоминание, пока не поздно.',
+    ctaEvents: 'Смотреть афишу',
+    ctaSignup: 'Создать аккаунт',
+    trust: ['Сроки сверяет модератор', 'Русский, қазақша, English', 'Без рекламы'],
+    nearest: 'Ближайший дедлайн',
+    days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    until: (date) => `до ${date}`,
+    apply: 'Подать заявку',
+    week: 'На этой неделе',
+    liveTitle: 'Скоро закрывается регистрация',
+    liveSub: 'живые события из афиши',
+    liveEmpty: 'Новые олимпиады появятся в афише совсем скоро — загляни позже или предложи свою.',
+    allEvents: 'Вся афиша',
+    forTitle: 'Кому и зачем',
+    roles: [
       {
-        icon: 'pin',
-        title: 'Место решает больше, чем способности',
-        text: 'В областном центре можно нанять репетитора. В ауле нанимать некого и не за что.',
+        icon: 'cap',
+        title: 'Ученикам',
+        text: 'Нашёл — сохранил — успел.',
+        points: ['Афиша по классу и интересам', '«Мой путь» с ближайшим сроком', 'Письмо за неделю и за день'],
+        href: '/register',
+        cta: 'Начать',
       },
       {
-        icon: 'presentation',
-        title: 'У учителя 30 учеников и один урок',
-        text: 'Найти пробел у каждого физически невозможно: не хватает часов в сутках.',
+        icon: 'users',
+        title: 'Родителям',
+        text: 'Видно, куда собирается ребёнок.',
+        points: ['Сохранённые события и статусы', 'Напомнить в WhatsApp одной кнопкой', 'Без доступа к переписке'],
+        href: '/register?role=parent',
+        cta: 'Аккаунт родителя',
       },
       {
-        icon: 'folder',
-        title: 'Материалы есть, системы нет',
-        text: 'Сборники и видео разбросаны по источникам и не подстроены под твой уровень.',
+        icon: 'school',
+        title: 'Учителям',
+        text: 'Делиться олимпиадами и заданиями.',
+        points: ['Публикация событий для учеников', 'Материалы в архив с разбором', 'Проверка модератором за 1–2 дня'],
+        href: '/register',
+        cta: 'Присоединиться',
       },
     ],
     stepsTitle: 'Как это работает',
     steps: [
-      { title: 'Профиль и цель', text: 'Класс, предметы и зачем ты учишься: ЕНТ, олимпиада или закрыть пробелы.' },
-      { title: 'Диагностика', text: '8 заданий, которые показывают твой уровень по каждому навыку отдельно.' },
-      { title: 'Персональный план', text: 'Система отбирает темы и объясняет, почему именно они и в таком порядке.' },
-      { title: 'Задания и разбор', text: 'Решаешь и получаешь объяснение своей ошибки, а не просто «неверно».' },
+      { title: 'Найди', text: 'Фильтр по классу, предмету и формату. У каждого события — срок регистрации и источник.' },
+      { title: 'Сохрани', text: 'Звёздочка — и событие в «Моём пути» с отсчётом дней до дедлайна.' },
+      { title: 'Успей', text: 'Ближайший срок всегда наверху, а письмо придёт за неделю и за день.' },
     ],
-    subjectsTitle: 'Что можно изучать',
-    counts: (topics, tasks) => `${topics} тем · ${tasks} заданий`,
-    teacherTitle: 'Учителю: карта пробелов всего класса',
-    teacherText:
-      'Видно, кто отстал и по какой теме, без проверки тридцати тетрадей. Свои темы и задания добавляются прямо в панели.',
-    teacherCta: 'Открыть панель учителя',
-    partnersTitle: 'Школам и учебным центрам',
-    partnersText:
-      'Для учеников Tanym бесплатен. Платят школы и центры — за инструменты и за доступ к аудитории.',
-    partners: [
-      {
-        href: '/for-schools',
-        badge: 'Пилот на один класс',
-        bg: '#c9542a',
-        title: 'Для школ',
-        text: 'Карта пробелов по каждому классу, свои материалы учителей и портфолио учеников в одном месте.',
-        cta: 'Условия для школ',
-      },
-      {
-        href: '/for-centers',
-        badge: 'Размещение с проверкой',
-        bg: '#16293a',
-        title: 'Для учебных центров',
-        text: 'Размещение в разделе «Возможности» с проверкой школой — ученик приходит, уже зная свой уровень.',
-        cta: 'Условия размещения',
-      },
-    ],
-    finalTitle: 'Начни с диагностики, это всего 7 минут',
-    finalText: 'План появится сразу после неё.',
+    archiveTitle: 'Готовься на заданиях прошлых лет',
+    archiveText: 'ЕНТ, олимпиады, SAT, IELTS и СОР/СОЧ. Наставник не выдаёт ответ, а задаёт наводящие вопросы.',
+    archiveCta: 'Открыть архив',
+    suggestTitle: 'Знаешь олимпиаду, которой нет в афише?',
+    suggestText: 'Предложи — модератор сверит срок, и её увидят все, кто иначе узнал бы слишком поздно.',
+    suggestCta: 'Предложить событие',
+    finalTitle: 'Следующая олимпиада уже открыла регистрацию',
+    finalText: 'Аккаунт бесплатный. Он нужен, чтобы сохранять события и получать напоминания.',
+    finalCta: 'Создать аккаунт',
+    footer: { events: 'Афиша', archive: 'Архив', privacy: 'Конфиденциальность', login: 'Войти' },
   },
   kk: {
-    kicker: 'Қазақстан оқушыларына арналған AI-тәлімгер',
-    heroTitle: 'Сапалы білім қай жерде тұратыныңа байланысты болмауға тиіс',
-    heroText:
-      'Tanym әр тақырып бойынша деңгейіңді өлшейді, жеке жоспар құрады және әр қатеңді талдап береді. Репетитор сияқты, тек тегін әрі кез келген уақытта.',
-    ctaStart: 'Оқуды бастау',
-    ctaDiagnostics: 'Диагностикадан өту',
-    proofLabel: 'Жұмысқа дайын',
-    mockPlanTitle: 'Жоспарым',
-    mockMentor: 'Тәлімгер не дейді',
-    mockWeak: 'Әлсіз тұс',
-    mockMastered: 'Меңгерілді',
-    mockMentorText:
-      'Диагностика сызықтық теңдеулер бойынша 34% көрсетті. Соларды бастап шеш: квадрат теңдеулер соған сүйенеді, бұл негізсіз әрі қарай қиын болады.',
-    problemsTitle: 'Бұл неге маңызды',
-    problems: [
+    badge: 'Қазақстан оқушыларына арналған афиша · тегін',
+    titleA: 'Барлық олимпиадалар мен байқаулар —',
+    titleAccent: 'мерзімдері',
+    titleB: 'көз алдыңда',
+    lead: 'Олимпиадалар, байқаулар, хакатондар және курстар бір афишада. Әр іс-шарада — өтінім беру мерзімі және кеш болмай тұрып еске салу.',
+    ctaEvents: 'Афишаны қарау',
+    ctaSignup: 'Аккаунт ашу',
+    trust: ['Мерзімдерді модератор тексереді', 'Русский, қазақша, English', 'Жарнамасыз'],
+    nearest: 'Ең жақын мерзім',
+    days: () => 'күн',
+    until: (date) => `${date} дейін`,
+    apply: 'Өтінім беру',
+    week: 'Осы аптада',
+    liveTitle: 'Тіркеу жақында жабылады',
+    liveSub: 'афишадағы нақты іс-шаралар',
+    liveEmpty: 'Жаңа олимпиадалар жақында афишада пайда болады — кейінірек кіріңіз немесе өзіңіз ұсыныңыз.',
+    allEvents: 'Бүкіл афиша',
+    forTitle: 'Кімге және не үшін',
+    roles: [
       {
-        icon: 'pin',
-        title: 'Тұрған жерің қабілеттен де көп нәрсені шешеді',
-        text: 'Облыс орталығында репетитор жалдауға болады. Ауылда жалдайтын адам да, қаражат та жоқ.',
+        icon: 'cap',
+        title: 'Оқушыларға',
+        text: 'Таптың — сақтадың — үлгердің.',
+        points: ['Сынып пен қызығушылыққа сай афиша', 'Ең жақын мерзіммен «Менің жолым»', 'Бір апта және бір күн бұрын хат'],
+        href: '/register',
+        cta: 'Бастау',
       },
       {
-        icon: 'presentation',
-        title: 'Мұғалімде 30 оқушы және бір ғана сабақ',
-        text: 'Әрқайсысының олқылығын табу мүмкін емес: тәулікте сағат жетпейді.',
+        icon: 'users',
+        title: 'Ата-аналарға',
+        text: 'Баланың қайда баратыны көрінеді.',
+        points: ['Сақталған іс-шаралар мен мәртебелер', 'WhatsApp арқылы бір батырмамен еске салу', 'Хат алмасуға қолжетімділіксіз'],
+        href: '/register?role=parent',
+        cta: 'Ата-ана аккаунты',
       },
       {
-        icon: 'folder',
-        title: 'Материал бар, жүйе жоқ',
-        text: 'Жинақтар мен бейнесабақтар әртүрлі дереккөзде шашырап жатыр әрі сенің деңгейіңе бейімделмеген.',
+        icon: 'school',
+        title: 'Мұғалімдерге',
+        text: 'Олимпиадалар мен тапсырмалармен бөлісу.',
+        points: ['Оқушыларға іс-шара жариялау', 'Мұрағатқа талдауы бар материалдар', 'Модератор 1–2 күнде тексереді'],
+        href: '/register',
+        cta: 'Қосылу',
       },
     ],
-    stepsTitle: 'Бұл қалай жұмыс істейді',
+    stepsTitle: 'Қалай жұмыс істейді',
     steps: [
-      {
-        title: 'Профиль және мақсат',
-        text: 'Сыныбың, пәндерің және не үшін оқитының: ҰБТ, олимпиада немесе олқылықтарды жабу.',
-      },
-      { title: 'Диагностика', text: 'Әр дағды бойынша деңгейіңді бөлек көрсететін 8 тапсырма.' },
-      {
-        title: 'Жеке жоспар',
-        text: 'Жүйе тақырыптарды таңдап, неліктен дәл соларды және осы ретпен ұсынғанын түсіндіреді.',
-      },
-      { title: 'Тапсырмалар мен талдау', text: 'Шығарасың, жай ғана «қате» емес, қатеңнің түсіндірмесін аласың.' },
+      { title: 'Тап', text: 'Сынып, пән және формат бойынша сүзгі. Әр іс-шарада тіркелу мерзімі мен дереккөзі бар.' },
+      { title: 'Сақта', text: 'Жұлдызша — және іс-шара «Менің жолымда», мерзімге дейінгі күндер санағымен.' },
+      { title: 'Үлгер', text: 'Ең жақын мерзім әрдайым жоғарыда, ал хат бір апта және бір күн бұрын келеді.' },
     ],
-    subjectsTitle: 'Нені оқуға болады',
-    counts: (topics, tasks) => `${topics} тақырып · ${tasks} тапсырма`,
-    teacherTitle: 'Мұғалімге: бүкіл сыныптың олқылық картасы',
-    teacherText:
-      'Отыз дәптерді тексермей-ақ кімнің қай тақырыптан қалып қойғаны көрініп тұрады. Өз тақырыптарың мен тапсырмаларыңды панельдің өзінде қосасың.',
-    teacherCta: 'Мұғалім панелін ашу',
-    partnersTitle: 'Мектептер мен оқу орталықтарына',
-    partnersText:
-      'Оқушыларға Tanym тегін. Мектептер мен орталықтар төлейді — құралдар мен аудиторияға қолжетімділік үшін.',
-    partners: [
-      {
-        href: '/for-schools',
-        badge: 'Бір сыныпқа пилот',
-        bg: '#c9542a',
-        title: 'Мектептерге',
-        text: 'Әр сынып бойынша олқылық картасы, мұғалімдердің өз материалдары және оқушы портфолиосы бір жерде.',
-        cta: 'Мектептерге шарттар',
-      },
-      {
-        href: '/for-centers',
-        badge: 'Тексерумен орналастыру',
-        bg: '#16293a',
-        title: 'Оқу орталықтарына',
-        text: '«Мүмкіндіктер» бөлімінде мектеп тексеруімен орналастыру — оқушы деңгейін біліп келеді.',
-        cta: 'Орналастыру шарттары',
-      },
-    ],
-    finalTitle: 'Диагностикадан баста, бар болғаны 7 минут',
-    finalText: 'Жоспар одан кейін бірден пайда болады.',
+    archiveTitle: 'Өткен жылдардың тапсырмаларымен дайындал',
+    archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS және БЖБ/ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
+    archiveCta: 'Мұрағатты ашу',
+    suggestTitle: 'Афишада жоқ олимпиаданы білесің бе?',
+    suggestText: 'Ұсын — модератор мерзімді тексереді, және оны бәрі көреді.',
+    suggestCta: 'Іс-шара ұсыну',
+    finalTitle: 'Келесі олимпиаданың тіркеуі ашылды',
+    finalText: 'Аккаунт тегін. Ол іс-шараларды сақтау және еске салу алу үшін керек.',
+    finalCta: 'Аккаунт ашу',
+    footer: { events: 'Афиша', archive: 'Мұрағат', privacy: 'Құпиялылық', login: 'Кіру' },
   },
   en: {
-    kicker: 'An AI mentor for students in Kazakhstan',
-    heroTitle: 'A good education should not depend on where you live',
-    heroText:
-      'Tanym measures your level topic by topic, builds a personal study plan and explains every mistake. Like a tutor, only free and available any time.',
-    ctaStart: 'Start learning',
-    ctaDiagnostics: 'Take the assessment',
-    proofLabel: 'Ready to use',
-    mockPlanTitle: 'My plan',
-    mockMentor: 'What your mentor says',
-    mockWeak: 'Weak spot',
-    mockMastered: 'Mastered',
-    mockMentorText:
-      'The assessment put you at 34% on linear equations. Start there: quadratics build on them, and without that base the rest gets hard.',
-    problemsTitle: 'Why this matters',
-    problems: [
+    badge: 'Events for school students in Kazakhstan · free',
+    titleA: 'Every olympiad and contest —',
+    titleAccent: 'deadlines',
+    titleB: 'in plain sight',
+    lead: 'Olympiads, contests, hackathons and courses in one place. Every event shows the date you must apply by — and we remind you before it is too late.',
+    ctaEvents: 'Browse events',
+    ctaSignup: 'Create an account',
+    trust: ['Deadlines checked by moderators', 'Русский, қазақша, English', 'No ads'],
+    nearest: 'Nearest deadline',
+    days: (n) => (n === 1 ? 'day' : 'days'),
+    until: (date) => `by ${date}`,
+    apply: 'Apply',
+    week: 'This week',
+    liveTitle: 'Registration closing soon',
+    liveSub: 'live events from the list',
+    liveEmpty: 'New olympiads will appear soon — check back later or suggest one.',
+    allEvents: 'All events',
+    forTitle: 'Who it is for',
+    roles: [
       {
-        icon: 'pin',
-        title: 'Where you live matters more than how able you are',
-        text: 'In a regional centre you can hire a tutor. In a village there is no one to hire and no money for it.',
+        icon: 'cap',
+        title: 'Students',
+        text: 'Find it, save it, make it.',
+        points: ['Events for your grade and interests', '“My path” with the nearest deadline', 'Email a week and a day before'],
+        href: '/register',
+        cta: 'Get started',
       },
       {
-        icon: 'presentation',
-        title: 'One teacher, 30 students, one lesson',
-        text: 'Spotting every gap in every student is physically impossible: there simply are not enough hours.',
+        icon: 'users',
+        title: 'Parents',
+        text: 'See what your child plans to enter.',
+        points: ['Saved events and statuses', 'Remind via WhatsApp in one tap', 'No access to messages'],
+        href: '/register?role=parent',
+        cta: 'Parent account',
       },
       {
-        icon: 'folder',
-        title: 'Plenty of material, no system',
-        text: 'Workbooks and videos are scattered across sources and none of them match your level.',
+        icon: 'school',
+        title: 'Teachers',
+        text: 'Share olympiads and tasks.',
+        points: ['Publish events for students', 'Add materials with solutions', 'Moderated within 1–2 days'],
+        href: '/register',
+        cta: 'Join',
       },
     ],
     stepsTitle: 'How it works',
     steps: [
-      {
-        title: 'Profile and goal',
-        text: 'Your grade, subjects and why you study: the UNT exam, an olympiad or closing gaps.',
-      },
-      { title: 'Assessment', text: '8 tasks that show your level for each skill separately.' },
-      { title: 'Personal plan', text: 'The system picks the topics and explains why these ones and in this order.' },
-      { title: 'Practice and feedback', text: 'You solve a task and get your mistake explained, not just a "wrong".' },
+      { title: 'Find', text: 'Filter by grade, subject and format. Every event shows its deadline and source.' },
+      { title: 'Save', text: 'Tap the star and it lands in “My path”, counting down to the deadline.' },
+      { title: 'Make it', text: 'The nearest deadline stays on top, and an email arrives a week and a day before.' },
     ],
-    subjectsTitle: 'What you can study',
-    counts: (topics, tasks) => `${topics} topics · ${tasks} tasks`,
-    teacherTitle: 'For teachers: a gap map for the whole class',
-    teacherText:
-      'See who fell behind and on which topic without grading thirty notebooks. Your own topics and tasks are added right in the dashboard.',
-    teacherCta: 'Open the teacher dashboard',
-    partnersTitle: 'For schools and learning centres',
-    partnersText:
-      'Tanym is free for students. Schools and centres pay — for the tools and for access to the audience.',
-    partners: [
-      {
-        href: '/for-schools',
-        badge: 'Pilot with one class',
-        bg: '#c9542a',
-        title: 'For schools',
-        text: 'A gap map for every class, teachers’ own materials and student portfolios in one place.',
-        cta: 'Terms for schools',
-      },
-      {
-        href: '/for-centers',
-        badge: 'Vetted listing',
-        bg: '#16293a',
-        title: 'For learning centres',
-        text: 'A listing under Opportunities, vetted by the school — students arrive already knowing their level.',
-        cta: 'Listing terms',
-      },
-    ],
-    finalTitle: 'Start with the assessment, it takes just 7 minutes',
-    finalText: 'Your plan appears right after it.',
+    archiveTitle: 'Practise on past tasks',
+    archiveText: 'UNT, olympiads, SAT, IELTS and term tests. The mentor asks guiding questions instead of giving the answer.',
+    archiveCta: 'Open the archive',
+    suggestTitle: 'Know an olympiad that is not listed?',
+    suggestText: 'Suggest it — a moderator checks the deadline and everyone gets to see it.',
+    suggestCta: 'Suggest an event',
+    finalTitle: 'The next olympiad has already opened registration',
+    finalText: 'The account is free. It lets you save events and get reminders.',
+    finalCta: 'Create an account',
+    footer: { events: 'Events', archive: 'Archive', privacy: 'Privacy', login: 'Log in' },
   },
 };
 
+/** Пример для превью, пока афиша грузится или в ней нет открытых событий. */
+const DEMO: Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[] = [
+  { title: 'Республиканская олимпиада по математике', type: 'olympiad', registrationDeadline: '' },
+  { title: 'Хакатон для школьников', type: 'contest', registrationDeadline: '' },
+  { title: 'Зимняя школа олимпиадной математики', type: 'course', registrationDeadline: '' },
+];
+
 export default function HomePage() {
-  const language = useLang();
-  const t = TEXT[language];
+  const lang = useLang();
+  const t = TEXT[lang];
+  const events = usePublishedEvents();
 
-  // Цифры берём из самого контента, а не пишем руками: добавится тема,
-  // и строка на первом экране обновится сама.
-  //
-
+  // Только то, куда ещё можно успеть, — ближайшие сроки первыми.
+  const upcoming = (events ?? [])
+    .filter((event) => ['open', 'closing-soon'].includes(eventStatus(event)))
+    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
 
   return (
     <div className="overflow-x-hidden">
-      {/* Первый экран */}
-      {/*
-        Первый экран — чистое белое полотно, без подсветки за заголовком.
-
-        Раньше здесь лежало размытое радиальное пятно в терракоту. Такая
-        подсветка («mesh», «aurora») — первое, что выдаёт типовой
-        SaaS-шаблон: она есть у всех и не говорит ничего о продукте.
-        Заголовок в тишине белого поля держит внимание сам, а фирменный
-        цвет приходит ниже — целыми полосами, а не дымкой под текстом.
-      */}
-      <section className="border-b border-ink-200/70 bg-white">
-        <div className="mx-auto max-w-6xl px-6 py-24 text-center sm:py-28">
-          <Reveal immediate>
-            <h1 className="mx-auto max-w-4xl text-[2.6rem] font-medium leading-[1.05] tracking-tight text-balance text-ink-900 sm:text-6xl">
-              {t.heroTitle}
+      {/* --- Первый экран --- */}
+      <section className="relative isolate">
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[620px] bg-[radial-gradient(60%_60%_at_70%_20%,var(--brand-soft),transparent_70%)] opacity-80" />
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 pb-14 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20 lg:pt-16">
+          <Reveal immediate className="min-w-0">
+            <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 ring-1 ring-inset ring-line">
+              <span className="h-1.5 w-1.5 rounded-full bg-gold" />
+              {t.badge}
+            </p>
+            <h1 className="mt-5 text-[38px] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 text-balance sm:text-[52px] lg:text-[58px]">
+              {t.titleA}{' '}
+              <span className="relative whitespace-nowrap">
+                <span className="relative z-10">{t.titleAccent}</span>
+                <span aria-hidden className="absolute inset-x-0 bottom-[0.08em] -z-0 h-[0.3em] rounded-sm bg-gold/45" />
+              </span>{' '}
+              {t.titleB}
             </h1>
-          </Reveal>
-
-          <Reveal immediate delay={0.08}>
-            <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-500">{t.heroText}</p>
-          </Reveal>
-
-          <Reveal immediate delay={0.16}>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              <PressLink
-                href="/register"
-                /* Сплошной цвет, а не градиент со свечением: главное
-                   действие должно читаться как решённое, а не как
-                   украшение. Свечение под кнопкой — тот же типовой приём,
-                   что и подсветка за заголовком. */
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-8 text-base font-medium text-white transition-colors duration-200 hover:bg-ink-800"
+            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink-2">{t.lead}</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link
+                href="/events"
+                className="inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-5 text-[15px] font-semibold text-on-brand shadow-[var(--shadow-2)] transition-colors hover:bg-brand-600"
               >
-                {t.ctaStart}
-                <Icon name="arrowRight" size={18} />
-              </PressLink>
-
-              <PressLink
+                {t.ctaEvents}
+                <Icon name="arrow-right" size={17} />
+              </Link>
+              <Link
                 href="/register"
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] border border-ink-300 bg-white px-8 text-base font-medium text-ink-900 transition-colors duration-200 hover:border-ink-500"
+                className="inline-flex h-12 items-center rounded-[var(--radius-control)] border border-line-2 bg-raised px-5 text-[15px] font-semibold text-ink-900 hover:bg-surface-2"
               >
-                {t.ctaDiagnostics}
-              </PressLink>
+                {t.ctaSignup}
+              </Link>
             </div>
+            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-3">
+              {t.trust.map((item) => (
+                <li key={item} className="flex items-center gap-1.5">
+                  <Icon name="check" size={15} className="text-ok" />
+                  {item}
+                </li>
+              ))}
+            </ul>
           </Reveal>
 
-          {/*
-            Макет продукта под текстом: ученик и жюри видят, что внутри,
-            не нажимая ни одной кнопки. Это снимает главный вопрос любого
-            лендинга — что там вообще происходит.
-          */}
-          <Reveal delay={0.3}>
-            <div className="mx-auto mt-16 max-w-3xl">
-              <div className="rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-2 shadow-[var(--shadow-float)]">
-                <div className="rounded-[18px] bg-ink-50/70 p-6 text-left sm:p-8">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-ink-900">{t.mockPlanTitle}</p>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                      А
-                    </span>
-                  </div>
-
-                  <div className="mt-6 rounded-[var(--radius-control)] border border-ink-200 bg-white p-4">
-                    <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-brand-600">
-                      <Icon name="columns" size={13} />
-                      {t.mockMentor}
-                    </p>
-                    <p className="mt-2 text-sm leading-relaxed text-ink-600">{t.mockMentorText}</p>
-                  </div>
-
-                  <div className="mt-4 rounded-[var(--radius-control)] border border-ink-200 bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-semibold text-ink-900">Линейные уравнения и неравенства</p>
-                      <span className="rounded-[var(--radius-pill)] bg-danger-50 px-3 py-1 text-xs font-semibold text-danger-700">
-                        {t.mockWeak}
-                      </span>
-                    </div>
-                    {/* Полоса едет от нуля до реального значения при появлении:
-                        статичная полоса читается как картинка, едущая — как данные */}
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink-100">
-                      <motion.div
-                        className="h-full rounded-full bg-brand-500"
-                        initial={{ width: 0 }}
-                        whileInView={{ width: '34%' }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-                      />
-                    </div>
-                    <p className="mt-2 text-xs font-semibold tabular-nums text-ink-400">34%</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <Reveal immediate className="min-w-0">
+            <HeroPreview events={upcoming} t={t} lang={lang} />
           </Reveal>
         </div>
       </section>
 
-      {/*
-        Проблемы — цветная полоса во всю ширину, а не белые карточки на сером.
-
-        Это единственное место, где страница повышает голос, и повышает его
-        цветом целой полосы, а не мелкими акцентами. Раньше фирменный цвет
-        appearance-ом присутствовал только в значках и кнопках — то есть нигде:
-        страница читалась как ряд одинаковых белых карточек на сером фоне.
-        Карточек внутри полосы нет намеренно: карточка на цветном поле
-        возвращает ту же белую сетку, от которой полоса и уходит.
-      */}
-      <section className="bg-brand-700">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <Reveal>
-            <h2 className="max-w-2xl text-3xl font-medium leading-tight text-balance text-white sm:text-4xl">
-              {t.problemsTitle}
-            </h2>
-          </Reveal>
-
-          <StaggerGroup className="mt-14 grid gap-10 md:grid-cols-3 md:gap-8">
-            {t.problems.map((problem) => (
-              <StaggerItem key={problem.title}>
-                <div className="border-t border-white/25 pt-6">
-                  <Icon name={problem.icon} size={22} className="text-white/70" />
-                  <h3 className="mt-4 text-lg font-medium text-white">{problem.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/70">{problem.text}</p>
-                </div>
-              </StaggerItem>
+      {/* --- Живые события --- */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">
+            {t.liveTitle}
+            <span className="ml-2 text-sm font-normal text-ink-3">{t.liveSub}</span>
+          </h2>
+          <Link href="/events" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
+            {t.allEvents}
+            <Icon name="arrow-right" size={14} />
+          </Link>
+        </div>
+        {events !== null && upcoming.length === 0 ? (
+          <p className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-6 text-sm text-ink-3">{t.liveEmpty}</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {upcoming.slice(0, 4).map((event) => (
+              <EventCard key={event.id} event={event} lang={lang} saved={null} variant="auto" />
             ))}
-          </StaggerGroup>
-        </div>
+          </div>
+        )}
       </section>
 
-      {/* Как это работает: четыре шага */}
-      <section className="border-b border-ink-200/70 bg-white">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <Reveal>
-            <h2 className="max-w-2xl text-3xl font-medium leading-tight text-balance text-ink-900 sm:text-4xl">
-              {t.stepsTitle}
-            </h2>
-          </Reveal>
-
-          <StaggerGroup className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {t.steps.map((step, index) => (
-              <StaggerItem key={step.title}>
-                {/*
-                  Нумерация здесь не украшение: шаги идут строго по порядку,
-                  и номер — единственное, что показывает этот порядок, когда
-                  карточки перестраиваются в столбец на телефоне.
-                */}
-                <div className="h-full border-t border-ink-200 pt-5">
-                  <span className="text-sm font-semibold tabular-nums text-brand-600">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <h3 className="mt-3 text-lg font-medium text-ink-900">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-500">{step.text}</p>
-                </div>
-              </StaggerItem>
-            ))}
-          </StaggerGroup>
-        </div>
-      </section>
-
-      {/* Предметы */}
-      {/* Кремовая полоса, а не серая: после терракотовой она держит тепло
-          страницы, тогда как серый рядом с ней читается как выцветший. */}
-      <section className="border-b border-brand-100 bg-brand-50">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <Reveal>
-            <h2 className="max-w-2xl text-3xl font-medium leading-tight text-balance text-ink-900 sm:text-4xl">
-              {t.subjectsTitle}
-            </h2>
-          </Reveal>
-
-          <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-3">
-            {SUBJECTS.map((subject) => {
-              const tasks =
-                subject.diagnostic.length +
-                subject.topics.reduce((count, topic) => count + topic.tasks.length, 0);
-
-              return (
-                <StaggerItem key={subject.id}>
-                  <Link href="/register" className="block h-full">
-                    <LiftCard className="group h-full rounded-[var(--radius-card)] border border-ink-200/80 bg-white p-7 shadow-[var(--shadow-rest)]">
-                      <span
-                        className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] text-white"
-                        style={{ backgroundColor: subject.accent }}
-                      >
-                        <Icon name={subject.icon} size={22} />
-                      </span>
-                      <h3 className="mt-5 font-medium text-ink-900">{subject.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-500">{subject.description}</p>
-                      <p className="mt-4 text-xs font-semibold tabular-nums text-ink-400">
-                        {t.counts(subject.topics.length, tasks)}
-                      </p>
-                    </LiftCard>
-                  </Link>
-                </StaggerItem>
-              );
-            })}
-          </StaggerGroup>
-        </div>
-      </section>
-
-      {/* Учителю */}
-      <section className="border-b border-ink-200/70 bg-white">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <Reveal>
-            <div
-              className="relative overflow-hidden rounded-[var(--radius-card)] p-10 text-white sm:p-14"
-              style={{ background: 'var(--surface-ink)' }}
-            >
-              {/* Размытое цветное пятно в углу убрано: тёмная карточка на
-                  белой странице и так самый заметный объект экрана, а пятно
-                  добавляло ей только сходство с типовым шаблоном. */}
-              <div className="relative max-w-2xl">
-                <h2 className="text-3xl font-medium leading-tight text-balance sm:text-4xl">{t.teacherTitle}</h2>
-                <p className="mt-4 text-base leading-relaxed text-white/70">{t.teacherText}</p>
-                <div className="mt-8">
-                  <PressLink
-                    href="/teacher"
-                    className="inline-flex h-13 items-center gap-2 rounded-[var(--radius-pill)] bg-white px-7 py-3.5 text-sm font-medium text-ink-900 shadow-[var(--shadow-rest)]"
-                  >
-                    {t.teacherCta}
-                    <Icon name="arrowRight" size={17} />
-                  </PressLink>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/*
-        Партнёрам: школам и учебным центрам.
-
-        Отдельный блок, а не строчка в подвале: на этих двух аудиториях
-        держится вся модель — школа платит за класс, центр за размещение,
-        а ученик пользуется бесплатно. Карточки ведут на полноценные
-        страницы, открытые без регистрации: директор не станет заводить
-        аккаунт, чтобы прочитать предложение.
-      */}
-      {/* Серая полоса, а не белая: предыдущая секция тоже белая, и две
-          белые подряд склеиваются в одну — ритм страницы теряется. */}
-      <section className="border-b border-ink-200/70 bg-ink-50">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <Reveal>
-            <h2 className="max-w-2xl text-3xl font-medium leading-tight text-balance text-ink-900 sm:text-4xl">
-              {t.partnersTitle}
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-500">{t.partnersText}</p>
-          </Reveal>
-
-          <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-2">
-            {t.partners.map((partner) => (
-              <StaggerItem key={partner.href}>
-                <Link href={partner.href} className="block h-full">
-                  {/*
-                    Карточка залита цветом целиком — единственный такой
-                    блок на странице, и это её работа: раздел обращён не к
-                    ученику, и пролистывающий мимо школьник должен увидеть
-                    смену адресата раньше, чем прочтёт заголовок.
-
-                    Что убрано и почему. Скруглённый значок над заголовком,
-                    плашка с цветной точкой и стрелка — набор, который
-                    встречается в любой типовой вёрстке и не сообщает
-                    ничего: иконка «школа» рядом со словом «Для школ»
-                    повторяет заголовок картинкой. Работу делает
-                    типографика на плотном цвете.
-                  */}
-                  <LiftCard
-                    className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] p-8 sm:p-10"
-                    style={{ background: partner.bg }}
-                  >
-                    <span className="text-[13px] font-medium text-white/60">
-                      {partner.badge}
-                    </span>
-
-                    <h3 className="mt-6 text-2xl font-medium leading-tight text-white sm:text-3xl">
-                      {partner.title}
-                    </h3>
-                    <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-white/75">
-                      {partner.text}
-                    </p>
-
-                    {/*
-                      Подпись прижата книзу: у карточек разной длины текста
-                      она иначе встаёт на разной высоте, и пара читается
-                      как две несвязанные плашки.
-                    */}
-                    <span className="mt-auto pt-8 text-sm font-medium text-white underline decoration-white/40 underline-offset-[6px] transition-colors group-hover:decoration-white">
-                      {partner.cta}
-                    </span>
-                  </LiftCard>
+      {/* --- Кому и зачем --- */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">{t.forTitle}</h2>
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {t.roles.map((role) => (
+            <div key={role.title}>
+              <article className="flex h-full flex-col rounded-[22px] border border-line bg-surface p-5">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+                  <Icon name={role.icon} size={21} />
+                </span>
+                <h3 className="mt-4 text-lg font-bold text-ink-900">{role.title}</h3>
+                <p className="text-sm text-ink-3">{role.text}</p>
+                <ul className="mt-4 space-y-2">
+                  {role.points.map((point) => (
+                    <li key={point} className="flex gap-2 text-sm text-ink-2">
+                      <Icon name="check" size={15} className="mt-0.5 shrink-0 text-ok" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <Link href={role.href} className="mt-auto inline-flex items-center gap-1 pt-5 text-sm font-semibold text-brand-ink hover:underline">
+                  {role.cta}
+                  <Icon name="arrow-right" size={14} />
                 </Link>
-              </StaggerItem>
-            ))}
-          </StaggerGroup>
+              </article>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Финальный призыв */}
-      <section className="bg-white">
-        <div className="mx-auto max-w-3xl px-6 py-24 text-center sm:py-28">
-          <Reveal>
-            <h2 className="text-3xl font-medium leading-tight text-balance text-ink-900 sm:text-5xl">
-              {t.finalTitle}
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-ink-500">{t.finalText}</p>
-            <div className="mt-9 flex justify-center">
-              <PressLink
-                href="/register"
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-9 text-base font-medium text-white transition-colors duration-200 hover:bg-ink-800"
-              >
-                {t.ctaStart}
-                <Icon name="arrowRight" size={18} />
-              </PressLink>
-            </div>
-          </Reveal>
+      {/* --- Три шага --- */}
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <h2 className="text-2xl font-bold tracking-[-0.02em] text-ink-900">{t.stepsTitle}</h2>
+        <ol className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {t.steps.map((step, index) => (
+            <li key={step.title} className="relative rounded-[22px] bg-surface-2/70 p-5">
+              <span className="font-display text-4xl font-semibold text-gold">{index + 1}</span>
+              <h3 className="mt-2 text-lg font-bold text-ink-900">{step.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* --- Архив и «предложить» --- */}
+      <section className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 py-12 sm:px-6 md:grid-cols-2">
+        {[
+          { icon: 'folder' as IconName, title: t.archiveTitle, text: t.archiveText, cta: t.archiveCta, href: '/archive' },
+          { icon: 'send' as IconName, title: t.suggestTitle, text: t.suggestText, cta: t.suggestCta, href: '/publish' },
+        ].map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="group flex gap-4 rounded-[22px] border border-line bg-surface p-5 transition-shadow hover:shadow-[var(--shadow-2)]"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-gold-ink">
+              <Icon name={item.icon} size={20} />
+            </span>
+            <span>
+              <span className="block text-lg font-bold text-ink-900">{item.title}</span>
+              <span className="mt-1 block text-sm leading-relaxed text-ink-2">{item.text}</span>
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink">
+                {item.cta}
+                <Icon name="arrow-right" size={14} className="transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      {/* --- Финал --- */}
+      <section className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+        <div className="relative isolate overflow-hidden rounded-[28px] bg-hero px-6 py-10 text-hero-ink sm:px-10 sm:py-14">
+          <span aria-hidden className="absolute -right-16 -top-24 -z-10 h-[160%] w-56 rotate-[20deg] rounded-full bg-white/[0.06]" />
+          <span aria-hidden className="absolute -bottom-32 right-40 -z-10 h-[120%] w-32 rotate-[20deg] rounded-full bg-gold/10" />
+          <h2 className="max-w-xl text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]">{t.finalTitle}</h2>
+          <p className="mt-3 max-w-lg text-hero-ink-2">{t.finalText}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/register" className="inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-gold px-5 text-[15px] font-semibold text-[#3a2a06]">
+              {t.finalCta}
+              <Icon name="arrow-right" size={17} />
+            </Link>
+            <Link href="/events" className="inline-flex h-12 items-center rounded-[var(--radius-control)] border border-white/20 px-5 text-[15px] font-semibold hover:bg-white/10">
+              {t.ctaEvents}
+            </Link>
+          </div>
         </div>
       </section>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm text-ink-3 sm:px-6">
+          <span className="flex items-center gap-2">
+            <Logo size={20} showText={false} />© {new Date().getFullYear()} {SITE_NAME}
+          </span>
+          <nav className="flex flex-wrap gap-5">
+            <Link href="/events" className="hover:text-ink-900">
+              {t.footer.events}
+            </Link>
+            <Link href="/archive" className="hover:text-ink-900">
+              {t.footer.archive}
+            </Link>
+            <Link href="/privacy" className="hover:text-ink-900">
+              {t.footer.privacy}
+            </Link>
+            <Link href="/login" className="hover:text-ink-900">
+              {t.footer.login}
+            </Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/**
+ * Превью продукта справа от заголовка: тёмная плашка ближайшего дедлайна,
+ * полоска недели и две строки афиши. Данные — живые, если в афише есть
+ * открытые события; иначе — пример, чтобы первый экран не был пустым.
+ */
+function HeroPreview({ events, t, lang }: { events: SchoolEvent[]; t: (typeof TEXT)['ru']; lang: 'ru' | 'kk' | 'en' }) {
+  const first = events[0];
+  const days = first ? daysLeftUntil(first.registrationDeadline) : 3;
+  const rows = (events.length > 1 ? events.slice(1, 3) : DEMO.slice(1)) as Pick<SchoolEvent, 'title' | 'type' | 'registrationDeadline'>[];
+  const weekdays = lang === 'en' ? ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] : lang === 'kk' ? ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн', 'Жс'] : ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  return (
+    <div className="relative mx-auto w-full max-w-[460px]">
+      <div aria-hidden className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-brand-soft via-transparent to-gold-soft opacity-70 blur-2xl" />
+      <div className="relative isolate overflow-hidden rounded-[26px] bg-hero p-6 text-hero-ink shadow-[var(--shadow-2)]">
+        <span aria-hidden className="absolute -right-10 -top-16 -z-10 h-[160%] w-40 rotate-[20deg] rounded-full bg-white/[0.06]" />
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
+          <Icon name="flame" size={13} />
+          {t.nearest}
+        </p>
+        <div className="mt-2 flex items-end gap-2">
+          <span className="font-display text-[72px] font-semibold leading-[0.85] tabular-nums text-gold">{days}</span>
+          <span className="pb-1 text-xl font-semibold">{t.days(days)}</span>
+          {first && <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(first.registrationDeadline, lang))}</span>}
+        </div>
+        <p className="mt-3 text-lg font-semibold leading-snug">{first?.title ?? DEMO[0].title}</p>
+        <span className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#17152c]">
+          {t.apply}
+          <Icon name="external" size={14} />
+        </span>
+      </div>
+
+      <div className="relative -mt-4 ml-6 mr-2 rounded-[20px] border border-line bg-surface p-3.5 shadow-[var(--shadow-2)] sm:ml-10">
+        <p className="text-xs font-semibold text-ink-2">{t.week}</p>
+        <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+          {weekdays.map((day, index) => (
+            <span
+              key={day}
+              className={`rounded-lg py-1.5 text-[11px] font-semibold ${
+                index === 1 ? 'bg-hot-soft text-hot' : index === 4 ? 'bg-gold-soft text-gold-ink' : 'text-ink-3'
+              }`}
+            >
+              {day}
+            </span>
+          ))}
+        </div>
+        <ul className="mt-3 space-y-2">
+          {rows.map((row) => (
+            <li key={row.title} className="flex items-center gap-2.5">
+              <EventCover type={row.type} iconSize={15} className="h-9 w-9 shrink-0 rounded-[10px]" />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{row.title}</span>
+              {row.registrationDeadline && (
+                <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
+                  {daysLeftUntil(row.registrationDeadline)} {t.days(daysLeftUntil(row.registrationDeadline))}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

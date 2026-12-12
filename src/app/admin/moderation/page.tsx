@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Модерация: то, что ждёт решения администратора.
+ * Модерация: то, что ждёт решения модератора или администратора.
  *
  * Отделено от опубликованного контента намеренно. Проверка заявок —
  * работа с очередью, у неё есть конец: разобрал и ушёл. Управление
@@ -26,6 +26,9 @@ import {
   type AchievementPlace,
 } from '@/lib/portfolio';
 import { ADMIN_TEXT, AdminShell, Row, Section, useRows } from '../parts';
+import { ReviewQueue } from './ReviewQueue';
+import { useProofUrl } from '@/lib/supabase/proofUrl';
+import { isDisabledPath } from '@/lib/pilot';
 
 const TEXT = {
   pendingAchievements: 'Достижения на проверке',
@@ -35,7 +38,14 @@ const TEXT = {
   proof: 'Диплом',
   noProof: 'без подтверждения',
   willGive: (points: number) => `+${points} баллов`,
+  pendingEvents: 'Предложенные события',
+  noPendingEvents: 'Новых событий на проверке нет.',
+  eventHint:
+    'Проверьте даты и ссылку на регистрацию: после одобрения событие увидят все, и оно может стать «ближайшим дедлайном» у учеников.',
   pendingListings: 'Объявления на модерации',
+  pendingMaterials: 'Материалы архива от учителей',
+  noPendingMaterials: 'Новых материалов на проверке нет.',
+  materialHint: 'Откройте материал и проверьте задания и ответы: после одобрения его увидят все ученики.',
   noPending: 'Заявок на модерации нет.',
   /*
     Открывает саму заявку — карточку достижения или страницу объявления
@@ -44,9 +54,16 @@ const TEXT = {
     как её увидят все, а не по одной строке в этой очереди.
   */
   open: 'Открыть',
+  reasonLabel: 'Причина отказа — её увидит автор',
+  reasonPlaceholder: 'Например: нет ссылки на организатора, такое событие уже есть, сроки не совпадают с источником',
+  confirmReject: 'Отклонить',
+  cancel: 'Отмена',
+  reviewFailed: 'Не сохранилось. Проверьте связь и попробуйте ещё раз.',
+  reviewChanged: 'Автор изменил событие после того, как оно попало в очередь. Откройте его и проверьте заново.',
+  reload: 'Обновить очередь',
 } as const;
 
-function ModerationPanel({ language }: { language: Language }) {
+function ModerationPanel({ language, reviewerId }: { language: Language; reviewerId: string }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const bump = () => setRefreshKey((key) => key + 1);
 
@@ -56,17 +73,9 @@ function ModerationPanel({ language }: { language: Language }) {
     refreshKey,
     ['status', 'pending'],
   );
-  const pendingListings = useRows(
-    'published_listings',
-    'id, title, author_name, category',
-    refreshKey,
-    ['status', 'pending'],
-  );
 
-  async function approveListing(id: string) {
-    await createClient().from('published_listings').update({ status: 'approved' }).eq('id', id);
-    bump();
-  }
+
+
 
   /**
    * Подтверждение достижения начисляет баллы.
@@ -94,6 +103,8 @@ function ModerationPanel({ language }: { language: Language }) {
 
   return (
     <div>
+      {/* Достижения на пилоте выключены — и очередь к ним тоже. */}
+      {!isDisabledPath('/achievements') && (
       <Section title={TEXT.pendingAchievements}>
         <p className="mb-4 text-xs text-ink-400">{TEXT.achievementHint}</p>
 
@@ -105,11 +116,6 @@ function ModerationPanel({ language }: { language: Language }) {
           pendingAchievements.map((row) => {
             const level = row.level as AchievementLevel;
             const place = row.place as AchievementPlace;
-            const proofUrl = row.proof_path
-              ? createClient()
-                  .storage.from('achievement-proofs')
-                  .getPublicUrl(String(row.proof_path)).data.publicUrl
-              : null;
 
             return (
               <Row
@@ -127,18 +133,7 @@ function ModerationPanel({ language }: { language: Language }) {
                   <Icon name="arrow-right" size={12} />
                 </Link>
 
-                {proofUrl ? (
-                  <a
-                    href={proofUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs font-semibold text-brand-600 hover:underline"
-                  >
-                    {TEXT.proof}
-                  </a>
-                ) : (
-                  <span className="text-xs text-danger-600">{TEXT.noProof}</span>
-                )}
+                <ProofLink path={row.proof_path ? String(row.proof_path) : null} />
 
                 <Button size="sm" onClick={() => reviewAchievement(row.id, 'approved', level, place)}>
                   <Icon name="check" size={14} />
@@ -156,35 +151,9 @@ function ModerationPanel({ language }: { language: Language }) {
           })
         )}
       </Section>
+      )}
 
-      <Section title={TEXT.pendingListings}>
-        {pendingListings === null ? (
-          <Skeleton className="h-10 w-full" />
-        ) : pendingListings.length === 0 ? (
-          <p className="text-sm text-ink-500">{TEXT.noPending}</p>
-        ) : (
-          pendingListings.map((row) => (
-            <Row
-              key={row.id}
-              title={String(row.title)}
-              meta={`${String(row.author_name ?? '')} · ${String(row.category ?? '')}`}
-            >
-              <Link
-                href={`/marketplace/${row.id}`}
-                className="flex items-center gap-1 text-xs font-semibold text-ink-600 hover:underline"
-              >
-                {TEXT.open}
-                <Icon name="arrow-right" size={12} />
-              </Link>
-
-              <Button size="sm" onClick={() => approveListing(row.id)}>
-                <Icon name="check" size={14} />
-                {ADMIN_TEXT.approve}
-              </Button>
-            </Row>
-          ))
-        )}
-      </Section>
+      <ReviewQueue reviewerId={reviewerId} />
     </div>
   );
 }
@@ -193,12 +162,27 @@ export default function AdminModerationPage() {
   const { state } = useStore();
 
   return (
-    <AdminShell title="Модерация" description="Заявки, которые ждут решения. Разобрали — очередь пуста.">
+    <AdminShell title="Модерация">
       <Suspense fallback={null}>
-        <SchoolAuthGate requireRole="admin" language={state.language}>
-          {() => <ModerationPanel language={state.language} />}
+        <SchoolAuthGate requireRole={['admin', 'moderator']} language={state.language}>
+          {(profile) => <ModerationPanel language={state.language} reviewerId={profile.id} />}
         </SchoolAuthGate>
       </Suspense>
     </AdminShell>
+  );
+}
+
+/**
+ * Ссылка на скан для проверяющего. Отдельный компонент, потому что
+ * подписанная ссылка получается хуком, а хуки нельзя звать внутри map.
+ */
+function ProofLink({ path }: { path: string | null }) {
+  const url = useProofUrl(path);
+  if (!path) return <span className="text-xs text-danger-600">{TEXT.noProof}</span>;
+  if (!url) return <span className="text-xs text-ink-400">{TEXT.proof}…</span>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand-600 hover:underline">
+      {TEXT.proof}
+    </a>
   );
 }

@@ -5,6 +5,7 @@
  */
 
 import { useRouter } from 'next/navigation';
+import { isStaff } from '@/lib/roles';
 import { useStore } from '@/components/StoreProvider';
 import { CreatePageShell } from '@/components/CreatePageShell';
 import { ArchiveMaterialPublishForm } from '@/components/ArchiveMaterialPublishForm';
@@ -15,23 +16,27 @@ export default function NewArchiveMaterialPage() {
 
   return (
     <CreatePageShell
-      backHref="/archive/community"
-      backLabel="К материалам"
+      backHref="/archive"
+      backLabel="В архив"
       kicker="Материалы"
       title="Новый материал"
-      description="Материал для подготовки: появится в списке от учителей и админов."
-      requireRole={['teacher', 'admin']}
+      description="Материал для подготовки. От учителя он попадает к модератору и появляется в архиве после проверки."
+      requireRole={['teacher', 'moderator', 'admin']}
     >
       {(profile) => (
         <ArchiveMaterialPublishForm
           language={state.language}
           userId={profile.id}
+          needsReview={!isStaff(profile.role)}
           /*
             После публикации возвращаем к списку, а не оставляем на пустой
             форме: результат находится там, и человеку нужно увидеть, что
             запись появилась, а не гадать, отправилось ли.
           */
-          onPublished={() => router.push('/archive/community')}
+          onPublished={() => {
+            // Учитель остаётся на форме с сообщением «отправлено на проверку».
+            if (isStaff(profile.role)) router.push('/archive');
+          }}
         />
       )}
     </CreatePageShell>

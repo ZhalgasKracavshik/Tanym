@@ -428,13 +428,13 @@ export function OtpInput({
                 aria-describedby={hasStatus ? statusId : undefined}
                 className={`h-12 w-10 rounded-[10px] border-2 text-center text-[15px] text-transparent caret-transparent outline-none transition-[background-color,border-color,box-shadow] duration-150 selection:bg-transparent focus-visible:outline-none disabled:opacity-50 ${
                   error
-                    ? 'border-danger-500 bg-white'
+                    ? 'border-danger-500 bg-surface'
                     : success
-                      ? 'border-success-500 bg-white'
+                      ? 'border-success-500 bg-surface'
                       : active
-                        ? 'border-brand-500 bg-white'
+                        ? 'border-brand-500 bg-surface'
                         : char
-                          ? 'border-ink-300 bg-white'
+                          ? 'border-ink-300 bg-surface'
                           : 'border-ink-200 bg-ink-50 shadow-[inset_0_1px_2px_rgba(28,25,23,0.07)]'
                 }`}
               />

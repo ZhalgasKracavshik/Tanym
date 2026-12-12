@@ -1,0 +1,157 @@
+'use client';
+
+/**
+ * Связь «родитель — ребёнок» (миграция roles_like_ulagat).
+ *
+ * Ученик создаёт одноразовый код (create_parent_invite, сутки), родитель
+ * вводит его при регистрации или на своей странице (redeem_parent_invite).
+ * Дальше родитель видит сохранённые ребёнком события и их статусы, ничего
+ * не меняя: политика на event_saves даёт ему только чтение.
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { createClient } from './client';
+import { useSchoolAuth } from './useSchoolAuth';
+import { rowToEvent, type PublishedEventRow, type SaveStatus } from './events';
+import type { SchoolEvent } from '@/lib/events';
+
+export interface FamilyMember {
+  id: string;
+  name: string;
+  grade: number | null;
+  avatarColor: string | null;
+  linkedAt: string;
+}
+
+export interface ChildSave {
+  event: SchoolEvent;
+  status: SaveStatus;
+}
+
+interface BondRow {
+  parent_id: string;
+  child_id: string;
+  created_at: string;
+}
+
+/** Связанные аккаунты: для родителя — дети, для ученика — родители. */
+export function useFamily() {
+  const { profile } = useSchoolAuth();
+  const userId = profile?.id ?? null;
+  const isParent = profile?.role === 'parent';
+  const [members, setMembers] = useState<FamilyMember[] | null>(null);
+  const [saves, setSaves] = useState<Map<string, ChildSave[]>>(new Map());
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    const supabase = createClient();
+    let cancelled = false;
+
+    async function load() {
+      const { data: bonds } = await supabase.from('family_bonds').select('parent_id, child_id, created_at');
+      const rows = (bonds ?? []) as BondRow[];
+      const otherIds = rows.map((row) => (isParent ? row.child_id : row.parent_id));
+      if (otherIds.length === 0) {
+        if (!cancelled) {
+          setMembers([]);
+          setSaves(new Map());
+        }
+        return;
+      }
+
+      const [{ data: people }, savesResult] = await Promise.all([
+        supabase.from('profiles').select('id, name, grade, avatar_color').in('id', otherIds),
+        isParent
+          ? supabase
+              .from('event_saves')
+              .select('user_id, status, event:published_events(*)')
+              .in('user_id', otherIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+      if (cancelled) return;
+
+      const byId = new Map(
+        ((people ?? []) as { id: string; name: string; grade: number | null; avatar_color: string | null }[]).map(
+          (person) => [person.id, person],
+        ),
+      );
+      setMembers(
+        rows
+          .map((row) => {
+            const id = isParent ? row.child_id : row.parent_id;
+            const person = byId.get(id);
+            return person
+              ? { id, name: person.name, grade: person.grade, avatarColor: person.avatar_color, linkedAt: row.created_at }
+              : null;
+          })
+          .filter((member): member is FamilyMember => member !== null),
+      );
+
+      const grouped = new Map<string, ChildSave[]>();
+      for (const row of (savesResult.data ?? []) as {
+        user_id: string;
+        status?: SaveStatus;
+        event: PublishedEventRow | PublishedEventRow[] | null;
+      }[]) {
+        // Связь «многие к одному» PostgREST отдаёт объектом, но тип у клиента — массив.
+        const eventRow = Array.isArray(row.event) ? row.event[0] : row.event;
+        if (!eventRow) continue;
+        const list = grouped.get(row.user_id) ?? [];
+        list.push({ event: rowToEvent(eventRow), status: row.status ?? 'saved' });
+        grouped.set(row.user_id, list);
+      }
+      for (const list of grouped.values()) {
+        list.sort((a, b) => a.event.registrationDeadline.localeCompare(b.event.registrationDeadline));
+      }
+      setSaves(grouped);
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, isParent, version]);
+
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
+  /** Разорвать связь. Может любая из сторон. */
+  const unlink = useCallback(
+    async (otherId: string) => {
+      if (!userId) return false;
+      const supabase = createClient();
+      const query = supabase.from('family_bonds').delete();
+      const { error } = isParent
+        ? await query.eq('parent_id', userId).eq('child_id', otherId)
+        : await query.eq('child_id', userId).eq('parent_id', otherId);
+      if (!error) reload();
+      return !error;
+    },
+    [userId, isParent, reload],
+  );
+
+  return { members: userId ? members : null, saves, reload, unlink };
+}
+
+/** Новый код для родителя. Прежний неиспользованный код при этом гаснет. */
+export async function createParentInvite(): Promise<{ code: string; expiresAt: string } | null> {
+  const { data, error } = await createClient().rpc('create_parent_invite').single();
+  if (error || !data) return null;
+  const row = data as { code: string; expires_at: string };
+  return { code: row.code, expiresAt: row.expires_at };
+}
+
+/** Родитель добавляет ещё одного ребёнка по коду. Возвращает имя ребёнка или код ошибки. */
+export async function redeemParentInvite(code: string): Promise<{ ok: true; childName: string } | { ok: false; error: string }> {
+  const { data, error } = await createClient().rpc('redeem_parent_invite', { p_code: code });
+  if (error) {
+    const known = ['invite_invalid', 'invite_own', 'parents_only'].find((key) => error.message.includes(key));
+    return { ok: false, error: known ?? 'profile_create_failed' };
+  }
+  return { ok: true, childName: (data as string | null) ?? '' };
+}
+
+/** Код показываем парами по четыре: «7FAF FC61» легче продиктовать. */
+export function formatParentCode(code: string): string {
+  return code.length === 8 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
+}

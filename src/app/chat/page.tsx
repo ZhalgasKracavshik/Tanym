@@ -377,7 +377,7 @@ export default function ChatPage() {
                       onClick={() => {
                         if (window.confirm(t.confirmDeleteChat)) deleteConversation(item.id);
                       }}
-                      className="absolute right-1 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-ink-300 opacity-0 outline-none transition-all hover:bg-white hover:text-danger-600 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-500 group-hover:opacity-100"
+                      className="absolute right-1 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-ink-300 opacity-0 outline-none transition-all hover:bg-surface hover:text-danger-600 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-500 group-hover:opacity-100"
                     >
                       <Icon name="close" size={14} />
                     </button>
@@ -482,13 +482,13 @@ export default function ChatPage() {
                 а не просто пузырь с текстом: разбор задачи читают дольше
                 реплики в переписке, и ему нужен воздух и структура.
               */
-              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-white shadow-[var(--shadow-rest)]">
+              <div className="w-full max-w-[92%] overflow-hidden rounded-[var(--radius-card)] border border-ink-200 bg-surface shadow-[var(--shadow-rest)]">
                 <div className="flex items-center justify-between gap-3 border-b border-ink-100 bg-ink-50/60 px-4 py-2">
                   <AiBadge live={message.live ?? false} />
                   <button
                     type="button"
                     onClick={() => copyAnswer(message.content, index)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink-400 transition-colors hover:bg-white hover:text-ink-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink-400 transition-colors hover:bg-surface hover:text-ink-700"
                     aria-label="Скопировать ответ"
                   >
                     <Icon name={copiedIndex === index ? 'check' : 'copy'} size={13} />
@@ -509,7 +509,7 @@ export default function ChatPage() {
           и в две строки, и в двадцать.
         */}
         {loading && (
-          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] border border-ink-200 bg-white px-4 py-3">
+          <div className="flex items-center gap-2.5 rounded-[var(--radius-card)] border border-ink-200 bg-surface px-4 py-3">
             <Icon name="sparkles" size={16} className="text-brand-500" />
             <ShimmerText className="text-sm font-semibold">Наставник думает</ShimmerText>
           </div>
@@ -551,7 +551,7 @@ export default function ChatPage() {
             onClick={() => send(question)}
             disabled={loading || question.trim() === ''}
             aria-label={t.send}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-white transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-opacity disabled:opacity-40 disabled:shadow-none"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-opacity disabled:opacity-40 disabled:shadow-none"
                 >
             <Icon name="arrowRight" size={19} />
           </PressButton>

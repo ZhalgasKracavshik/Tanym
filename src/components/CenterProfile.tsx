@@ -95,7 +95,7 @@ const TEXT: Record<Language, Record<string, string>> = {
 };
 
 const fieldCls =
-  'mt-1.5 w-full rounded-[var(--radius-control)] border border-ink-200 bg-white px-3.5 py-2.5 text-[15px] text-ink-900 outline-none transition-colors focus:border-ink-500';
+  'mt-1.5 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-3.5 py-2.5 text-[15px] text-ink-900 outline-none transition-colors focus:border-ink-500';
 
 export function CenterProfile() {
   const { state } = useStore();

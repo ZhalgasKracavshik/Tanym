@@ -141,7 +141,7 @@ const STATUS_META: Record<
   },
   rejected: {
     icon: 'close',
-    className: 'border-white/20 bg-ink-900/70 text-white/75',
+    className: 'border-white/20 bg-ink-900/70 text-bg/75',
     label: { ru: 'Отклонено', kk: 'Қабылданбады', en: 'Rejected' },
   },
 };
@@ -318,7 +318,7 @@ export function AchievementCard({
           {/* Подложка значка тёмная, а не белая: верх кадра почти не притемнён,
               и светлый значок на светлой фотографии пропадал. */}
           {icon && (
-            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 text-white backdrop-blur-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 text-bg backdrop-blur-sm">
               <Icon name={icon} size={16} />
             </span>
           )}
@@ -334,7 +334,7 @@ export function AchievementCard({
         </div>
 
         {/* Место надписи LIVE из образца — здесь стоит дата события. */}
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-white backdrop-blur-sm">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-bg backdrop-blur-sm">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-400" />
           {formatAchievementDate(date, language)}
         </span>

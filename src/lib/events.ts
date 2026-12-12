@@ -18,11 +18,46 @@ export const EVENT_TYPES: {
   icon: IconName;
   title: Record<Language, string>;
 }[] = [
-  { id: 'olympiad', icon: 'medal', title: { ru: 'Олимпиады', kk: 'Олимпиадалар', en: 'Olympiads' } },
-  { id: 'contest', icon: 'trophy', title: { ru: 'Конкурсы', kk: 'Байқаулар', en: 'Contests' } },
+  { id: 'olympiad', icon: 'trophy', title: { ru: 'Олимпиады', kk: 'Олимпиадалар', en: 'Olympiads' } },
+  { id: 'contest', icon: 'flag', title: { ru: 'Конкурсы', kk: 'Байқаулар', en: 'Contests' } },
   { id: 'school', icon: 'school', title: { ru: 'Школьные', kk: 'Мектептік', en: 'School' } },
-  { id: 'course', icon: 'video', title: { ru: 'Курсы и вебинары', kk: 'Курстар', en: 'Courses' } },
+  { id: 'course', icon: 'video', title: { ru: 'Курсы', kk: 'Курстар', en: 'Courses' } },
 ];
+
+/** Вид события в единственном числе — для подписи на обложке и в строке карточки. */
+export const EVENT_KIND: Record<EventType, Record<Language, string>> = {
+  olympiad: { ru: 'Олимпиада', kk: 'Олимпиада', en: 'Olympiad' },
+  contest: { ru: 'Конкурс', kk: 'Байқау', en: 'Contest' },
+  school: { ru: 'Школьное', kk: 'Мектептік', en: 'School' },
+  course: { ru: 'Курс', kk: 'Курс', en: 'Course' },
+};
+
+/**
+ * Предметы событий. Отдельный короткий список, а не учебные SUBJECTS:
+ * у олимпиад свои направления (информатика, робототехника), а тянуть в
+ * афишу весь банк заданий ради шести названий незачем.
+ */
+export const EVENT_SUBJECTS: { id: string; title: Record<Language, string> }[] = [
+  { id: 'math', title: { ru: 'Математика', kk: 'Математика', en: 'Maths' } },
+  { id: 'informatics', title: { ru: 'Информатика', kk: 'Информатика', en: 'Computer science' } },
+  { id: 'physics', title: { ru: 'Физика', kk: 'Физика', en: 'Physics' } },
+  { id: 'chemistry', title: { ru: 'Химия', kk: 'Химия', en: 'Chemistry' } },
+  { id: 'biology', title: { ru: 'Биология', kk: 'Биология', en: 'Biology' } },
+  { id: 'robotics', title: { ru: 'Робототехника', kk: 'Робототехника', en: 'Robotics' } },
+  { id: 'languages', title: { ru: 'Языки', kk: 'Тілдер', en: 'Languages' } },
+  { id: 'english', title: { ru: 'Английский', kk: 'Ағылшын тілі', en: 'English' } },
+  { id: 'kazakh-history', title: { ru: 'История Казахстана', kk: 'Қазақстан тарихы', en: 'History of Kazakhstan' } },
+  { id: 'geography', title: { ru: 'География', kk: 'География', en: 'Geography' } },
+  { id: 'literature', title: { ru: 'Литература', kk: 'Әдебиет', en: 'Literature' } },
+  { id: 'economics', title: { ru: 'Экономика', kk: 'Экономика', en: 'Economics' } },
+  { id: 'art', title: { ru: 'Искусство', kk: 'Өнер', en: 'Arts' } },
+  { id: 'sport', title: { ru: 'Спорт', kk: 'Спорт', en: 'Sport' } },
+];
+
+export function eventSubjectTitle(id: string | undefined, language: Language): string | null {
+  if (!id) return null;
+  return EVENT_SUBJECTS.find((subject) => subject.id === id)?.title[language] ?? null;
+}
 
 export interface SchoolEvent {
   id: string;
@@ -48,6 +83,12 @@ export interface SchoolEvent {
    * события остаётся только личная отметка «иду», без перехода куда-либо.
    */
   registrationUrl?: string | null;
+  /** Когда событие добавили — для сортировки «сначала новые». */
+  createdAt?: string;
+  /** Дата, когда модератор сверил сроки с источником. Нет — не сверено. */
+  verifiedAt?: string | null;
+  /** Официальная страница, откуда взяты сроки. */
+  sourceUrl?: string | null;
 }
 
 /**
@@ -79,4 +120,99 @@ export function formatEventDate(dateIso: string, language: Language): string {
     month: 'long',
     timeZone: 'Asia/Almaty',
   }).format(new Date(`${dateIso}T12:00:00+05:00`));
+}
+
+/** Короткая дата для строк: «1 дек». */
+export function formatShortDate(dateIso: string, language: Language): string {
+  const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU';
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' })
+    .format(new Date(`${dateIso}T12:00:00+05:00`))
+    .replace(/\.$/, '');
+}
+
+/** «5–9 кл», «11 кл» или пусто, если классы не указаны (значит — для всех). */
+export function gradesLabel(grades: number[], suffix: string): string {
+  const list = [...new Set(grades)].sort((a, b) => a - b);
+  if (list.length === 0) return '';
+  if (list.length === 1) return `${list[0]} ${suffix}`;
+  const contiguous = list.every((grade, i) => i === 0 || grade === list[i - 1] + 1);
+  return contiguous ? `${list[0]}–${list[list.length - 1]} ${suffix}` : `${list.join(', ')} ${suffix}`;
+}
+
+/** Ближайший открытый дедлайн: сначала среди сохранённых, затем среди всех. */
+export function pickNearestDeadline(
+  events: SchoolEvent[],
+  savedIds: Set<string> | null,
+  today: string = almatyDateIso(),
+): { event: SchoolEvent; fromSaved: boolean } | null {
+  const open = events
+    .filter((event) => {
+      const status = eventStatus(event, today);
+      return status === 'open' || status === 'closing-soon';
+    })
+    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
+
+  const saved = savedIds ? open.find((event) => savedIds.has(event.id)) : undefined;
+  if (saved) return { event: saved, fromSaved: true };
+  return open[0] ? { event: open[0], fromSaved: false } : null;
+}
+
+/**
+ * Файл календаря (.ics) с дедлайном регистрации — для кнопки «В календарь».
+ *
+ * Напоминание в телефоне ученика срабатывает без нашей почты и без
+ * интернета: событие на весь день в дату дедлайна плюс сигнал за сутки.
+ * Строки экранируются по RFC 5545 (запятая, точка с запятой, перенос).
+ */
+export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>, url: string): string {
+  const escape = (value: string) =>
+    value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const day = event.registrationDeadline.replace(/-/g, '');
+  const next = new Date(`${event.registrationDeadline}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const dayAfter = next.toISOString().slice(0, 10).replace(/-/g, '');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//School Events//RU',
+    'BEGIN:VEVENT',
+    `UID:deadline-${event.id}@tanym`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${day}`,
+    `DTEND;VALUE=DATE:${dayAfter}`,
+    `SUMMARY:${escape(`Дедлайн регистрации: ${event.title}`)}`,
+    `DESCRIPTION:${escape(url)}`,
+    `URL:${url}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-P1D',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escape(`Завтра последний день регистрации: ${event.title}`)}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+}
+
+/**
+ * Классы из поля формы: «9,10,11», «9-11», «9–11», «5 6 7». Только 1–11.
+ *
+ * Раньше «9-11» превращалось в пустой список, а пустой список значит «для
+ * всех» — событие для старшеклассников уходило пятиклассникам в афишу и
+ * дайджест.
+ */
+export function parseGrades(input: string): number[] {
+  const result = new Set<number>();
+  for (const part of input.split(/[,;\s]+/).filter(Boolean)) {
+    const range = part.match(/^(\d{1,2})\s*[-–—]\s*(\d{1,2})$/);
+    if (range) {
+      const [from, to] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b);
+      for (let grade = from; grade <= to; grade += 1) if (grade >= 1 && grade <= 11) result.add(grade);
+      continue;
+    }
+    const grade = Number(part);
+    if (Number.isInteger(grade) && grade >= 1 && grade <= 11) result.add(grade);
+  }
+  return [...result].sort((a, b) => a - b);
 }
