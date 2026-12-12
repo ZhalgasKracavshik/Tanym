@@ -52,6 +52,8 @@ const TEXT = {
     registrationUrlHint:
       'Если оставить пустым, на странице события останется только личная отметка «иду», без перехода куда-либо.',
     registrationUrlError: 'Проверьте ссылку для записи — она должна быть настоящим адресом.',
+    titleTooShort: 'Название — от 3 до 200 символов.',
+    datesOrder: 'Регистрация должна закрываться не позже даты проведения.',
     sourceUrl: 'Источник — где опубликовано событие',
     sourceUrlHint:
       'Ссылка на сайт или страницу организатора: по ней сверяют сроки, и ученик может открыть первоисточник.',
@@ -130,7 +132,9 @@ export function EventEditForm({
   /** Что из уже загруженного остаётся, в том порядке, в каком останется. */
   const [keptPaths, setKeptPaths] = useState<string[]>(initial.coverPaths);
   const [newFiles, setNewFiles] = useState<File[]>([]);
-  const [status, setStatus] = useState<'idle' | 'sending' | 'error' | 'denied' | 'bad-url' | 'bad-source'>('idle');
+  const [status, setStatus] = useState<
+    'idle' | 'sending' | 'error' | 'denied' | 'bad-url' | 'bad-source' | 'title-length' | 'dates-order'
+  >('idle');
 
   const room = MAX_IMAGES - keptPaths.length;
 
@@ -172,6 +176,15 @@ export function EventEditForm({
       setStatus('error');
       return;
     }
+    // Те же правила, что при создании и в CHECK базы: объяснить, а не получить отказ.
+    if (title.trim().length < 3 || title.trim().length > 200) {
+      setStatus('title-length');
+      return;
+    }
+    if (deadline > startsAt) {
+      setStatus('dates-order');
+      return;
+    }
 
     const safeRegistrationUrl = registrationUrl.trim() === '' ? null : normalizeSocialUrl(registrationUrl);
     if (registrationUrl.trim() !== '' && safeRegistrationUrl === null) {
@@ -206,7 +219,7 @@ export function EventEditForm({
       .from('published_events')
       .update({
         type,
-        title,
+        title: title.trim(),
         organizer,
         description,
         starts_at: startsAt,
@@ -457,6 +470,8 @@ export function EventEditForm({
       {status === 'denied' && <p className="text-sm font-semibold text-danger-600">{t.denied}</p>}
       {status === 'bad-url' && <p className="text-sm font-semibold text-danger-600">{t.registrationUrlError}</p>}
       {status === 'bad-source' && <p className="text-sm font-semibold text-danger-600">{t.sourceUrlError}</p>}
+      {status === 'title-length' && <p className="text-sm font-semibold text-danger-600">{t.titleTooShort}</p>}
+      {status === 'dates-order' && <p className="text-sm font-semibold text-danger-600">{t.datesOrder}</p>}
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={submit} disabled={status === 'sending'}>

@@ -9,7 +9,7 @@
  */
 
 import { Suspense, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   AuthLink,
   AuthShell,
@@ -206,7 +206,6 @@ const TEXT: Dict<{
 };
 
 function RegisterForm() {
-  const router = useRouter();
   const { signUpWithPassword, chooseRole, signInWithProvider } = useSchoolAuth();
   const lang = useLang();
   const t = TEXT[lang];
@@ -220,6 +219,9 @@ function RegisterForm() {
   */
   // Ссылка «Аккаунт родителя» с лендинга открывает форму сразу на родителе.
   const searchParams = useSearchParams();
+  // Переход «Уже есть аккаунт» не должен терять страницу, куда человек шёл.
+  const carriedNext = safeNextPath(searchParams.get('next'), '');
+  const loginHref = carriedNext ? `/login?next=${encodeURIComponent(carriedNext)}` : '/login';
   const [role, setRole] = useState<'student' | 'parent'>(searchParams.get('role') === 'parent' ? 'parent' : 'student');
   const [parentCode, setParentCode] = useState('');
   const [parentCodeError, setParentCodeError] = useState<string | undefined>();
@@ -374,8 +376,8 @@ function RegisterForm() {
     setStatus('success');
     // Ученику — короткий мастер (класс и интересы), родителю — сразу его страница.
     const nextPage = isParent ? '/family' : returnTo ? `/onboarding?next=${encodeURIComponent(returnTo)}` : '/onboarding';
-    router.replace(nextPage);
-    router.refresh();
+    // Полная навигация — см. login/page.tsx: replace + refresh гонялись.
+    window.location.replace(nextPage);
   }
 
   return (
@@ -386,7 +388,8 @@ function RegisterForm() {
       subtitle={t.subtitle}
       footer={
         <>
-          {t.haveAccount} <AuthLink href="/login">{t.login}</AuthLink>
+          {t.haveAccount}{' '}
+          <AuthLink href={loginHref}>{t.login}</AuthLink>
           {/*
             Строка про данные стоит в подвале формы, а не отдельной
             галочкой «согласен». Галочка, которую жмут не читая, ничего не
@@ -529,7 +532,12 @@ function RegisterForm() {
               return;
             }
             writePendingParentCode(isParent ? code : null);
-            void signInWithProvider('google', isParent ? '/family' : '/dashboard');
+            // Ссылка, с которой пришли (например, на событие), не теряется и при входе через Google.
+            const returnTo = safeNextPath(searchParams.get('next'), '');
+            void signInWithProvider(
+              'google',
+              isParent ? '/family' : returnTo ? `/onboarding?next=${encodeURIComponent(returnTo)}` : '/dashboard'
+            );
           }}
         />
       </div>

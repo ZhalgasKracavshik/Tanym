@@ -64,7 +64,8 @@ function taskReady(task: DraftTask): boolean {
   if (task.kind === 'open') return Boolean(task.answer.trim() && task.opening.trim());
   const filled = task.options.filter((option) => option.trim() !== '');
   if (filled.length < 2) return false;
-  return task.correct.length > 0 && task.correct.every((index) => index < filled.length);
+  // Верным можно отметить только заполненный вариант.
+  return task.correct.length > 0 && task.correct.every((index) => task.options[index]?.trim());
 }
 
 const TEXT = {
@@ -202,15 +203,24 @@ export function ArchiveMaterialPublishForm({
         description,
         file_path: filePath,
         tasks: manual.map((task) => {
-          const filled = task.options.map((option) => option.trim()).filter(Boolean);
+          /*
+            Номера верных вариантов — в исходном списке, вместе с пустыми
+            полями. Пересчитываем их на список без пустых: иначе при пустом
+            поле перед верным вариантом эталоном сохранялся соседний.
+          */
+          const trimmed = task.options.map((option) => option.trim());
+          const filled = trimmed.filter(Boolean);
+          const correct = task.correct
+            .filter((index) => trimmed[index])
+            .map((index) => trimmed.slice(0, index).filter(Boolean).length);
           return {
             id: task.id,
             kind: task.kind,
             prompt: task.prompt,
             // У задания с вариантами эталон — текст верного варианта: разбор работает одинаково для всех видов.
-            answer: task.kind === 'open' ? task.answer : task.correct.map((i) => filled[i]).join(', '),
+            answer: task.kind === 'open' ? task.answer : correct.map((i) => filled[i]).join(', '),
             options: task.kind === 'open' ? undefined : filled,
-            correctIndexes: task.kind === 'open' ? undefined : task.correct,
+            correctIndexes: task.kind === 'open' ? undefined : correct,
             unit: task.unit || undefined,
             opening: task.opening,
             explanation: task.explanation,

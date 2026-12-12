@@ -72,10 +72,15 @@ export function OwnerActions({
     setBusy(true);
     setFailed(false);
 
-    const { error } = await createClient().from(table).delete().eq('id', id);
+    /*
+      select('id'): удаление, которое политика RLS не пропустила, приходит
+      без ошибки и с нулём строк. Без проверки человек улетал на список,
+      а запись оставалась на месте.
+    */
+    const { data, error } = await createClient().from(table).delete().eq('id', id).select('id');
     setBusy(false);
 
-    if (error) {
+    if (error || !data?.length) {
       setFailed(true);
       return;
     }
