@@ -45,7 +45,7 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'С возвращением',
-    heroText: 'Прогресс сохранён — заходите и продолжайте с того же места.',
+    heroText: 'Прогресс сохранён. Заходите и продолжайте с того же места.',
     title: 'Вход',
     subtitle: 'Войдите, чтобы продолжить с того места, где остановились.',
     email: 'Почта',
@@ -65,7 +65,7 @@ const TEXT: Dict<{
   },
   kk: {
     heroTitle: 'Қайта қош келдіңіз',
-    heroText: 'Үлгеріміңіз сақталды — кіріп, тоқтаған жерден жалғастырыңыз.',
+    heroText: 'Үлгеріміңіз сақталды. Кіріп, тоқтаған жерден жалғастырыңыз.',
     title: 'Кіру',
     subtitle: 'Тоқтаған жерден жалғастыру үшін кіріңіз.',
     email: 'Электрондық пошта',
@@ -85,7 +85,7 @@ const TEXT: Dict<{
   },
   en: {
     heroTitle: 'Welcome back',
-    heroText: 'Your progress is saved — sign in and pick up where you left off.',
+    heroText: 'Your progress is saved. Sign in and pick up where you left off.',
     title: 'Log in',
     subtitle: 'Sign in to continue where you left off.',
     email: 'Email',
