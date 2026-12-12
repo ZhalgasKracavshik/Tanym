@@ -88,7 +88,7 @@ function ProfileView() {
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
       {/* --- Обложка, аватар, имя --- */}
       <section className="overflow-hidden rounded-[22px] border border-line bg-surface">
-        <div className="relative h-28 sm:h-40" style={{ background: coverFor(profile.cover_style) }}>
+        <div className="relative h-28 overflow-hidden sm:h-40" style={{ background: coverFor(profile.cover_style) }}>
           <span aria-hidden className="absolute -top-10 right-[18%] h-[180%] w-24 rotate-[20deg] rounded-full bg-white/[0.08]" />
         </div>
         <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
