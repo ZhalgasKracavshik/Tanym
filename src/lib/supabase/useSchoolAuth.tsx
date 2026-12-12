@@ -309,12 +309,15 @@ export function SchoolAuthProvider({
       });
       if (error) return { ok: false, error: error.message };
       /*
-        Почта уже занята: Supabase не говорит об этом прямо (защита от
-        перебора адресов), а отвечает «успехом» с пользователем без
-        identities и письма не шлёт. Человек ждал бы письмо вечно, поэтому
-        говорим прямо: этот адрес уже зарегистрирован.
+        Почта уже занята — Supabase в этом случае НЕ возвращает ошибку.
+        Чтобы не раскрывать, какие адреса зарегистрированы, он отвечает 200
+        с «пустым» пользователем без сессии и без identities и письмо не
+        шлёт (в журнале Auth это user_repeated_signup). Раньше мы принимали
+        это за «ждём подтверждения» и обещали письмо, которое никогда не
+        придёт: так и случилось при попытке зарегистрировать родителя на
+        почту, где уже был аккаунт ученика.
       */
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      if (data.user && !data.session && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         return { ok: false, error: 'User already registered' };
       }
 
