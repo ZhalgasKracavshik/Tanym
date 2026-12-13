@@ -1,7 +1,11 @@
 'use client';
 
 /**
- * Раздел настроек «Школа».
+ * Страница «Школа» (/school).
+ *
+ * Сверху визитка школы с главным действием — позвать учеников. Рядом
+ * живой QR-код: его можно показать с телефона прямо на уроке или
+ * распечатать плакатом. Ниже — цифры по классам, рекомендации и ссылки.
  *
  * Ученику: в какой он школе и классе, сменить класс, выйти, ввести код.
  * Учителю: создать школу или войти по учительской ссылке, ссылка для учеников.
@@ -37,6 +41,7 @@ import {
 } from '@/lib/schools';
 import { pluralRu } from '@/lib/plural';
 import { isStaff } from '@/lib/roles';
+import QRCode from 'qrcode';
 import { Icon } from '@/components/Icon';
 import { Button, Skeleton } from '@/components/ui';
 import { ClassPicker, type ClassChoice } from './ClassPicker';
@@ -44,11 +49,19 @@ import { SchoolSummary } from './SchoolSummary';
 
 const noSubscribe = () => () => {};
 
-const card = 'rounded-[var(--radius-card)] border border-line bg-surface';
+/* Карточка — ступень поверхности, без рамки (docs/design.md). */
+const card = 'rounded-[var(--radius-card)] bg-surface';
 const input =
-  'min-h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm text-ink-900 placeholder:text-ink-3 focus:border-brand focus:outline-none';
+  'min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 text-sm text-ink-900 placeholder:text-ink-3 focus:border-ink-3 focus:outline-none';
+const softButton =
+  't-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3.5 text-sm font-bold text-ink-900 hover:bg-line-2';
 
+/** Старое имя: раздел настроек «Школа» теперь ведёт сюда же. */
 export function SchoolSettings() {
+  return <SchoolHub />;
+}
+
+export function SchoolHub() {
   const { profile, refresh } = useSchoolAuth();
   const { school, reload } = useMySchool();
 
@@ -62,12 +75,12 @@ export function SchoolSettings() {
 
   if (!school) {
     return (
-      <div className="space-y-3">
+      <div className="grid gap-3 md:grid-cols-2">
         <JoinByCode teacher={profile.role !== 'student'} />
         {canCreate ? (
           <CreateSchool onDone={after} />
         ) : (
-          <p className="px-1 text-xs leading-relaxed text-ink-3">
+          <p className={`${card} p-5 text-sm leading-relaxed text-ink-3`}>
             Вы учитель и хотите подключить свою школу? Напишите администратору AltynJol: он отметит вас учителем, и здесь появится
             «Создать школу». Это нужно один раз на школу, коллег вы потом подключите сами.
           </p>
@@ -76,57 +89,112 @@ export function SchoolSettings() {
     );
   }
 
+  const staffSide = school.role !== 'student';
+  const owner = school.role === 'owner';
+
   return (
     <div className="space-y-3">
-      <SchoolHeader school={school} />
-      {school.role === 'student' && <MyClass school={school} onDone={after} />}
-      {school.role !== 'student' && school.status === 'pending' && (
-        <p className={`${card} p-4 text-sm text-ink-2`}>Заявка ждёт подтверждения владельца школы. Как только он нажмёт «Подтвердить», здесь появится ссылка для учеников.</p>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <SchoolHero school={school} />
+        {school.studentCode ? <QrTile code={school.studentCode} /> : school.role === 'student' ? <MyClass school={school} onDone={after} /> : null}
+      </div>
+
+      {staffSide && school.status === 'pending' && (
+        <p className={`${card} p-4 text-sm text-ink-2`}>
+          Заявка ждёт подтверждения владельца школы. Как только он нажмёт «Подтвердить», здесь появится ссылка для учеников.
+        </p>
       )}
-      {school.role !== 'student' && school.status === 'active' && <SchoolSummary owner={school.role === 'owner'} />}
-      {school.studentCode && (
-        <Link
-          href="/school/poster"
-          className={`${card} flex items-center gap-3 p-4 transition-colors hover:border-line-2`}
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
-            <Icon name="qr" size={17} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink-900">Плакат с QR-кодом</span>
-            <span className="block text-xs text-ink-3">A4 для коридора или классного уголка: навели камеру — и в школе.</span>
-          </span>
-          <Icon name="chevron-right" size={16} className="text-ink-3" />
-        </Link>
+      {staffSide && school.status === 'active' && <SchoolSummary owner={owner} />}
+
+      {(school.studentCode || (owner && school.teacherCode)) && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {school.studentCode && <InviteLink key={school.studentCode} kind="student" code={school.studentCode} owner={owner} onDone={after} />}
+          {owner && school.teacherCode && <InviteLink key={school.teacherCode} kind="teacher" code={school.teacherCode} owner onDone={after} />}
+        </div>
       )}
-      {school.studentCode && <InviteLink key={school.studentCode} kind="student" code={school.studentCode} owner={school.role === 'owner'} onDone={after} />}
-      {school.role === 'owner' && school.teacherCode && (
-        <>
-          <InviteLink key={school.teacherCode} kind="teacher" code={school.teacherCode} owner onDone={after} />
-          <Teachers school={school} onDone={after} />
-        </>
-      )}
+      {owner && school.teacherCode && <Teachers school={school} onDone={after} />}
+      {school.role === 'student' && school.studentCode && <MyClass school={school} onDone={after} />}
       <Leave school={school} onDone={after} />
     </div>
   );
 }
 
-function SchoolHeader({ school }: { school: MySchool }) {
-  const roleText = { student: 'ученик', teacher: 'учитель', owner: 'владелец' }[school.role];
+/** Визитка школы: единственный градиент на странице. */
+function SchoolHero({ school }: { school: MySchool }) {
+  const roleText = { student: 'Вы ученик', teacher: 'Вы учитель', owner: 'Вы владелец' }[school.role];
+  const staffSide = school.role !== 'student';
   return (
-    <div className={`${card} flex items-center gap-3 p-4`}>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
-        <Icon name="school" size={18} />
+    <section className="relative flex min-h-[240px] flex-col overflow-hidden rounded-[var(--radius-card)] bg-[radial-gradient(120%_100%_at_100%_0%,#ff7a1a_0%,#ff3d00_34%,#2a0d03_78%)] p-5 text-white sm:p-6">
+      <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] bg-white/15 backdrop-blur-sm">
+        <Icon name="school" size={20} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-semibold text-ink-900">{school.name}</p>
-        <p className="text-xs text-ink-3">
-          {[school.city, `вы ${roleText}`, school.role !== 'student' ? `${school.students} ${pluralRu(school.students, 'ученик', 'ученика', 'учеников')} · ${school.teachers} ${pluralRu(school.teachers, 'учитель', 'учителя', 'учителей')}` : null]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+      <h1 className="mt-4 break-words text-[28px] leading-[1.05] sm:text-[34px]">{school.name}</h1>
+      <p className="mt-1 text-sm font-medium text-white/80">
+        {[school.city, roleText, school.role === 'student' ? classLabel(school.grade, school.classLetter) : null].filter(Boolean).join(' · ')}
+      </p>
+      {staffSide && (
+        <div className="mt-auto flex gap-8 pt-6">
+          <div>
+            <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{school.students}</p>
+            <p className="mt-1 text-[13px] font-semibold text-white/75">{pluralRu(school.students, 'ученик', 'ученика', 'учеников')}</p>
+          </div>
+          <div>
+            <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{school.teachers}</p>
+            <p className="mt-1 text-[13px] font-semibold text-white/75">{pluralRu(school.teachers, 'учитель', 'учителя', 'учителей')}</p>
+          </div>
+          {school.pendingTeachers ? (
+            <div>
+              <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-[#ffd60a]">{school.pendingTeachers}</p>
+              <p className="mt-1 text-[13px] font-semibold text-white/75">ждут подтверждения</p>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Живой QR-код ссылки для учеников. Показать с телефона или проектора на
+ * уроке быстрее, чем диктовать код; для коридора — плакат A4.
+ */
+function QrTile({ code }: { code: string }) {
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => '');
+  const url = origin ? schoolInviteUrl(origin, code) : null;
+  const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
+
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: '#0b0b0d', light: '#ffffff' } })
+      .then((image) => {
+        if (!cancelled) setQr({ url, image });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  return (
+    <section className={`${card} flex items-center gap-4 p-5 sm:p-6`}>
+      <div className="flex h-[132px] w-[132px] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-white p-2">
+        {qr && qr.url === url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- data:-URL, оптимизировать нечего
+          <img src={qr.image} alt="QR-код ссылки для учеников" className="h-full w-full" />
+        ) : (
+          <Skeleton className="h-full w-full" />
+        )}
       </div>
-    </div>
+      <div className="min-w-0">
+        <p className="text-[17px] font-bold leading-snug text-ink-900">Наведите камеру и вы в школе</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-3">Покажите на уроке с экрана или повесьте плакат в коридоре.</p>
+        <Link href="/school/poster" className={`${softButton} mt-3`}>
+          <Icon name="qr" size={15} />
+          Плакат A4
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -154,10 +222,10 @@ function MyClass({ school, onDone }: { school: MySchool; onDone: () => void }) {
   }
 
   return (
-    <div className={`${card} p-4`}>
+    <div className={`${card} p-5`}>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-ink-900">Класс</p>
+          <p className="text-[17px] font-bold text-ink-900">Класс</p>
           <p className="text-xs text-ink-3">По нему учитель рекомендует олимпиады, а афиша подбирает события.</p>
         </div>
         {!editing && (
@@ -199,9 +267,9 @@ function JoinByCode({ teacher }: { teacher: boolean }) {
   }
 
   return (
-    <div className={`${card} p-4`}>
-      <p className="text-sm font-semibold text-ink-900">{teacher ? 'Есть учительская ссылка школы?' : 'Вы пока не в школе'}</p>
-      <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+    <div className={`${card} p-5`}>
+      <p className="text-[17px] font-bold text-ink-900">{teacher ? 'Есть учительская ссылка школы?' : 'Вы пока не в школе'}</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-3">
         {teacher
           ? 'Вставьте её или код — владелец школы подтвердит вас.'
           : 'Афиша, архив и «Мой путь» работают и без школы. Если учитель дал ссылку или код, вставьте сюда: учитель сможет рекомендовать вашему классу олимпиады.'}
@@ -246,9 +314,9 @@ function CreateSchool({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className={`${card} p-4`}>
-      <p className="text-sm font-semibold text-ink-900">Подключить свою школу</p>
-      <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+    <div className={`${card} p-5`}>
+      <p className="text-[17px] font-bold text-ink-900">Подключить свою школу</p>
+      <p className="mt-1 text-sm leading-relaxed text-ink-3">
         Займёт минуту. Вы получите ссылку для учеников: её достаточно отправить в чаты классов. Ученики сами выберут класс, списки собирать не нужно.
       </p>
       <div className="mt-3 space-y-2">
@@ -289,44 +357,53 @@ function InviteLink({ kind, code, owner, onDone }: { kind: 'student' | 'teacher'
   }
 
   return (
-    <div className={`${card} p-4`}>
-      <p className="text-sm font-semibold text-ink-900">{forStudents ? 'Ссылка для учеников' : 'Ссылка для учителей'}</p>
-      <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+    <section className={`${card} flex flex-col p-5`}>
+      <div className="flex items-center gap-2">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-[10px] ${forStudents ? 'bg-[#1e3a8a] text-[#93c5fd]' : 'bg-[#064e3b] text-[#6ee7b7]'}`}>
+          <Icon name={forStudents ? 'users' : 'school'} size={16} />
+        </span>
+        <p className="text-[15px] font-bold text-ink-900">{forStudents ? 'Ссылка для учеников' : 'Ссылка для учителей'}</p>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed text-ink-3">
         {forStudents
           ? 'Отправьте в чаты классов. Ученик открывает, входит и выбирает класс сам.'
           : 'Только коллегам. Каждого, кто откроет её, вы подтвердите ниже.'}
       </p>
-      <div className="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 p-3">
-        <div className="min-w-0 flex-1">
-          <code className="block font-mono text-lg font-bold tracking-[0.12em] text-ink-900">{formatSchoolCode(code)}</code>
+      <button
+        type="button"
+        onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
+        className="group mt-4 flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-3 text-left hover:bg-line-2"
+      >
+        <span className="min-w-0 flex-1">
+          <code className="block font-mono text-[22px] font-bold tracking-[0.14em] text-ink-900">{formatSchoolCode(code)}</code>
           <span className="block truncate text-xs text-ink-3">{url}</span>
-        </div>
-        <button
-          type="button"
-          aria-label={copied ? 'Скопировано' : 'Скопировать ссылку'}
-          onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand text-on-brand"
-        >
-          <Icon name={copied ? 'check' : 'copy'} size={16} />
-        </button>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        </span>
+        <span className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-marker px-3 text-sm font-bold text-on-marker">
+          <Icon name={copied ? 'check' : 'copy'} size={15} />
+          {copied ? 'Готово' : 'Копировать'}
+        </span>
+      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className={softButton}>
+          <Icon name="whatsapp" size={15} />
+          WhatsApp
+        </a>
         <a
-          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+          href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(message.replace(url, '').trim())}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-semibold text-brand-ink hover:underline"
+          className={softButton}
         >
-          <Icon name="whatsapp" size={15} />
-          Отправить в WhatsApp
+          <Icon name="telegram" size={15} />
+          Telegram
         </a>
         {owner && (
-          <button type="button" onClick={rotate} disabled={busy} className="font-semibold text-ink-3 hover:text-hot">
-            {confirmRotate ? 'Точно? Старая ссылка перестанет работать' : 'Перевыпустить'}
+          <button type="button" onClick={rotate} disabled={busy} className="ml-auto px-1 text-sm font-semibold text-ink-3 hover:text-hot">
+            {confirmRotate ? 'Точно? Старая перестанет работать' : 'Перевыпустить'}
           </button>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -355,8 +432,9 @@ function Teachers({ school, onDone }: { school: MySchool; onDone: () => void }) 
   }
 
   return (
-    <div className={card}>
-      <div className="flex items-center gap-3 p-4">
+    <section className={`${card} p-2`}>
+      <h2 className="px-3 pb-1 pt-3 text-[17px] font-bold text-ink-900">Учителя</h2>
+      <div className="flex items-center gap-3 rounded-[var(--radius-control)] p-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-900">Подтверждать учителей автоматически</p>
           <p className="mt-0.5 text-xs leading-relaxed text-ink-3">Включите, если ссылка ходит только в учительском чате.</p>
@@ -379,15 +457,23 @@ function Teachers({ school, onDone }: { school: MySchool; onDone: () => void }) 
           <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${trust ? 'translate-x-4' : ''}`} />
         </button>
       </div>
-      <ul className="divide-y divide-line border-t border-line">
+      <ul>
         {list === null && (
-          <li className="p-4">
+          <li className="p-3">
             <Skeleton className="h-6 w-1/2" />
           </li>
         )}
-        {list?.map((teacher) => (
-          <li key={teacher.userId} className="flex items-center gap-3 px-4 py-3">
-            <span className="min-w-0 flex-1 truncate text-sm text-ink-900">{teacher.name}</span>
+        {[...(list ?? [])]
+          .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
+          .map((teacher) => (
+          <li
+            key={teacher.userId}
+            className={`flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 ${teacher.status === 'pending' ? 'bg-gold-soft' : ''}`}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-bold text-ink-2">
+              {teacher.name.trim().charAt(0).toUpperCase() || '·'}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{teacher.name}</span>
             {teacher.role === 'owner' ? (
               <span className="text-xs text-ink-3">владелец</span>
             ) : teacher.status === 'pending' ? (
@@ -407,7 +493,7 @@ function Teachers({ school, onDone }: { school: MySchool; onDone: () => void }) 
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 

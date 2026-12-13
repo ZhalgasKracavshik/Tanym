@@ -110,7 +110,7 @@ export default function FamilyPage() {
         </div>
         <a
           href="#add"
-          className="hidden h-10 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink hover:bg-surface-2 sm:inline-flex"
+          className="hidden h-10 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-surface-2 sm:inline-flex"
         >
           <Icon name="plus" size={16} />
           Добавить ребёнка
@@ -308,7 +308,7 @@ function ChildSummary({
           Отправьте подборку — ребёнок сохранит то, что интересно.
         </p>
         {pick && (
-          <Link href={`/events/${pick.id}`} className="mt-3 flex items-center gap-2.5 rounded-xl border border-line p-2 hover:border-line-2">
+          <Link href={`/events/${pick.id}`} className="mt-3 flex items-center gap-2.5 rounded-xl p-2 bg-surface-2 hover:bg-line">
             <EventCover type={pick.type} iconSize={16} className="h-9 w-9 shrink-0 rounded-[10px]" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{pick.title}</span>
@@ -458,7 +458,7 @@ function AddChildForm({ onAdded }: { onAdded: () => void }) {
           placeholder={formatParentCode('XXXXXXXX')}
           aria-label="Код от ребёнка"
           autoComplete="off"
-          className="h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 font-mono text-sm uppercase tracking-widest text-ink-900 outline-none focus:border-brand"
+          className="h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 font-mono text-sm uppercase tracking-widest text-ink-900 outline-none focus:border-brand"
         />
         <button
           type="submit"

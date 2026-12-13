@@ -112,7 +112,7 @@ export default function SchoolInvitePage({ params }: { params: Promise<{ code: s
               ? 'Ссылку для учеников найдёте в настройках, раздел «Школа».'
               : `Класс ${classLabel(choice.grade, choice.letter ?? null)}. Изменить его можно в настройках.`}
         </p>
-        <ButtonLink href={forTeachers ? '/settings/school' : '/dashboard'} className="mt-5 w-full">
+        <ButtonLink href={forTeachers ? '/school' : '/dashboard'} className="mt-5 w-full">
           {forTeachers ? 'Открыть раздел «Школа»' : 'На «Мой путь»'}
         </ButtonLink>
       </div>
@@ -149,7 +149,7 @@ export default function SchoolInvitePage({ params }: { params: Promise<{ code: s
               ? 'Заявка уже отправлена, ждём подтверждения владельца.'
               : 'Вы уже учитель этой школы.'}
         </p>
-        <ButtonLink href="/settings/school" variant="secondary" className="mt-4 w-full">
+        <ButtonLink href="/school" variant="secondary" className="mt-4 w-full">
           Настройки школы
         </ButtonLink>
       </div>
@@ -180,7 +180,7 @@ export default function SchoolInvitePage({ params }: { params: Promise<{ code: s
 
   return (
     <Frame>
-      <div className="rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
+      <div className="rounded-[var(--radius-card)] bg-surface p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
           {forTeachers ? 'Приглашение для учителя' : 'Приглашение в школу'}
         </p>

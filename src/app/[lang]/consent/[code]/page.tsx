@@ -59,7 +59,7 @@ export default function ConsentPage({ params }: { params: Promise<{ code: string
   if (done || preview.confirmed) {
     return (
       <Frame>
-        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 text-center">
+        <div className="rounded-[var(--radius-card)] bg-surface p-6 text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-soft text-ok">
             <Icon name="check" size={22} />
           </span>
@@ -93,7 +93,7 @@ export default function ConsentPage({ params }: { params: Promise<{ code: string
 
   return (
     <Frame>
-      <form onSubmit={submit} className="rounded-[var(--radius-card)] border border-line bg-surface p-5 sm:p-6">
+      <form onSubmit={submit} className="rounded-[var(--radius-card)] bg-surface p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Согласие родителя</p>
         <h1 className="mt-1 text-xl font-bold tracking-[-0.01em] text-ink-900">{who}</h1>
         <p className="mt-2 text-sm text-ink-2">
@@ -122,7 +122,7 @@ export default function ConsentPage({ params }: { params: Promise<{ code: string
           maxLength={80}
           autoComplete="name"
           placeholder="Например, Айгуль Серикова"
-          className="mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3 text-[15px] text-ink-900 outline-none focus:border-brand"
+          className="mt-1.5 h-11 w-full rounded-xl border border-transparent bg-surface-2 px-3 text-[15px] text-ink-900 outline-none focus:border-brand"
         />
 
         <label className="mt-4 flex items-start gap-3 text-sm text-ink-2">

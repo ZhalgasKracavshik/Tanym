@@ -425,7 +425,7 @@ export default function EventsPage() {
           <Link
             href="/events/new"
             aria-label={isStaff(profile?.role) ? t.add : t.propose}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line bg-raised px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
           >
             <Icon name="plus" size={17} />
             <span className="hidden sm:inline">{isStaff(profile?.role) ? t.add : t.propose}</span>

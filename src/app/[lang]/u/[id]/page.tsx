@@ -303,7 +303,7 @@ function StudentProfile({ id }: { id: string }) {
                   const meta = platformMeta(link.platform);
                   return (
                     <li key={link.platform}>
-                      <a href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-2.5 rounded-xl border border-line p-2 hover:border-line-2">
+                      <a href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-2.5 rounded-xl p-2 bg-surface-2 hover:bg-line">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: meta.color }}>
                           <Icon name={meta.icon} size={16} />
                         </span>

@@ -65,7 +65,7 @@ export default function SchoolPosterPage() {
           icon="qr"
           title="Плакат доступен учителям школы"
           description="Создайте школу или дождитесь подтверждения владельца — тогда здесь появится плакат со ссылкой для учеников."
-          action={<ButtonLink href="/settings/school">Раздел «Школа»</ButtonLink>}
+          action={<ButtonLink href="/school">Раздел «Школа»</ButtonLink>}
         />
       </div>
     );
@@ -89,7 +89,7 @@ export default function SchoolPosterPage() {
 
       <div
         id="school-poster"
-        className="mx-auto flex aspect-[210/297] w-full max-w-[640px] flex-col items-center justify-between overflow-hidden rounded-[var(--radius-card)] border border-line bg-white px-[7%] py-[8%] text-center text-[#14122b] shadow-[var(--shadow-1)]"
+        className="mx-auto flex aspect-[210/297] w-full max-w-[640px] flex-col items-center justify-between overflow-hidden rounded-[var(--radius-card)] bg-white px-[7%] py-[8%] text-center text-[#14122b] shadow-[var(--shadow-1)]"
       >
         <div>
           <p className="text-[clamp(12px,2.2vw,16px)] font-semibold uppercase tracking-[0.12em] text-[#5b5875]">{school.name}</p>

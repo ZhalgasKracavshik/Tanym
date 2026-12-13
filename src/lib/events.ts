@@ -196,6 +196,22 @@ export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrat
 }
 
 /**
+ * Все сохранённые дедлайны одним файлом: «добавить мои сроки в календарь».
+ * Собирается из тех же VEVENT, что и одиночный файл, — без второй реализации
+ * экранирования.
+ */
+export function deadlinesIcs(
+  events: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>[],
+  urlFor: (id: string) => string,
+): string {
+  const bodies = events.map((event) => {
+    const lines = deadlineIcs(event, urlFor(event.id)).split('\r\n');
+    return lines.slice(lines.indexOf('BEGIN:VEVENT'), lines.indexOf('END:VEVENT') + 1).join('\r\n');
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//School Events//RU', ...bodies, 'END:VCALENDAR'].join('\r\n');
+}
+
+/**
  * Классы из поля формы: «9,10,11», «9-11», «9–11», «5 6 7». Только 1–11.
  *
  * Раньше «9-11» превращалось в пустой список, а пустой список значит «для

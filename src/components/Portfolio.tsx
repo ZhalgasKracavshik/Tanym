@@ -679,7 +679,7 @@ export function PortfolioGrid({
 }) {
   if (items.length === 0) {
     return (
-      <div className="rounded-[var(--radius-card)] border border-dashed border-ink-200 bg-surface/60 px-6 py-12 text-center">
+      <div className="rounded-[var(--radius-card)] border-dashed bg-surface/60 px-6 py-12 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[var(--radius-control)] bg-brand-50 text-brand-500">
           <Icon name="trophy" size={26} />
         </span>

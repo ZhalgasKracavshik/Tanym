@@ -269,13 +269,13 @@ export default function ArchivePage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t.search}
               aria-label={t.search}
-              className="h-10 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+              className="h-10 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
             />
           </label>
           {canPublish && (
             <Link
               href="/archive/community/new"
-              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink hover:bg-surface-2"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm font-semibold text-ink hover:bg-surface-2"
             >
               <Icon name="plus" size={16} />
               {t.publish}
@@ -344,7 +344,7 @@ export default function ArchivePage() {
             const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                <article className="t-lift group relative flex h-full flex-col rounded-[var(--radius-card)] border border-line bg-surface p-4 transition-colors hover:border-ink-3/40">
+                <article className="t-lift group relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-4 transition-colors ">
                   <div className="flex gap-3">
                     <span
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"

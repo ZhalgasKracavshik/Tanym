@@ -229,7 +229,7 @@ export function EventCard({
   if (!wide) {
     return (
       <article
-        className={`t-lift relative flex min-w-0 gap-3 rounded-[var(--radius-card)] border border-line bg-surface py-3 pl-4 pr-2 transition-colors hover:border-ink-3/40 ${dim}`}
+        className={`t-lift relative flex min-w-0 gap-3 rounded-[var(--radius-card)] bg-surface py-3 pl-4 pr-2 transition-colors ${dim}`}
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
@@ -255,7 +255,7 @@ export function EventCard({
 
   return (
     <article
-      className={`t-lift relative flex h-full min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-surface p-5 transition-colors hover:border-ink-3/40 ${dim}`}
+      className={`t-lift relative flex h-full min-w-0 flex-col rounded-[var(--radius-card)] bg-surface p-5 transition-colors ${dim}`}
     >
       <div className="flex items-center justify-between gap-3">
         {kindLine}

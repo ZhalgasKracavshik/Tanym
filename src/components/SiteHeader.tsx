@@ -82,7 +82,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="t-lift inline-flex h-10 items-center rounded-full bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
+                className="t-lift inline-flex h-10 items-center rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
               >
                 {t.signup}
               </Link>

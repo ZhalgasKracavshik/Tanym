@@ -157,7 +157,7 @@ const TEXT: Dict<Copy> = {
     footAbout: 'Афиша олимпиад и конкурсов для школьников Казахстана с датой закрытия заявок.',
     footCols: [
       { title: 'Ученикам', links: [{ label: 'Афиша', href: '/events' }, { label: 'Архив заданий', href: '/archive' }, { label: 'Мой путь', href: '/dashboard' }] },
-      { title: 'Школам', links: [{ label: 'Подключить школу', href: '/settings/school' }, { label: 'Предложить событие', href: '/publish' }, { label: 'Родителям', href: '/register?role=parent' }] },
+      { title: 'Школам', links: [{ label: 'Подключить школу', href: '/school' }, { label: 'Предложить событие', href: '/publish' }, { label: 'Родителям', href: '/register?role=parent' }] },
       { title: 'Проект', links: [{ label: 'Конфиденциальность', href: '/privacy' }, { label: 'Войти', href: '/login' }] },
     ],
     langs: 'Русский · Қазақша · English',
@@ -228,7 +228,7 @@ const TEXT: Dict<Copy> = {
     footAbout: 'Қазақстан оқушыларына арналған олимпиадалар мен байқаулар афишасы, өтінім мерзімімен.',
     footCols: [
       { title: 'Оқушыларға', links: [{ label: 'Афиша', href: '/events' }, { label: 'Тапсырмалар мұрағаты', href: '/archive' }, { label: 'Менің жолым', href: '/dashboard' }] },
-      { title: 'Мектептерге', links: [{ label: 'Мектепті қосу', href: '/settings/school' }, { label: 'Іс-шара ұсыну', href: '/publish' }, { label: 'Ата-аналарға', href: '/register?role=parent' }] },
+      { title: 'Мектептерге', links: [{ label: 'Мектепті қосу', href: '/school' }, { label: 'Іс-шара ұсыну', href: '/publish' }, { label: 'Ата-аналарға', href: '/register?role=parent' }] },
       { title: 'Жоба', links: [{ label: 'Құпиялылық', href: '/privacy' }, { label: 'Кіру', href: '/login' }] },
     ],
     langs: 'Русский · Қазақша · English',
@@ -299,7 +299,7 @@ const TEXT: Dict<Copy> = {
     footAbout: 'Olympiads and contests for school students in Kazakhstan, with application deadlines.',
     footCols: [
       { title: 'Students', links: [{ label: 'Events', href: '/events' }, { label: 'Task archive', href: '/archive' }, { label: 'My path', href: '/dashboard' }] },
-      { title: 'Schools', links: [{ label: 'Connect a school', href: '/settings/school' }, { label: 'Suggest an event', href: '/publish' }, { label: 'Parents', href: '/register?role=parent' }] },
+      { title: 'Schools', links: [{ label: 'Connect a school', href: '/school' }, { label: 'Suggest an event', href: '/publish' }, { label: 'Parents', href: '/register?role=parent' }] },
       { title: 'Project', links: [{ label: 'Privacy', href: '/privacy' }, { label: 'Log in', href: '/login' }] },
     ],
     langs: 'Русский · Қазақша · English',
@@ -387,7 +387,7 @@ export default function HomePage() {
                 {t.ctaEvents}
                 <Icon name="arrow-right" size={18} />
               </ButtonLink>
-              <ButtonLink href="/settings/school" variant="secondary" size="lg" className="px-6">
+              <ButtonLink href="/school" variant="secondary" size="lg" className="px-6">
                 {t.ctaTeacher}
               </ButtonLink>
             </Rise>
@@ -399,13 +399,8 @@ export default function HomePage() {
           <div className="relative min-w-0">
             <div
               aria-hidden
-              className="t-parallax pointer-events-none absolute -right-28 -top-20 h-[300px] w-[300px] rounded-full bg-marker sm:h-[440px] sm:w-[440px]"
+              className="t-parallax pointer-events-none absolute -right-28 -top-24 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#ffc53d_0%,#ff7a1a_38%,#ff3d00_58%,transparent_72%)] opacity-90 blur-2xl sm:h-[480px] sm:w-[480px]"
               style={{ ['--parallax' as string]: '70px' }}
-            />
-            <div
-              aria-hidden
-              className="t-parallax pointer-events-none absolute -bottom-10 -left-10 hidden h-[170px] w-[170px] rounded-full border-2 border-ink sm:block"
-              style={{ ['--parallax' as string]: '-40px' }}
             />
             <Rise i={2} className="relative">
               <NearestCard
@@ -434,7 +429,7 @@ export default function HomePage() {
                 {t.steps.map((step, index) => (
                   <StaggerItem key={step.title}>
                     <li className="grid grid-cols-[56px_1fr] gap-4 border-t border-white/10 py-5 sm:grid-cols-[72px_1fr]">
-                      <span className="font-display text-[26px] font-extrabold text-[#9fe870] sm:text-[30px]">{String(index + 1).padStart(2, '0')}</span>
+                      <span className="font-display text-[26px] font-extrabold text-[#ff7a1a] sm:text-[30px]">{String(index + 1).padStart(2, '0')}</span>
                       <span>
                         <b className="block text-[18px] sm:text-[20px]">{step.title}</b>
                         <span className="mt-1 block text-[15px] text-hero-ink-2 sm:text-base">{step.text}</span>
@@ -458,11 +453,11 @@ export default function HomePage() {
             <h2 className="mt-2 font-display text-[clamp(32px,4vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink-900">{t.schoolTitle}</h2>
             <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-ink-2 sm:text-lg">{t.schoolText}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/settings/school" size="lg" className="px-6">
+              <ButtonLink href="/school" size="lg" className="px-6">
                 {t.schoolCta}
                 <Icon name="arrow-right" size={18} />
               </ButtonLink>
-              <ButtonLink href="/settings/school" variant="secondary" size="lg" className="px-6">
+              <ButtonLink href="/school" variant="secondary" size="lg" className="px-6">
                 {t.schoolCode}
               </ButtonLink>
             </div>
@@ -479,7 +474,7 @@ export default function HomePage() {
               <span className="flex flex-col">
                 <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-brand-ink sm:text-[32px]">{t.archiveTitle}</span>
                 <span className="mt-4 text-base leading-relaxed text-brand-ink">{t.archiveText}</span>
-                <span className="t-lift mt-6 inline-flex h-12 items-center gap-2 self-start rounded-full bg-brand-ink px-6 font-bold text-on-brand">
+                <span className="t-lift mt-6 inline-flex h-12 items-center gap-2 self-start rounded-[var(--radius-control)] bg-brand-ink px-6 font-bold text-on-brand">
                   {t.archiveCta}
                   <Icon name="arrow-right" size={18} />
                 </span>
@@ -497,7 +492,7 @@ export default function HomePage() {
           >
             <span className="font-display text-[26px] font-extrabold leading-[1.15] tracking-[-0.03em] sm:text-[28px]">{t.suggestTitle}</span>
             <span className="mt-4 text-base leading-relaxed text-hero-ink-2">{t.suggestText}</span>
-            <span className="t-lift mt-8 inline-flex h-12 items-center gap-2 self-start rounded-full bg-[#9fe870] px-6 font-bold text-[#163300] lg:mt-auto">
+            <span className="t-lift mt-8 inline-flex h-12 items-center gap-2 self-start rounded-[var(--radius-control)] bg-[#ff7a1a] px-6 font-bold text-[#0b0b0d] lg:mt-auto">
               {t.suggest}
             </span>
           </Link>
@@ -749,7 +744,7 @@ function NotifyMock({ t }: { t: Copy }) {
   const icons: IconName[] = ['bell', 'users'];
   return (
     <div className="relative mx-auto h-[440px] w-full max-w-[520px]" aria-label={t.example}>
-      <div aria-hidden className="absolute inset-x-8 inset-y-6 rounded-[40px] bg-[#163300] sm:left-20 sm:right-10" />
+      <div aria-hidden className="absolute inset-x-8 inset-y-6 rounded-[40px] bg-[#1f0c03] sm:left-20 sm:right-10" />
       <p className="absolute right-4 top-0 text-xs font-semibold text-hero-ink-2 sm:right-10">{t.example}</p>
       <StaggerGroup className="absolute inset-0">
         {t.notify.map((item, index) => (
@@ -760,7 +755,7 @@ function NotifyMock({ t }: { t: Copy }) {
             }`}
           >
             <div className="flex items-center gap-3">
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${index === 0 ? 'bg-[#9fe870] text-[#163300]' : 'bg-[#e8ebe6]'}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${index === 0 ? 'bg-[#ff7a1a] text-[#0b0b0d]' : 'bg-surface-2'}`}>
                 <Icon name={icons[index]} size={20} />
               </span>
               <span className="min-w-0 flex-1">
@@ -770,7 +765,7 @@ function NotifyMock({ t }: { t: Copy }) {
             </div>
           </StaggerItem>
         ))}
-        <StaggerItem className="absolute left-4 right-14 top-[330px] flex items-center sm:top-[300px] gap-2.5 rounded-[22px] bg-[#9fe870] px-5 py-4 font-extrabold text-[#163300] sm:left-6 sm:right-28">
+        <StaggerItem className="absolute left-4 right-14 top-[330px] flex items-center sm:top-[300px] gap-2.5 rounded-[22px] bg-[#ff7a1a] px-5 py-4 font-extrabold text-[#0b0b0d] sm:left-6 sm:right-28">
           <Icon name="check" size={20} />
           {t.done}
         </StaggerItem>
@@ -783,7 +778,7 @@ function SchoolMock({ t }: { t: Copy }) {
   return (
     <div className="relative rounded-[28px] bg-surface p-5 sm:p-7" aria-label={t.schoolNote}>
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[#0e0f0c] text-[#9fe870]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[#0b0b0d] text-[#ff7a1a]">
           <Icon name="school" size={24} />
         </span>
         <span>
@@ -792,7 +787,7 @@ function SchoolMock({ t }: { t: Copy }) {
         </span>
       </div>
       <p className="mt-5 text-xs font-bold uppercase tracking-[0.06em] text-ink-3">{t.studentLink}</p>
-      <div className="mt-2 flex items-center gap-2.5 rounded-full py-2 pl-4 pr-2 font-bold text-ink-900 shadow-[inset_0_0_0_1.5px_var(--ink)]">
+      <div className="mt-2 flex items-center gap-2.5 rounded-full py-2 pl-4 pr-2 font-bold text-ink-900 bg-surface-2">
         <Icon name="link" size={18} className="shrink-0 text-ink-3" />
         <span className="min-w-0 flex-1 truncate">altynjol.kz/s/•••• </span>
         <span className="rounded-full bg-marker px-4 py-2 text-sm text-on-marker">{t.copy}</span>
@@ -822,7 +817,7 @@ function SchoolMock({ t }: { t: Copy }) {
 
 function Footer({ t }: { t: Copy }) {
   return (
-    <footer className="bg-[#0e0f0c] text-[#e8ebe6]" style={{ ['--ink' as string]: '#ffffff' }}>
+    <footer className="bg-[#0b0b0d] text-[#e8ebe6]" style={{ ['--ink' as string]: '#ffffff' }}>
       <div className="mx-auto max-w-6xl px-4 pb-10 pt-14 sm:px-6">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">

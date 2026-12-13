@@ -27,7 +27,7 @@ import { pluralRu } from '@/lib/plural';
 import { Icon } from '@/components/Icon';
 import { Skeleton } from '@/components/ui';
 
-const card = 'rounded-[var(--radius-card)] border border-line bg-surface';
+const card = 'rounded-[var(--radius-card)] bg-surface';
 
 export function SchoolSummary({ owner = false }: { owner?: boolean }) {
   const [classes, setClasses] = useState<ClassSummary[] | null>(null);
@@ -62,21 +62,22 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
 
   return (
     <div className="space-y-3">
-      <div className={card}>
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-t-[var(--radius-card)] bg-line sm:grid-cols-4">
-          <Stat label="Учеников" value={total.students} hint={total.joinedWeek ? `+${total.joinedWeek} за неделю` : undefined} />
-          <Stat label="Сохранили события" value={total.withSaves} />
-          <Stat label="Подали заявку" value={total.applied} />
-          <Stat label="Рекомендаций" value={recs.length} />
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Пришли за неделю" value={total.joinedWeek} />
+        <Stat label="Сохранили события" value={total.withSaves} />
+        <Stat label="Подали заявку" value={total.applied} />
+        <Stat label="Рекомендаций" value={recs.length} />
+      </div>
+      <div className={`${card} p-2`}>
+        <h2 className="px-3 pb-1 pt-3 text-[17px] font-bold text-ink-900">Классы</h2>
         {total.students > 0 && total.consented < total.students && (
-          <p className="border-t border-line px-4 py-3 text-xs text-ink-3">
+          <p className="px-3 pb-2 text-xs leading-relaxed text-ink-3">
             Согласия родителей: {total.consented} из {total.students}. Ученики сами отправляют родителю ссылку из «Моего пути»
             {owner ? '. Если школа уже собрала бумажные согласия, нажмите «Собраны» у класса.' : '.'}
           </p>
         )}
         {classes.length === 0 ? (
-          <p className="p-4 text-sm text-ink-3">
+          <p className="px-3 pb-3 text-sm text-ink-3">
             Пока никто не подключился. Отправьте ссылку для учеников в чаты классов или распечатайте{' '}
             <Link href="/school/poster" className="font-semibold text-brand-ink hover:underline">
               плакат с QR-кодом
@@ -86,7 +87,7 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-t border-line text-left text-xs text-ink-3">
+              <tr className="text-left text-xs text-ink-3">
                 <th className="px-4 py-2 font-medium">Класс</th>
                 <th className="px-2 py-2 text-right font-medium">Учеников</th>
                 <th className="px-2 py-2 text-right font-medium">Сохранили</th>
@@ -94,13 +95,13 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
                 <th className="px-4 py-2 text-right font-medium">Согласия</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line border-t border-line">
+            <tbody>
               {classes.map((row) => {
                 const key = `${row.grade}-${row.classLetter ?? ''}`;
                 const missing = row.students - row.consented;
                 return (
-                <tr key={key}>
-                  <td className="px-4 py-2 font-semibold text-ink-900">{classLabel(row.grade, row.classLetter)}</td>
+                <tr key={key} className="even:bg-surface-2/60 [&>td:first-child]:rounded-l-[10px] [&>td:last-child]:rounded-r-[10px]">
+                  <td className="px-4 py-2.5 font-bold text-ink-900">{classLabel(row.grade, row.classLetter)}</td>
                   <td className="px-2 py-2 text-right tabular-nums text-ink-2">{row.students}</td>
                   <td className="px-2 py-2 text-right tabular-nums text-ink-2">{row.withSaves}</td>
                   <td className="px-2 py-2 text-right tabular-nums text-ink-2">{row.applied}</td>
@@ -134,20 +135,24 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
         )}
       </div>
 
-      <div className={card}>
-        <div className="flex items-center justify-between gap-3 p-4">
+      <div className={`${card} p-2`}>
+        <div className="flex items-center justify-between gap-3 p-3">
           <div>
-            <p className="text-sm font-semibold text-ink-900">Рекомендации школы</p>
+            <p className="text-[17px] font-bold text-ink-900">Рекомендации школы</p>
             <p className="mt-0.5 text-xs text-ink-3">Откройте событие в афише и нажмите «Рекомендовать классу».</p>
           </div>
-          <Link href="/events" className="shrink-0 text-sm font-semibold text-brand-ink hover:underline">
-            Афиша
+          <Link
+            href="/events"
+            className="t-lift inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-marker px-3.5 text-sm font-bold text-on-marker"
+          >
+            Выбрать в афише
+            <Icon name="arrow-right" size={14} />
           </Link>
         </div>
         {recs.length > 0 && (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul>
             {recs.map((rec) => (
-              <li key={rec.id} className="flex items-start gap-3 px-4 py-3">
+              <li key={rec.id} className="flex items-start gap-3 rounded-[var(--radius-control)] px-3 py-2.5 hover:bg-surface-2">
                 <div className="min-w-0 flex-1">
                   <Link href={`/events/${rec.eventId}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline">
                     {rec.title}
@@ -156,9 +161,15 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
                     {targetLabel(rec.grade, rec.classLetter)} · до {formatEventDate(rec.registrationDeadline, 'ru')}
                     {rec.teacherName ? ` · ${rec.teacherName}` : ''}
                   </p>
-                  <p className="mt-1 text-xs text-ink-2">
-                    Из {rec.targeted}: сохранили {rec.saved}, подали {rec.applied}
-                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="flex h-1.5 w-40 overflow-hidden rounded-full bg-surface-2">
+                      <span className="h-full bg-ok" style={{ width: `${rec.targeted ? (rec.applied / rec.targeted) * 100 : 0}%` }} />
+                      <span className="h-full bg-gold" style={{ width: `${rec.targeted ? (Math.max(0, rec.saved - rec.applied) / rec.targeted) * 100 : 0}%` }} />
+                    </div>
+                    <span className="text-xs text-ink-2">
+                      из {rec.targeted}: сохранили {rec.saved}, подали {rec.applied}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -182,10 +193,10 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
 
 function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
-    <div className="bg-surface p-4">
-      <p className="text-xs text-ink-3">{label}</p>
-      <p className="mt-0.5 text-2xl font-bold tabular-nums text-ink-900">{value}</p>
-      {hint && <p className="text-xs text-ok">{hint}</p>}
+    <div className={`${card} p-4`}>
+      <p className="text-[13px] font-semibold text-ink-3">{label}</p>
+      <p className="mt-2 text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-ink-900">{value}</p>
+      {hint && <p className="mt-1 text-xs font-semibold text-ok">{hint}</p>}
     </div>
   );
 }

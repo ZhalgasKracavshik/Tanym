@@ -103,7 +103,7 @@ export default function PrivacyPage() {
         </div>
       </section>
 
-      <section className="mt-12 rounded-[var(--radius-card)] border border-line bg-ink-50 p-6">
+      <section className="mt-12 rounded-[var(--radius-card)] bg-surface p-6">
         <h2 className="text-xl font-medium text-ink-900">Если ученику нет 18 лет</h2>
         <p className="mt-3 text-[15px] leading-relaxed text-ink-600">
           Регистрируясь, ученик подтверждает, что родители или законные представители знают о его занятиях

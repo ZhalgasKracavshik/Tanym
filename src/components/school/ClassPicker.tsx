@@ -86,7 +86,7 @@ export function ClassPicker({ value, onChange }: { value: ClassChoice; onChange:
             maxLength={2}
             placeholder="Другая"
             aria-label="Другая литера"
-            className="min-h-11 w-24 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm uppercase text-ink-900 placeholder:normal-case placeholder:text-ink-3 focus:border-brand focus:outline-none"
+            className="min-h-11 w-24 rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 text-sm uppercase text-ink-900 placeholder:normal-case placeholder:text-ink-3 focus:border-brand focus:outline-none"
           />
         </div>
         {value.letter === undefined && (

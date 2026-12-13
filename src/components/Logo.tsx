@@ -44,7 +44,7 @@ export function LogoMark({ size = 32, className = '', animated = false }: LogoPr
       */}
       <g transform="rotate(20 20 20)">
         <rect x="11" y="6" width="11" height="29" rx="5.5" style={{ fill: 'var(--ink)' }} className={animated ? 't-cap-back' : undefined} />
-        <rect x="18.5" y="3" width="10" height="18" rx="5" style={{ fill: '#9fe870' }} className={animated ? 't-cap-front' : undefined} />
+        <rect x="18.5" y="3" width="10" height="18" rx="5" style={{ fill: '#ff7a1a' }} className={animated ? 't-cap-front' : undefined} />
       </g>
     </svg>
   );

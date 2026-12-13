@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 /**
- * Дизайн-токены AltynJol: направление «Сочный» (холст Claude Design,
- * страница «Раунд 4»).
+ * Дизайн-токены AltynJol: направление C «Энергия» (design-r6).
  *
- * Шалфейный фон, белые карточки без рамок, почти чёрный текст и один
- * акцент, лайм. Лайм только для главного действия и активного состояния.
- * Красный и жёлтый только для срочности срока. События оформлены как
- * билеты с корешком даты. Без смайликов и картинок-заглушек.
+ * Тёмный по умолчанию. Глубина строится лесенкой поверхностей
+ * (bg → surface → surface-2), а не рамками и тенями: рамка вокруг каждой
+ * карточки и мягкая тень под ней — главный признак «сгенерированного»
+ * интерфейса, от них отказались. Главное действие — белая (в светлой теме
+ * чёрная) кнопка. Цвет только по смыслу: оранжевый и жёлтый — срочность
+ * срока, цвета видов событий и предметов — метки. Один шрифт, Manrope;
+ * иерархия размером и весом. Правила целиком — docs/design.md.
  *
  * Два слоя.
  * 1. Семантические переменные (--bg, --surface, --ink, --brand, --gold…)
@@ -37,6 +39,7 @@
   --color-link: var(--link);
   --color-edge: var(--edge);
   --color-marker: var(--marker);
+  --color-accent: var(--accent);
   --color-margin-line: var(--margin-line);
   --color-on-marker: var(--on-marker);
 
@@ -113,16 +116,16 @@
   --color-subject-biology: #4d7c1a;
   --color-subject-english: #b0406a;
 
-  --font-sans: var(--font-golos), ui-sans-serif, system-ui, sans-serif;
-  /* Заголовки и крупные цифры — Unbounded. */
-  --font-display: var(--font-unbounded), var(--font-golos), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  /* Заголовки — тот же Manrope, но 800 и плотнее: иерархия размером, а не вторым шрифтом. */
+  --font-display: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   
   /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
   --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
   /* Радиусы: карточка 16, элемент управления 12, капсула */
-  --radius-card: 24px;
-  --radius-control: 14px;
+  --radius-card: 20px;
+  --radius-control: 12px;
   --radius-pill: 999px;
 
   --shadow-rest: var(--shadow-1);
@@ -139,121 +142,124 @@
 /* Светлая тема (по умолчанию) */
 :root {
   color-scheme: light;
-  --bg: #f4f6ef;
+  --bg: #f4f4f5;
   --surface: #ffffff;
-  --surface-2: #ecefe6;
-  --sage: #e8ebe6;
+  --surface-2: #ececef;
+  --sage: #ececef;
   --raised: #ffffff;
-  --line: #e3e7dc;
-  --line-2: #cdd3c4;
-  --ink: #0e0f0c;
-  --ink-2: #454745;
-  --ink-3: #6b6e68;
-  --brand: #0e0f0c;
-  --brand-strong: #25271f;
-  --brand-ink: #163300;
-  --brand-soft: #e2f6d5;
-  --on-brand: #9fe870;
-  --link: #1f6b2d;
-  --gold: #ffd11a;
-  --gold-soft: #fff4c2;
-  --gold-ink: #6b5200;
-  --hot: #d03238;
-  --hot-soft: #fde4e4;
-  --ok: #1f8a3d;
-  --ok-soft: #e2f6d5;
-  --hero: #0e0f0c;
+  --line: #e7e7ea;
+  --line-2: #d4d4d9;
+  --ink: #0b0b0d;
+  --ink-2: #47474f;
+  --ink-3: #74747c;
+  --brand: #0b0b0d;
+  --brand-strong: #26262b;
+  --brand-ink: #0b0b0d;
+  --brand-soft: #ececef;
+  --on-brand: #ffffff;
+  --link: #d9480f;
+  --accent: #ff6a00;
+  --gold: #f5b301;
+  --gold-soft: #fff3cf;
+  --gold-ink: #7a5600;
+  --hot: #e5383b;
+  --hot-soft: #fde6e6;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
+  --hero: #0b0b0d;
   --hero-ink: #ffffff;
-  --hero-ink-2: #bfc3ba;
-  --edge: #e3e7dc;
+  --hero-ink-2: #a1a1aa;
+  --edge: #e7e7ea;
   --grid: transparent;
   --margin-line: transparent;
-  --marker: #9fe870;
-  --on-marker: #163300;
-  --hard: 0 1px 0 #e3e7dc;
-  --hard-lift: 0 14px 30px -12px rgba(14, 15, 12, 0.22);
-  --shadow-1: 0 1px 0 #e3e7dc;
-  --shadow-2: 0 14px 30px -12px rgba(14, 15, 12, 0.22);
+  --marker: #0b0b0d;
+  --on-marker: #ffffff;
+  --hard: none;
+  --hard-lift: 0 18px 40px -20px rgba(11, 11, 13, 0.28);
+  --shadow-1: none;
+  --shadow-2: 0 18px 40px -20px rgba(11, 11, 13, 0.28);
 }
 
 /* Тёмная тема: выбрана явно или «как в системе» при тёмной системе */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0e0f0c;
-  --surface: #1a1c16;
-  --surface-2: #25271f;
-  --sage: #161813;
-  --raised: #1f211b;
-  --line: #2c2f27;
-  --line-2: #3d4136;
-  --ink: #f2f4ee;
-  --ink-2: #c4c8bd;
-  --ink-3: #9a9e95;
-  --brand: #9fe870;
-  --brand-strong: #cdffad;
-  --brand-ink: #9fe870;
-  --brand-soft: #1f3312;
-  --on-brand: #0e0f0c;
-  --link: #9fe870;
-  --gold: #ffd11a;
-  --gold-soft: #3a3210;
-  --gold-ink: #ffe066;
-  --hot: #ff6b6b;
-  --hot-soft: #3a1616;
-  --ok: #6fd08a;
-  --ok-soft: #173020;
-  --hero: #1a1c16;
-  --hero-ink: #f2f4ee;
-  --hero-ink-2: #9a9e95;
-  --edge: #2c2f27;
+  --bg: #0b0b0d;
+  --surface: #151517;
+  --surface-2: #1e1e21;
+  --sage: #111113;
+  --raised: #1a1a1d;
+  --line: #222226;
+  --line-2: #303035;
+  --ink: #f4f4f6;
+  --ink-2: #b9b9c0;
+  --ink-3: #85858e;
+  --brand: #ffffff;
+  --brand-strong: #e6e6e8;
+  --brand-ink: #ffffff;
+  --brand-soft: #232327;
+  --on-brand: #0b0b0d;
+  --link: #ff9a3d;
+  --accent: #ff7a1a;
+  --gold: #facc15;
+  --gold-soft: #2e2608;
+  --gold-ink: #fde047;
+  --hot: #ff6a3d;
+  --hot-soft: #331509;
+  --ok: #34d399;
+  --ok-soft: #0c2a1f;
+  --hero: #151517;
+  --hero-ink: #f4f4f6;
+  --hero-ink-2: #85858e;
+  --edge: #222226;
   --grid: transparent;
   --margin-line: transparent;
-  --marker: #9fe870;
-  --on-marker: #163300;
-  --hard: 0 1px 0 #2c2f27;
-  --hard-lift: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
-  --shadow-1: 0 1px 0 #2c2f27;
-  --shadow-2: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
+  --marker: #ffffff;
+  --on-marker: #0b0b0d;
+  --hard: none;
+  --hard-lift: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+  --shadow-1: none;
+  --shadow-2: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0e0f0c;
-    --surface: #1a1c16;
-    --surface-2: #25271f;
-    --sage: #161813;
-    --raised: #1f211b;
-    --line: #2c2f27;
-    --line-2: #3d4136;
-    --ink: #f2f4ee;
-    --ink-2: #c4c8bd;
-    --ink-3: #9a9e95;
-    --brand: #9fe870;
-    --brand-strong: #cdffad;
-    --brand-ink: #9fe870;
-    --brand-soft: #1f3312;
-    --on-brand: #0e0f0c;
-    --link: #9fe870;
-    --gold: #ffd11a;
-    --gold-soft: #3a3210;
-    --gold-ink: #ffe066;
-    --hot: #ff6b6b;
-    --hot-soft: #3a1616;
-    --ok: #6fd08a;
-    --ok-soft: #173020;
-    --hero: #1a1c16;
-    --hero-ink: #f2f4ee;
-    --hero-ink-2: #9a9e95;
-    --edge: #2c2f27;
+    --bg: #0b0b0d;
+    --surface: #151517;
+    --surface-2: #1e1e21;
+    --sage: #111113;
+    --raised: #1a1a1d;
+    --line: #222226;
+    --line-2: #303035;
+    --ink: #f4f4f6;
+    --ink-2: #b9b9c0;
+    --ink-3: #85858e;
+    --brand: #ffffff;
+    --brand-strong: #e6e6e8;
+    --brand-ink: #ffffff;
+    --brand-soft: #232327;
+    --on-brand: #0b0b0d;
+    --link: #ff9a3d;
+    --accent: #ff7a1a;
+    --gold: #facc15;
+    --gold-soft: #2e2608;
+    --gold-ink: #fde047;
+    --hot: #ff6a3d;
+    --hot-soft: #331509;
+    --ok: #34d399;
+    --ok-soft: #0c2a1f;
+    --hero: #151517;
+    --hero-ink: #f4f4f6;
+    --hero-ink-2: #85858e;
+    --edge: #222226;
     --grid: transparent;
     --margin-line: transparent;
-    --marker: #9fe870;
-    --on-marker: #163300;
-    --hard: 0 1px 0 #2c2f27;
-    --hard-lift: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
-    --shadow-1: 0 1px 0 #2c2f27;
-    --shadow-2: 0 16px 34px -14px rgba(0, 0, 0, 0.7);
+    --marker: #ffffff;
+    --on-marker: #0b0b0d;
+    --hard: none;
+    --hard-lift: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+    --shadow-1: none;
+    --shadow-2: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
   }
 }
 
@@ -278,8 +284,7 @@ body {
  * буквы, тем заметнее просветы между ними. Небольшое отрицательное значение
  * возвращает заголовку плотность, а тексту оставляет привычную читаемость.
  */
-/* Unbounded только у заголовка страницы: подзаголовки и названия в карточках
-   набраны Golos 800, широкий акцидентный шрифт в мелком кегле читается хуже. */
+/* Заголовок страницы — Manrope 800 с плотной разрядкой, подзаголовки — 700. */
 h2,
 h3 {
   letter-spacing: -0.012em;
@@ -287,7 +292,8 @@ h3 {
 
 h1 {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  font-weight: 800;
+  letter-spacing: -0.035em;
 }
 
 /*

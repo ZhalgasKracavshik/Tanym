@@ -120,25 +120,26 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left hover:bg-surface-2/60"
+      className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[var(--radius-control)] px-2 py-2.5 text-left hover:bg-surface-2"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink-900">{label}</span>
         <span className="block text-xs text-ink-3">{hint}</span>
       </span>
-      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-ink-900' : 'bg-line-2'}`}>
+      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-ok' : 'bg-line-2'}`}>
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
         />
       </span>
     </button>
   );
 }
 
-const card = 'scroll-mt-6 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5';
+/* Карточка без рамки, поле — заливка на ступень светлее (docs/design.md). */
+const card = 'scroll-mt-6 rounded-[var(--radius-card)] bg-surface p-5 sm:p-6';
 const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
 const input =
-  'h-11 w-full rounded-[var(--radius-control)] border border-line-2 bg-raised px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-ink focus:ring-2 focus:ring-ink/10';
+  'h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3.5 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-ink-3';
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -298,7 +299,7 @@ export default function EditProfilePage() {
     <>
       <Link
         href="/profile"
-        className="t-lift inline-flex h-11 items-center justify-center rounded-full px-5 text-sm font-semibold text-ink-900 shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:bg-surface-2"
+        className="t-lift inline-flex h-11 items-center justify-center rounded-[var(--radius-control)] px-5 text-sm font-semibold text-ink-900 bg-surface-2 hover:bg-surface-2"
       >
         {t.cancel}
       </Link>
@@ -308,7 +309,7 @@ export default function EditProfilePage() {
         disabled={!dirty || busy || leaving}
         aria-busy={busy || leaving}
         data-press
-        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 t-lift rounded-full bg-marker px-6 text-sm font-semibold text-on-marker sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
+        className={`inline-flex h-11 flex-1 items-center justify-center gap-2 t-lift rounded-[var(--radius-control)] bg-marker px-6 text-sm font-semibold text-on-marker sm:flex-none ${busy || leaving ? '' : 'disabled:opacity-50'}`}
       >
         {busy || leaving ? <RingSpinner size={16} /> : <Icon name="check" size={16} />}
         {busy || leaving ? t.saving : t.save}
@@ -322,13 +323,13 @@ export default function EditProfilePage() {
         <Link
           href="/profile"
           aria-label={t.back}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-ink-2 hover:text-ink-900"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink-900"
         >
           <Icon name="arrow-left" size={18} />
         </Link>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-3">{t.crumbs}</p>
-          <h1 className="truncate text-xl font-bold tracking-[-0.01em] text-ink-900 sm:text-2xl">{t.title}</h1>
+          <h1 className="truncate text-[24px] text-ink-900 sm:text-[30px]">{t.title}</h1>
         </div>
         <div className="hidden items-center gap-3 lg:flex">
           {dirty && (
@@ -352,13 +353,13 @@ export default function EditProfilePage() {
         <div className="min-w-0 space-y-4">
           {/* --- Фото --- */}
           <section id="photo" className={card}>
-            <h2 className="text-base font-semibold text-ink-900">{t.photo}</h2>
+            <h2 className="text-[17px] font-bold text-ink-900">{t.photo}</h2>
             <p className="mt-0.5 text-sm text-ink-3">{t.photoHint}</p>
             <div className="mt-4 flex items-center gap-4">
               <Avatar name={name} colorId={color} photoUrl={photo} size={80} />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="t-lift inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-ink-900 px-4 text-sm font-semibold text-bg">
+                  <label className="t-lift inline-flex h-10 cursor-pointer items-center gap-2 rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker">
                     <Icon name="camera" size={16} />
                     {photoBusy ? t.uploading : t.upload}
                     <input
@@ -404,7 +405,7 @@ export default function EditProfilePage() {
 
           {/* --- Основное --- */}
           <section id="basics" className={`${card} space-y-4`}>
-            <h2 className="text-base font-semibold text-ink-900">{t.basics}</h2>
+            <h2 className="text-[17px] font-bold text-ink-900">{t.basics}</h2>
             <div>
               <label htmlFor="name" className={label}>
                 {t.name}
@@ -422,8 +423,8 @@ export default function EditProfilePage() {
                       type="button"
                       aria-pressed={grade === item}
                       onClick={() => patch({ grade: item })}
-                      className={`h-10 rounded-[10px] border text-sm font-semibold tabular-nums transition-colors ${
-                        grade === item ? 'border-ink-900 bg-ink-900 text-bg' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
+                      className={`h-10 rounded-[10px] text-sm font-bold tabular-nums transition-colors ${
+                        grade === item ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line-2 hover:text-ink-900'
                       }`}
                     >
                       {item}
@@ -447,12 +448,12 @@ export default function EditProfilePage() {
                         type="button"
                         aria-pressed={on}
                         onClick={() => patch({ knowledgeLevel: on ? null : item.id })}
-                        className={`rounded-xl border p-2.5 text-left transition-colors ${
-                          on ? 'border-ink-900 bg-surface-2' : 'border-line-2 bg-raised hover:border-ink-3'
+                        className={`rounded-[var(--radius-control)] p-3 text-left transition-colors ${
+                          on ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-900 hover:bg-line-2'
                         }`}
                       >
-                        <span className="block text-sm font-semibold text-ink-900">{text.title}</span>
-                        <span className="mt-0.5 block text-[11.5px] leading-snug text-ink-3">{text.hint}</span>
+                        <span className="block text-sm font-bold">{text.title}</span>
+                        <span className={`mt-0.5 block text-[11.5px] leading-snug ${on ? 'opacity-70' : 'text-ink-3'}`}>{text.hint}</span>
                       </button>
                     );
                   })}
@@ -498,7 +499,7 @@ export default function EditProfilePage() {
 
           {showAbout && (
             <section id="interests" className={card}>
-              <h2 className="text-base font-semibold text-ink-900">{t.interests}</h2>
+              <h2 className="text-[17px] font-bold text-ink-900">{t.interests}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.interestsHint.replace('{n}', String(interests.length))}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {INTERESTS.map((item) => {
@@ -509,8 +510,8 @@ export default function EditProfilePage() {
                       type="button"
                       aria-pressed={on}
                       onClick={() => patch({ interests: on ? interests.filter((id) => id !== item.id) : [...interests, item.id] })}
-                      className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                        on ? 'border-ink-900 bg-ink-900 text-bg' : 'border-line-2 bg-raised text-ink-2 hover:text-ink-900'
+                      className={`inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-bold transition-colors ${
+                        on ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line-2 hover:text-ink-900'
                       }`}
                     >
                       {interestTitle(item.id, lang)}
@@ -525,7 +526,7 @@ export default function EditProfilePage() {
           {/* --- Контакты --- */}
           <section id="contacts" className={`${card} space-y-4`}>
             <div>
-              <h2 className="text-base font-semibold text-ink-900">{t.contacts}</h2>
+              <h2 className="text-[17px] font-bold text-ink-900">{t.contacts}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.contactsHint}</p>
             </div>
             <div>
@@ -547,9 +548,9 @@ export default function EditProfilePage() {
 
           {!isParentRole && (
             <section id="privacy" className={card}>
-              <h2 className="text-base font-semibold text-ink-900">{t.privacy}</h2>
+              <h2 className="text-[17px] font-bold text-ink-900">{t.privacy}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.privacyHint}</p>
-              <div className="mt-2 divide-y divide-line">
+              <div className="mt-2 space-y-0.5">
                 {(['profileVisible', 'discoverable', 'friendsSeeEvents', 'progressVisible'] as const).map((key) => (
                   <Toggle
                     key={key}
@@ -566,7 +567,7 @@ export default function EditProfilePage() {
 
         {/* --- Разделы и предпросмотр --- */}
         <aside className="sticky top-6 hidden space-y-3 lg:block">
-          <nav aria-label={t.sections} className="rounded-[var(--radius-card)] border border-line bg-surface p-1.5">
+          <nav aria-label={t.sections} className="rounded-[var(--radius-card)] bg-surface p-1.5">
             {[
               { id: 'photo', label: t.photo },
               { id: 'basics', label: t.basics },
@@ -574,40 +575,40 @@ export default function EditProfilePage() {
               { id: 'contacts', label: t.contacts },
               ...(!isParentRole ? [{ id: 'privacy', label: t.privacy }] : []),
             ].map((item) => (
-              <a key={item.id} href={`#${item.id}`} className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink-900">
+              <a key={item.id} href={`#${item.id}`} className="block rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-surface-2 hover:text-ink-900">
                 {item.label}
               </a>
             ))}
           </nav>
-          <section className="rounded-[var(--radius-card)] border border-line bg-surface p-4">
-            <p className="flex items-center justify-between text-sm font-semibold text-ink-900">
+          {/* Живой предпросмотр: та же визитка, что на странице профиля. */}
+          <section className="rounded-[var(--radius-card)] bg-[radial-gradient(130%_110%_at_0%_0%,#7c3aed_0%,#db2777_52%,#f97316_100%)] p-4 text-white">
+            <p className="flex items-center justify-between text-[12px] font-semibold text-white/80">
               {t.preview}
-              <span className="inline-flex items-center gap-1 text-[11px] font-normal text-ink-3">
+              <span className="inline-flex items-center gap-1">
                 <Icon name="eye" size={12} />
                 {t.previewTag}
               </span>
             </p>
-            <div className="mt-3 flex items-center gap-3">
-              <Avatar name={name} colorId={color} photoUrl={photo} size={52} />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-ink-900">{name}</p>
-                <p className="text-xs text-ink-3">
-                  {[ROLE_LABELS[role]?.[lang], isStudent && grade ? `${grade} ${t.gradeWord}` : null].filter(Boolean).join(' · ')}
-                </p>
-              </div>
+            <div className="mt-3">
+              <Avatar name={name} colorId={color} photoUrl={photo} size={56} />
+              <p className="mt-3 break-words text-[20px] font-extrabold leading-tight tracking-[-0.02em]">{name}</p>
+              <p className="mt-0.5 text-xs font-medium text-white/80">
+                {[ROLE_LABELS[role]?.[lang], isStudent && grade ? `${grade} ${t.gradeWord}` : null].filter(Boolean).join(' · ')}
+              </p>
             </div>
             {interests.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1">
-                {interests.slice(0, 3).map((id) => (
-                  <span key={id} className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2">
+                {interests.filter((id) => interestTitle(id, lang)).slice(0, 3).map((id) => (
+                  <span key={id} className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">
                     {interestTitle(id, lang)}
                   </span>
                 ))}
-                {interests.length > 3 && <span className="text-[11px] text-ink-3">+{interests.length - 3}</span>}
+                {interests.length > 3 && <span className="text-[11px] text-white/80">+{interests.length - 3}</span>}
               </div>
             )}
+            {bio && <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-white/85">{bio}</p>}
           </section>
-          <p className="flex gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-3 text-xs text-ink-3">
+          <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs text-ink-3">
             <Icon name="lock" size={14} className="mt-px shrink-0" />
             {t.privateNote}
           </p>
@@ -615,7 +616,7 @@ export default function EditProfilePage() {
       </div>
 
       {/* Телефон: действия под пальцем. */}
-      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-[65] flex gap-2 bg-bg/90 px-4 backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         {actions}
       </div>
     </div>

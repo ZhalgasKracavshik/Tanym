@@ -342,7 +342,7 @@ export function TopicBuilder({ subject, onPublished }: { subject: Subject; onPub
               как один длинный список полей: границу между «Заданием 1» и
               «Заданием 2» держала только тонкая рамка.
             */
-            <div key={index} className="rounded-[var(--radius-card)] border border-line bg-ink-50/60 p-5">
+            <div key={index} className="rounded-[var(--radius-card)] bg-surface p-5">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-ink-700">
                   {t.task} {index + 1}

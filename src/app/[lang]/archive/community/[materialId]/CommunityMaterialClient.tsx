@@ -251,7 +251,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
       href={fileUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+      className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-surface-2"
     >
       <Icon name="download" size={16} />
       Скачать PDF

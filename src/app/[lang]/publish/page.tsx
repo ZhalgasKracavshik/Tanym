@@ -126,7 +126,7 @@ export default function PublishPage() {
             <Link
               key={tile.href}
               href={tile.href}
-              className="group rounded-[var(--radius-card)] bg-surface p-4 outline-none transition-colors hover:border-brand hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="group rounded-[var(--radius-card)] bg-surface p-4 outline-none transition-colors hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                 <Icon name={tile.icon} size={19} />

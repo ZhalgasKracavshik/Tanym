@@ -53,7 +53,7 @@ export function buildSchoolReportEmail(
     tips.push('На этой неделе учителя ничего не рекомендовали. Одно нажатие «Рекомендовать классу» на странице события заметно поднимает заявки.');
   }
 
-  const schoolUrl = `${siteUrl}/settings/school`;
+  const schoolUrl = `${siteUrl}/school`;
   const text = [
     greeting,
     `Итоги недели: ${stats.schoolName}.`,

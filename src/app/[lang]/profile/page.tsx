@@ -26,7 +26,8 @@ import { interestTitle, knowledgeLevelText } from '@/lib/profileFields';
 import { parseSocialLinks, platformMeta, shortenUrl } from '@/lib/social';
 import { LEVEL_TITLES, PLACE_TITLES } from '@/lib/portfolio';
 import type { Dict } from '@/lib/i18n';
-import type { SchoolEvent } from '@/lib/events';
+import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
+import { pluralEn, pluralRu } from '@/lib/plural';
 import { Avatar } from '@/components/Avatar';
 import { Icon, type IconName } from '@/components/Icon';
 import { EventCard } from '@/components/EventCard';
@@ -69,6 +70,12 @@ const T: Dict<{
   completeHint: string;
   fill: Record<'photo' | 'bio' | 'interests' | 'socials' | 'grade' | 'level', string>;
   complete: string;
+  nearest: string;
+  nearestNone: string;
+  days: (n: number) => string;
+  until: (date: string) => string;
+  calendarAll: string;
+  goal: string;
 }> = {
   ru: {
     grade: (n) => `${n} класс`,
@@ -112,6 +119,12 @@ const T: Dict<{
       level: 'Уровень подготовки',
     },
     complete: 'Профиль заполнен полностью.',
+    nearest: 'Ближайший мой срок',
+    nearestNone: 'Сохрани событие в афише, и здесь появится отсчёт до конца регистрации.',
+    days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    until: (date) => `подать до ${date}`,
+    calendarAll: 'Все сроки в календарь',
+    goal: 'Цель',
   },
   kk: {
     grade: (n) => `${n} сынып`,
@@ -155,6 +168,12 @@ const T: Dict<{
       level: 'Дайындық деңгейі',
     },
     complete: 'Профиль толық толтырылған.',
+    nearest: 'Менің ең жақын мерзімім',
+    nearestNone: 'Афишадан іс-шараны сақта, мұнда тіркеу аяқталғанға дейінгі кері санақ шығады.',
+    days: () => 'күн',
+    until: (date) => `${date} дейін тапсыру`,
+    calendarAll: 'Барлық мерзімді күнтізбеге',
+    goal: 'Мақсат',
   },
   en: {
     grade: (n) => `Grade ${n}`,
@@ -198,6 +217,12 @@ const T: Dict<{
       level: 'Skill level',
     },
     complete: 'Your profile is complete.',
+    nearest: 'My nearest deadline',
+    nearestNone: 'Save an event in the listings and a countdown to its deadline appears here.',
+    days: (n) => pluralEn(n, 'day', 'days'),
+    until: (date) => `apply by ${date}`,
+    calendarAll: 'All deadlines to calendar',
+    goal: 'Goal',
   },
 };
 
@@ -207,7 +232,8 @@ const STEPS: { id: SaveStatus; icon: IconName; tone: string }[] = [
   { id: 'participated', icon: 'trophy', tone: 'text-gold-ink' },
 ];
 
-const box = 'rounded-[var(--radius-card)] border border-line bg-surface';
+/* Карточка — ступень поверхности, без рамки и тени (docs/design.md). */
+const box = 'rounded-[var(--radius-card)] bg-surface';
 
 function ProfileView() {
   const router = useRouter();
@@ -215,7 +241,7 @@ function ProfileView() {
   const { state } = useStore();
   const lang = state.language;
   const t = T[lang];
-  const { profile, loading } = useSchoolAuth();
+  const { profile, loading, schoolClass } = useSchoolAuth();
   const events = usePublishedEvents();
   const { ids: savedIds, statuses, toggle } = useSavedEvents();
   const portfolio = usePortfolio(profile?.role === 'student' ? profile.id : null);
@@ -244,7 +270,7 @@ function ProfileView() {
   const isStudent = role === 'student';
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
   const level = knowledgeLevelText(profile.knowledge_level, lang);
-  const subtitle = [ROLE_LABELS[role]?.[lang], isStudent && profile.grade ? t.grade(profile.grade) : null]
+  const subtitle = [ROLE_LABELS[role]?.[lang], isStudent && profile.grade ? t.grade(profile.grade) : null, schoolClass?.name ?? null]
     .filter(Boolean)
     .join(' · ');
   const interests = (profile.interests ?? []).map((id) => interestTitle(id, lang)).filter(Boolean) as string[];
@@ -279,6 +305,25 @@ function ProfileView() {
   const percent = Math.round((done / checks.length) * 100);
   const missing = checks.filter((item) => !item.ok);
 
+  // Ближайший срок среди сохранённых, по которым ещё можно подать заявку.
+  const upcoming = saved.filter((event) => {
+    const status = eventStatus(event);
+    return (status === 'open' || status === 'closing-soon') && statusOf(event) === 'saved';
+  });
+  const nearest = [...upcoming].sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline))[0] ?? null;
+  const nearestDays = nearest ? Math.max(0, daysLeftUntil(nearest.registrationDeadline)) : 0;
+  const goal = profile.target_label || profile.goal_custom || null;
+
+  function downloadCalendar() {
+    const ics = deadlinesIcs(upcoming, (id) => `${window.location.origin}/${lang === 'kk' ? 'kz' : lang}/events/${id}`);
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'altynjol-deadlines.ics';
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   async function share() {
     const url = `${window.location.origin}/u/${profile!.id}`;
     try {
@@ -312,91 +357,161 @@ function ProfileView() {
           : []),
       ];
 
+  const chip = 'rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm';
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      {/* --- Шапка без обложки --- */}
-      <section className={`${box} flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-6`}>
-        <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={80} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[28px]">{profile.name}</h1>
-          <p className="mt-0.5 text-sm text-ink-3">{subtitle}</p>
-          {(level || interests.length > 0) && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {level && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-ink">
-                  <Icon name="bolt" size={12} />
-                  {level.title}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        {/* --- Карточка-визитка: единственный градиент на странице --- */}
+        <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-[radial-gradient(130%_110%_at_0%_0%,#7c3aed_0%,#db2777_52%,#f97316_100%)] p-5 text-white sm:p-6">
+          <div className="flex items-start gap-4">
+            <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={72} />
+            <div className="ml-auto flex gap-2">
+              {!isParent && (
+                <button
+                  type="button"
+                  onClick={() => void share()}
+                  aria-label={t.share}
+                  className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white/15 px-3 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/25"
+                >
+                  <Icon name={copied ? 'check' : 'link'} size={15} />
+                  <span className="hidden sm:inline">{copied ? t.copied : t.share}</span>
+                </button>
+              )}
+              <Link
+                href="/profile/edit"
+                className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-bold text-[#0b0b0d]"
+              >
+                <Icon name="pencil" size={15} />
+                {t.edit}
+              </Link>
+            </div>
+          </div>
+          <h1 className="mt-4 break-words text-[28px] leading-[1.05] sm:text-[34px]">{profile.name}</h1>
+          <p className="mt-1 text-sm font-medium text-white/80">{subtitle}</p>
+          {(level || interests.length > 0 || goal) && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {goal && (
+                <span className={chip}>
+                  {t.goal}: {goal}
                 </span>
               )}
-              {interests.slice(0, 3).map((title) => (
-                <span key={title} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-2">
+              {level && <span className={chip}>{level.title}</span>}
+              {interests.slice(0, 4).map((title) => (
+                <span key={title} className={chip}>
                   {title}
                 </span>
               ))}
-              {interests.length > 3 && <span className="px-1 py-1 text-xs text-ink-3">+{interests.length - 3}</span>}
-            </div>
-          )}
-        </div>
-        <div className="flex gap-2 sm:flex-col sm:items-stretch lg:flex-row">
-          <Link
-            href="/profile/edit"
-            className="t-lift inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-marker px-4 text-sm font-semibold text-on-marker sm:flex-none"
-          >
-            <Icon name="pencil" size={15} />
-            {t.edit}
-          </Link>
-          {!isParent && (
-            <button
-              type="button"
-              onClick={() => void share()}
-              className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-ink-900 shadow-[inset_0_0_0_1.5px_var(--line-2)] hover:bg-surface-2"
-            >
-              <Icon name={copied ? 'check' : 'link'} size={15} />
-              <span className="hidden sm:inline">{copied ? t.copied : t.share}</span>
-            </button>
-          )}
-        </div>
-      </section>
-
-      <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
-        <div className="min-w-0 space-y-5">
-          {stats.length > 0 && (
-            <div className={`grid gap-2.5 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-              {stats.map((item) => {
-                const inner = (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <span className={`text-[26px] font-bold leading-none tabular-nums ${item.tone}`}>{item.value}</span>
-                      <Icon name={item.icon} size={16} className="text-ink-3" />
-                    </div>
-                    <p className="mt-2 truncate text-xs text-ink-3 sm:text-[13px]">{item.label}</p>
-                  </>
-                );
-                return item.href ? (
-                  <Link key={item.label} href={item.href} className={`${box} t-lift block p-3.5 hover:border-ink-3/40 sm:p-4`}>
-                    {inner}
-                  </Link>
-                ) : (
-                  <div key={item.label} className={`${box} p-3.5 sm:p-4`}>
-                    {inner}
-                  </div>
-                );
-              })}
+              {interests.length > 4 && <span className="px-1 py-1 text-xs font-semibold text-white/80">+{interests.length - 4}</span>}
             </div>
           )}
 
+          {/* Заполненность — прямо в визитке, а не отдельной карточкой */}
+          <div className="mt-5">
+            <div className="h-2 overflow-hidden rounded-full bg-white/25">
+              <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${percent}%` }} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/85">
+              <span className="font-semibold tabular-nums">
+                {t.completeness} · {percent}%
+              </span>
+              {missing.map((item) => (
+                <Link key={item.id} href={item.href} className="inline-flex items-center gap-1 font-semibold text-white underline-offset-2 hover:underline">
+                  <Icon name="plus" size={12} />
+                  {t.fill[item.id]}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* --- Отсчёт до ближайшего своего срока --- */}
+        {!isParent && (
+          <section className={`${box} flex flex-col p-5 sm:p-6`}>
+            <p className="text-[13px] font-semibold text-ink-3">{t.nearest}</p>
+            {events === null ? (
+              <Skeleton className="mt-4 h-24 w-full" />
+            ) : nearest ? (
+              <>
+                <p className="mt-2 flex items-baseline gap-2">
+                  <span
+                    className={`text-[64px] font-extrabold leading-none tracking-[-0.05em] tabular-nums ${
+                      nearestDays <= 3 ? 'text-hot' : nearestDays <= 7 ? 'text-gold' : 'text-ink-900'
+                    }`}
+                  >
+                    {String(nearestDays).padStart(2, '0')}
+                  </span>
+                  <span className="text-lg font-bold text-ink-2">{t.days(nearestDays)}</span>
+                </p>
+                <Link href={`/events/${nearest.id}`} className="mt-3 line-clamp-2 text-[17px] font-bold leading-snug text-ink-900 hover:underline">
+                  {nearest.title}
+                </Link>
+                <p className="mt-1 text-sm text-ink-3">{t.until(formatEventDate(nearest.registrationDeadline, lang))}</p>
+                <button
+                  type="button"
+                  onClick={downloadCalendar}
+                  className="t-lift mt-auto inline-flex h-10 items-center justify-center gap-2 self-start rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-bold text-ink-900 hover:bg-line-2 max-lg:mt-4"
+                >
+                  <Icon name="calendar" size={15} />
+                  {t.calendarAll}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="mt-3 text-sm leading-relaxed text-ink-2">{t.nearestNone}</p>
+                <Link
+                  href="/events"
+                  className="t-lift mt-auto inline-flex h-10 items-center gap-2 self-start rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker max-lg:mt-4"
+                >
+                  {t.openAfisha}
+                  <Icon name="arrow-right" size={15} />
+                </Link>
+              </>
+            )}
+          </section>
+        )}
+      </div>
+
+      {stats.length > 0 && (
+        <div className={`mt-3 grid gap-3 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+          {stats.map((item) => {
+            const inner = (
+              <>
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+                  <Icon name={item.icon} size={14} />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                <span className={`mt-2 block text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums ${item.tone}`}>{item.value}</span>
+              </>
+            );
+            return item.href ? (
+              <Link key={item.label} href={item.href} className={`${box} t-lift block p-4 hover:bg-surface-2`}>
+                {inner}
+              </Link>
+            ) : (
+              <div key={item.label} className={`${box} p-4`}>
+                {inner}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-3">
+        <div className="min-w-0 space-y-3">
+          {/* События — прямо на холсте: карточки событий сами ступень поверхности. */}
           {!isParent && (
-            <section className={`${box} p-4 sm:p-5`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-[17px] font-bold text-ink-900">{t.myEvents}</h2>
-                <Link href="/dashboard" className="t-ul inline-flex items-center gap-1 text-sm font-semibold text-ink-900">
+            <section className="pt-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+                <h2 className="text-[20px] font-bold text-ink-900">{t.myEvents}</h2>
+                <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink-900">
                   {t.myPath}
                   <Icon name="arrow-right" size={14} />
                 </Link>
               </div>
               {saved.length > 0 && (
-                <div role="tablist" className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1">
-                  {(['all', ...STEPS.map((s) => s.id)] as const).map((id) => {
+                <div role="tablist" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                  {(['all', ...STEPS.map((step) => step.id)] as const).map((id) => {
                     const on = filter === id;
                     const n = id === 'all' ? saved.length : counts[id];
                     return (
@@ -406,12 +521,12 @@ function ProfileView() {
                         aria-selected={on}
                         type="button"
                         onClick={() => setFilter(id)}
-                        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${
-                          on ? 'bg-ink-900 text-bg' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
+                        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition-colors ${
+                          on ? 'bg-marker text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
                         }`}
                       >
                         {id === 'all' ? t.all : t.steps[id]}
-                        <span className={`tabular-nums ${on ? 'opacity-70' : 'text-ink-3'}`}>{n}</span>
+                        <span className={`tabular-nums ${on ? 'opacity-60' : 'text-ink-3'}`}>{n}</span>
                       </button>
                     );
                   })}
@@ -420,16 +535,16 @@ function ProfileView() {
               {events === null ? (
                 <Skeleton className="h-32 w-full" />
               ) : saved.length === 0 ? (
-                <div className="rounded-xl bg-surface-2 px-4 py-5 text-sm text-ink-2">
+                <div className="rounded-[var(--radius-card)] bg-surface px-4 py-5 text-sm text-ink-2">
                   {t.emptyEvents}{' '}
                   <Link href="/events" className="font-semibold text-ink-900 underline underline-offset-2">
                     {t.openAfisha}
                   </Link>
                 </div>
               ) : shown.length === 0 ? (
-                <p className="rounded-xl bg-surface-2 px-4 py-5 text-sm text-ink-3">{t.emptyGroup}</p>
+                <p className="rounded-[var(--radius-card)] bg-surface px-4 py-5 text-sm text-ink-3">{t.emptyGroup}</p>
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {shown.map((event) => (
                     <EventCard
                       key={event.id}
@@ -447,11 +562,11 @@ function ProfileView() {
 
           {isStudent && (
             <section className={`${box} p-4 sm:p-5`}>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <h2 className="text-[17px] font-bold text-ink-900">{t.portfolio}</h2>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h2 className="text-[18px] font-bold text-ink-900">{t.portfolio}</h2>
                 <Link
                   href="/achievements/my"
-                  className="t-lift inline-flex h-8 items-center gap-1 rounded-full bg-surface-2 px-3 text-[13px] font-semibold text-ink-900"
+                  className="t-lift inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] bg-surface-2 px-3 text-[13px] font-bold text-ink-900 hover:bg-line-2"
                 >
                   <Icon name="plus" size={14} />
                   {t.addAchievement}
@@ -460,24 +575,24 @@ function ProfileView() {
               {portfolio === null ? (
                 <Skeleton className="h-20 w-full" />
               ) : recent.length === 0 ? (
-                <p className="rounded-xl bg-surface-2 px-4 py-5 text-sm text-ink-2">{t.emptyPortfolio}</p>
+                <p className="rounded-[var(--radius-control)] bg-surface-2 px-4 py-5 text-sm text-ink-2">{t.emptyPortfolio}</p>
               ) : (
-                <ul className="divide-y divide-line">
+                <ul className="-mx-2">
                   {recent.map((item) => (
                     <li key={item.id}>
-                      <Link href={`/achievements/${item.id}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-soft text-gold-ink">
-                          <Icon name="medal" size={17} />
+                      <Link href={`/achievements/${item.id}`} className="flex items-center gap-3 rounded-[var(--radius-control)] p-2 hover:bg-surface-2">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-gold-soft text-gold-ink">
+                          <Icon name="medal" size={18} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-ink-900">{item.title}</span>
+                          <span className="block truncate text-sm font-bold text-ink-900">{item.title}</span>
                           <span className="block truncate text-xs text-ink-3">
                             {LEVEL_TITLES[item.level][lang]} · {PLACE_TITLES[item.place][lang]}
                             {item.status === 'pending' ? ` · ${t.pending}` : ''}
                           </span>
                         </span>
                         {item.status === 'approved' && (
-                          <span className="shrink-0 text-xs font-semibold tabular-nums text-ink-2">+{item.points}</span>
+                          <span className="shrink-0 text-xs font-bold tabular-nums text-ok">+{item.points}</span>
                         )}
                       </Link>
                     </li>
@@ -488,12 +603,12 @@ function ProfileView() {
           )}
 
           {isParent && (
-            <Link href="/family" className={`${box} t-lift flex items-center gap-3 p-4 hover:border-ink-3/40`}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+            <Link href="/family" className={`${box} t-lift flex items-center gap-3 p-4 hover:bg-surface-2`}>
+              <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-surface-2 text-ink-900">
                 <Icon name="users" size={20} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-ink-900">{t.children}</span>
+                <span className="block font-bold text-ink-900">{t.children}</span>
                 <span className="block text-sm text-ink-3">{t.childrenHint}</span>
               </span>
               <Icon name="chevron-right" size={18} className="text-ink-3" />
@@ -501,68 +616,26 @@ function ProfileView() {
           )}
         </div>
 
-        <aside className="mt-5 space-y-4 lg:mt-0">
-          <section className={`${box} p-4`}>
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-[15px] font-semibold text-ink-900">{t.completeness}</h2>
-              <span className="text-sm font-bold tabular-nums text-ink-900">{percent}%</span>
-            </div>
-            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div className="h-full rounded-full bg-marker transition-[width] duration-500" style={{ width: `${percent}%` }} />
-            </div>
-            {missing.length === 0 ? (
-              <p className="mt-2.5 text-xs text-ink-3">{t.complete}</p>
-            ) : (
-              <>
-                <p className="mt-2.5 text-xs text-ink-3">{t.completeHint}</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {missing.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      className="inline-flex items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 py-1 text-xs font-medium text-ink-2 hover:border-ink-3 hover:text-ink-900"
-                    >
-                      <Icon name="plus" size={11} />
-                      {t.fill[item.id]}
-                    </Link>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-
+        <aside className="mt-3 space-y-3 lg:mt-0">
           {profile.bio && !isParent && (
             <section className={`${box} p-4`}>
-              <h2 className="text-[15px] font-semibold text-ink-900">{t.about}</h2>
-              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{profile.bio}</p>
-            </section>
-          )}
-
-          {interests.length > 0 && (
-            <section className={`${box} p-4`}>
-              <h2 className="text-[15px] font-semibold text-ink-900">{t.interests}</h2>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {interests.map((title) => (
-                  <span key={title} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink-2">
-                    {title}
-                  </span>
-                ))}
-              </div>
+              <h2 className="text-[13px] font-semibold text-ink-3">{t.about}</h2>
+              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-900 [overflow-wrap:anywhere]">{profile.bio}</p>
             </section>
           )}
 
           {!isParent && (
             <section className={`${box} p-4`}>
               <div className="flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold text-ink-900">{t.whereFind}</h2>
+                <h2 className="text-[13px] font-semibold text-ink-3">{t.whereFind}</h2>
                 <Link href="/profile/edit#contacts" className="text-sm font-semibold text-ink-2 hover:text-ink-900">
                   {t.change}
                 </Link>
               </div>
               {socials.length === 0 ? (
-                <p className="mt-1.5 text-sm text-ink-3">{t.noSocials}</p>
+                <p className="mt-1.5 text-sm text-ink-2">{t.noSocials}</p>
               ) : (
-                <ul className="mt-2.5 space-y-1">
+                <ul className="mt-2 space-y-0.5">
                   {socials.map((link) => {
                     const meta = platformMeta(link.platform);
                     return (
@@ -571,16 +644,16 @@ function ProfileView() {
                           href={link.url}
                           target="_blank"
                           rel="noopener noreferrer nofollow"
-                          className="-mx-1.5 flex items-center gap-2.5 rounded-xl p-1.5 hover:bg-surface-2"
+                          className="-mx-1.5 flex items-center gap-2.5 rounded-[var(--radius-control)] p-1.5 hover:bg-surface-2"
                         >
                           <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white"
                             style={{ background: meta.color }}
                           >
                             <Icon name={meta.icon} size={16} />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-semibold text-ink-900">{meta.title}</span>
+                            <span className="block text-sm font-bold text-ink-900">{meta.title}</span>
                             <span className="block truncate text-xs text-ink-3">{shortenUrl(link.url)}</span>
                           </span>
                           <Icon name="external" size={14} className="shrink-0 text-ink-3" />
@@ -602,7 +675,11 @@ function ProfileView() {
               { href: '/settings/notifications', icon: 'bell' as IconName, label: t.notifications },
               { href: '/settings', icon: 'settings' as IconName, label: t.settings, hint: t.settingsHint },
             ].map((item) => (
-              <Link key={item.href} href={item.href} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-sm hover:bg-surface-2">
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2.5 text-sm hover:bg-surface-2"
+              >
                 <Icon name={item.icon} size={17} className="shrink-0 text-ink-3" />
                 <span className="flex-1 font-semibold text-ink-900">{item.label}</span>
                 {'hint' in item && item.hint && <span className="hidden truncate text-xs text-ink-3 xl:inline">{item.hint}</span>}

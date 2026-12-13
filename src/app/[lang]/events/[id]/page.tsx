@@ -700,7 +700,7 @@ function EventBody({
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-1)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4 ">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>

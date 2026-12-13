@@ -1,6 +1,6 @@
 import { MotionRoot } from '@/components/motion';
 import type { Metadata, Viewport } from 'next';
-import { Golos_Text, Unbounded } from 'next/font/google';
+import { Manrope } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
@@ -18,23 +18,13 @@ import { SavedEventsProvider } from '@/lib/supabase/events';
 import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 
 /**
- * Шрифты направления «Сочный».
- *
- * Golos Text: весь интерфейс и текст. Рисовался от кириллицы, поэтому
- * русский и казахский набор в нём ровный.
- * Unbounded: только крупные заголовки и цифры отсчёта, вес 700–800.
- * Широкий и плотный, держит характер продукта, как фирменный шрифт Wise.
+ * Один шрифт на весь продукт — Manrope (вариативный 200–800).
+ * Кириллица с расширенным набором: ә ғ қ ң ө ұ ү һ і казахского алфавита
+ * лежат в cyrillic-ext. Заголовки — 800 с отрицательной разрядкой.
  */
-const golos = Golos_Text({
-  variable: '--font-golos',
-  subsets: ['latin', 'cyrillic'],
-  display: 'swap',
-});
-
-const unbounded = Unbounded({
-  variable: '--font-unbounded',
-  subsets: ['latin', 'cyrillic'],
-  weight: ['700', '800'],
+const manrope = Manrope({
+  variable: '--font-manrope',
+  subsets: ['latin', 'cyrillic', 'cyrillic-ext'],
   display: 'swap',
 });
 
@@ -99,8 +89,8 @@ const SITE_JSON_LD = JSON.stringify({
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#e8ebe6' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e0f0c' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f4f5' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0b0d' },
   ],
 };
 
@@ -145,7 +135,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
   return (
     <html
       lang={htmlLang(lang)}
-      className={`${golos.variable} ${unbounded.variable} h-full`}
+      className={`${manrope.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
       suppressHydrationWarning
     >

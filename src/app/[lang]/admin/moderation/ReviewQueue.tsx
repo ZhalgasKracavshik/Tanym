@@ -393,7 +393,7 @@ function ReviewDetail({ item, author, reviewerId, onDone }: { item: Item; author
                   rows={2}
                   maxLength={400}
                   placeholder="Своими словами (необязательно)"
-                  className="mt-2 w-full rounded-[10px] border border-line-2 bg-raised px-3 py-2 text-sm text-ink-900 outline-none focus:border-brand"
+                  className="mt-2 w-full rounded-[10px] border border-transparent bg-surface-2 px-3 py-2 text-sm text-ink-900 outline-none focus:border-brand"
                 />
               )}
               <div className="mt-3 flex gap-2">

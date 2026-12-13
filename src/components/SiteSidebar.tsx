@@ -414,7 +414,7 @@ function ProfileMenu({
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             style={{ left: pos.left, bottom: pos.bottom, width: pos.width, transformOrigin: collapsed ? 'left bottom' : 'center bottom' }}
-            className="fixed z-[80] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_40px_-12px_rgba(14,15,12,0.28)]"
+            className="fixed z-[80] rounded-2xl bg-surface p-1.5 shadow-[0_12px_40px_-12px_rgba(14,15,12,0.28)]"
           >
             <Link href="/profile" role="menuitem" className={item}>
               <Icon name="user" size={17} className="text-ink-3" />

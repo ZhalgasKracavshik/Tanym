@@ -252,7 +252,7 @@ export default function MarketplacePage() {
         {canPropose(profile?.role) && (
           <Link
             href="/marketplace/new"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-control)] border border-line-2 bg-raised px-3 text-sm font-semibold text-ink hover:bg-surface-2 sm:px-4"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm font-semibold text-ink hover:bg-surface-2 sm:px-4"
           >
             <Icon name="plus" size={16} />
             <span className="hidden sm:inline">{t.place}</span>
@@ -303,7 +303,7 @@ export default function MarketplacePage() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t.search}
             aria-label={t.search}
-            className="h-10 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+            className="h-10 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
           />
         </label>
         <button

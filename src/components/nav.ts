@@ -189,7 +189,7 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
   const archive: NavLink = { href: '/archive', label: t.archive, icon: 'folder' };
   const market: NavLink = { href: '/marketplace', label: t.marketplace, icon: 'backpack' };
   // Школа: создать, ссылки для учеников и учителей, заявки коллег.
-  const school: NavLink = { href: '/settings/school', label: t.school, icon: 'school' };
+  const school: NavLink = { href: '/school', label: t.school, icon: 'school' };
 
   if (role === 'center') return [{ items: visible([market]) }];
 
@@ -280,7 +280,7 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
     hint: role === 'teacher' ? t.hint.publishTeacher : t.hint.publish,
   };
   const content: SheetTile = { href: '/admin/content', label: t.content, icon: 'inbox', hint: t.hint.content };
-  const school: SheetTile = { href: '/settings/school', label: t.school, icon: 'school', hint: t.hint.school };
+  const school: SheetTile = { href: '/school', label: t.school, icon: 'school', hint: t.hint.school };
 
   let tiles: SheetTile[];
   if (role === 'admin') {

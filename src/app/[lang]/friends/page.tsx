@@ -187,7 +187,7 @@ export default function FriendsPage() {
                     <button
                       type="button"
                       onClick={() => setTab('search')}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-2 bg-raised px-4 text-sm font-semibold text-ink"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-line"
                     >
                       <Icon name="search" size={15} />
                       Найти людей
@@ -250,7 +250,7 @@ export default function FriendsPage() {
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Найти по имени"
                     aria-label="Найти по имени"
-                    className="h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface pl-9 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 pl-9 pr-3 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
                   />
                 </label>
                 {grade && (

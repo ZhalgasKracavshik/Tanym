@@ -172,7 +172,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-[min(18rem,calc(100vw-24px))] rounded-2xl border border-ink-200 bg-surface p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_140ms_ease-out]"
+          className="z-50 w-[min(18rem,calc(100vw-24px))] rounded-2xl bg-surface p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_140ms_ease-out]"
         >
           {/* Карточка: кто я и что у меня в «Моих событиях». */}
           <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
