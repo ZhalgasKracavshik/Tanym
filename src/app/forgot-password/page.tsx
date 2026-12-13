@@ -35,7 +35,7 @@ const TEXT: Dict<{
     email: 'Почта',
     emailRequired: 'Введите адрес почты.',
     rateLimit: 'Слишком много запросов. Подождите минуту.',
-    genericError: 'Не удалось отправить письмо.',
+    genericError: 'Не удалось отправить письмо. Попробуйте через несколько минут или войдите через Google.',
     sent: 'Если такая почта зарегистрирована, письмо уже в пути. Проверьте входящие и папку «Спам».',
     rememberedPassword: 'Вспомнили пароль?',
     login: 'Войти',
@@ -49,7 +49,7 @@ const TEXT: Dict<{
     email: 'Электрондық пошта',
     emailRequired: 'Пошта мекенжайын енгізіңіз.',
     rateLimit: 'Тым көп сұрау. Бір минуттан кейін қайталаңыз.',
-    genericError: 'Хатты жіберу мүмкін болмады.',
+    genericError: 'Хатты жіберу мүмкін болмады. Бірнеше минуттан кейін қайталаңыз немесе Google арқылы кіріңіз.',
     sent: 'Егер бұл пошта тіркелген болса, хат жолда. Кіріс қалтаны және «Спам» қалтасын тексеріңіз.',
     rememberedPassword: 'Құпия сөзді есіңізге түсірдіңіз бе?',
     login: 'Кіру',
@@ -63,7 +63,7 @@ const TEXT: Dict<{
     email: 'Email',
     emailRequired: 'Enter your email address.',
     rateLimit: 'Too many requests. Wait a minute.',
-    genericError: 'Could not send the email.',
+    genericError: 'Could not send the email. Try again in a few minutes or sign in with Google.',
     sent: "If this email is registered, the message is on its way. Check your inbox and spam folder.",
     rememberedPassword: 'Remembered your password?',
     login: 'Log in',
@@ -96,7 +96,9 @@ export default function ForgotPasswordPage() {
     const result = await sendPasswordReset(email.trim());
     if (!result.ok) {
       setStatus('idle');
-      setFormError(/rate limit|too many/i.test(result.error ?? '') ? t.rateLimit : (result.error ?? t.genericError));
+      // Текст ошибки Supabase (например «Error sending recovery email» при сбое SMTP) наружу не отдаём.
+      console.error('password reset failed:', result.error);
+      setFormError(/rate limit|too many/i.test(result.error ?? '') ? t.rateLimit : t.genericError);
       setShakeKey((k) => k + 1);
       return;
     }
