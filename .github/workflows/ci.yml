@@ -30,8 +30,8 @@ jobs:
       NEXT_PUBLIC_SITE_URL: https://tanym-alpha.vercel.app
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -45,8 +45,8 @@ jobs:
     name: Аудит зависимостей
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -58,7 +58,7 @@ jobs:
     name: Сервисный ключ не попадает в браузер
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Проверка границы SUPABASE_SERVICE_ROLE_KEY
         run: |
           set -e
