@@ -139,6 +139,63 @@ export function interestTitle(id: string, lang: keyof L3): string | null {
   return lang === 'ru' ? item.title : INTEREST_I18N[item.id][lang];
 }
 
+/**
+ * Свои интересы — сверх готового списка.
+ *
+ * Список закрыт ради подбора событий, но человеку интересно больше, чем
+ * пятнадцать направлений: шахматы, аниме, волонтёрство. Свой интерес
+ * хранится как есть, строкой, рядом с id из списка; событий по нему не
+ * подбираем, зато он виден в профиле и совпадает у друзей.
+ *
+ * Строгий фильтр одинаков в браузере и на сервере: буквы любых алфавитов,
+ * цифры, пробел и немного знаков (C++, R&D, 3D-моделирование). Ни ссылок,
+ * ни угловых скобок, ни переводов строк — строка уходит в чужие профили.
+ */
+export const CUSTOM_INTEREST_MAX = 32;
+/** Сколько всего интересов хранит профиль. На практике — «без ограничений». */
+export const INTERESTS_LIMIT = 40;
+
+export function normalizeCustomInterest(raw: string): string | null {
+  const text = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (text.length < 2 || text.length > CUSTOM_INTEREST_MAX) return null;
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} +#&.'’-]*$/u.test(text)) return null;
+  // Готовое направление, введённое руками, — это оно и есть, а не дубль.
+  const known = INTERESTS.find(
+    (item) => item.id === text.toLowerCase() || item.title.toLowerCase() === text.toLowerCase(),
+  );
+  return known ? known.id : text;
+}
+
+export function isKnownInterest(id: string): boolean {
+  return INTERESTS.some((item) => item.id === id);
+}
+
+/** Подпись интереса: перевод для готового, сама строка для своего. */
+export function interestLabel(id: string, lang: keyof L3): string {
+  return interestTitle(id, lang) ?? id;
+}
+
+/**
+ * Чистит массив интересов перед записью: готовые id и допустимые свои
+ * строки, без дублей (свои сравниваются без учёта регистра), не больше
+ * INTERESTS_LIMIT. Используется и сервером, и формой.
+ */
+export function sanitizeInterests(list: readonly unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const value of list) {
+    if (typeof value !== 'string') continue;
+    const id = isKnownInterest(value) ? value : normalizeCustomInterest(value);
+    if (!id) continue;
+    const key = id.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(id);
+    if (out.length >= INTERESTS_LIMIT) break;
+  }
+  return out;
+}
+
 const LEVEL_I18N: Record<KnowledgeLevel, { kk: [string, string]; en: [string, string] }> = {
   beginner: { kk: ['Бастап жатырмын', 'Тақырыппен енді танысып жүрмін'], en: ['Just starting', 'Getting to know the topic'] },
   growing: { kk: ['Түсінемін', 'Негізін білемін, жаттығу керек'], en: ['Getting there', 'I know the basics, need practice'] },

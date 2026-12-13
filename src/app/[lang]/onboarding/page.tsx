@@ -45,7 +45,7 @@ import { Spinner } from '@/components/motion';
 import { SuccessCheckMark } from '@/components/SuccessCheckMark';
 import { OtpInput, type OtpStatus } from '@/components/ui/otp-input';
 import { LEARNING_ENABLED } from '@/lib/pilot';
-import { INTERESTS, interestTitle } from '@/lib/profileFields';
+import { InterestPicker } from '@/components/InterestPicker';
 import {
   daysLeftUntil,
   eventStatus,
@@ -426,10 +426,6 @@ export default function OnboardingPage() {
     );
   }
 
-  function toggleInterest(id: string) {
-    setInterests((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
-  }
-
   /**
    * Сохранение настроек учителя: имя класса и предметы, которые он ведёт.
    *
@@ -804,24 +800,7 @@ export default function OnboardingPage() {
           {step === 'interests' && (
             <>
               <p className="mb-3 text-[13px] font-semibold text-ink-3">{t.picked(interests.length)}</p>
-              <div className="flex flex-wrap gap-2">
-                {INTERESTS.map((item) => {
-                  const active = interests.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => toggleInterest(item.id)}
-                      aria-pressed={active}
-                      data-option
-                      className={`inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold ${tile(active)}`}
-                    >
-                      {active && <Icon name="check" size={15} />}
-                      {interestTitle(item.id, lang) ?? item.title}
-                    </button>
-                  );
-                })}
-              </div>
+              <InterestPicker value={interests} onChange={setInterests} lang={lang} size="lg" />
             </>
           )}
 

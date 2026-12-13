@@ -43,6 +43,7 @@ import { pluralRu } from '@/lib/plural';
 import { isStaff } from '@/lib/roles';
 import QRCode from 'qrcode';
 import { Icon } from '@/components/Icon';
+import { Aurora } from '@/components/ui/Aurora';
 import { Button, Skeleton } from '@/components/ui';
 import { ClassPicker, type ClassChoice } from './ClassPicker';
 import { SchoolSummary } from './SchoolSummary';
@@ -53,9 +54,6 @@ const noSubscribe = () => () => {};
 const card = 'rounded-[var(--radius-card)] bg-surface';
 const input =
   'min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 text-sm text-ink-900 placeholder:text-ink-3 focus:border-ink-3 focus:outline-none';
-const softButton =
-  't-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3.5 text-sm font-bold text-ink-900 hover:bg-line-2';
-
 /** Старое имя: раздел настроек «Школа» теперь ведёт сюда же. */
 export function SchoolSettings() {
   return <SchoolHub />;
@@ -94,10 +92,14 @@ export function SchoolHub() {
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      {school.role === 'student' && !school.studentCode ? (
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <SchoolHero school={school} />
+          <MyClass school={school} onDone={after} />
+        </div>
+      ) : (
         <SchoolHero school={school} />
-        {school.studentCode ? <QrTile code={school.studentCode} /> : school.role === 'student' ? <MyClass school={school} onDone={after} /> : null}
-      </div>
+      )}
 
       {staffSide && school.status === 'pending' && (
         <p className={`${card} p-4 text-sm text-ink-2`}>
@@ -106,11 +108,14 @@ export function SchoolHub() {
       )}
       {staffSide && school.status === 'active' && <SchoolSummary owner={owner} />}
 
-      {(school.studentCode || (owner && school.teacherCode)) && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {school.studentCode && <InviteLink key={school.studentCode} kind="student" code={school.studentCode} owner={owner} onDone={after} />}
-          {owner && school.teacherCode && <InviteLink key={school.teacherCode} kind="teacher" code={school.teacherCode} owner onDone={after} />}
-        </div>
+      {school.studentCode && (
+        <InvitePanel
+          key={`${school.studentCode}-${school.teacherCode ?? ''}`}
+          studentCode={school.studentCode}
+          teacherCode={owner ? school.teacherCode : null}
+          owner={owner}
+          onDone={after}
+        />
       )}
       {owner && school.teacherCode && <Teachers school={school} onDone={after} />}
       {school.role === 'student' && school.studentCode && <MyClass school={school} onDone={after} />}
@@ -124,16 +129,20 @@ function SchoolHero({ school }: { school: MySchool }) {
   const roleText = { student: 'Вы ученик', teacher: 'Вы учитель', owner: 'Вы владелец' }[school.role];
   const staffSide = school.role !== 'student';
   return (
-    <section className="relative flex min-h-[240px] flex-col overflow-hidden rounded-[var(--radius-card)] bg-[radial-gradient(120%_100%_at_100%_0%,#ff7a1a_0%,#ff3d00_34%,#2a0d03_78%)] p-5 text-white sm:p-6">
+    <section className="relative isolate flex min-h-[220px] flex-col justify-end overflow-hidden rounded-[var(--radius-card)] p-5 text-white sm:p-6">
+      <Aurora />
+      <div className="flex flex-1 flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="min-w-0">
       <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] bg-white/15 backdrop-blur-sm">
         <Icon name="school" size={20} />
       </span>
-      <h1 className="mt-4 break-words text-[28px] leading-[1.05] sm:text-[34px]">{school.name}</h1>
+      <h1 className="mt-4 break-words text-[30px] font-extrabold leading-[1.02] tracking-[-0.035em] sm:text-[40px]">{school.name}</h1>
       <p className="mt-1 text-sm font-medium text-white/80">
         {[school.city, roleText, school.role === 'student' ? classLabel(school.grade, school.classLetter) : null].filter(Boolean).join(' · ')}
       </p>
+      </div>
       {staffSide && (
-        <div className="mt-auto flex gap-8 pt-6">
+        <div className="flex gap-8 lg:gap-10">
           <div>
             <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{school.students}</p>
             <p className="mt-1 text-[13px] font-semibold text-white/75">{pluralRu(school.students, 'ученик', 'ученика', 'учеников')}</p>
@@ -150,49 +159,6 @@ function SchoolHero({ school }: { school: MySchool }) {
           ) : null}
         </div>
       )}
-    </section>
-  );
-}
-
-/**
- * Живой QR-код ссылки для учеников. Показать с телефона или проектора на
- * уроке быстрее, чем диктовать код; для коридора — плакат A4.
- */
-function QrTile({ code }: { code: string }) {
-  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => '');
-  const url = origin ? schoolInviteUrl(origin, code) : null;
-  const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
-
-  useEffect(() => {
-    if (!url) return;
-    let cancelled = false;
-    QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: '#0b0b0d', light: '#ffffff' } })
-      .then((image) => {
-        if (!cancelled) setQr({ url, image });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [url]);
-
-  return (
-    <section className={`${card} flex items-center gap-4 p-5 sm:p-6`}>
-      <div className="flex h-[132px] w-[132px] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-white p-2">
-        {qr && qr.url === url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- data:-URL, оптимизировать нечего
-          <img src={qr.image} alt="QR-код ссылки для учеников" className="h-full w-full" />
-        ) : (
-          <Skeleton className="h-full w-full" />
-        )}
-      </div>
-      <div className="min-w-0">
-        <p className="text-[17px] font-bold leading-snug text-ink-900">Наведите камеру и вы в школе</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-3">Покажите на уроке с экрана или повесьте плакат в коридоре.</p>
-        <Link href="/school/poster" className={`${softButton} mt-3`}>
-          <Icon name="qr" size={15} />
-          Плакат A4
-        </Link>
       </div>
     </section>
   );
@@ -331,18 +297,76 @@ function CreateSchool({ onDone }: { onDone: () => void }) {
   );
 }
 
-function InviteLink({ kind, code, owner, onDone }: { kind: 'student' | 'teacher'; code: string; owner: boolean; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
+/** QR-код адреса как data:-URL. Пока не готов — null. */
+function useQr(url: string | null) {
+  const [qr, setQr] = useState<{ url: string; image: string } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 1, width: 360, color: { dark: '#0b0b0d', light: '#ffffff' } })
+      .then((image) => {
+        if (!cancelled) setQr({ url, image });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return qr && qr.url === url ? qr.image : null;
+}
+
+const AUDIENCE = {
+  student: {
+    tab: 'Ученикам',
+    hint: 'Отправьте в чаты классов. Ученик открывает ссылку, входит и сам выбирает класс.',
+    message: (url: string) =>
+      `Подключайтесь к нашей школе на AltynJol: олимпиады, конкурсы и сроки в одном месте. Откройте ссылку и выберите свой класс: ${url}`,
+  },
+  teacher: {
+    tab: 'Учителям',
+    hint: 'Только коллегам. Каждого, кто откроет ссылку, вы подтвердите в списке учителей ниже.',
+    message: (url: string) => `Ссылка для учителей нашей школы на AltynJol: ${url}`,
+  },
+} as const;
+
+/**
+ * Приглашение в школу одним блоком: переключатель «Ученикам / Учителям»,
+ * поле со ссылкой и кнопкой копирования внутри (как share-поле в Figma и
+ * Notion), крупный код для диктовки, круглые кнопки мессенджеров и QR
+ * той же ссылки справа. Раньше это были две одинаковые карточки и
+ * отдельная плитка QR — три места с одной и той же информацией.
+ */
+function InvitePanel({
+  studentCode,
+  teacherCode,
+  owner,
+  onDone,
+}: {
+  studentCode: string;
+  teacherCode: string | null;
+  owner: boolean;
+  onDone: () => void;
+}) {
+  const [kind, setKind] = useState<'student' | 'teacher'>('student');
+  const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   // Адрес сайта известен только в браузере; на сервере — относительная ссылка.
   const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => '');
-  const url = origin ? schoolInviteUrl(origin, code) : `/s/${code}`;
+  const canShare = useSyncExternalStore(noSubscribe, () => typeof navigator.share === 'function', () => false);
 
-  const forStudents = kind === 'student';
-  const message = forStudents
-    ? `Подключайтесь к нашей школе на AltynJol: олимпиады, конкурсы и сроки в одном месте. Откройте ссылку и выберите свой класс: ${url}`
-    : `Ссылка для учителей нашей школы на AltynJol: ${url}`;
+  const code = kind === 'teacher' && teacherCode ? teacherCode : studentCode;
+  const url = origin ? schoolInviteUrl(origin, code) : `/s/${code}`;
+  const qr = useQr(origin ? url : null);
+  const audience = AUDIENCE[kind];
+  const message = audience.message(url);
+
+  function copy(what: 'link' | 'code') {
+    void navigator.clipboard?.writeText(what === 'link' ? url : code).then(() => {
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1600);
+    });
+  }
 
   async function rotate() {
     if (!confirmRotate) {
@@ -356,51 +380,134 @@ function InviteLink({ kind, code, owner, onDone }: { kind: 'student' | 'teacher'
     onDone();
   }
 
+  const round = 'flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95';
+
   return (
-    <section className={`${card} flex flex-col p-5`}>
-      <div className="flex items-center gap-2">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-[10px] ${forStudents ? 'bg-[#1e3a8a] text-[#93c5fd]' : 'bg-[#064e3b] text-[#6ee7b7]'}`}>
-          <Icon name={forStudents ? 'users' : 'school'} size={16} />
-        </span>
-        <p className="text-[15px] font-bold text-ink-900">{forStudents ? 'Ссылка для учеников' : 'Ссылка для учителей'}</p>
-      </div>
-      <p className="mt-2 text-sm leading-relaxed text-ink-3">
-        {forStudents
-          ? 'Отправьте в чаты классов. Ученик открывает, входит и выбирает класс сам.'
-          : 'Только коллегам. Каждого, кто откроет её, вы подтвердите ниже.'}
-      </p>
-      <button
-        type="button"
-        onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-        className="group mt-4 flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-3 text-left hover:bg-line-2"
-      >
-        <span className="min-w-0 flex-1">
-          <code className="block font-mono text-[22px] font-bold tracking-[0.14em] text-ink-900">{formatSchoolCode(code)}</code>
-          <span className="block truncate text-xs text-ink-3">{url}</span>
-        </span>
-        <span className="flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-marker px-3 text-sm font-bold text-on-marker">
-          <Icon name={copied ? 'check' : 'copy'} size={15} />
-          {copied ? 'Готово' : 'Копировать'}
-        </span>
-      </button>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" className={softButton}>
-          <Icon name="whatsapp" size={15} />
-          WhatsApp
-        </a>
-        <a
-          href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(message.replace(url, '').trim())}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={softButton}
-        >
-          <Icon name="telegram" size={15} />
-          Telegram
-        </a>
-        {owner && (
-          <button type="button" onClick={rotate} disabled={busy} className="ml-auto px-1 text-sm font-semibold text-ink-3 hover:text-hot">
-            {confirmRotate ? 'Точно? Старая перестанет работать' : 'Перевыпустить'}
+    <section className={`${card} grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center`}>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[20px] font-extrabold tracking-[-0.02em] text-ink-900">Пригласить в школу</h2>
+          {teacherCode && (
+            <div role="tablist" aria-label="Кому ссылка" className="inline-flex rounded-full bg-surface-2 p-1">
+              {(['student', 'teacher'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  role="tab"
+                  aria-selected={kind === item}
+                  onClick={() => {
+                    setKind(item);
+                    setConfirmRotate(false);
+                  }}
+                  className={`h-8 rounded-full px-4 text-[13px] font-bold transition-colors duration-150 ${
+                    kind === item ? 'bg-marker text-on-marker' : 'text-ink-3 hover:text-ink'
+                  }`}
+                >
+                  {AUDIENCE[item].tab}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-3">{audience.hint}</p>
+
+        {/* Поле-ссылка: адрес и копирование в одной строке */}
+        <div className="mt-5 flex h-14 items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 pl-4 pr-2">
+          <Icon name="link" size={17} className="text-ink-3" />
+          <span className="min-w-0 flex-1 truncate font-mono text-[14px] text-ink-2">{url.replace(/^https?:\/\//, '')}</span>
+          <button
+            type="button"
+            onClick={() => copy('link')}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-marker px-4 text-sm font-bold text-on-marker transition-opacity hover:opacity-90"
+          >
+            <Icon name={copied === 'link' ? 'check' : 'copy'} size={15} />
+            {copied === 'link' ? 'Скопировано' : 'Копировать'}
           </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <button
+            type="button"
+            onClick={() => copy('code')}
+            title="Скопировать код"
+            className="group text-left"
+          >
+            <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">
+              {copied === 'code' ? 'Код скопирован' : 'Код'}
+            </span>
+            <code className="block font-mono text-[26px] font-extrabold tracking-[0.16em] text-ink-900 group-hover:text-accent">
+              {formatSchoolCode(code)}
+            </code>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Отправить в WhatsApp"
+              title="WhatsApp"
+              className={`${round} bg-[#25d366] text-[#0b0b0d]`}
+            >
+              <Icon name="whatsapp" size={19} />
+            </a>
+            <a
+              href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(message.replace(url, '').trim())}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Отправить в Telegram"
+              title="Telegram"
+              className={`${round} bg-[#2aabee] text-white`}
+            >
+              <Icon name="telegram" size={19} />
+            </a>
+            {canShare && (
+              <button
+                type="button"
+                onClick={() => void navigator.share({ text: message, url }).catch(() => {})}
+                aria-label="Поделиться"
+                title="Поделиться"
+                className={`${round} bg-surface-2 text-ink`}
+              >
+                <Icon name="share" size={18} />
+              </button>
+            )}
+          </div>
+
+          {owner && (
+            <button
+              type="button"
+              onClick={rotate}
+              disabled={busy}
+              className={`ml-auto inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition-colors ${
+                confirmRotate ? 'bg-hot-soft text-hot' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
+              }`}
+            >
+              <Icon name="undo" size={14} />
+              {confirmRotate ? 'Точно? Старая ссылка перестанет работать' : 'Новая ссылка'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* QR той же ссылки: показать с проектора быстрее, чем диктовать */}
+      <div className="flex items-center gap-4 lg:flex-col lg:items-stretch lg:gap-2">
+        <div className="flex h-[148px] w-[148px] shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-white p-2.5">
+          {qr ? (
+            // eslint-disable-next-line @next/next/no-img-element -- data:-URL, оптимизировать нечего
+            <img src={qr} alt={`QR-код ссылки: ${audience.tab.toLowerCase()}`} className="h-full w-full" />
+          ) : (
+            <Skeleton className="h-full w-full" />
+          )}
+        </div>
+        {kind === 'student' && (
+          <Link
+            href="/school/poster"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <Icon name="qr" size={14} />
+            Плакат A4
+          </Link>
         )}
       </div>
     </section>

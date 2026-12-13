@@ -1388,3 +1388,86 @@ h1 {
     animation: none;
   }
 }
+
+/*
+  Живой градиент для одной-двух «визиток» на странице (школа, профиль).
+  Три размытых пятна медленно плывут поверх базового цвета: движение
+  заметно краем глаза, но не отвлекает от цифр. Цвета задаёт вариант
+  через переменные, чтобы у школы и профиля была одна механика.
+  Сверху — зерно (.t-grain), иначе размытие на тёмном фоне даёт
+  полосы. При «уменьшить движение» пятна стоят на месте.
+*/
+.aj-aurora {
+  --a1: #ff7a1a;
+  --a2: #ff3d00;
+  --a3: #ffb020;
+  --a-base: #1a0802;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--a-base);
+  isolation: isolate;
+  pointer-events: none;
+}
+.aj-aurora[data-variant='dusk'] {
+  --a1: #8b5cf6;
+  --a2: #ec4899;
+  --a3: #ff7a1a;
+  --a-base: #2a1050;
+}
+.aj-aurora > i {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  filter: blur(56px);
+  will-change: transform;
+}
+.aj-aurora > i:nth-child(1) {
+  background: var(--a1);
+  top: -35%;
+  right: -15%;
+  animation: aj-drift-a 16s ease-in-out infinite alternate;
+}
+.aj-aurora > i:nth-child(2) {
+  background: var(--a2);
+  bottom: -45%;
+  right: 20%;
+  opacity: 0.85;
+  animation: aj-drift-b 21s ease-in-out infinite alternate;
+}
+.aj-aurora > i:nth-child(3) {
+  background: var(--a3);
+  top: -10%;
+  left: -25%;
+  width: 55%;
+  opacity: 0.55;
+  animation: aj-drift-c 25s ease-in-out infinite alternate;
+}
+.aj-aurora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.35));
+}
+@keyframes aj-drift-a {
+  to {
+    transform: translate(-18%, 22%) scale(1.15);
+  }
+}
+@keyframes aj-drift-b {
+  to {
+    transform: translate(-30%, -18%) scale(0.9);
+  }
+}
+@keyframes aj-drift-c {
+  to {
+    transform: translate(40%, 25%) scale(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-aurora > i {
+    animation: none;
+  }
+}

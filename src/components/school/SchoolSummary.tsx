@@ -22,7 +22,7 @@ import {
   type SchoolRecommendation,
 } from '@/lib/supabase/schools';
 import { classLabel, targetLabel } from '@/lib/schools';
-import { formatEventDate } from '@/lib/events';
+import { daysLeftUntil, formatEventDate } from '@/lib/events';
 import { pluralRu } from '@/lib/plural';
 import { Icon } from '@/components/Icon';
 import { Skeleton } from '@/components/ui';
@@ -150,44 +150,80 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
           </Link>
         </div>
         {recs.length > 0 && (
-          <ul>
-            {recs.map((rec) => (
-              <li key={rec.id} className="flex items-start gap-3 rounded-[var(--radius-control)] px-3 py-2.5 hover:bg-surface-2">
-                <div className="min-w-0 flex-1">
-                  <Link href={`/events/${rec.eventId}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline">
-                    {rec.title}
-                  </Link>
-                  <p className="text-xs text-ink-3">
-                    {targetLabel(rec.grade, rec.classLetter)} · до {formatEventDate(rec.registrationDeadline, 'ru')}
-                    {rec.teacherName ? ` · ${rec.teacherName}` : ''}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <div className="flex h-1.5 w-40 overflow-hidden rounded-full bg-surface-2">
-                      <span className="h-full bg-ok" style={{ width: `${rec.targeted ? (rec.applied / rec.targeted) * 100 : 0}%` }} />
-                      <span className="h-full bg-gold" style={{ width: `${rec.targeted ? (Math.max(0, rec.saved - rec.applied) / rec.targeted) * 100 : 0}%` }} />
-                    </div>
-                    <span className="text-xs text-ink-2">
-                      из {rec.targeted}: сохранили {rec.saved}, подали {rec.applied}
-                    </span>
+          <ul className="mt-4 space-y-1.5">
+            {recs.map((rec) => {
+              const left = daysLeftUntil(rec.registrationDeadline);
+              const pct = rec.targeted ? Math.round((rec.applied / rec.targeted) * 100) : 0;
+              const savedPct = rec.targeted ? Math.round((rec.saved / rec.targeted) * 100) : 0;
+              return (
+                <li key={rec.id} className="group flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-3 sm:gap-4">
+                  {/* Срок: сколько дней осталось подать заявку */}
+                  <span
+                    className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] leading-none ${
+                      left <= 3 ? 'bg-hot text-white' : 'bg-bg text-ink'
+                    }`}
+                  >
+                    <span className="text-[17px] font-extrabold tabular-nums">{Math.max(left, 0)}</span>
+                    <span className="mt-0.5 text-[10px] font-semibold opacity-70">{pluralRu(Math.max(left, 0), 'день', 'дня', 'дней')}</span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/events/${rec.eventId}`} className="block truncate text-[15px] font-bold text-ink-900 hover:text-accent">
+                      {rec.title}
+                    </Link>
+                    <p className="truncate text-xs text-ink-3">
+                      {targetLabel(rec.grade, rec.classLetter)} · до {formatEventDate(rec.registrationDeadline, 'ru')}
+                      {rec.teacherName ? ` · ${rec.teacherName}` : ''}
+                    </p>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Убрать рекомендацию"
-                  onClick={async () => {
-                    await removeRecommendation(rec.id);
-                    setTick((value) => value + 1);
-                  }}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-hot"
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              </li>
-            ))}
+                  {/* Воронка: из адресатов сохранили → подали. Кольцо — доля подавших. */}
+                  <div className="hidden shrink-0 items-center gap-4 sm:flex">
+                    <Metric value={rec.saved} label="сохранили" tone="text-gold" />
+                    <Metric value={rec.applied} label="подали" tone="text-ok" />
+                  </div>
+                  <Ring pct={pct} savedPct={savedPct} title={`Из ${rec.targeted}: сохранили ${rec.saved}, подали ${rec.applied}`} />
+                  <button
+                    type="button"
+                    aria-label="Убрать рекомендацию"
+                    onClick={async () => {
+                      await removeRecommendation(rec.id);
+                      setTick((value) => value + 1);
+                    }}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 opacity-60 transition hover:bg-line hover:text-hot hover:opacity-100 group-hover:opacity-100"
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
     </div>
+  );
+}
+
+function Metric({ value, label, tone }: { value: number; label: string; tone: string }) {
+  return (
+    <div className="text-right">
+      <p className={`text-[17px] font-extrabold leading-none tabular-nums ${tone}`}>{value}</p>
+      <p className="mt-1 text-[11px] font-semibold text-ink-3">{label}</p>
+    </div>
+  );
+}
+
+/** Кольцо прогресса: зелёным — подали, жёлтым под ним — сохранили. */
+function Ring({ pct, savedPct, title }: { pct: number; savedPct: number; title: string }) {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative flex h-11 w-11 shrink-0 items-center justify-center" title={title} aria-label={title} role="img">
+      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
+        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" className="stroke-line" />
+        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-gold" strokeDasharray={`${(savedPct / 100) * c} ${c}`} />
+        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-ok" strokeDasharray={`${(pct / 100) * c} ${c}`} />
+      </svg>
+      <span className="text-[11px] font-extrabold tabular-nums text-ink">{pct}%</span>
+    </span>
   );
 }
 

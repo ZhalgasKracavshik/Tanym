@@ -22,13 +22,14 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { ROLE_LABELS } from '@/lib/roles';
-import { interestTitle, knowledgeLevelText } from '@/lib/profileFields';
+import { interestLabel, knowledgeLevelText } from '@/lib/profileFields';
 import { parseSocialLinks, platformMeta, shortenUrl } from '@/lib/social';
 import { LEVEL_TITLES, PLACE_TITLES } from '@/lib/portfolio';
 import type { Dict } from '@/lib/i18n';
 import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { Avatar } from '@/components/Avatar';
+import { Aurora } from '@/components/ui/Aurora';
 import { Icon, type IconName } from '@/components/Icon';
 import { EventCard } from '@/components/EventCard';
 import { ParentLinkCard } from '@/components/ParentLinkCard';
@@ -273,7 +274,7 @@ function ProfileView() {
   const subtitle = [ROLE_LABELS[role]?.[lang], isStudent && profile.grade ? t.grade(profile.grade) : null, schoolClass?.name ?? null]
     .filter(Boolean)
     .join(' · ');
-  const interests = (profile.interests ?? []).map((id) => interestTitle(id, lang)).filter(Boolean) as string[];
+  const interests = (profile.interests ?? []).map((id) => interestLabel(id, lang));
   const socials = parseSocialLinks(profile.social_links);
 
   const saved = (events ?? []).filter((event) => savedIds?.has(event.id));
@@ -363,7 +364,8 @@ function ProfileView() {
     <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* --- Карточка-визитка: единственный градиент на странице --- */}
-        <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-[radial-gradient(130%_110%_at_0%_0%,#7c3aed_0%,#db2777_52%,#f97316_100%)] p-5 text-white sm:p-6">
+        <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] p-5 text-white sm:p-6">
+            <Aurora variant="dusk" />
           <div className="flex items-start gap-4">
             <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={72} />
             <div className="ml-auto flex gap-2">

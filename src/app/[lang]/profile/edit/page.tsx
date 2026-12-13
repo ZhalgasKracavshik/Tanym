@@ -17,14 +17,16 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { createClient } from '@/lib/supabase/client';
 import { AVATAR_COLORS } from '@/lib/avatar';
-import { INTERESTS, KNOWLEDGE_LEVELS, interestTitle, knowledgeLevelText, normalizePhone } from '@/lib/profileFields';
+import { KNOWLEDGE_LEVELS, interestLabel, knowledgeLevelText, normalizePhone } from '@/lib/profileFields';
+import { InterestPicker } from '@/components/InterestPicker';
 import type { Dict } from '@/lib/i18n';
 import { parseSocialLinks, type SocialLink } from '@/lib/social';
 import { checkPersonName } from '@/lib/personName';
 import { ROLE_LABELS } from '@/lib/roles';
 import { GRADES, type Grade } from '@/lib/types';
 import { Avatar } from '@/components/Avatar';
-import { Icon } from '@/components/Icon';
+import { Aurora } from '@/components/ui/Aurora';
+import { Icon, type IconName } from '@/components/Icon';
 import { SocialLinks } from '@/components/SocialLinks';
 import { COVER_TYPES, coverError } from '@/components/ImageField';
 import { useProfileSave } from '@/components/profile/useProfileSave';
@@ -113,27 +115,56 @@ const T: Dict<Record<string, string>> = {
   },
 };
 
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+/*
+  Строка настройки — как в списках настроек iOS и Linear: цветная иконка,
+  подпись с пояснением, переключатель справа. Вся строка — кнопка, чтобы
+  попадать пальцем не только в маленький переключатель.
+*/
+function Toggle({
+  on,
+  onChange,
+  label,
+  hint,
+  icon,
+  tint,
+}: {
+  on: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint: string;
+  icon: IconName;
+  tint: string;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[var(--radius-control)] px-2 py-2.5 text-left hover:bg-surface-2"
+      className="flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-line/50"
     >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: tint }}>
+        <Icon name={icon} size={17} />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-ink-900">{label}</span>
         <span className="block text-xs text-ink-3">{hint}</span>
       </span>
-      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-ok' : 'bg-line-2'}`}>
+      <span className={`relative h-[26px] w-11 shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-accent' : 'bg-line-2'}`}>
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`}
+          className={`absolute top-[3px] h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.35)] transition-transform duration-200 ${on ? 'translate-x-[21px]' : 'translate-x-[3px]'}`}
         />
       </span>
     </button>
   );
 }
+
+const PRIVACY_ROWS = [
+  { key: 'profileVisible', icon: 'eye', tint: '#3b82f6' },
+  { key: 'discoverable', icon: 'search', tint: '#8b5cf6' },
+  { key: 'friendsSeeEvents', icon: 'users', tint: '#ec4899' },
+  { key: 'progressVisible', icon: 'chart', tint: '#10b981' },
+] as const satisfies readonly { key: string; icon: IconName; tint: string }[];
 
 /* Карточка без рамки, поле — заливка на ступень светлее (docs/design.md). */
 const card = 'scroll-mt-6 rounded-[var(--radius-card)] bg-surface p-5 sm:p-6';
@@ -501,24 +532,8 @@ export default function EditProfilePage() {
             <section id="interests" className={card}>
               <h2 className="text-[17px] font-bold text-ink-900">{t.interests}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.interestsHint.replace('{n}', String(interests.length))}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {INTERESTS.map((item) => {
-                  const on = interests.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => patch({ interests: on ? interests.filter((id) => id !== item.id) : [...interests, item.id] })}
-                      className={`inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[13px] font-bold transition-colors ${
-                        on ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line-2 hover:text-ink-900'
-                      }`}
-                    >
-                      {interestTitle(item.id, lang)}
-                      {on && <Icon name="check" size={12} />}
-                    </button>
-                  );
-                })}
+              <div className="mt-4">
+                <InterestPicker value={interests} onChange={(next) => patch({ interests: next })} lang={lang} />
               </div>
             </section>
           )}
@@ -550,17 +565,20 @@ export default function EditProfilePage() {
             <section id="privacy" className={card}>
               <h2 className="text-[17px] font-bold text-ink-900">{t.privacy}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.privacyHint}</p>
-              <div className="mt-2 space-y-0.5">
-                {(['profileVisible', 'discoverable', 'friendsSeeEvents', 'progressVisible'] as const).map((key) => (
-                  <Toggle
-                    key={key}
-                    on={Boolean(flags[key])}
-                    onChange={(value) => patch({ [key]: value })}
-                    label={t[key]}
-                    hint={t[`${key}Hint`]}
-                  />
+              <ul className="mt-4 overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
+                {PRIVACY_ROWS.map((row, index) => (
+                  <li key={row.key} className={index > 0 ? 'border-t border-surface' : ''}>
+                    <Toggle
+                      on={Boolean(flags[row.key])}
+                      onChange={(value) => patch({ [row.key]: value })}
+                      label={t[row.key]}
+                      hint={t[`${row.key}Hint`]}
+                      icon={row.icon}
+                      tint={row.tint}
+                    />
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           )}
         </div>
@@ -581,7 +599,8 @@ export default function EditProfilePage() {
             ))}
           </nav>
           {/* Живой предпросмотр: та же визитка, что на странице профиля. */}
-          <section className="rounded-[var(--radius-card)] bg-[radial-gradient(130%_110%_at_0%_0%,#7c3aed_0%,#db2777_52%,#f97316_100%)] p-4 text-white">
+          <section className="rounded-[var(--radius-card)] relative isolate overflow-hidden p-4 text-white">
+            <Aurora variant="dusk" />
             <p className="flex items-center justify-between text-[12px] font-semibold text-white/80">
               {t.preview}
               <span className="inline-flex items-center gap-1">
@@ -598,9 +617,9 @@ export default function EditProfilePage() {
             </div>
             {interests.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1">
-                {interests.filter((id) => interestTitle(id, lang)).slice(0, 3).map((id) => (
+                {interests.slice(0, 3).map((id) => (
                   <span key={id} className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">
-                    {interestTitle(id, lang)}
+                    {interestLabel(id, lang)}
                   </span>
                 ))}
                 {interests.length > 3 && <span className="text-[11px] text-white/80">+{interests.length - 3}</span>}

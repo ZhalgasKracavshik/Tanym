@@ -14,6 +14,7 @@
  * пришлось бы каждый раз переопределять.
  */
 
+import { useId } from 'react';
 import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
@@ -25,6 +26,7 @@ interface LogoProps {
 }
 
 export function LogoMark({ size = 32, className = '', animated = false }: LogoProps) {
+  const gradientId = `aj-fire-${useId().replace(/:/g, '')}`;
   return (
     <svg
       viewBox="0 0 40 40"
@@ -35,7 +37,21 @@ export function LogoMark({ size = 32, className = '', animated = false }: LogoPr
       focusable="false"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Чернильная капсула и лаймовая поверх: те же два цвета, что у всего интерфейса. В тёмной теме чернила светлеют. */}
+      {/*
+        Чернильная капсула и огненная поверх — те же цвета, что у интерфейса:
+        белый (в светлой теме чёрный) и оранжевый акцент. Огненная — с тем же
+        градиентом янтарь → оранжевый → коралл, что у «визиток» на страницах.
+        id у градиента свой у каждого знака (useId): общий ломался, когда
+        первый знак на странице скрыт (display: none) — ссылка на его
+        определение у остальных переставала рисоваться.
+      */}
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffb020" />
+          <stop offset="0.55" stopColor="#ff7a1a" />
+          <stop offset="1" stopColor="#ff2e63" />
+        </linearGradient>
+      </defs>
 
       {/*
         Две наклонные капсулы: длинная снизу-слева вверх и короткая поверх
@@ -44,7 +60,7 @@ export function LogoMark({ size = 32, className = '', animated = false }: LogoPr
       */}
       <g transform="rotate(20 20 20)">
         <rect x="11" y="6" width="11" height="29" rx="5.5" style={{ fill: 'var(--ink)' }} className={animated ? 't-cap-back' : undefined} />
-        <rect x="18.5" y="3" width="10" height="18" rx="5" style={{ fill: '#ff7a1a' }} className={animated ? 't-cap-front' : undefined} />
+        <rect x="18.5" y="3" width="10" height="18" rx="5" style={{ fill: `url(#${gradientId})` }} className={animated ? 't-cap-front' : undefined} />
       </g>
     </svg>
   );
