@@ -15,7 +15,7 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { Alert, Button, Card } from './ui';

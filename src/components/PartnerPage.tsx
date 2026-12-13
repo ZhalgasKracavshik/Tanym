@@ -18,7 +18,7 @@ import { Icon } from './Icon';
 import type { IconName } from './Icon';
 import { LiftCard, PressLink, Reveal, StaggerGroup, StaggerItem } from './motion';
 import { Logo } from './Logo';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 
 export interface PartnerPageProps {
   kicker: string;

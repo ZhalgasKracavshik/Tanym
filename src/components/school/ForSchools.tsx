@@ -5,7 +5,7 @@
  * перекрасить его целиком, не трогая логику: здесь только текст и ссылки.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { Icon, type IconName } from '@/components/Icon';
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [

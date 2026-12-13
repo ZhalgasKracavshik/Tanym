@@ -16,7 +16,7 @@
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {

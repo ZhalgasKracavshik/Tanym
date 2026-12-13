@@ -6,7 +6,7 @@
  * рекомендаций незачем видеть пустую рамку.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchMyRecommendations, type StudentRecommendation } from '@/lib/supabase/schools';

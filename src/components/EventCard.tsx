@@ -15,7 +15,7 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import {
   EVENT_KIND,
   daysLeftUntil,

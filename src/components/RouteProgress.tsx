@@ -14,7 +14,8 @@
  */
 
 import { useEffect } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { usePathname } from '@/lib/navigation';
 import { finishNav, startNav, useNavState } from '@/lib/navPending';
 
 export function RouteProgress() {

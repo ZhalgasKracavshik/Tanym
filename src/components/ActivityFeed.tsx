@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';

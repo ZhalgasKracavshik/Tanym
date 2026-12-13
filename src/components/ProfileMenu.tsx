@@ -16,7 +16,7 @@
  * - строка «сохранено · подана · участвовал» — личная история в одну строку.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';

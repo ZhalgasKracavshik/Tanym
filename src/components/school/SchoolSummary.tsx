@@ -11,7 +11,7 @@
  * бумажные согласия класса уже собраны, отмечает класс одной кнопкой.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import {
   fetchSchoolRecommendations,

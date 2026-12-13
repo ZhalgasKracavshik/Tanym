@@ -12,8 +12,7 @@
  * что без кода ему чего-то не хватает.
  */
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link, { useRouter } from '@/lib/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import {

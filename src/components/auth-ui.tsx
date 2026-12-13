@@ -14,7 +14,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { AnimatePresence } from 'framer-motion';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';

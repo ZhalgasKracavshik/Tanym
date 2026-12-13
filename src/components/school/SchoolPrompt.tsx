@@ -11,7 +11,7 @@
  *   скрыть. Без школы всё работает, поэтому это не баннер.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchSchoolPreview, useMySchool } from '@/lib/supabase/schools';

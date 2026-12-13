@@ -15,7 +15,7 @@
  * форму, отправка которой заведомо закончится отказом.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 import type { ReactNode } from 'react';

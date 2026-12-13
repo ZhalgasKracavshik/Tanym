@@ -11,7 +11,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
 import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 
 /* ------------------------------------------------------------------ */
 /*  Кнопка                                                             */
