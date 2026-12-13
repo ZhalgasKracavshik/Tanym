@@ -39,7 +39,7 @@
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.39.0",
     "canvas-confetti": "^1.9.4",
-    "framer-motion": "^13.1.1",
+    "framer-motion": "^15.0.2",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
