@@ -161,7 +161,7 @@ export function StoreProvider({ children, language }: { children: ReactNode; lan
       // остался бы на старом языке, поэтому кэш сбрасываем.
       plans: {},
     }));
-  }, []);
+  }, [router, browserPath]);
 
   const setProfile = useCallback((profile: Profile) => {
     setState((previous) => ({ ...previous, profile }));
