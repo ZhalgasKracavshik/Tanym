@@ -33,6 +33,7 @@ import { Avatar } from './Avatar';
 import { MobileTabBar } from './MobileTabBar';
 import { MoreSheet } from './MoreSheet';
 import { LanguageSwitch, ThemeSwitch } from './Switches';
+import { ThemeToggle } from './ThemeToggle';
 import { useSidebarCollapsed } from '@/lib/localSetting';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { useIncomingRequests } from '@/lib/supabase/friends';
@@ -208,6 +209,7 @@ export function SiteSidebar() {
         >
           <Logo size={24} className="min-w-0 text-ink-900" />
         </Link>
+        <ThemeToggle size={36} />
         <Link
           href="/events?focus=search"
           aria-label={t.search}
@@ -242,19 +244,23 @@ export function SiteSidebar() {
               <Logo size={26} className="text-ink-900" />
             </Link>
           )}
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            title={collapsed ? t.expand : t.collapse}
-            aria-label={collapsed ? t.expand : t.collapse}
-            aria-expanded={!collapsed}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 outline-none transition-colors duration-150 hover:bg-surface-2 hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-500"
-          >
-            <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={16} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {!collapsed && <ThemeToggle size={32} />}
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              title={collapsed ? t.expand : t.collapse}
+              aria-label={collapsed ? t.expand : t.collapse}
+              aria-expanded={!collapsed}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-3 outline-none transition-colors duration-150 hover:bg-surface-2 hover:text-ink-900 focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              <Icon name={collapsed ? 'chevron-right' : 'chevron-left'} size={16} />
+            </button>
+          </div>
         </div>
 
         <SearchButton collapsed={collapsed} label={t.search} />
+        {collapsed && <ThemeToggle size={40} className="mx-auto" />}
 
         {isStaff(role) &&
           (collapsed ? (

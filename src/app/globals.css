@@ -1471,3 +1471,27 @@ h1 {
     animation: none;
   }
 }
+
+/* ── Переключатель темы (ThemeToggle.tsx) ───────────────────────────────
+   Иконки солнца и луны лежат друг на друге: видимая стоит прямо, скрытая
+   повёрнута и уменьшена. Смена темы — круг от места нажатия: старый снимок
+   страницы остаётся под новым, без стандартного перекрёстного затухания. */
+.aj-tt-icon {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+.aj-tt-icon[data-on='false'] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+.aj-tt-icon[data-on='true'] {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-tt-icon { transition: none; }
+}
