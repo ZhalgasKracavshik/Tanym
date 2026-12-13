@@ -55,7 +55,7 @@ export function ConsentPrompt() {
   const message = `Мама/папа, подтверди, пожалуйста, что мне можно пользоваться AltynJol (олимпиады и конкурсы). Это минута: ${url}`;
 
   return (
-    <div className="mt-4 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+    <div className="mt-4 rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
           <Icon name="shield" size={18} />
@@ -81,7 +81,7 @@ export function ConsentPrompt() {
               <button
                 type="button"
                 onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-semibold text-ink-900 hover:bg-surface-2"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-900 hover:bg-surface-2 bg-surface-2"
               >
                 <Icon name={copied ? 'check' : 'copy'} size={15} />
                 {copied ? 'Скопировано' : 'Скопировать'}

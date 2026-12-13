@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';

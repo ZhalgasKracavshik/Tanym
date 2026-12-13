@@ -16,10 +16,11 @@
  *    под пальцем (MobileTabBar), редкое — в шторке «Ещё» (MoreSheet).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link, { usePathname, useRouter } from '@/lib/navigation';
+import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
+import { daysLeftUntil, formatEventDate, pickNearestDeadline } from '@/lib/events';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose, isStaff, ROLE_LABELS } from '@/lib/roles';
@@ -50,6 +51,10 @@ const TEXT: Dict<{
   theme: string;
   signOut: string;
   grade: (n: number) => string;
+  nearest: string;
+  nearestSaved: string;
+  days: (n: number) => string;
+  today: string;
 }> = {
   ru: {
     nav: 'Основная навигация',
@@ -63,6 +68,10 @@ const TEXT: Dict<{
     theme: 'Тема',
     signOut: 'Выйти',
     grade: (n) => `${n} класс`,
+    nearest: 'Ближайший срок',
+    nearestSaved: 'Из сохранённых',
+    days: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'дня' : 'дней'}`,
+    today: 'Сегодня последний день',
   },
   kk: {
     nav: 'Негізгі навигация',
@@ -76,6 +85,10 @@ const TEXT: Dict<{
     theme: 'Тақырып',
     signOut: 'Шығу',
     grade: (n) => `${n}-сынып`,
+    nearest: 'Жақын мерзім',
+    nearestSaved: 'Сақталғандардан',
+    days: (n) => `${n} күн`,
+    today: 'Бүгін соңғы күн',
   },
   en: {
     nav: 'Main navigation',
@@ -89,6 +102,10 @@ const TEXT: Dict<{
     theme: 'Theme',
     signOut: 'Sign out',
     grade: (n) => `Grade ${n}`,
+    nearest: 'Next deadline',
+    nearestSaved: 'From your saved',
+    days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
+    today: 'Last day today',
   },
 };
 
@@ -237,6 +254,8 @@ export function SiteSidebar() {
           </button>
         </div>
 
+        <SearchButton collapsed={collapsed} label={t.search} />
+
         {isStaff(role) &&
           (collapsed ? (
             <span
@@ -294,6 +313,8 @@ export function SiteSidebar() {
 
         <div className="flex-1" />
 
+        {!collapsed && role !== 'parent' && <NearestDeadline t={t} lang={lang} />}
+
         {displayName && (
           <ProfileMenu
             collapsed={collapsed}
@@ -305,6 +326,101 @@ export function SiteSidebar() {
         )}
       </aside>
     </>
+  );
+}
+
+/**
+ * Поиск по афише с подсказкой ⌘K / Ctrl+K — как командная строка в Linear
+ * и Raycast. Сочетание работает на любой странице: на афише фокусирует
+ * поле поиска, с остальных страниц ведёт туда.
+ */
+function SearchButton({ collapsed, label }: { collapsed: boolean; label: string }) {
+  const router = useRouter();
+  const [mac, setMac] = useState(false);
+
+  useEffect(() => {
+    // Платформа известна только в браузере; на сервере показываем Ctrl.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+  }, []);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      event.preventDefault();
+      open();
+    }
+    function open() {
+      const field = document.querySelector<HTMLInputElement>('[data-search-input]');
+      if (field) field.focus();
+      else router.push('/events?focus=search');
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [router]);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        const field = document.querySelector<HTMLInputElement>('[data-search-input]');
+        if (field) field.focus();
+        else router.push('/events?focus=search');
+      }}
+      title={collapsed ? label : undefined}
+      aria-label={label}
+      className={`flex h-10 items-center gap-2.5 rounded-[var(--radius-control)] bg-surface-2 text-sm text-ink-3 outline-none transition-colors hover:bg-line hover:text-ink focus-visible:ring-2 focus-visible:ring-accent ${
+        collapsed ? 'w-10 justify-center self-center' : 'px-3'
+      }`}
+    >
+      <Icon name="search" size={16} />
+      {!collapsed && (
+        <>
+          <span className="flex-1 text-left">{label}</span>
+          <kbd className="rounded-md bg-surface px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-3">
+            {mac ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </>
+      )}
+    </button>
+  );
+}
+
+/**
+ * Ближайший срок в пустом месте над профилем: сначала среди сохранённых,
+ * иначе среди всей афиши. Срок — главное, ради чего сюда приходят, и
+ * теперь он виден с любой страницы, а не только в профиле.
+ */
+function NearestDeadline({ t, lang }: { t: (typeof TEXT)['ru']; lang: 'ru' | 'kk' | 'en' }) {
+  const events = usePublishedEvents();
+  const { ids } = useSavedEvents();
+  const nearest = useMemo(() => (events ? pickNearestDeadline(events, ids) : null), [events, ids]);
+  if (!nearest) return null;
+  const left = daysLeftUntil(nearest.event.registrationDeadline);
+  const hot = left <= 3;
+
+  return (
+    <Link
+      href={`/events/${nearest.event.id}`}
+      className="group relative isolate block overflow-hidden rounded-[var(--radius-control)] bg-surface-2 p-3.5 outline-none transition-colors hover:bg-line focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-10 -z-10 h-24 w-24 rounded-full opacity-50 blur-2xl"
+        style={{ background: hot ? '#ff3d00' : '#ff7a1a' }}
+      />
+      <span className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+        {t.nearest}
+        {nearest.fromSaved && <Icon name="star" size={12} className="text-gold" />}
+      </span>
+      <span className={`mt-1.5 block text-[22px] font-extrabold leading-none tracking-[-0.03em] ${hot ? 'text-hot' : 'text-ink'}`}>
+        {left <= 0 ? t.today : t.days(left)}
+      </span>
+      <span className="mt-1.5 line-clamp-2 block text-[13px] font-semibold leading-snug text-ink-2 group-hover:text-ink">
+        {nearest.event.title}
+      </span>
+      <span className="mt-1 block text-[11px] text-ink-3">{formatEventDate(nearest.event.registrationDeadline, lang)}</span>
+    </Link>
   );
 }
 
@@ -415,7 +531,7 @@ function ProfileMenu({
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             style={{ left: pos.left, bottom: pos.bottom, width: pos.width, transformOrigin: collapsed ? 'left bottom' : 'center bottom' }}
-            className="fixed z-[80] rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_40px_-12px_rgba(14,15,12,0.28)]"
+            className="fixed z-[80] rounded-2xl bg-surface p-1.5 shadow-[0_12px_40px_-12px_rgba(14,15,12,0.28)]"
           >
             <Link href="/profile" role="menuitem" className={item}>
               <Icon name="user" size={17} className="text-ink-3" />

@@ -11,8 +11,7 @@
  * между пунктами (общий layoutId), подпись под ним становится чернильной.
  */
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link, { usePathname } from '@/lib/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { Icon } from './Icon';

@@ -8,11 +8,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link, { usePathname } from '@/lib/navigation';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { LANGUAGES } from '@/lib/i18n-shared';
 import type { Dict } from '@/lib/i18n';
 import { Logo } from './Logo';
 import { ProfileMenu } from './ProfileMenu';
@@ -32,7 +30,7 @@ const TEXT: Dict<{
 };
 
 export function SiteHeader() {
-  const { state, setLanguage } = useStore();
+  const { state } = useStore();
   const { isSignedIn, loading } = useSchoolAuth();
   const pathname = usePathname();
   // Гостю вместо аватара вход: афиша открыта без регистрации, и шапка
@@ -77,38 +75,6 @@ export function SiteHeader() {
           <Link href={onLanding ? '#schools' : '/#schools'} className={`hidden lg:inline ${link}`}>
             {t.schools}
           </Link>
-          {/*
-            На телефоне одна кнопка, которая переключает язык по кругу.
-            Три кнопки RU/KZ/EN рядом с логотипом и кнопкой входа не
-            помещались в 360px, и браузер расширял всю страницу вбок.
-          */}
-          <button
-            type="button"
-            onClick={() => {
-              const index = LANGUAGES.findIndex((item) => item.id === state.language);
-              setLanguage(LANGUAGES[(index + 1) % LANGUAGES.length].id);
-            }}
-            aria-label={t.language}
-            className="t-lift flex h-9 min-w-9 items-center justify-center rounded-full bg-surface px-2.5 text-xs font-bold text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-ink sm:hidden"
-          >
-            {LANGUAGES.find((item) => item.id === state.language)?.label}
-          </button>
-          <div className="hidden rounded-full bg-surface p-[3px] sm:flex" role="group" aria-label={t.language}>
-            {LANGUAGES.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setLanguage(item.id)}
-                title={item.title}
-                aria-pressed={state.language === item.id}
-                className={`rounded-full px-2.5 py-1.5 text-xs font-bold outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink ${
-                  state.language === item.id ? 'bg-ink text-bg' : 'text-ink-3 hover:text-ink-900'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
           {guest ? (
             <>
               <Link href="/login" className={`hidden sm:inline ${link}`}>
@@ -116,7 +82,7 @@ export function SiteHeader() {
               </Link>
               <Link
                 href="/register"
-                className="t-lift inline-flex h-10 items-center rounded-full bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
+                className="t-lift inline-flex h-10 items-center rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
               >
                 {t.signup}
               </Link>

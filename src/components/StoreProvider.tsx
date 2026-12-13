@@ -13,6 +13,8 @@
  * скелет вместо мигающего «нет данных → есть данные».
  */
 
+import { usePathname as useNextPathname, useRouter as useNextRouter } from 'next/navigation';
+import { localeFromLanguage, switchLocale } from '@/lib/locale';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { emptyState, loadState, saveState, clearState, createId, STORAGE_KEY } from '@/lib/storage';
@@ -87,7 +89,9 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({ children, language }: { children: ReactNode; language: Language }) {
+  const router = useNextRouter();
+  const browserPath = useNextPathname();
   const [state, setState] = useState<AppState>(emptyState);
   const [hydrated, setHydrated] = useState(false);
 
@@ -144,15 +148,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveState(state);
   }, [state, hydrated]);
 
-  const setLanguage = useCallback((language: Language) => {
+  /*
+    Язык теперь живёт в адресе (/ru, /kz, /en). Смена языка — это переход
+    на тот же адрес с другим префиксом; состояние следует за адресом ниже.
+  */
+  const setLanguage = useCallback((next: Language) => {
+    router.push(switchLocale(browserPath ?? '/', localeFromLanguage(next)));
     setState((previous) => ({
       ...previous,
-      language,
+      language: next,
       // Планы кэшируются вместе с языком: после переключения прежний текст
       // остался бы на старом языке, поэтому кэш сбрасываем.
       plans: {},
     }));
-  }, []);
+  }, [router, browserPath]);
 
   const setProfile = useCallback((profile: Profile) => {
     setState((previous) => ({ ...previous, profile }));
@@ -461,9 +470,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setState((previous) => ({ ...emptyState(), language: previous.language }));
   }, []);
 
+  // Источник правды о языке — адрес страницы, а не localStorage.
+  const localizedState = useMemo(
+    () => (state.language === language ? state : { ...state, language }),
+    [state, language]
+  );
+
   const value = useMemo<StoreValue>(
     () => ({
-      state,
+      state: localizedState,
       hydrated,
       setLanguage,
       setProfile,
@@ -492,7 +507,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       resetAll,
     }),
     [
-      state,
+      localizedState,
       hydrated,
       setLanguage,
       setProfile,

@@ -382,7 +382,7 @@ export function ArchiveMaterialPublishForm({
       </div>
 
       {/* --- Необязательное — свёрнуто --- */}
-      <div className="rounded-[var(--radius-card)] border border-line">
+      <div className="rounded-[var(--radius-card)] bg-surface">
         <button type="button" onClick={() => setMoreOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-ink-900">
           Подробнее: сложность, источник, описание
           <Icon name={moreOpen ? 'chevron-up' : 'chevron-down'} size={16} className="text-ink-3" />
@@ -405,7 +405,7 @@ export function ArchiveMaterialPublishForm({
         )}
       </div>
 
-      <div className="rounded-[var(--radius-card)] border border-line">
+      <div className="rounded-[var(--radius-card)] bg-surface">
         <button type="button" onClick={() => setManualOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-ink-900">
           <span>
             Добавить задания вручную <span className="font-normal text-ink-3">— необязательно, если есть файл</span>
@@ -509,7 +509,7 @@ function TaskFields({
   }
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-line p-4">
+    <div className="rounded-[var(--radius-card)] p-4 bg-surface">
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-xs font-medium tabular-nums text-ink-400">#{index + 1}</span>
         <div className="flex items-center gap-2">

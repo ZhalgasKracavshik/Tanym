@@ -56,7 +56,7 @@ function subscribeTheme(listener: () => void) {
 
 /** Текущая тема и смена. Сервер всегда видит «как в системе», браузер — cookie. */
 export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
-  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'system' as ThemeChoice);
+  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'dark' as ThemeChoice);
   const set = (choice: ThemeChoice) => {
     applyTheme(choice);
     themeListeners.forEach((listener) => listener());

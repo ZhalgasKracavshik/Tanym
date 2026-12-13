@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { parseSocialLinks } from '@/lib/social';
 import {
-  INTERESTS,
+  sanitizeInterests,
   KNOWLEDGE_LEVELS,
   REMINDER_LEADS,
   STUDY_TIMES,
@@ -223,10 +223,8 @@ export async function PATCH(request: Request) {
   }
 
   if (Array.isArray(body.interests)) {
-    // Лишнее отбрасываем молча, но дубли убираем: массив уходит в базу как есть.
-    patch.interests = [...new Set(body.interests)].filter((id) =>
-      INTERESTS.some((item) => item.id === id),
-    );
+    // Готовые id и проверенные свои строки; лишнее отбрасываем молча.
+    patch.interests = sanitizeInterests(body.interests);
   }
 
   // Обложка профиля — только из готовых (проверка повторена в базе).

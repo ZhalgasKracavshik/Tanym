@@ -5,7 +5,7 @@
  * перекрасить его целиком, не трогая логику: здесь только текст и ссылки.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { Icon, type IconName } from '@/components/Icon';
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
@@ -29,7 +29,7 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
 export function ForSchools() {
   return (
     <section id="schools" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-      <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 sm:p-8">
+      <div className="rounded-[var(--radius-card)] bg-surface p-6 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Для школ</p>
         <h2 className="mt-1 max-w-2xl text-2xl font-bold tracking-[-0.01em] text-ink-900 sm:text-3xl">
           Подключить всю школу без нагрузки на учителей и завуча
@@ -54,13 +54,13 @@ export function ForSchools() {
         </ol>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Link
-            href="/settings/school"
+            href="/school"
             className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-4 text-sm font-semibold text-on-brand"
           >
             Подключить школу
             <Icon name="arrow-right" size={16} />
           </Link>
-          <Link href="/settings/school" className="text-sm font-semibold text-brand-ink hover:underline">
+          <Link href="/school" className="text-sm font-semibold text-brand-ink hover:underline">
             У меня есть код школы
           </Link>
         </div>

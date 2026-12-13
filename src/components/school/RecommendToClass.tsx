@@ -69,7 +69,7 @@ export function RecommendToClass({ eventId }: { eventId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3 py-2.5 text-sm font-semibold text-ink-900 hover:bg-surface-2"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 py-2.5 text-sm font-semibold text-ink-900 hover:bg-surface-2"
       >
         <Icon name="megaphone" size={16} />
         Рекомендовать классу

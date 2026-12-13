@@ -14,7 +14,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { AnimatePresence } from 'framer-motion';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
@@ -50,10 +50,10 @@ const heroChild = {
  */
 function GrainField() {
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0e0f0c]">
-      <span className="t-blob t-blob-a absolute -right-[18%] -top-[12%] h-[70%] w-[80%] rounded-full bg-[#9fe870]" />
-      <span className="t-blob t-blob-b absolute -bottom-[22%] -left-[20%] h-[65%] w-[75%] rounded-full bg-[#5fb83a]" />
-      <span className="t-blob t-blob-c absolute bottom-[18%] right-[8%] h-[34%] w-[40%] rounded-full bg-[#e2f6d5]" />
+    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0b0b0d]">
+      <span className="t-blob t-blob-a absolute -right-[18%] -top-[12%] h-[70%] w-[80%] rounded-full bg-[#ff7a1a]" />
+      <span className="t-blob t-blob-b absolute -bottom-[22%] -left-[20%] h-[65%] w-[75%] rounded-full bg-[#ff3d00]" />
+      <span className="t-blob t-blob-c absolute bottom-[18%] right-[8%] h-[34%] w-[40%] rounded-full bg-[#ffd60a]" />
       <span className="t-grain absolute inset-0" />
     </div>
   );
@@ -123,7 +123,7 @@ export function AuthShell({
                     variants={heroChild}
                     className="inline-flex items-center gap-2 rounded-full bg-black/35 px-3.5 py-2 text-[13.5px] font-medium text-white backdrop-blur-md"
                   >
-                    <Icon name={feature.icon} size={15} className="shrink-0 text-[#9fe870]" />
+                    <Icon name={feature.icon} size={15} className="shrink-0 text-[#ff7a1a]" />
                     {feature.text}
                   </motion.li>
                 ))}

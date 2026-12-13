@@ -20,6 +20,12 @@ import { isDisabledPath } from '@/lib/pilot';
 import { buildCsp, generateNonce } from '@/lib/security/csp';
 import { checkWriteRateLimit } from '@/lib/security/rate-limit';
 import { isAllowedOrigin } from '@/lib/security/origin';
+import { LOCALE_COOKIE, localeOfPath, pickLocale, stripLocale, withLocale } from '@/lib/locale';
+
+/** Служебные адреса вне языка: API, возврат OAuth. */
+function isServicePath(pathname: string): boolean {
+  return pathname === '/api' || pathname.startsWith('/api/') || pathname.startsWith('/auth/');
+}
 
 /**
  * Страницы, доступные без входа.
@@ -71,7 +77,25 @@ function isPublic(pathname: string): boolean {
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export async function proxy(request: NextRequest) {
-  const { pathname, search } = request.nextUrl;
+  const { pathname: rawPath, search } = request.nextUrl;
+
+  /*
+    Язык в адресе. Страница без префикса (/events, ссылка со старого
+    QR-плаката /s/КОД) уводится на тот же адрес с языком: прошлый выбор
+    из cookie, иначе язык браузера, иначе русский. 307, а не 308: ответ
+    зависит от cookie, и браузер не должен запоминать его навсегда.
+  */
+  const service = isServicePath(rawPath);
+  const locale = service ? null : localeOfPath(rawPath);
+  if (!service && !locale) {
+    const target = pickLocale(request.cookies.get(LOCALE_COOKIE)?.value, request.headers.get('accept-language'));
+    const url = request.nextUrl.clone();
+    url.pathname = withLocale(rawPath, target);
+    return NextResponse.redirect(url, 307);
+  }
+  const lang = locale ?? 'ru';
+  // Все проверки ниже работают с путём без языка: списки публичных страниц не меняются.
+  const pathname = service ? rawPath : stripLocale(rawPath);
 
   /*
     Разделы, выключенные на пилот (см. lib/pilot.ts), отвечают 404 до
@@ -82,7 +106,7 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
-    return NextResponse.rewrite(new URL('/_pilot-disabled', request.url), { status: 404 });
+    return NextResponse.rewrite(new URL(`/${lang}/_pilot-disabled`, request.url), { status: 404 });
   }
 
   /*
@@ -146,8 +170,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
     }
 
-    const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('next', pathname + search);
+    const loginUrl = new URL(`/${lang}/login`, request.url);
+    loginUrl.searchParams.set('next', rawPath + search);
     const redirect = NextResponse.redirect(loginUrl);
 
     /*
@@ -179,8 +203,8 @@ export async function proxy(request: NextRequest) {
         needsCode = isStaff(profile?.role);
       }
       if (needsCode) {
-        const mfaUrl = new URL('/mfa', request.url);
-        mfaUrl.searchParams.set('next', pathname + search);
+        const mfaUrl = new URL(`/${lang}/mfa`, request.url);
+        mfaUrl.searchParams.set('next', rawPath + search);
         const redirect = NextResponse.redirect(mfaUrl);
         response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
         return redirect;
@@ -189,6 +213,10 @@ export async function proxy(request: NextRequest) {
   }
 
   response.headers.set('Content-Security-Policy', csp);
+  // Запоминаем язык: следующий адрес без префикса откроется на нём же.
+  if (locale && request.cookies.get(LOCALE_COOKIE)?.value !== locale) {
+    response.cookies.set(LOCALE_COOKIE, locale, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
+  }
   return response;
 }
 

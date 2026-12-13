@@ -11,7 +11,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
 import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 
 /* ------------------------------------------------------------------ */
 /*  Кнопка                                                             */
@@ -21,20 +21,20 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
-  Кнопка «Сочного»: всегда капсула.
+  Кнопка «Энергии»: прямоугольник со скруглением 12, как у полей.
 
-  Основное действие одно на экран, оно лаймовое. Второстепенное обведено
-  тонким чернильным кольцом и заливается чернилами при наведении. Под
+  Основное действие одно на экран: белое в тёмной теме, чёрное в светлой.
+  Второстепенное — заливка на ступень светлее фона, без обводки: кольцо
+  вокруг кнопки читается как шаблон. Под
   нажатием кнопка сжимается до 97 процентов: на телефоне палец закрывает
   её целиком, и это единственное видимое подтверждение нажатия.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-full font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
+  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-marker text-on-marker',
-  secondary:
-    'bg-transparent text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-ink hover:text-bg',
+  secondary: 'bg-surface-2 text-ink hover:bg-line-2',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
   danger: 'bg-hot text-white',
 };
@@ -247,7 +247,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed border-ink-300 bg-surface px-6 py-12 text-center">
+    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-6 py-12 text-center">
       <Icon name={icon} size={40} className="text-ink-300" />
       <h3 className="mt-3 text-base font-medium text-ink-900">{title}</h3>
       <p className="mt-1.5 max-w-sm text-sm text-ink-500">{description}</p>

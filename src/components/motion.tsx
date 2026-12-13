@@ -18,7 +18,7 @@
 
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import type { HTMLMotionProps, Transition, Variants } from 'framer-motion';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 import { ENTER, RISE, SPRING as SPRING_CONFIG, STAGGER, VIEWPORT } from '@/lib/motion-config';
 

@@ -15,8 +15,7 @@
  * отправить, не открывая чужому человеку форму подачи.
  */
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import Link, { usePathname } from '@/lib/navigation';
 
 const LINKS = [
   { href: '/achievements', label: 'Достижения школы' },

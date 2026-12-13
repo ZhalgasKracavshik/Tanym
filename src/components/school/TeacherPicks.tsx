@@ -6,7 +6,7 @@
  * рекомендаций незачем видеть пустую рамку.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchMyRecommendations, type StudentRecommendation } from '@/lib/supabase/schools';
@@ -56,7 +56,7 @@ export function TeacherPicks({ events, lang }: { events: SchoolEvent[]; lang: La
             <li key={pick.id}>
               <Link
                 href={`/events/${event.id}`}
-                className="flex items-start gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 transition-colors hover:border-line-2"
+                className="flex items-start gap-3 rounded-[var(--radius-card)] bg-surface p-3 transition-colors "
               >
                 <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
                   <Icon name="megaphone" size={16} />

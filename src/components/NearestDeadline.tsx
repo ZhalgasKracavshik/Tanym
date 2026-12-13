@@ -16,7 +16,7 @@
  * — откроется сайт организатора), а не абстрактное «Подробнее».
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useSavedEvents } from '@/lib/supabase/events';
 import { EVENT_TYPES, daysLeftUntil, formatEventDate, pickNearestDeadline } from '@/lib/events';
 import type { SchoolEvent } from '@/lib/events';

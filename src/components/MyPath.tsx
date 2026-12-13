@@ -16,7 +16,7 @@
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
@@ -331,7 +331,7 @@ export function MyPath() {
         </div>
         <Link
           href="/events?focus=search"
-          className="hidden h-10 w-72 items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm text-ink-3 transition-colors hover:border-line-2 lg:flex"
+          className="hidden h-10 w-72 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm text-ink-3 transition-colors lg:flex hover:bg-line"
         >
           <Icon name="search" size={16} />
           {t.search}
@@ -830,7 +830,7 @@ function MiniRow({ event, lang }: { event: SchoolEvent; lang: Language; t: T }) 
   return (
     <Link
       href={`/events/${event.id}`}
-      className="flex items-center gap-2.5 rounded-xl border border-line bg-surface p-2 outline-none transition-shadow hover:shadow-[var(--shadow-1)] focus-visible:ring-2 focus-visible:ring-brand-500"
+      className="flex items-center gap-2.5 rounded-xl bg-surface-2 p-2 outline-none transition-shadow hover:shadow-[var(--shadow-1)] focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-line"
     >
       <EventCover type={event.type} photo={event.coverUrls?.[0]} iconSize={16} className="h-9 w-9 shrink-0 rounded-[10px]" />
       <span className="min-w-0 flex-1">
@@ -950,7 +950,7 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
         <Link
           key={item.href}
           href={item.href}
-          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors hover:border-line-2 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <Icon name={item.icon} size={18} className="text-brand-ink" />
           {item.label}

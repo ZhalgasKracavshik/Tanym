@@ -6,17 +6,14 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: ['/', '/events', '/events/'],
+      allow: ['/'],
+      // Язык в адресе: /ru/profile, /kz/profile… — закрываем раздел на любом языке.
       disallow: [
         '/api/',
-        '/admin',
         '/auth/',
-        '/dashboard',
-        '/profile',
-        '/onboarding',
-        '/settings',
-        '/events/new',
-        '/reset-password',
+        ...['admin', 'dashboard', 'profile', 'onboarding', 'settings', 'events/new', 'reset-password', 'school', 'mfa'].map(
+          (section) => `/*/${section}`
+        ),
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,

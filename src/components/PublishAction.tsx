@@ -16,7 +16,7 @@
  * ответит «недостаточно прав», хуже, чем не обещать ничего.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { Icon } from './Icon';
 

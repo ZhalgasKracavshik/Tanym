@@ -11,7 +11,7 @@
  *   скрыть. Без школы всё работает, поэтому это не баннер.
  */
 
-import Link from 'next/link';
+import Link from '@/lib/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchSchoolPreview, useMySchool } from '@/lib/supabase/schools';
@@ -86,7 +86,7 @@ export function SchoolPrompt() {
       <Icon name="school" size={15} className="shrink-0" />
       <span className="min-w-0 flex-1">
         Учитель дал ссылку или код школы?{' '}
-        <Link href="/settings/school" className="font-semibold text-brand-ink hover:underline">
+        <Link href="/school" className="font-semibold text-brand-ink hover:underline">
           Ввести
         </Link>
       </span>
