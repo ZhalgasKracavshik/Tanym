@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/navigation';
 import { SiteHeader } from './SiteHeader';
 import { SiteSidebar } from './SiteSidebar';
+import { FloatingThemeToggle } from './ThemeToggle';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
@@ -113,7 +114,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [loading, hydrated, isShellless, onboardingPending, pathname, router]);
 
   if (isShellless) {
-    return <main className="flex-1">{children}</main>;
+    return (
+      <>
+        <FloatingThemeToggle />
+        <main className="flex-1">{children}</main>
+      </>
+    );
   }
 
   /*
@@ -183,7 +189,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     должен быть только мастер; редирект на него стоит выше.
   */
   if (onboardingPending) {
-    return <main className="flex-1">{children}</main>;
+    return (
+      <>
+        <FloatingThemeToggle />
+        <main className="flex-1">{children}</main>
+      </>
+    );
   }
 
   return (

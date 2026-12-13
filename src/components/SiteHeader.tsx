@@ -13,6 +13,7 @@ import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Dict } from '@/lib/i18n';
 import { Logo } from './Logo';
+import { ThemeToggle } from './ThemeToggle';
 import { ProfileMenu } from './ProfileMenu';
 
 const TEXT: Dict<{
@@ -75,6 +76,7 @@ export function SiteHeader() {
           <Link href={onLanding ? '#schools' : '/#schools'} className={`hidden lg:inline ${link}`}>
             {t.schools}
           </Link>
+          <ThemeToggle size={40} />
           {guest ? (
             <>
               <Link href="/login" className={`hidden sm:inline ${link}`}>
