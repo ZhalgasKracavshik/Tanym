@@ -447,6 +447,7 @@ export default function EventsPage() {
             }}
             placeholder={t.search}
             aria-label={t.search}
+            data-search-input
             className="h-12 w-full rounded-full bg-surface pl-11 pr-4 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
           />
         </label>

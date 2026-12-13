@@ -75,11 +75,11 @@ export function SocialLinks({
 }
 
 /**
- * Редактор: все площадки списком, как «Подключённые аккаунты» в
- * настройках Linear или Vercel. Строка без ссылки — кнопка «Добавить»,
- * которая раскрывает поле прямо в этой строке; строка со ссылкой
- * показывает адрес и «Убрать». Не нужно сначала выбирать сеть в
- * отдельной панели, а потом вспоминать, куда вставлять ссылку.
+ * Редактор в две части. Сверху — подключённые ссылки строками (адрес,
+ * «изменить», «убрать»). Снизу — плитки сетей, которых ещё нет: нажал на
+ * плитку, и над ней появляется строка ввода именно для этой сети. Так
+ * шесть одинаковых «+ Добавить» не занимают пол-экрана, а заполненное
+ * сразу отделено от пустого.
  */
 function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?: (links: SocialLink[]) => void }) {
   const [editing, setEditing] = useState<SocialPlatform | null>(null);
@@ -109,89 +109,115 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
     setError(null);
   }
 
+  const connected = SOCIAL_PLATFORMS.filter((item) => links.some((link) => link.platform === item.id));
+  const missing = SOCIAL_PLATFORMS.filter((item) => !links.some((link) => link.platform === item.id));
+
+  const editor = (platform: SocialPlatform) => {
+    const meta = platformMeta(platform);
+    return (
+      <div className="rounded-[var(--radius-control)] bg-surface-2 p-2">
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save(platform);
+          }}
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: meta.color }}>
+            <Icon name={meta.icon} size={18} />
+          </span>
+          <input
+            autoFocus
+            value={url}
+            inputMode="url"
+            aria-label={meta.title}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setEditing(null);
+            }}
+            placeholder={meta.placeholder}
+            className="h-10 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm text-ink outline-none ring-accent placeholder:text-ink-3 focus:ring-2"
+          />
+          <button type="submit" className="h-10 shrink-0 rounded-[10px] bg-marker px-4 text-sm font-bold text-on-marker">
+            Готово
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(null)}
+            aria-label="Отмена"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-ink-3 hover:bg-line hover:text-ink"
+          >
+            <Icon name="close" size={15} />
+          </button>
+        </form>
+        {error && <p className="px-1 pt-2 text-xs font-semibold text-hot">{error}</p>}
+      </div>
+    );
+  };
+
   return (
-    <ul className="overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
-      {SOCIAL_PLATFORMS.map((item, index) => {
-        const link = links.find((entry) => entry.platform === item.id);
-        const isEditing = editing === item.id;
+    <div className="space-y-2">
+      {connected.map((item) => {
+        if (editing === item.id) return <div key={item.id}>{editor(item.id)}</div>;
+        const link = links.find((entry) => entry.platform === item.id)!;
         return (
-          <li key={item.id} className={index > 0 ? 'border-t border-surface' : ''}>
-            <div className="flex min-h-[56px] items-center gap-3 px-3 py-2">
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white"
-                style={{ backgroundColor: item.color }}
-              >
-                <Icon name={item.icon} size={17} />
-              </span>
-              {isEditing ? (
-                <form
-                  className="flex min-w-0 flex-1 items-center gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    save(item.id);
-                  }}
-                >
-                  <input
-                    autoFocus
-                    value={url}
-                    inputMode="url"
-                    aria-label={item.title}
-                    onChange={(event) => {
-                      setUrl(event.target.value);
-                      setError(null);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') setEditing(null);
-                    }}
-                    placeholder={item.placeholder}
-                    className="h-10 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm text-ink outline-none ring-accent placeholder:text-ink-3 focus:ring-2"
-                  />
-                  <button type="submit" className="h-10 shrink-0 rounded-[10px] bg-marker px-4 text-sm font-bold text-on-marker">
-                    Готово
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-ink">{item.title}</span>
-                    {link && <span className="block truncate text-xs text-ink-3">{shortenUrl(link.url)}</span>}
-                  </span>
-                  {link ? (
-                    <span className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => open(item.id)}
-                        aria-label={`Изменить ссылку ${item.title}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-ink"
-                      >
-                        <Icon name="pencil" size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onChange?.(links.filter((entry) => entry.platform !== item.id))}
-                        aria-label={`Удалить ссылку ${item.title}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-hot"
-                      >
-                        <Icon name="trash" size={15} />
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => open(item.id)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[10px] px-3 text-sm font-semibold text-ink-2 transition-colors hover:bg-line hover:text-ink"
-                    >
-                      <Icon name="plus" size={14} />
-                      Добавить
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            {isEditing && error && <p className="px-3 pb-3 pl-[60px] text-xs font-semibold text-hot">{error}</p>}
-          </li>
+          <div key={item.id} className="flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-2 pr-1.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: item.color }}>
+              <Icon name={item.icon} size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-ink">{item.title}</span>
+              <span className="block truncate text-xs text-ink-3">{shortenUrl(link.url)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => open(item.id)}
+              aria-label={`Изменить ссылку ${item.title}`}
+              className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-ink"
+            >
+              <Icon name="pencil" size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange?.(links.filter((entry) => entry.platform !== item.id))}
+              aria-label={`Удалить ссылку ${item.title}`}
+              className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-hot"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </div>
         );
       })}
-    </ul>
+
+      {editing && missing.some((item) => item.id === editing) && editor(editing)}
+
+      {missing.length > 0 && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {missing.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => open(item.id)}
+              aria-pressed={editing === item.id}
+              className={`group flex h-12 items-center gap-2.5 rounded-[var(--radius-control)] px-2 text-left text-sm font-semibold transition-colors ${
+                editing === item.id ? 'bg-line text-ink' : 'bg-surface-2 text-ink-2 hover:bg-line hover:text-ink'
+              }`}
+            >
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white opacity-80 transition-opacity group-hover:opacity-100"
+                style={{ backgroundColor: item.color }}
+              >
+                <Icon name={item.icon} size={15} />
+              </span>
+              <span className="min-w-0 flex-1 truncate">{item.title}</span>
+              <Icon name="plus" size={14} className="mr-1 text-ink-3" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

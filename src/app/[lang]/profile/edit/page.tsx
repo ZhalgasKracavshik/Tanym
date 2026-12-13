@@ -62,8 +62,8 @@ const T: Dict<Record<string, string>> = {
     interests: 'Интересы', interestsHint: 'по ним подбираем события, выбрано {n}', bio: 'О себе',
     bioPh: 'Например: готовлюсь к олимпиаде по математике и собираю робота. Ищу команду на хакатон.',
     availability: 'Когда свободен для команды', availabilityPh: 'Например: будни после 16:00, выходные днём',
-    contacts: 'Контакты и соцсети', contactsHint: 'Одна ссылка на сеть. Телефон видишь только ты и модераторы.', phone: 'Телефон',
-    phoneBad: 'Проверь номер: нужно от 10 до 15 цифр.',
+    contacts: 'Контакты и соцсети', contactsHint: 'Где тебя найти команде и одноклассникам.', phone: 'Телефон',
+    phoneBad: 'Проверь номер: нужно от 10 до 15 цифр.', phonePrivate: 'Видишь только ты и модераторы', socials: 'Соцсети',
     privacy: 'Приватность', privacyHint: 'Что видят другие ученики. Родители и учителя видят своё по отдельным правилам.',
     profileVisible: 'Открытый профиль', profileVisibleHint: 'Одноклассники могут открыть твою страницу',
     discoverable: 'Находить меня в поиске', discoverableHint: 'Тебя можно найти по имени и добавить в друзья',
@@ -82,8 +82,8 @@ const T: Dict<Record<string, string>> = {
     interests: 'Қызығушылықтар', interestsHint: 'осы бойынша іс-шара іріктейміз, таңдалды {n}', bio: 'Өзім туралы',
     bioPh: 'Мысалы: математикадан олимпиадаға дайындалып, робот жинап жүрмін. Хакатонға команда іздеймін.',
     availability: 'Командаға қашан бос боласың', availabilityPh: 'Мысалы: жұмыс күндері 16:00-ден кейін, демалыста күндіз',
-    contacts: 'Байланыс және желілер', contactsHint: 'Әр желіге бір сілтеме. Телефонды тек сен және модераторлар көреді.', phone: 'Телефон',
-    phoneBad: 'Нөмірді тексер: 10-нан 15-ке дейін цифр керек.',
+    contacts: 'Байланыс және желілер', contactsHint: 'Команда мен сыныптастар сені қайдан табады.', phone: 'Телефон',
+    phoneBad: 'Нөмірді тексер: 10-нан 15-ке дейін цифр керек.', phonePrivate: 'Тек сен және модераторлар көреді', socials: 'Әлеуметтік желілер',
     privacy: 'Құпиялық', privacyHint: 'Басқа оқушылар не көреді. Ата-аналар мен мұғалімдер өз ережесімен көреді.',
     profileVisible: 'Ашық профиль', profileVisibleHint: 'Сыныптастар бетіңді аша алады',
     discoverable: 'Іздеуде табылу', discoverableHint: 'Сені аты бойынша тауып, досқа қосуға болады',
@@ -102,8 +102,8 @@ const T: Dict<Record<string, string>> = {
     interests: 'Interests', interestsHint: 'we pick events by these, {n} selected', bio: 'About me',
     bioPh: 'For example: preparing for the math olympiad and building a robot. Looking for a hackathon team.',
     availability: 'When you are free for a team', availabilityPh: 'For example: weekdays after 4 pm, weekend afternoons',
-    contacts: 'Contacts and social links', contactsHint: 'One link per network. Only you and moderators see the phone.', phone: 'Phone',
-    phoneBad: 'Check the number: it needs 10 to 15 digits.',
+    contacts: 'Contacts and social links', contactsHint: 'Where your team and classmates can find you.', phone: 'Phone',
+    phoneBad: 'Check the number: it needs 10 to 15 digits.', phonePrivate: 'Only you and moderators see it', socials: 'Social links',
     privacy: 'Privacy', privacyHint: 'What other students see. Parents and teachers follow their own rules.',
     profileVisible: 'Public profile', profileVisibleHint: 'Classmates can open your page',
     discoverable: 'Show me in search', discoverableHint: 'People can find you by name and add you as a friend',
@@ -544,20 +544,39 @@ export default function EditProfilePage() {
               <h2 className="text-[17px] font-bold text-ink-900">{t.contacts}</h2>
               <p className="mt-0.5 text-sm text-ink-3">{t.contactsHint}</p>
             </div>
-            <div>
-              <label htmlFor="phone" className={label}>
-                {t.phone}
-              </label>
+            {/*
+              Телефон отдельной строкой со своим замком: это единственное
+              поле в разделе, которое другие не видят, и это должно быть
+              понятно до того, как человек его заполнит.
+            */}
+            <div className="rounded-[var(--radius-control)] bg-surface-2 p-2 sm:flex sm:items-center sm:gap-3">
+              <div className="flex items-center gap-3 sm:min-w-0 sm:flex-1">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-line text-ink-2">
+                  <Icon name="phone" size={18} />
+                </span>
+                <span className="min-w-0">
+                  <label htmlFor="phone" className="block text-sm font-semibold text-ink-900">
+                    {t.phone}
+                  </label>
+                  <span className="flex items-center gap-1 text-xs text-ink-3">
+                    <Icon name="lock" size={11} />
+                    {t.phonePrivate}
+                  </span>
+                </span>
+              </div>
               <input
                 id="phone"
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 value={phone}
                 onChange={(event) => patch({ phone: event.target.value })}
                 placeholder="+7 700 000 00 00"
-                className={input}
+                className="mt-2 h-10 w-full rounded-[10px] bg-surface px-3 text-[15px] tabular-nums text-ink-900 outline-none ring-accent placeholder:text-ink-3 focus:ring-2 sm:mt-0 sm:w-56"
               />
-              {phoneError && <p className="mt-1 text-xs text-hot">{phoneError}</p>}
             </div>
+            {phoneError && <p className="-mt-2 text-xs font-semibold text-hot">{phoneError}</p>}
+            <p className="pt-1 text-[13px] font-semibold text-ink-2">{t.socials}</p>
             <SocialLinks links={socials} editable onChange={(next) => patch({ socialLinks: next })} />
           </section>
 

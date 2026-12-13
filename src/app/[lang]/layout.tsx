@@ -1,6 +1,6 @@
 import { MotionRoot } from '@/components/motion';
 import type { Metadata, Viewport } from 'next';
-import { Manrope } from 'next/font/google';
+import { Onest } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { THEME_COOKIE, parseTheme } from '@/lib/theme';
@@ -18,12 +18,13 @@ import { SavedEventsProvider } from '@/lib/supabase/events';
 import { SITE_ALIASES, SITE_NAME, SITE_URL } from '@/lib/site';
 
 /**
- * Один шрифт на весь продукт — Manrope (вариативный 200–800).
- * Кириллица с расширенным набором: ә ғ қ ң ө ұ ү һ і казахского алфавита
+ * Один шрифт на весь продукт — Onest (вариативный 100–900). Его рисовали
+ * под кириллицу, поэтому русский и казахский текст в нём ровнее, чем в
+ * латинских гротесках с дорисованной кириллицей. Буквы ә ғ қ ң ө ұ ү һ і
  * лежат в cyrillic-ext. Заголовки — 800 с отрицательной разрядкой.
  */
-const manrope = Manrope({
-  variable: '--font-manrope',
+const onest = Onest({
+  variable: '--font-onest',
   subsets: ['latin', 'cyrillic', 'cyrillic-ext'],
   display: 'swap',
 });
@@ -135,7 +136,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
   return (
     <html
       lang={htmlLang(lang)}
-      className={`${manrope.variable} h-full`}
+      className={`${onest.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
       suppressHydrationWarning
     >
