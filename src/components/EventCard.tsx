@@ -21,6 +21,7 @@ import {
   daysLeftUntil,
   eventStatus,
   gradesLabel,
+  kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
@@ -200,7 +201,7 @@ export function EventCard({
   const dim = status === 'past' ? 'opacity-60' : '';
   const wide = variant === 'card';
   const deadline = `${t.stub} ${shortDate(event.registrationDeadline, lang)}`;
-  const deadlineText = lang === 'kk' ? `${shortDate(event.registrationDeadline, lang)} ${t.stub}` : deadline;
+  const deadlineText = lang === 'kk' ? kkUntil(shortDate(event.registrationDeadline, lang)) : deadline;
 
   const title = (
     <Link

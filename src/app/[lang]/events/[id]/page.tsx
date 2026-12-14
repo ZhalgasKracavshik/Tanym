@@ -34,6 +34,7 @@ import {
   formatEventDate,
   formatShortDate,
   gradesLabel,
+  kkUntil,
 } from '@/lib/events';
 import type { EventStatus, EventType, SchoolEvent } from '@/lib/events';
 import { EventCover } from '@/components/EventCover';
@@ -236,7 +237,7 @@ const TEXT: Dict<{
     startsAt: 'Өткізілу күні',
     place: 'Орны',
     online: 'Онлайн',
-    offline: 'Қатысып',
+    offline: 'Офлайн',
     gradesLabel: 'Сыныптар',
     grades: (list) => `${list} сынып`,
     prize: 'Не береді',
@@ -259,10 +260,10 @@ const TEXT: Dict<{
     markApplied: 'Өтінім бердім',
     participated: 'Сіз қатыстыңыз',
     markParticipated: 'Қатыстым',
-    verified: (date) => `Мерзімдер ${date} тексерілді`,
+    verified: (date) => `Мерзімдер тексерілді: ${date}`,
     source: 'Дереккөз',
     markVerified: 'Бүгін тексерілді',
-    shareText: (title, date) => `${title} — тіркелу ${date} дейін`,
+    shareText: (title, date) => `${title} — тіркелу ${kkUntil(date)}`,
     confirmUnmark: (title) => `«${title}» сіздің іс-шараларыңыздан алынсын ба?`,
     edit: 'Өңдеу',
     editTitle: 'Іс-шараны өңдеу',
@@ -970,7 +971,7 @@ function EventBody({
             <div className="min-w-0 shrink-0">
               <p className="text-[11px] text-ink-3">
                 {language === 'kk'
-                  ? `${formatShortDate(event.registrationDeadline, language)} ${t.until}`
+                  ? kkUntil(formatShortDate(event.registrationDeadline, language))
                   : `${t.until} ${formatShortDate(event.registrationDeadline, language)}`}
               </p>
               <p className={`text-sm font-bold ${daysLeft <= 3 ? 'text-hot' : 'text-ink-900'}`}>{t.daysShort(daysLeft)}</p>

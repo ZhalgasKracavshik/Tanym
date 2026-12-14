@@ -122,6 +122,41 @@ export function formatEventDate(dateIso: string, language: Language): string {
   }).format(new Date(`${dateIso}T12:00:00+05:00`));
 }
 
+/**
+ * Казахское «до даты»: «20 желтоқсанға дейін».
+ *
+ * «Дейін» требует дательного падежа, а Intl отдаёт месяц в именительном
+ * («20 желтоқсан»), поэтому склеивать дату и «дейін» напрямую нельзя.
+ * Принимает полную («20 желтоқсан») и короткую («20 жел.», «20 жел») форму:
+ * у сокращения падежа нет, поэтому месяц пишется полностью.
+ */
+const KK_MONTHS: readonly (readonly [string, string])[] = [
+  ['қаңтар', 'қаңтарға'],
+  ['ақпан', 'ақпанға'],
+  ['наурыз', 'наурызға'],
+  ['сәуір', 'сәуірге'],
+  ['мамыр', 'мамырға'],
+  ['маусым', 'маусымға'],
+  ['шілде', 'шілдеге'],
+  ['тамыз', 'тамызға'],
+  ['қыркүйек', 'қыркүйекке'],
+  ['қазан', 'қазанға'],
+  ['қараша', 'қарашаға'],
+  ['желтоқсан', 'желтоқсанға'],
+];
+
+export function kkUntil(dateText: string): string {
+  const match = /^(\d{1,2})\s+(\S+?)\.?$/u.exec(dateText.trim());
+  if (match) {
+    const [, day, word] = match;
+    const lower = word.toLocaleLowerCase('kk');
+    const month =
+      KK_MONTHS.find(([name]) => name === lower) ?? KK_MONTHS.find(([name]) => name.startsWith(lower) && lower.length >= 3);
+    if (month) return `${day} ${month[1]} дейін`;
+  }
+  return `${dateText} дейін`;
+}
+
 /** Короткая дата для строк: «1 дек». */
 export function formatShortDate(dateIso: string, language: Language): string {
   const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU';
