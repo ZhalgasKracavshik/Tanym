@@ -26,7 +26,7 @@ import { interestLabel, knowledgeLevelText } from '@/lib/profileFields';
 import { parseSocialLinks, platformMeta, shortenUrl } from '@/lib/social';
 import { LEVEL_TITLES, PLACE_TITLES } from '@/lib/portfolio';
 import type { Dict } from '@/lib/i18n';
-import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
+import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { Avatar } from '@/components/Avatar';
 import { Aurora } from '@/components/ui/Aurora';
@@ -154,7 +154,7 @@ const T: Dict<{
     childrenHint: 'Балалардың сақталған іс-шаралары мен тіркеу мерзімдері',
     quick: 'Жылдам сілтемелер',
     settings: 'Баптаулар',
-    settingsHint: 'хабарламалар, тақырып, құпиясөз',
+    settingsHint: 'хабарламалар, тақырып, құпия сөз',
     friends: 'Достар',
     notifications: 'Хабарламалар',
     publicProfile: 'Мені басқалар қалай көреді',
@@ -172,7 +172,7 @@ const T: Dict<{
     nearest: 'Менің ең жақын мерзімім',
     nearestNone: 'Афишадан іс-шараны сақта, мұнда тіркеу аяқталғанға дейінгі кері санақ шығады.',
     days: () => 'күн',
-    until: (date) => `${date} дейін тапсыру`,
+    until: (date) => `${kkUntil(date)} тапсыру`,
     calendarAll: 'Барлық мерзімді күнтізбеге',
     goal: 'Мақсат',
   },

@@ -26,7 +26,7 @@ import { useLang, type Dict, type Language } from '@/lib/i18n';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import { useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { EVENT_SUBJECTS, eventStatus, formatEventDate, gradesLabel, type SchoolEvent } from '@/lib/events';
+import { EVENT_SUBJECTS, eventStatus, formatEventDate, gradesLabel, kkUntil, type SchoolEvent } from '@/lib/events';
 import { almatyDateIso, daysBetween } from '@/lib/date';
 import { pluralRu } from '@/lib/plural';
 import { HERO, RISE, SPRING, STAGGER } from '@/lib/motion-config';
@@ -169,14 +169,14 @@ const TEXT: Dict<Copy> = {
     ctaEvents: 'Афишаны ашу',
     ctaTeacher: 'Мен мұғаліммін',
     trust: 'Тегін. Русский, қазақша және English. Мерзімдерді модератор тексереді.',
-    nearestFor: (g) => (g ? `${g} сыныпқа ең жақын мерзім` : 'Ең жақын мерзім'),
+    nearestFor: (g) => (g ? `${g}-сыныпқа ең жақын мерзім` : 'Ең жақын мерзім'),
     allGrades: 'Барлығы',
     live: 'афишадан',
     days: () => 'күн',
     hours: (n) => `және ${n} сағат`,
     today: 'соңғы күн',
-    openFor: (d, t) => `Тіркеу ${t} күннің ${d}-і ашық`,
-    until: (date) => `${date} дейін`,
+    openFor: (d, t) => `Тіркеудің ${d}-күні, барлығы ${t} күн`,
+    until: (date) => kkUntil(date),
     apply: 'Өтінім беру',
     remind: 'Еске салу',
     emptyTitle: 'Әзірге ашық іс-шаралар жоқ',
@@ -192,7 +192,7 @@ const TEXT: Dict<Copy> = {
     allSubjects: 'Барлық пәндер',
     howTitle: 'Олимпиада туралы тіркеу жабылмай тұрып білесің',
     steps: [
-      { title: 'Сынып пен пәндерді көрсет', text: 'Афиша саған рұқсат етілгенін өзі іріктейді.' },
+      { title: 'Сынып пен пәндерді көрсет', text: 'Афиша өзің қатыса алатын іс-шараларды өзі іріктейді.' },
       { title: 'Іс-шараны сақта', text: 'Ол «Менің жолымда» өтінім жабылғанға дейінгі санақпен шығады.' },
       { title: 'Еске салу ал', text: 'Мерзімнен бір апта және бір күн бұрын. Ата-анаға WhatsApp арқылы жіберуге болады.' },
     ],
@@ -201,7 +201,7 @@ const TEXT: Dict<Copy> = {
       { title: 'AltynJol · ертең жабылады', text: 'Математика олимпиадасы. Өтінім әлі берілмеген.' },
       { title: 'Анам сілтеме алды', text: '«Облыстық кезеңге барамын, өтінім жұмаға дейін»' },
     ],
-    done: 'Өтінім берілді. Кезеңде сәттілік',
+    done: 'Өтінім берілді. Кезеңде сәттілік тілейміз',
     schoolEyebrow: 'Мектептерге',
     schoolTitle: 'Мектепті бір минутта қосыңыз',
     schoolText: 'Мұғалім мектеп ашып, екі сілтеме алады: оқушыларға және әріптестерге. Оқушы өз сілтемесін ашып, кіреді де, сыныбын өзі таңдайды. Тізім жинаудың қажеті жоқ.',
@@ -220,11 +220,11 @@ const TEXT: Dict<Copy> = {
     archiveTitle: 'Өткен жылдардың тапсырмалары талдауымен',
     archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS және БЖБ/ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
     archiveCta: 'Мұрағатты ашу',
-    task: 'Есеп · математика 9 сын',
+    task: 'Есеп · математика, 9-сынып',
     taskText: 'Қатарынан келген үш жұп санның қосындысы 78. Ең үлкенін тап.',
     hint: 'Кеңес: ортаңғы санды x деп белгіле. Сонда көршілері неге тең?',
     suggestTitle: 'Афишада жоқ олимпиаданы білесің бе?',
-    suggestText: 'Ұсын. Модератор мерзімді тексереді, және іс-шараны кеш білетін еді деген бәрі көреді.',
+    suggestText: 'Ұсын. Модератор мерзімді тексереді, сосын оны кеш білуі мүмкін оқушылардың бәрі көреді.',
     footAbout: 'Қазақстан оқушыларына арналған олимпиадалар мен байқаулар афишасы, өтінім мерзімімен.',
     footCols: [
       { title: 'Оқушыларға', links: [{ label: 'Афиша', href: '/events' }, { label: 'Тапсырмалар мұрағаты', href: '/archive' }, { label: 'Менің жолым', href: '/dashboard' }] },
