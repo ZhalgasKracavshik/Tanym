@@ -82,7 +82,7 @@ const TEXT: Dict<{
   calendar: string;
   timeline: string;
   timelineEmpty: string;
-  quick: { events: string; archive: string; propose: string; parent: string };
+  quick: { city: string; events: string; archive: string; propose: string; parent: string };
   reminders: string;
   setup: string;
   prev: string;
@@ -134,7 +134,7 @@ const TEXT: Dict<{
     calendar: 'Календарь сроков',
     timeline: 'По порядку',
     timelineEmpty: 'Сохранённых сроков пока нет.',
-    quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
+    quick: { city: 'Мой город в 3D', events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
     reminders: 'Напоминания на почту — за 7 дней и за 1 день до конца регистрации.',
     setup: 'Настроить',
     prev: 'Предыдущий месяц',
@@ -186,7 +186,7 @@ const TEXT: Dict<{
     calendar: 'Мерзімдер күнтізбесі',
     timeline: 'Ретімен',
     timelineEmpty: 'Сақталған мерзімдер әзірге жоқ.',
-    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
+    quick: { city: 'Менің 3D қалам', events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
     reminders: 'Поштаға еске салу — тіркеу аяқталуына 7 күн және 1 күн қалғанда.',
     setup: 'Баптау',
     prev: 'Алдыңғы ай',
@@ -238,7 +238,7 @@ const TEXT: Dict<{
     calendar: 'Deadline calendar',
     timeline: 'In order',
     timelineEmpty: 'No saved deadlines yet.',
-    quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
+    quick: { city: 'My 3D city', events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
     reminders: 'Email reminders — 7 days and 1 day before registration closes.',
     setup: 'Settings',
     prev: 'Previous month',
@@ -946,6 +946,17 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
   ];
   return (
     <div className={`grid grid-cols-2 gap-2 ${className}`}>
+      {role === 'student' && (
+        <Link
+          href="/city"
+          prefetch={false}
+          className="t-lift col-span-2 flex items-center gap-3 rounded-[var(--radius-card)] bg-brand px-4 py-3.5 text-sm font-bold text-on-brand outline-none hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Icon name="building" size={21} className="text-accent" />
+          {t.quick.city}
+          <Icon name="arrow-right" size={17} className="ml-auto" />
+        </Link>
+      )}
       {items.map((item) => (
         <Link
           key={item.href}

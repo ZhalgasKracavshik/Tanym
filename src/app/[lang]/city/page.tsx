@@ -1,0 +1,64 @@
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
+import { isUrlLocale, languageFromLocale, withLocale } from '@/lib/locale';
+import { almatyDateIso } from '@/lib/date';
+import { createClient } from '@/lib/supabase/server';
+import { cityHistory, type CityEvent } from '@/lib/city';
+import City from './City';
+import { copy } from './copy';
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
+  const { lang } = await params;
+  if (!isUrlLocale(lang)) notFound();
+  const language = languageFromLocale(lang);
+  const db = await createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  if (!user) redirect(withLocale('/login', lang));
+
+  const profile = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  if (!profile.error && profile.data?.role !== 'student') redirect(withLocale('/dashboard', lang));
+
+  const t = copy[language];
+  const failure = (
+    <section className="mx-auto max-w-md space-y-5 px-5 py-16">
+      <h1 className="text-2xl font-bold">{t.title}</h1>
+      <p role="alert">{t.error}</p>
+      <a className="font-bold underline" href={withLocale('/city', lang)}>
+        {t.retry}
+      </a>
+    </section>
+  );
+  if (profile.error) return failure;
+
+  // Approved portfolio rows may be visible across accounts under the existing
+  // RLS. Both queries must use the verified identity, never a route parameter.
+  const today = almatyDateIso();
+  const [awards, saves] = await Promise.all([
+    db
+      .from('portfolio_achievements')
+      .select('title,category,happened_on,points')
+      .eq('student_id', user.id)
+      .eq('status', 'approved')
+      .lte('happened_on', today),
+    db
+      .from('event_saves')
+      .select('event:published_events!inner(title,subject_id,starts_at)')
+      .eq('user_id', user.id)
+      .eq('status', 'participated')
+      .eq('event.status', 'approved')
+      .lte('event.starts_at', today)
+      .overrideTypes<{ event: CityEvent }[], { merge: false }>(),
+  ]);
+  if (awards.error || saves.error) return failure;
+
+  const history = cityHistory(
+    awards.data,
+    saves.data.flatMap((row) => row.event ?? []),
+    today,
+  );
+  return <City key={user.id} owner={user.id} language={language} history={history} />;
+}

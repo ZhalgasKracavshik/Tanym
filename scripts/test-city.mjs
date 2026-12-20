@@ -1,0 +1,79 @@
+// Личный город строится только из записей ученика, актуальных на выбранный день.
+import assert from 'node:assert/strict';
+import { cityHistory, cityProgress, districtFor } from '../src/lib/city.ts';
+
+const today = '2026-12-20';
+const subjects = ['Математика', 'Ғылым', 'Robotics', 'Музыка', 'Шахматы', 'Экология', 'Еріктілер'];
+subjects.forEach((subject, district) => {
+  assert.equal(districtFor(subject, 'Volunteer challenge'), district, subject);
+  assert.equal(districtFor(null, subject), district, subject);
+});
+assert.equal(districtFor(null, 'Клуб чтения'), 0);
+assert.equal(districtFor('informatics', 'Олимпиада'), 2);
+
+assert.deepEqual(cityProgress(cityHistory([], [], today)), {
+  counts: [0, 0, 0, 0, 0, 0, 0],
+  points: 0,
+  awards: 0,
+  districts: 0,
+  tiers: [0, 0, 0, 0, 0, 0, 0, 1],
+});
+
+// В день награды отметка ученика не даёт вторую постройку. Участие в другой день остаётся.
+const award = { title: 'Astana Open', category: 'Шахматы', happened_on: today, points: 10 };
+const event = { title: '  ASTANA   open ', subject_id: 'math', starts_at: today };
+const history = cityHistory(
+  [award, { ...award, happened_on: '2026-12-21' }],
+  [event, { ...event, starts_at: '2026-12-19' }, { ...event, starts_at: '2026-12-22' }],
+  today,
+);
+assert.deepEqual(
+  history.map(({ date, source, points, district }) => [date, source, points, district]),
+  [
+    ['2026-12-19', 'participation', 0, 0],
+    [today, 'portfolio', 10, 4],
+  ],
+);
+assert.equal(cityProgress(history).awards, 1);
+assert.equal(cityProgress(history).points, 10);
+
+const visits = subjects.map((subject_id) => ({ ...event, title: subject_id, subject_id }));
+for (const [count, tower] of [
+  [1, 1],
+  [2, 1],
+  [3, 2],
+  [5, 2],
+  [6, 3],
+  [7, 3],
+]) {
+  const progress = cityProgress(cityHistory([], visits.slice(0, count), today));
+  assert.equal(progress.districts, count);
+  assert.equal(progress.awards, 0);
+  assert.equal(progress.points, 0);
+  assert.equal(progress.tiers[7], tower, `Башня при ${count} районах`);
+}
+
+for (const [points, tower] of [
+  [29, 1],
+  [30, 2],
+  [99, 2],
+  [100, 3],
+]) {
+  const progress = cityProgress(cityHistory([{ ...award, points }], [], today));
+  assert.equal(progress.tiers[7], tower, `Башня при ${points} баллах`);
+}
+
+const games = [1, 2, 3, 4].map((n) => ({ ...award, title: `Кубок №${n}` }));
+for (const [count, tier] of [
+  [1, 1],
+  [2, 2],
+  [3, 3],
+  [4, 3],
+]) {
+  const progress = cityProgress(cityHistory(games.slice(0, count), [], today));
+  assert.equal(progress.counts[4], count);
+  assert.equal(progress.tiers[4], tier);
+  assert.equal(progress.points, count * 10);
+}
+
+console.log('✓ Районы, история, баллы и уровни города проверены.');

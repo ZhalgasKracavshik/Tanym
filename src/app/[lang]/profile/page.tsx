@@ -352,7 +352,7 @@ function ProfileView() {
                 value: portfolio === null ? '–' : String(approved.length),
                 icon: 'medal' as IconName,
                 tone: 'text-ink-900',
-                href: '/achievements/my',
+                href: '/city',
               },
             ]
           : []),
@@ -487,7 +487,7 @@ function ProfileView() {
               </>
             );
             return item.href ? (
-              <Link key={item.label} href={item.href} className={`${box} t-lift block p-4 hover:bg-surface-2`}>
+              <Link key={item.label} href={item.href} prefetch={false} className={`${box} t-lift block p-4 hover:bg-surface-2`}>
                 {inner}
               </Link>
             ) : (
