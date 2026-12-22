@@ -1,5 +1,6 @@
 /** The indices match the seven plots in the renderer. Plot 7 is the central tower. */
 export type District = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const CITY_CATEGORIES = ['academy', 'science', 'tech', 'arts', 'sport', 'eco', 'volunteer'] as const;
 
 export type CityEntry = {
   title: string;
@@ -41,6 +42,8 @@ const rules: [District, RegExp][] = [
 ];
 
 export function districtFor(subject: string | null, title: string): District {
+  const index = CITY_CATEGORIES.findIndex((code) => code === subject);
+  if (index >= 0) return index as District;
   for (const text of [subject, title]) {
     const normalized = text?.toLowerCase();
     if (!normalized) continue;
@@ -90,8 +93,8 @@ export function cityProgress(history: CityEntry[]) {
   let points = 0;
   let awards = 0;
   for (const entry of history) {
-    counts[entry.district]++;
     if (entry.source === 'portfolio') {
+      counts[entry.district]++;
       awards++;
       points += entry.points;
     }

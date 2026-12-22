@@ -21,7 +21,13 @@ import { Card, Skeleton } from '@/components/ui';
 import { AdminShell, useAdminSections, useCount } from './parts';
 import { pluralRu } from '@/lib/plural';
 
-function Overview() {
+// У модераторов нет доступа к подтверждениям учеников. Запросов от их имени тоже нет.
+function AdminOverview() {
+  const pendingAchievements = useCount('portfolio_achievements', 0, ['status', 'pending']);
+  return <Overview pendingAchievements={pendingAchievements} />;
+}
+
+function Overview({ pendingAchievements }: { pendingAchievements?: number | null }) {
   const [refreshKey] = useState(0);
 
   // Предложенные события — главная очередь пилота.
@@ -32,7 +38,8 @@ function Overview() {
   const events = useCount('published_events', refreshKey);
   const sections = useAdminSections();
 
-  const waiting = (pendingEvents ?? 0) + (pendingListings ?? 0) + (pendingMaterials ?? 0);
+  const showAchievements = pendingAchievements !== undefined;
+  const waiting = (pendingEvents ?? 0) + (pendingListings ?? 0) + (pendingMaterials ?? 0) + (pendingAchievements ?? 0);
 
   return (
     <div>
@@ -49,7 +56,7 @@ function Overview() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
               Требует внимания
             </p>
-            {pendingEvents === null || pendingListings === null || pendingMaterials === null ? (
+            {pendingEvents === null || pendingListings === null || pendingMaterials === null || pendingAchievements === null ? (
               <Skeleton className="mt-2 h-9 w-40" />
             ) : waiting > 0 ? (
               <p className="mt-1 text-3xl font-medium text-ink-900">
@@ -75,7 +82,8 @@ function Overview() {
         </div>
       </Card>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className={showAchievements ? 'mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4' : 'mt-6 grid gap-4 sm:grid-cols-3'}>
+        {showAchievements && <Stat label="Достижения на проверке" value={pendingAchievements} />}
         <Stat label="События на проверке" value={pendingEvents} />
         <Stat label="Объявления на проверке" value={pendingListings} />
         <Stat label="Материалы на проверке" value={pendingMaterials} />
@@ -89,7 +97,11 @@ function Overview() {
                 <Icon name={section.icon} size={20} />
               </span>
               <h2 className="mt-4 font-medium text-ink-900">{section.label}</h2>
-              <p className="mt-1 text-sm text-ink-500">{section.hint}</p>
+              <p className="mt-1 text-sm text-ink-500">
+                {showAchievements && section.href === '/admin/moderation'
+                  ? 'Достижения учеников, события, объявления и материалы на проверке'
+                  : section.hint}
+              </p>
             </Card>
           </Link>
         ))}
@@ -122,7 +134,7 @@ export default function AdminPage() {
     <AdminShell title="Панель модерации" description="Что ждёт проверки и что происходит на платформе.">
       <Suspense fallback={null}>
         <SchoolAuthGate requireRole={['admin', 'moderator']} language={state.language}>
-          {() => <Overview />}
+          {(profile) => profile.role === 'admin' ? <AdminOverview /> : <Overview />}
         </SchoolAuthGate>
       </Suspense>
     </AdminShell>

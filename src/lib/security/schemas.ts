@@ -15,6 +15,28 @@
  */
 
 import { z } from 'zod';
+import { CITY_CATEGORIES } from '../city';
+import { safeExternalUrl } from '../safeUrl';
+
+export const CitySubmissionSchema = z.object({
+  title: z.string().trim().min(3).max(140),
+  category: z.enum(CITY_CATEGORIES),
+  level: z.enum(['school', 'city', 'region', 'national', 'international']),
+  place: z.enum(['first', 'second', 'third', 'participant']),
+  happened_on: z.iso.date().refine(value => value >= '2000-01-01'),
+  description: z.string().trim().max(600).default(''),
+  organizer: z.string().trim().max(120).default(''),
+  proof_url: z.string().trim().max(1000).default('').transform((value, ctx) => {
+    if (!value) return null;
+    const href = safeExternalUrl(value);
+    if (href && /^https:\/\//i.test(value) && href.length <= 1000) {
+      const parsed = new URL(href);
+      if (!parsed.username && !parsed.password) return href;
+    }
+    ctx.addIssue({ code: 'custom', message: 'invalid_url' });
+    return z.NEVER;
+  }),
+}).strict();
 
 export const LanguageSchema = z.enum(['ru', 'kk', 'en']);
 

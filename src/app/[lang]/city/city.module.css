@@ -440,13 +440,22 @@
     gap: 1px;
     border-radius: 17px;
   }
-  .nav button {
+  .nav button,
+  .nav .action {
     font-size: 12px;
     gap: 4px;
     line-height: 1.2;
     flex-direction: column;
-    padding: 7px 10px;
-    min-width: 74px;
+    padding: 7px 6px;
+    min-width: 0;
+    align-self: stretch;
+    text-align: center;
+    flex: 1 1 auto;
+  }
+  .nav .action {
+    width: min(30vw, 122px);
+    flex-shrink: 0;
+    overflow-wrap: anywhere;
   }
   .nav button svg {
     width: 16px;
@@ -461,13 +470,6 @@
   .first p {
     font-size: 11px;
     line-height: 1.35;
-  }
-  .first .action {
-    font-size: 12px;
-    padding: 0 9px;
-  }
-  .first .action svg {
-    display: none;
   }
   .panel,
   .fallback {

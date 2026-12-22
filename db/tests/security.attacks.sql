@@ -44,11 +44,25 @@ begin
   insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
     values (b, 'Черновик Б', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev;
 
+  -- Закрытая заявка из города, без публикации в общей ленте даже после проверки.
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform set_config('role', 'authenticated', true);
+  insert into public.portfolio_achievements (student_id,title,category,level,place,happened_on,proof_url)
+    values (b,'Тестовый диплом Б','science','city','first',current_date,'https://example.invalid/proof');
+
   -- ---------- дальше всё от имени ученика A ----------
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
   perform set_config('role', 'authenticated', true);
 
   -- IDOR: чтение чужих данных
+  select count(*) into n from public.portfolio_achievements where student_id = b;
+  results := results || format('Private city submission(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+  update public.portfolio_achievements set status='approved' where student_id=b;
+  get diagnostics n = row_count;
+  results := results || format('Student cannot review city submission(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
   select count(*) into n from public.chat_messages where student_id = b;
   results := results || format('IDOR read chat_messages(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
   if n <> 0 then failed := failed + 1; end if;

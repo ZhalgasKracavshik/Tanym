@@ -38,6 +38,17 @@ function attack(name, blocked) {
 const parse = (schema, value) => schema.safeParse(value).success;
 
 /* ---------- Mass Assignment ---------- */
+const diploma = {
+  category: 'arts', title: 'Конкурс', level: 'city', place: 'first',
+  happened_on: '2026-01-01', proof_url: 'https://example.org/results',
+};
+attack('Город принимает заявку ученика', parse(schemas.CitySubmissionSchema, diploma));
+for (const field of ['status', 'points', 'student_id', 'proof_path', 'review_note', 'reviewed_by', 'reviewed_at']) {
+  attack('Заявка не задаёт ' + field, !parse(schemas.CitySubmissionSchema, { ...diploma, [field]: 'x' }));
+}
+for (const proof_url of ['http://example.org', 'javascript:void(0)', 'https://user:pw@example.org']) {
+  attack('Доказательство требует HTTPS без логина и пароля', !parse(schemas.CitySubmissionSchema, { ...diploma, proof_url }));
+}
 attack('PATCH /api/profile с role=admin', !parse(schemas.ProfilePatchBody, { name: 'Иван Иванов', role: 'admin' }));
 attack('PATCH /api/profile с class_id', !parse(schemas.ProfilePatchBody, { class_id: '00000000-0000-0000-0000-000000000000' }));
 attack('PATCH /api/profile с чужим id', !parse(schemas.ProfilePatchBody, { id: 'x', name: 'Иван Иванов' }));

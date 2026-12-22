@@ -309,7 +309,7 @@ export function isActive(link: NavLink, pathname: string): boolean {
 }
 
 /**
- * Сколько всего ждёт модерации: события, объявления и материалы архива.
+ * Сколько всего ждёт модерации. Заявки на достижения видит только администратор.
  * Считаем только для модератора и админа — остальным RLS всё равно отдаст ноль.
  */
 export function useModerationQueue(role: SchoolRole | null | undefined): number {
@@ -321,7 +321,8 @@ export function useModerationQueue(role: SchoolRole | null | undefined): number 
     let cancelled = false;
     const supabase = createClient();
     const tables = ['published_events', 'published_listings', 'archive_materials'];
-    Promise.all(
+    if (role === 'admin') tables.push('portfolio_achievements');
+    const reload = () => Promise.all(
       tables.map((table) =>
         supabase.from(table).select('id', { count: 'exact', head: true }).eq('status', 'pending'),
       ),
@@ -329,10 +330,13 @@ export function useModerationQueue(role: SchoolRole | null | undefined): number 
       if (cancelled) return;
       setCount(results.reduce((sum, result) => sum + (result.count ?? 0), 0));
     });
+    void reload();
+    if (role === 'admin') window.addEventListener('city-review-complete', reload);
     return () => {
       cancelled = true;
+      window.removeEventListener('city-review-complete', reload);
     };
-  }, [staff]);
+  }, [staff, role]);
 
   return staff ? count : 0;
 }

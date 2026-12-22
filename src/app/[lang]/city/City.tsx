@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import Link, { useRouter } from '@/lib/navigation';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { cityProgress, type CityEntry } from '@/lib/city';
+import { CITY_CATEGORIES, cityProgress, type CityEntry } from '@/lib/city';
 import type { Language } from '@/lib/types';
 import type { CityScene } from './scene';
 import { copy } from './copy';
 import s from './city.module.css';
 
-type Props = { owner: string; language: Language; history: CityEntry[] };
+type Props = { owner: string; language: Language; history: CityEntry[]; pending: number };
 const icons: IconName[] = ['cap', 'star', 'code', 'palette', 'trophy', 'biology', 'heart', 'building'];
 const future = Array<number>(8).fill(3);
 
@@ -22,10 +22,22 @@ export default function City({ owner, ...props }: Props) {
   useEffect(() => {
     if (!loading && !current) router.refresh();
   }, [loading, current, router]);
+  useEffect(() => {
+    if (!current || !props.pending) return;
+    const refresh = () => {
+      if (!document.hidden) router.refresh();
+    };
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [router, current, props.pending]);
   return current ? <Island {...props} /> : null;
 }
 
-function Island({ language, history }: Omit<Props, 'owner'>) {
+function Island({ language, history, pending }: Omit<Props, 'owner'>) {
   const t = copy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -45,6 +57,8 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
   const panel = list || selected >= 0 || fallback;
   const current = useMemo(() => history.slice(0, step ?? history.length), [history, step]);
   const stats = useMemo(() => cityProgress(current), [current]);
+  const initialTiers = useRef(stats.tiers);
+  const previous = useRef(stats.tiers);
   const dateFormat = useMemo(
     () => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
     [language],
@@ -79,7 +93,7 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
       .then(({ createScene }) => {
         if (gone) return;
         scene.current = createScene(node, select, pins.current, failed, () => setSpin(false));
-        scene.current.update(cityProgress(history).tiers);
+        scene.current.update(initialTiers.current);
         setStatus('ready');
       })
       .catch(failed);
@@ -89,12 +103,15 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
       scene.current = null;
       box.close();
     };
-  }, [history, select]);
+  }, [select]);
 
   useEffect(() => {
     const view = scene.current;
     if (!view || !ready) return;
-    view.update(preview ? future : stats.tiers, timeline ? latest?.district : undefined);
+    const grown = stats.tiers.findIndex((level, i) => level > previous.current[i]);
+    const animate = timeline ? (latest?.source === 'portfolio' ? latest.district : -1) : grown;
+    view.update(preview ? future : stats.tiers, preview ? -1 : animate);
+    previous.current = stats.tiers;
   }, [ready, stats, preview, latest, timeline]);
   useEffect(() => {
     scene.current?.night(night);
@@ -109,10 +126,15 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
     setStep(null);
   }
 
-  const events = (
-    <Link href="/events" prefetch={false} className={s.action}>
-      {t.events}
-      <Icon name="arrow-right" size={16} />
+  const category = CITY_CATEGORIES[selected];
+  const submit = (
+    <Link
+      href={category ? '/city/submit?category=' + category : '/city/submit'}
+      prefetch={false}
+      className={s.action}
+    >
+      <Icon name="plus" size={16} />
+      {t.submit}
     </Link>
   );
 
@@ -215,16 +237,24 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
               </div>
             ) : (
               <>
-                {!history.length && !preview && (
+                {(!stats.awards || pending > 0) && !preview && (
                   <div className={s.first}>
                     <div>
-                      <b>{t.first}</b>
-                      <p>{t.hint}</p>
+                      {pending ? (
+                        <Link href="/city/submit#history" prefetch={false}>
+                          {t.pending} · {pending} <Icon name="arrow-right" size={16} />
+                        </Link>
+                      ) : (
+                        <>
+                          <b>{t.first}</b>
+                          <p>{t.hint}</p>
+                        </>
+                      )}
                     </div>
-                    {events}
                   </div>
                 )}
                 <nav className={s.nav} aria-label={t.title}>
+                  {!preview && submit}
                   <button onClick={() => setList(true)}>
                     <Icon name="grid" size={18} />
                     {t.district}
@@ -241,7 +271,7 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
                     </button>
                   )}
                   <button
-                    className={s.primary}
+                    className={preview ? s.primary : undefined}
                     onClick={() => {
                       select(-1);
                       setPreview(!preview);
@@ -290,7 +320,7 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
                   </button>
                 ))}
               </div>
-              {!history.length && <p>{t.hint}</p>}
+              {!stats.awards && <p>{t.hint}</p>}
             </>
           ) : (
             <>
@@ -312,6 +342,7 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
               {!entries.length && <p>{t.empty}</p>}
             </>
           )}
+          {submit}
           {entries.length > 0 && (
             <>
               <h3>{t.entry}</h3>
@@ -331,7 +362,6 @@ function Island({ language, history }: Omit<Props, 'owner'>) {
               </ol>
             </>
           )}
-          {events}
         </aside>
       )}
     </dialog>
