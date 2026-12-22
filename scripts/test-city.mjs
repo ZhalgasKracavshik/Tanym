@@ -1,6 +1,6 @@
 // Личный город строится только из записей ученика, актуальных на выбранный день.
 import assert from 'node:assert/strict';
-import { cityHistory, cityProgress, districtFor } from '../src/lib/city.ts';
+import { CITY_CATEGORIES, cityHistory, cityProgress, districtFor } from '../src/lib/city.ts';
 
 const today = '2026-12-20';
 const subjects = ['Математика', 'Ғылым', 'Robotics', 'Музыка', 'Шахматы', 'Экология', 'Еріктілер'];
@@ -38,6 +38,11 @@ assert.equal(cityProgress(history).awards, 1);
 assert.equal(cityProgress(history).points, 10);
 
 const visits = subjects.map((subject_id) => ({ ...event, title: subject_id, subject_id }));
+const selfReported = cityProgress(cityHistory([], visits, today));
+assert.equal(selfReported.districts, 0);
+assert.deepEqual(selfReported.tiers, [0, 0, 0, 0, 0, 0, 0, 1]);
+const verified = CITY_CATEGORIES.map((category) => ({ ...award, title: 'Турнир по футболу', category, points: 1 }));
+verified.forEach(({ category, title }, i) => assert.equal(districtFor(category, title), i));
 for (const [count, tower] of [
   [1, 1],
   [2, 1],
@@ -46,10 +51,10 @@ for (const [count, tower] of [
   [6, 3],
   [7, 3],
 ]) {
-  const progress = cityProgress(cityHistory([], visits.slice(0, count), today));
+  const progress = cityProgress(cityHistory(verified.slice(0, count), [], today));
   assert.equal(progress.districts, count);
-  assert.equal(progress.awards, 0);
-  assert.equal(progress.points, 0);
+  assert.equal(progress.awards, count);
+  assert.equal(progress.points, count);
   assert.equal(progress.tiers[7], tower, `Башня при ${count} районах`);
 }
 

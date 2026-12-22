@@ -54,6 +54,7 @@ const T: Dict<{
   addAchievement: string;
   emptyPortfolio: string;
   pending: string;
+  rejected: string;
   about: string;
   interests: string;
   whereFind: string;
@@ -94,8 +95,9 @@ const T: Dict<{
     openAfisha: 'Открыть афишу',
     portfolio: 'Портфолио',
     addAchievement: 'Добавить',
-    emptyPortfolio: 'Добавь диплом или грамоту: после проверки учителем они дадут баллы в рейтинге.',
+    emptyPortfolio: 'Добавь грамоту, фото или ссылку на результат. После одобрения в твоём городе вырастет здание.',
     pending: 'на проверке',
+    rejected: 'отклонено',
     about: 'О себе',
     interests: 'Интересы',
     whereFind: 'Где найти',
@@ -143,8 +145,9 @@ const T: Dict<{
     openAfisha: 'Афишаны ашу',
     portfolio: 'Портфолио',
     addAchievement: 'Қосу',
-    emptyPortfolio: 'Диплом не мақтау қағазын қос: мұғалім тексергеннен кейін рейтингте ұпай береді.',
+    emptyPortfolio: 'Мақтау қағазын, фотосуретті немесе нәтижеге сілтемені тіркеңіз. Расталған соң қалаңызда ғимарат бой көтереді.',
     pending: 'тексерілуде',
+    rejected: 'қабылданбады',
     about: 'Өзім туралы',
     interests: 'Қызығушылықтар',
     whereFind: 'Қайдан табуға болады',
@@ -192,8 +195,9 @@ const T: Dict<{
     openAfisha: 'Open listings',
     portfolio: 'Portfolio',
     addAchievement: 'Add',
-    emptyPortfolio: 'Add a diploma or certificate: once a teacher checks it, it earns leaderboard points.',
+    emptyPortfolio: 'Submit a certificate, photo or link to your results. A building in your city will grow after approval.',
     pending: 'in review',
+    rejected: 'declined',
     about: 'About me',
     interests: 'Interests',
     whereFind: 'Find me on',
@@ -567,7 +571,8 @@ function ProfileView() {
               <div className="mb-2 flex items-center justify-between gap-3">
                 <h2 className="text-[18px] font-bold text-ink-900">{t.portfolio}</h2>
                 <Link
-                  href="/achievements/my"
+                  href="/city/submit"
+                  prefetch={false}
                   className="t-lift inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] bg-surface-2 px-3 text-[13px] font-bold text-ink-900 hover:bg-line-2"
                 >
                   <Icon name="plus" size={14} />
@@ -582,7 +587,7 @@ function ProfileView() {
                 <ul className="-mx-2">
                   {recent.map((item) => (
                     <li key={item.id}>
-                      <Link href={`/achievements/${item.id}`} className="flex items-center gap-3 rounded-[var(--radius-control)] p-2 hover:bg-surface-2">
+                      <Link href={`/city/submit#entry-${item.id}`} prefetch={false} className="flex items-center gap-3 rounded-[var(--radius-control)] p-2 hover:bg-surface-2">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-gold-soft text-gold-ink">
                           <Icon name="medal" size={18} />
                         </span>
@@ -591,6 +596,7 @@ function ProfileView() {
                           <span className="block truncate text-xs text-ink-3">
                             {LEVEL_TITLES[item.level][lang]} · {PLACE_TITLES[item.place][lang]}
                             {item.status === 'pending' ? ` · ${t.pending}` : ''}
+                            {item.status === 'rejected' ? ` · ${t.rejected}` : ''}
                           </span>
                         </span>
                         {item.status === 'approved' && (

@@ -37,7 +37,7 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
   // Approved portfolio rows may be visible across accounts under the existing
   // RLS. Both queries must use the verified identity, never a route parameter.
   const today = almatyDateIso();
-  const [awards, saves] = await Promise.all([
+  const [awards, saves, queue] = await Promise.all([
     db
       .from('portfolio_achievements')
       .select('title,category,happened_on,points')
@@ -52,6 +52,11 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
       .eq('event.status', 'approved')
       .lte('event.starts_at', today)
       .overrideTypes<{ event: CityEvent }[], { merge: false }>(),
+    db
+      .from('portfolio_achievements')
+      .select('id', { count: 'exact', head: true })
+      .eq('student_id', user.id)
+      .eq('status', 'pending'),
   ]);
   if (awards.error || saves.error) return failure;
 
@@ -60,5 +65,5 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
     saves.data.flatMap((row) => row.event ?? []),
     today,
   );
-  return <City key={user.id} owner={user.id} language={language} history={history} />;
+  return <City key={user.id} owner={user.id} language={language} history={history} pending={queue.count ?? 0} />;
 }
