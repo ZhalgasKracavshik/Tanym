@@ -9,10 +9,12 @@
  * закрывается само окно. Вид — .aj-sheet в styles/controls.css.
  */
 
-import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
 import type { Dict } from '@/lib/i18n';
+import { PHONE } from '@/lib/useMedia';
+import { useSheetDrag } from '@/lib/useSheetDrag';
 
 const CLOSE_TEXT: Dict<string> = { ru: 'Закрыть', kk: 'Жабу', en: 'Close' };
 
@@ -50,7 +52,12 @@ export function Sheet({
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; time: number; dy: number } | null>(null);
+  const grip = useSheetDrag(panelRef, {
+    enabled: () => window.matchMedia(PHONE).matches,
+    onRelease: (shift, speed) => {
+      if (shift > DRAG_CLOSE_PX || (shift > 24 && speed > DRAG_CLOSE_SPEED)) onClose();
+    },
+  });
 
   // Содержимое живёт, пока шторка уезжает: иначе она закрывалась бы пустой.
   const [mounted, setMounted] = useState(open);
@@ -87,34 +94,6 @@ export function Sheet({
   function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) onClose();
   }
-
-  function onGrab(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || (event.target as Element).closest('button, a, input')) return;
-    if (!window.matchMedia('(max-width: 639px)').matches) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { y: event.clientY, time: event.timeStamp, dy: 0 };
-    dialogRef.current!.dataset.drag = 'true';
-  }
-
-  function onDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return;
-    const dy = event.clientY - drag.current.y;
-    drag.current.dy = dy;
-    // Вверх шторка тянется туго: дальше ехать некуда.
-    panelRef.current?.style.setProperty('--sheet-y', `${dy > 0 ? dy : dy / 7}px`);
-  }
-
-  function onRelease(event: PointerEvent<HTMLDivElement>) {
-    if (!drag.current) return;
-    const { dy, time } = drag.current;
-    drag.current = null;
-    delete dialogRef.current!.dataset.drag;
-    panelRef.current?.style.removeProperty('--sheet-y');
-    const speed = dy / Math.max(1, event.timeStamp - time);
-    if (dy > DRAG_CLOSE_PX || (dy > 24 && speed > DRAG_CLOSE_SPEED)) onClose();
-  }
-
-  const grip = { onPointerDown: onGrab, onPointerMove: onDrag, onPointerUp: onRelease, onPointerCancel: onRelease };
 
   return (
     <dialog

@@ -21,8 +21,9 @@ const PLOT = [8.4, 7.2];
 export async function createScene(canvas, onSelect, pins, onFailure, onStop, options = {}) {
   // ambient: декоративный город в карточке или на первом экране. Он не ловит
   // указатель и колесо, рисуется реже и держит заданный ракурс view.
-  // onHover: район под курсором мыши (или -1). tiers: с чем город появится.
-  const { ambient = false, fps = 48, view = null, onHover = null, tiers: first = [0, 0, 0, 0, 0, 0, 0, 1] } = options;
+  // onHover: район под курсором мыши (или -1). onMoved: камеру увели от общего
+  // вида или вернули обратно. tiers: с чем город появится.
+  const { ambient = false, fps = 48, view = null, onHover = null, onMoved = null, tiers: first = [0, 0, 0, 0, 0, 0, 0, 1] } = options;
   // Plot order matches src/lib/city.ts.
   const sites = [
     { x: -9.8, z: -0.08, y: 3 },
@@ -670,7 +671,8 @@ void main(){
         h = 1;
       if (i === construction?.id) {
         let u = clamp((t - construction.t) / 1.15);
-        h = 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2;
+        // Не ноль: газон района в той же модели, без неё в первый кадр зияла яма.
+        h = max(0.02, 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2);
         if (!shadow && u < 1)
           for (let k = 0; k < 26; k++)
             draw(
@@ -832,18 +834,39 @@ void main(){
         ),
       );
   }
+  // Шторка или колонка со списком закрывает часть экрана: город встаёт
+  // в середину того, что осталось.
+  let covered = false;
   function viewAll() {
     active = -1;
-    aimTo = [0, 1.65, 0];
     angleTo = angle + Math.atan2(sin(0.39 - angle), cos(0.39 - angle));
     incTo = mob() ? 0.83 : 0.625;
     zTo = 1;
+    aimTo = [0, 1.65, 0];
+    if (!covered) return;
+    if (mob()) {
+      const down = (max(20.85, (width / height) * 16.4) * height * 0.46) / width;
+      aimTo = add(aimTo, mul([-sin(0.39) * sin(incTo), cos(incTo), -cos(0.39) * sin(incTo)], -down));
+    } else {
+      zTo = 0.92;
+      const aside = (max(22.2, (width / height) * 16.4) / zTo) * 2 * min(0.18, 203 / width);
+      aimTo = add(aimTo, [aside * cos(0.39), 0, -aside * sin(0.39)]);
+    }
   }
 
-  function select(index) {
+  function select(index, beside = false) {
     spin = false;
+    covered = beside;
     if (index >= 0) align(index);
     else viewAll();
+  }
+  let moved = false;
+  function watchView() {
+    const next =
+      active < 0 && !covered && (abs(sin((angleTo - 0.39) / 2)) > 0.03 || abs(incTo - (mob() ? 0.83 : 0.625)) > 0.05 || abs(zTo - 1) > 0.05);
+    if (next === moved) return;
+    moved = next;
+    onMoved?.(moved);
   }
   const scale = (f) => (zTo = clamp(zTo * f, 0.65, 4.6));
   const pointers = new Map();
@@ -936,6 +959,7 @@ void main(){
         resize();
         if (view) return;
         if (active >= 0) align(active);
+        else if (covered) viewAll();
         else incTo = mob() ? 0.83 : 0.625;
       } catch {
         onFailure();
@@ -965,6 +989,7 @@ void main(){
     }
     last = t;
     if (spin) angleTo += dt * 0.158;
+    if (!ambient) watchView();
     let k = motion.matches ? 1 : 1 - exp(-dt * 8);
     angle = mix(angle, angleTo, k);
     incline = mix(incline, incTo, k);
@@ -978,11 +1003,33 @@ void main(){
       onFailure();
       return;
     }
+    placePins(k);
+  }
+  // Названия зданий. На узком экране соседние подписи налезали бы друг на
+  // друга: дальняя поднимается ровно настолько, чтобы обе читались.
+  const lifts = sites.map(() => 0);
+  function placePins(k) {
+    const shown = [];
     for (const [i, site] of sites.entries()) {
       const pin = pins[i];
-      if (!pin || pin.hidden) continue;
+      if (!pin || pin.hidden) {
+        lifts[i] = 0;
+        continue;
+      }
       const [x, y] = project(site.x, site.tier > 0 ? site.y + 0.7 : 1.23, site.z);
-      pin.style.transform = 'translate(' + round(x) + 'px,' + round(y) + 'px) translate(-50%,-100%)';
+      const w = pin.offsetWidth / 2;
+      shown.push({ i, pin, x: clamp(x, w + 8, max(w + 8, width - w - 8)), y, w, h: pin.offsetHeight, up: 0 });
+    }
+    shown.sort((a, b) => b.y - a.y);
+    for (const [n, a] of shown.entries())
+      for (const b of shown.slice(0, n)) {
+        if (abs(a.x - b.x) >= a.w + b.w + 4) continue;
+        const gap = b.y - b.up - (a.y - a.up);
+        if (gap < a.h + 3) a.up += a.h + 3 - gap;
+      }
+    for (const { i, pin, x, y, up } of shown) {
+      lifts[i] = mix(lifts[i], up, k);
+      pin.style.transform = 'translate(' + round(x) + 'px,' + round(y - lifts[i]) + 'px) translate(-50%,-100%)';
     }
   }
   /** Ракурс для декоративного города: угол, наклон, масштаб и точка взгляда. */
@@ -1017,17 +1064,10 @@ void main(){
     spin(value) {
       spin = value;
     },
+    /** Снимок того, что сейчас на экране; null — браузер не смог. */
     snapshot() {
       render(last);
-      canvas.toBlob((blob) => {
-        if (!blob || stopped) return;
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.href = url;
-        link.download = 'AltynJol.png';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      });
+      return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.94));
     },
     dispose() {
       stopped = true;

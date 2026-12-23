@@ -126,7 +126,12 @@ export type IconName =
   | 'robot'
   | 'code'
   | 'palette'
-  | 'bell2';
+  | 'bell2'
+  | 'minus'
+  | 'play'
+  | 'pause'
+  | 'rotate'
+  | 'fit';
 
 /**
  * Контуры иконок. Каждая нарисована в квадрате 24 на 24 без заливки,
@@ -560,6 +565,11 @@ const EXTRA_PATHS: Partial<Record<IconName, string>> = {
   'code': '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
   'palette': '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   'bell2': '<path d="M18 9a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16S18 14 18 9Z"/><path d="M10.5 19a1.8 1.8 0 0 0 3 0"/>',
+  'minus': '<path d="M5 12h14"/>',
+  'play': '<path d="M8 5.6v12.8a.9.9 0 0 0 1.4.8l9.4-6.4a.9.9 0 0 0 0-1.6L9.4 4.8a.9.9 0 0 0-1.4.8Z"/>',
+  'pause': '<path d="M8.5 5v14M15.5 5v14" stroke-width="2.6"/>',
+  'rotate': '<path d="M9.2 15.8C5.6 15.3 3 13.8 3 12c0-2.3 4-4.2 9-4.2s9 1.9 9 4.2-4 4.2-9 4.2"/><path d="m14.4 13.6-2.6 2.6 2.6 2.6"/><path d="M12 3.2v1.4M12 19.4v1.4"/>',
+  'fit': '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>',
 };
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {

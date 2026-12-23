@@ -4,8 +4,11 @@ import { isUrlLocale, languageFromLocale, withLocale } from '@/lib/locale';
 import { almatyDateIso } from '@/lib/date';
 import { createClient } from '@/lib/supabase/server';
 import { cityHistory, type CityEvent } from '@/lib/city';
-import City from './City';
-import { copy } from './copy';
+import { LoadFailed } from '@/components/LoadFailed';
+import { BackLink } from '@/components/ui';
+import { PageHeader } from '@/components/ui/PageHeader';
+import City from '../City';
+import { copy } from '../copy';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -24,13 +27,11 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
 
   const t = copy[language];
   const failure = (
-    <section className="mx-auto max-w-md space-y-5 px-5 py-16">
-      <h1 className="text-2xl font-bold">{t.title}</h1>
-      <p role="alert">{t.error}</p>
-      <a className="font-bold underline" href={withLocale('/city', lang)}>
-        {t.retry}
-      </a>
-    </section>
+    <div className="mx-auto max-w-3xl px-4 pb-5 pt-2 sm:px-6 lg:pt-5">
+      <BackLink href="/dashboard">{t.back}</BackLink>
+      <PageHeader title={t.title} className="mb-6 mt-3" />
+      <LoadFailed text={t.error} />
+    </div>
   );
   if (profile.error) return failure;
 

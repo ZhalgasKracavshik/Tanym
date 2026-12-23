@@ -442,7 +442,7 @@ html:has(dialog.aj-sheet[open]) {
 .aj-sheet[data-state='open'] .aj-sheet-panel {
   translate: 0 var(--sheet-y, 0px);
 }
-.aj-sheet[data-drag='true'] .aj-sheet-panel {
+.aj-sheet .aj-sheet-panel[data-drag='true'] {
   transition: none;
 }
 .aj-sheet[data-state='closing'] .aj-sheet-panel {
@@ -550,7 +550,8 @@ html:has(dialog.aj-sheet[open]) {
 @media (min-width: 768px) {
   .aj-toasts {
     top: auto;
-    bottom: 28px;
+    /* --toast-lift: где внизу своя панель кнопок (город). */
+    bottom: calc(28px + var(--toast-lift, 0px));
   }
 }
 .aj-toasts > * {

@@ -109,12 +109,12 @@ function TopLink({ link, active, pending, count }: { link: NavLink; active: bool
       aria-busy={pending || undefined}
       aria-label={link.label}
       data-press
-      className={`relative isolate flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[14.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand lg:px-4 ${
+      className={`relative isolate flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[14.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand min-[1100px]:px-4 ${
         active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
       }`}
     >
       {active && <NavPill id="topbar-pill" className="rounded-full" />}
-      <span className="lg:hidden xl:inline-flex">
+      <span className="lg:hidden min-[1400px]:inline-flex">
         <NavIcon name={link.icon} size={18} pending={pending} />
       </span>
       <span className="hidden lg:inline">{link.label}</span>

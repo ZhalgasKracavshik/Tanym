@@ -97,6 +97,15 @@ export function Toaster() {
     return () => media.removeEventListener('change', sync);
   }, []);
 
+  // Форму отправили снова: прошлый отказ больше не висит рядом с успехом.
+  useEffect(() => {
+    const retry = () => {
+      if (items.some((item) => item.tone === 'error')) publish(items.filter((item) => item.tone !== 'error'));
+    };
+    document.addEventListener('submit', retry, true);
+    return () => document.removeEventListener('submit', retry, true);
+  }, []);
+
   // Верхний слой браузера: уведомление видно и поверх открытой шторки.
   useEffect(() => {
     const host = hostRef.current;

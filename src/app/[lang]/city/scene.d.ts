@@ -10,13 +10,15 @@ export interface CityView {
 
 export interface CityScene {
   update(tiers: number[], animate?: number): void;
-  select(index: number): void;
+  /** Участок или -1 для всего города; `beside` — рядом открыт список районов. */
+  select(index: number, beside?: boolean): void;
   scale(factor: number): void;
   spin(enabled: boolean): void;
   night(enabled: boolean, instant?: boolean): void;
   look(view: CityView, instant?: boolean): void;
   run(enabled: boolean): void;
-  snapshot(): void;
+  /** Снимок того, что сейчас на экране; null — браузер не смог. */
+  snapshot(): Promise<Blob | null>;
   dispose(): void;
 }
 
@@ -27,5 +29,13 @@ export function createScene(
   pins: (HTMLButtonElement | null)[],
   onFailure: () => void,
   onStop: () => void,
-  options?: { ambient?: boolean; fps?: number; view?: CityView; onHover?: (index: number) => void; tiers?: number[] },
+  options?: {
+    ambient?: boolean;
+    fps?: number;
+    view?: CityView;
+    onHover?: (index: number) => void;
+    /** Камеру увели от общего вида или вернули обратно. */
+    onMoved?: (moved: boolean) => void;
+    tiers?: number[];
+  },
 ): Promise<CityScene>;

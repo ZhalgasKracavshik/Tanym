@@ -450,12 +450,16 @@ a.group:is(:hover, :focus-visible) .t-ul {
     right: 0;
     translate: 0 -4px;
   }
+  [data-tip][data-tip-align='start']::after {
+    left: 0;
+    translate: 0 -4px;
+  }
   [data-tip]:is(:hover, :focus-visible)::after {
     opacity: 1;
     translate: -50% 0;
     transition-delay: 450ms;
   }
-  [data-tip][data-tip-align='end']:is(:hover, :focus-visible)::after {
+  [data-tip]:is([data-tip-align='start'], [data-tip-align='end']):is(:hover, :focus-visible)::after {
     translate: 0 0;
   }
   [data-tip]:active::after,

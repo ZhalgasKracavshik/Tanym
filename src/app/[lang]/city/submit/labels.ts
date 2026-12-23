@@ -1,147 +1,276 @@
-export const labels = {
+import type { Dict } from '@/lib/i18n';
+
+/** Коды ответа /api/city/submissions. */
+export type SubmitError = 'invalid' | 'too_large' | 'invalid_file' | 'duplicate' | 'limit' | 'unauthorized' | 'failed';
+
+interface SubmitText {
+  heading: string;
+  intro: string;
+  historyIntro: string;
+  add: string;
+  form: string;
+  history: string;
+
+  about: string;
+  title: string;
+  example: string;
+  titleError: string;
+  category: string;
+  categoryError: string;
+  date: string;
+  dateError: string;
+  level: string;
+  levelError: string;
+  place: string;
+  placeError: string;
+  organizer: string;
+  organizerExample: string;
+  description: string;
+  descriptionExample: string;
+
+  proof: string;
+  proofHint: string;
+  file: string;
+  formats: string;
+  url: string;
+  urlHint: string;
+  urlError: string;
+  missing: string;
+  privacy: string;
+  submit: string;
+  resend: string;
+
+  reward: string;
+  rewardEmpty: string;
+  rewardWait: string;
+  after: string;
+
+  success: string;
+  sent: string;
+  more: string;
+  toCity: string;
+
+  emptyTitle: string;
+  emptyText: string;
+  pending: string;
+  approved: string;
+  rejected: string;
+  note: string;
+  fix: string;
+  resubmit: string;
+  resubmitText: string;
+  cancel: string;
+
+  loadError: string;
+  errors: Record<SubmitError, string>;
+}
+
+export const labels: Dict<SubmitText> = {
   ru: {
-    heading: 'Добавить достижение',
-    intro: 'Выбери направление и приложи подтверждение. Здание в городе вырастет после одобрения администратором.',
-    title: 'Название достижения',
-    example: 'Например, олимпиада по математике',
-    category: 'Направление',
-    date: 'Дата события',
-    level: 'Уровень',
-    place: 'Результат',
-    organizer: 'Организатор',
-    description: 'Что ты сделал или сделала?',
-    optional: 'необязательно',
-    proof: 'Подтверждение',
-    proofHint:
-      'Прикрепи грамоту, диплом, сертификат или фото. Можно добавить ссылку на результаты, проект или видео.',
-    upload: 'Выбрать файл',
-    formats: 'PDF, JPG, PNG или WebP до 4 МБ',
-    remove: 'Убрать файл',
-    url: 'Ссылка',
-    privacy:
-      'Подтверждение увидите только ты и администратор. Скрой ИИН, адрес и другие лишние данные. Не прикладывай удостоверение личности.',
-    submit: 'Отправить на проверку',
-    success: 'Заявка отправлена на проверку',
-    sent: 'Ответ появится в разделе «Мои заявки». После одобрения открой город, чтобы увидеть изменения.',
-    more: 'Добавить ещё',
+    heading: 'Достижения',
+    intro: 'Расскажи о результате и приложи подтверждение. Когда администратор его проверит, в городе вырастет здание.',
+    historyIntro: 'Сюда приходят ответы администратора. Подтверждённые достижения уже стоят в городе.',
+    add: 'Добавить достижение',
+    form: 'Новая заявка',
     history: 'Мои заявки',
-    refresh: 'Обновить',
-    empty: 'Пока нет заявок. Здесь появятся решения администратора и комментарии к ним.',
+
+    about: 'О достижении',
+    title: 'Название',
+    example: 'Олимпиада по математике',
+    titleError: 'Нужно название, хотя бы 3 буквы',
+    category: 'Направление',
+    categoryError: 'Выбери направление: от него зависит, какое здание вырастет',
+    date: 'Когда это было',
+    dateError: 'Укажи дату',
+    level: 'Уровень',
+    levelError: 'Выбери уровень',
+    place: 'Результат',
+    placeError: 'Выбери результат',
+    organizer: 'Кто проводил',
+    organizerExample: 'Школа, центр, университет',
+    description: 'Подробности',
+    descriptionExample: 'Что было сложнее всего и какой была твоя роль',
+
+    proof: 'Подтверждение',
+    proofHint: 'Нужен файл или ссылка. Подойдёт грамота, диплом, сертификат, фото с награждения или страница с итогами.',
+    file: 'Файл',
+    formats: 'PDF до 4 МБ или фото. Большое фото уменьшим сами',
+    url: 'Ссылка',
+    urlHint: 'На итоги, проект или видео',
+    urlError: 'Нужна полная ссылка, которая начинается с https://',
+    missing: 'Приложи файл или добавь ссылку ниже',
+    privacy: 'Подтверждение увидят только ты и администратор. Закрой на фото ИИН и адрес. Удостоверение личности прикладывать не нужно.',
+    submit: 'Отправить на проверку',
+    resend: 'Отправить снова',
+
+    reward: 'Что вырастет в городе',
+    rewardEmpty: 'Выбери направление, и здесь появится твоё здание',
+    rewardWait: 'Баллы зависят от уровня и результата',
+    after: 'Вырастет, когда администратор подтвердит результат',
+
+    success: 'Заявка отправлена',
+    sent: 'Администратор проверит её, и ответ появится в «Моих заявках». Когда достижение подтвердят, здание вырастет.',
+    more: 'Добавить ещё',
+    toCity: 'Открыть город',
+
+    emptyTitle: 'Заявок пока нет',
+    emptyText: 'Отправь первое достижение, и здесь появится ответ администратора.',
     pending: 'На проверке',
     approved: 'Подтверждено',
     rejected: 'Отклонено',
-    fix: 'Исправить и отправить снова',
-    resubmit: 'Исправление заявки',
-    attachAgain: 'Прикрепи файл заново или укажи ссылку.',
+    note: 'Комментарий администратора',
+    fix: 'Исправить',
+    resubmit: 'Исправить заявку',
+    resubmitText: 'Поправь то, что указал администратор, и отправь снова. Файл нужно приложить заново.',
     cancel: 'Отмена',
-    after: 'После одобрения',
-    missing: 'Приложи файл или добавь ссылку.',
-    invalidLink: 'Вставь полную ссылку, которая начинается с https://',
+
+    loadError: 'Заявки не загрузились',
     errors: {
-      invalid: 'Проверь название, дату и подтверждение.',
-      too_large: 'Выбери файл размером до 4 МБ.',
-      invalid_file: 'Не удалось прочитать файл. Выбери PDF, JPG, PNG или WebP.',
-      duplicate: 'Такое достижение уже отправлено. Проверь список заявок.',
-      limit: 'Слишком много заявок. Попробуй позже.',
-      unauthorized: 'Сессия завершилась. Войди в аккаунт ученика ещё раз.',
-      failed: 'Не удалось отправить заявку. Проверь подключение и попробуй ещё раз.',
+      invalid: 'Проверь название, дату и подтверждение',
+      too_large: 'Файл больше 4 МБ. Выбери поменьше или добавь ссылку',
+      invalid_file: 'Файл не открылся. Подойдёт PDF, JPG, PNG или WebP',
+      duplicate: 'Такое достижение уже отправлено',
+      limit: 'Слишком много заявок на проверке. Дождись ответа и попробуй снова',
+      unauthorized: 'Сеанс завершился. Войди в аккаунт ученика ещё раз',
+      failed: 'Заявка не отправилась. Проверь интернет и попробуй ещё раз',
     },
   },
   kk: {
-    heading: 'Жетістік қосу',
-    intro: 'Бағытты таңдап, растайтын материал қосыңыз. Әкімші мақұлдағаннан кейін қалаңыздағы ғимарат өседі.',
-    title: 'Жетістік атауы',
-    example: 'Мысалы, математика олимпиадасы',
-    category: 'Бағыт',
-    date: 'Іс-шара күні',
-    level: 'Деңгейі',
-    place: 'Нәтиже',
-    organizer: 'Ұйымдастырушы',
-    description: 'Не істедіңіз?',
-    optional: 'міндетті емес',
-    proof: 'Растайтын материал',
-    proofHint:
-      'Мақтау қағазын, дипломды, сертификатты немесе фотосуретті тіркеңіз. Нәтижелерге, жобаға немесе бейнеге сілтеме қосуға болады.',
-    upload: 'Файл таңдау',
-    formats: 'PDF, JPG, PNG немесе WebP, 4 МБ-қа дейін',
-    remove: 'Файлды алып тастау',
-    url: 'Сілтеме',
-    privacy:
-      'Материалды тек өзіңіз бен әкімші көресіз. ЖСН, мекенжай мен артық деректерді жасырыңыз. Жеке куәлікті тіркемеңіз.',
-    submit: 'Тексеруге жіберу',
-    success: 'Өтінім тексеруге жіберілді',
-    sent: 'Жауап «Өтінімдерім» бөлімінде көрсетіледі. Мақұлданған соң өзгерістерді көру үшін қаланы ашыңыз.',
-    more: 'Тағы қосу',
+    heading: 'Жетістіктер',
+    intro: 'Нәтижең туралы жазып, растайтын материал қос. Әкімші тексергеннен кейін қалада ғимарат өседі.',
+    historyIntro: 'Әкімшінің жауаптары осында келеді. Расталған жетістіктер қалада тұр.',
+    add: 'Жетістік қосу',
+    form: 'Жаңа өтінім',
     history: 'Өтінімдерім',
-    refresh: 'Жаңарту',
-    empty: 'Әзірге өтінім жоқ. Мұнда әкімшінің шешімдері мен пікірлері көрсетіледі.',
+
+    about: 'Жетістік туралы',
+    title: 'Атауы',
+    example: 'Математика олимпиадасы',
+    titleError: 'Атауын жаз, кемінде 3 әріп',
+    category: 'Бағыт',
+    categoryError: 'Бағытты таңда: қай ғимарат өсетіні соған байланысты',
+    date: 'Қашан болды',
+    dateError: 'Күнін көрсет',
+    level: 'Деңгейі',
+    levelError: 'Деңгейін таңда',
+    place: 'Нәтиже',
+    placeError: 'Нәтижені таңда',
+    organizer: 'Кім өткізді',
+    organizerExample: 'Мектеп, орталық, университет',
+    description: 'Толығырақ',
+    descriptionExample: 'Не қиын болды және сенің рөлің қандай болды',
+
+    proof: 'Растайтын материал',
+    proofHint: 'Файл немесе сілтеме керек. Мақтау қағазы, диплом, сертификат, марапаттау фотосы немесе қорытынды жарияланған бет жарайды.',
+    file: 'Файл',
+    formats: '4 МБ-қа дейінгі PDF немесе фото. Үлкен фотоны өзіміз кішірейтеміз',
+    url: 'Сілтеме',
+    urlHint: 'Қорытындыға, жобаға немесе бейнеге',
+    urlError: 'https:// деп басталатын толық сілтеме керек',
+    missing: 'Файл тірке немесе төменге сілтеме қос',
+    privacy: 'Материалды тек сен және әкімші көреді. Фотодағы ЖСН мен мекенжайды жауып қой. Жеке куәлік тіркеудің қажеті жоқ.',
+    submit: 'Тексеруге жіберу',
+    resend: 'Қайта жіберу',
+
+    reward: 'Қалада не өседі',
+    rewardEmpty: 'Бағытты таңда, сонда ғимаратың осында көрінеді',
+    rewardWait: 'Балл деңгей мен нәтижеге байланысты',
+    after: 'Әкімші нәтижені растағанда өседі',
+
+    success: 'Өтінім жіберілді',
+    sent: 'Әкімші оны тексереді, жауабы «Өтінімдерім» бөлімінде шығады. Жетістік расталғанда ғимарат өседі.',
+    more: 'Тағы қосу',
+    toCity: 'Қаланы ашу',
+
+    emptyTitle: 'Әзірге өтінім жоқ',
+    emptyText: 'Алғашқы жетістігіңді жібер, әкімшінің жауабы осында шығады.',
     pending: 'Тексерілуде',
     approved: 'Расталды',
     rejected: 'Қабылданбады',
-    fix: 'Түзетіп, қайта жіберу',
+    note: 'Әкімшінің пікірі',
+    fix: 'Түзету',
     resubmit: 'Өтінімді түзету',
-    attachAgain: 'Файлды қайта тіркеңіз немесе сілтеме қосыңыз.',
+    resubmitText: 'Әкімші көрсеткенін түзетіп, қайта жібер. Файлды қайта тіркеу керек.',
     cancel: 'Бас тарту',
-    after: 'Мақұлданған соң',
-    missing: 'Файл тіркеңіз немесе сілтеме қосыңыз.',
-    invalidLink: 'https:// деп басталатын толық сілтемені енгізіңіз.',
+
+    loadError: 'Өтінімдер жүктелмеді',
     errors: {
-      invalid: 'Атауын, күнін және растайтын материалды тексеріңіз.',
-      too_large: 'Көлемі 4 МБ-тан аспайтын файл таңдаңыз.',
-      invalid_file: 'Файл оқылмады. PDF, JPG, PNG немесе WebP таңдаңыз.',
-      duplicate: 'Бұл жетістік бұрын жіберілген. Өтінімдер тізімін тексеріңіз.',
-      limit: 'Өтінім тым көп. Кейінірек қайталап көріңіз.',
-      unauthorized: 'Сессия аяқталды. Оқушы аккаунтына қайта кіріңіз.',
-      failed: 'Өтінім жіберілмеді. Интернет байланысын тексеріп, қайталап көріңіз.',
+      invalid: 'Атауын, күнін және растайтын материалды тексер',
+      too_large: 'Файл 4 МБ-тан үлкен. Кішірегін таңда немесе сілтеме қос',
+      invalid_file: 'Файл ашылмады. PDF, JPG, PNG немесе WebP жарайды',
+      duplicate: 'Бұл жетістік бұрын жіберілген',
+      limit: 'Тексерудегі өтінім тым көп. Жауабын күтіп, қайталап көр',
+      unauthorized: 'Сеанс аяқталды. Оқушы аккаунтына қайта кір',
+      failed: 'Өтінім жіберілмеді. Интернетті тексеріп, қайталап көр',
     },
   },
   en: {
-    heading: 'Add an achievement',
-    intro:
-      'Choose a category and include evidence. Your building grows after an administrator approves your submission.',
-    title: 'Achievement title',
-    example: 'For example, Mathematics Olympiad',
-    category: 'Category',
-    date: 'Event date',
-    level: 'Level',
-    place: 'Result',
-    organizer: 'Organizer',
-    description: 'What did you do?',
-    optional: 'optional',
-    proof: 'Evidence',
-    proofHint:
-      'Attach a certificate, diploma or photo. You can also link to published results, a project or a video.',
-    upload: 'Choose a file',
-    formats: 'PDF, JPG, PNG or WebP up to 4 MB',
-    remove: 'Remove file',
-    url: 'Link',
-    privacy:
-      'Only you and the administrator can see your evidence. Hide your national ID number, address and other private details. Do not attach an identity document.',
-    submit: 'Submit for review',
-    success: 'Submitted for review',
-    sent: 'Check My submissions for the decision. Once approved, open your city to see the changes.',
-    more: 'Add another',
+    heading: 'Achievements',
+    intro: 'Tell us about the result and attach proof. Once an administrator checks it, a building grows in your city.',
+    historyIntro: 'The administrator’s answers arrive here. Confirmed achievements already stand in your city.',
+    add: 'Add an achievement',
+    form: 'New submission',
     history: 'My submissions',
-    refresh: 'Refresh',
-    empty: 'No submissions yet. Decisions and comments will appear here.',
+
+    about: 'About the achievement',
+    title: 'Title',
+    example: 'Mathematics olympiad',
+    titleError: 'A title is needed, at least 3 letters',
+    category: 'Area',
+    categoryError: 'Choose an area: it decides which building grows',
+    date: 'When it happened',
+    dateError: 'Add the date',
+    level: 'Level',
+    levelError: 'Choose a level',
+    place: 'Result',
+    placeError: 'Choose a result',
+    organizer: 'Who ran it',
+    organizerExample: 'A school, a centre, a university',
+    description: 'Details',
+    descriptionExample: 'What was the hardest part and what was your role',
+
+    proof: 'Proof',
+    proofHint: 'A file or a link is needed. A certificate, a diploma, a photo from the award ceremony or a page with the results will do.',
+    file: 'File',
+    formats: 'PDF up to 4 MB or a photo. We shrink large photos for you',
+    url: 'Link',
+    urlHint: 'To the results, a project or a video',
+    urlError: 'A full link starting with https:// is needed',
+    missing: 'Attach a file or add a link below',
+    privacy: 'Only you and the administrator see the proof. Cover your national ID number and address in the photo. No identity document is needed.',
+    submit: 'Send for review',
+    resend: 'Send again',
+
+    reward: 'What grows in the city',
+    rewardEmpty: 'Choose an area and your building appears here',
+    rewardWait: 'Points depend on the level and the result',
+    after: 'Grows once the administrator confirms the result',
+
+    success: 'Submission sent',
+    sent: 'An administrator will check it, and the answer appears in My submissions. The building grows once the achievement is confirmed.',
+    more: 'Add another',
+    toCity: 'Open the city',
+
+    emptyTitle: 'No submissions yet',
+    emptyText: 'Send your first achievement and the administrator’s answer appears here.',
     pending: 'In review',
-    approved: 'Approved',
-    rejected: 'Rejected',
-    fix: 'Edit and resubmit',
-    resubmit: 'Edit submission',
-    attachAgain: 'Reattach the file or add a link.',
+    approved: 'Confirmed',
+    rejected: 'Declined',
+    note: 'Administrator’s comment',
+    fix: 'Fix it',
+    resubmit: 'Fix the submission',
+    resubmitText: 'Correct what the administrator pointed out and send it again. The file has to be attached again.',
     cancel: 'Cancel',
-    after: 'After approval',
-    missing: 'Attach a file or add a link.',
-    invalidLink: 'Enter a complete link starting with https://',
+
+    loadError: 'Submissions did not load',
     errors: {
-      invalid: 'Check the title, date and evidence.',
-      too_large: 'Choose a file no larger than 4 MB.',
-      invalid_file: 'Could not read that file. Choose a PDF, JPG, PNG or WebP file.',
-      duplicate: 'You already submitted this achievement. Check your submissions.',
-      limit: 'Too many submissions. Try again later.',
-      unauthorized: 'Session expired. Sign in to your student account again.',
-      failed: 'Could not send the submission. Check your connection and try again.',
+      invalid: 'Check the title, the date and the proof',
+      too_large: 'The file is over 4 MB. Choose a smaller one or add a link',
+      invalid_file: 'The file did not open. PDF, JPG, PNG or WebP will do',
+      duplicate: 'You have already sent this achievement',
+      limit: 'Too many submissions in review. Wait for an answer and try again',
+      unauthorized: 'Your session has ended. Log in to the student account again',
+      failed: 'The submission was not sent. Check your connection and try again',
     },
   },
 };

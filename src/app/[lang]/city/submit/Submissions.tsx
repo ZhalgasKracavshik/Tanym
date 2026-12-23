@@ -1,29 +1,35 @@
 'use client';
 
-import { dateFormat } from '@/lib/dateFormat';
-import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
+/**
+ * Достижения ученика: новая заявка и ответы на прежние.
+ *
+ * Две вкладки вместо длинной страницы: кто пришёл добавить, видит форму,
+ * кто пришёл за ответом, видит ответ. Вкладка лежит в адресе, поэтому
+ * город ведёт сразу на нужную, а обновление страницы её не сбрасывает.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import { CityArt } from '@/components/city/CityArt';
 import { Icon, type IconName } from '@/components/Icon';
-import { Badge, Button, Card } from '@/components/ui';
+import { SuccessCheck } from '@/components/motion';
+import { BackLink, Badge, Button, ButtonLink, EmptyState } from '@/components/ui';
+import { ActionBar } from '@/components/ui/ActionBar';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Segmented } from '@/components/ui/Segmented';
+import { celebrate } from '@/lib/celebrate';
 import { CITY_CATEGORIES } from '@/lib/city';
-import { MAX_PROOF_BYTES } from '@/lib/cityProof';
-import Link, { useRouter } from '@/lib/navigation';
-import {
-  LEVELS,
-  PLACES,
-  LEVEL_TITLES,
-  PLACE_TITLES,
-  achievementPoints,
-  type AchievementLevel,
-  type AchievementPlace,
-  type AchievementStatus,
-} from '@/lib/portfolio';
-import { safeExternalUrl } from '@/lib/safeUrl';
+import { dateFormat } from '@/lib/dateFormat';
+import { useRouter } from '@/lib/navigation';
+import { LEVEL_TITLES, PLACE_TITLES, type AchievementLevel, type AchievementPlace, type AchievementStatus } from '@/lib/portfolio';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Language } from '@/lib/types';
 import { copy } from '../copy';
 import { labels } from './labels';
+import { SubmissionForm, buildingShot } from './SubmissionForm';
 
-type Category = (typeof CITY_CATEGORIES)[number];
+export type Category = (typeof CITY_CATEGORIES)[number];
+export type View = 'form' | 'history';
+
 export type Submission = {
   id: string;
   title: string;
@@ -40,447 +46,231 @@ export type Submission = {
   proof_url: string | null;
 };
 
-type Props = {
-  language: Language;
+const STATUS: Record<AchievementStatus, { tone: 'success' | 'accent' | 'danger'; icon: IconName }> = {
+  approved: { tone: 'success', icon: 'check' },
+  pending: { tone: 'accent', icon: 'clock' },
+  rejected: { tone: 'danger', icon: 'alert' },
+};
+
+export default function Submissions({
+  owner,
+  language,
+  rows,
+  today,
+  district,
+  start,
+}: {
   owner: string;
+  language: Language;
   rows: Submission[];
   today: string;
   district?: Category;
-};
-
-const icons: IconName[] = ['cap', 'star', 'code', 'palette', 'trophy', 'biology', 'heart'];
-const tones = { approved: 'success', pending: 'accent', rejected: 'danger' } as const;
-const inputClass =
-  't-input mt-1.5 block w-full min-w-0 rounded-[var(--radius-control)] bg-surface-2 px-3 py-3 text-base font-normal text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink sm:text-sm';
-const fieldClass = 'block min-w-0 text-sm font-semibold';
-const types = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-
-function fileError(file: File, t: (typeof labels)[Language]) {
-  if (!file.size || !types.includes(file.type)) return t.errors.invalid_file;
-  return file.size > MAX_PROOF_BYTES ? t.errors.too_large : '';
-}
-
-export default function Submissions({ owner, ...props }: Props) {
+  start: View;
+}) {
+  const t = labels[language];
   const { profile, loading } = useSchoolAuth();
   const router = useRouter();
-  const current = profile?.id === owner && profile.role === 'student';
-  useEffect(() => {
-    if (!loading && !current) router.refresh();
-  }, [current, loading, router]);
-  return current ? <StudentPage {...props} /> : null;
-}
+  const [view, setView] = useState<View>(start);
+  const [fixing, setFixing] = useState<Submission | null>(null);
+  const [sent, setSent] = useState<number | null>(null);
+  const [round, setRound] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
 
-function StudentPage({ rows, language, today, district }: Omit<Props, 'owner'>) {
-  const t = labels[language];
-  const city = copy[language];
-  const router = useRouter();
-  const [refreshing, refresh] = useTransition();
-  const [editing, setEditing] = useState<Submission | null>(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [sending, setSending] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const dates = dateFormat(language, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-  function reload() {
-    refresh(() => router.refresh());
+  // Вышли из аккаунта в другой вкладке: сервер решит, куда вести.
+  const gone = !loading && (profile?.id !== owner || profile.role !== 'student');
+  useEffect(() => {
+    if (gone) router.refresh();
+  }, [gone, router]);
+
+  // Вернулись на страницу: ответ администратора мог уже прийти.
+  const waiting = rows.some((row) => row.status === 'pending');
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [waiting, router]);
+
+  function open(next: View) {
+    setView(next);
+    if (next === 'history') setFixing(null);
+    setSent(null);
+    const url = new URL(window.location.href);
+    if (next === 'history') url.searchParams.set('view', 'history');
+    else url.searchParams.delete('view');
+    window.history.replaceState(null, '', url);
   }
-  function start(item: Submission | null) {
-    setSubmitted(false);
-    setEditing(item);
-    heading.current?.focus();
+
+  /** Форма с начала: новая или с данными отклонённой заявки. */
+  function compose(row: Submission | null) {
+    setFixing(row);
+    setRound(round + 1);
+    open('form');
+    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
+
+  if (gone) return null;
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] px-4 py-5 text-ink sm:px-6 lg:py-8">
-      <div className="mb-4 flex items-center justify-between gap-3 text-sm font-semibold">
-        <Link href="/city" prefetch={false} className="inline-flex items-center gap-2 py-1.5 hover:underline">
-          <Icon name="arrow-left" size={18} />
-          {city.title}
-        </Link>
-        <a href="#history" className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-2 lg:hidden">
-          {t.history} · {rows.length}
-          <Icon name="chevron-down" size={14} />
-        </a>
+    <div ref={top} className="mx-auto max-w-[1180px] scroll-mt-20 px-4 pb-5 pt-2 sm:px-6 lg:pb-8 lg:pt-5">
+      <BackLink href="/city">{copy[language].title}</BackLink>
+      <PageHeader title={fixing ? t.resubmit : t.heading} text={fixing ? t.resubmitText : view === 'history' ? t.historyIntro : t.intro} className="aj-rise mt-3" />
+
+      <Segmented
+        tabs
+        label={t.heading}
+        value={view}
+        onChange={open}
+        className="mt-6 sm:w-[440px]"
+        fill
+        options={[
+          { value: 'form', label: t.form },
+          { value: 'history', label: t.history, count: rows.length || undefined },
+        ]}
+      />
+
+      <div key={view} role="tabpanel" aria-label={view === 'form' ? t.form : t.history} className="aj-rise mt-5">
+        {view === 'history' ? (
+          <History language={language} rows={rows} onFix={compose} onNew={() => compose(null)} />
+        ) : sent !== null ? (
+          <Sent language={language} site={sent} onMore={() => compose(null)} onHistory={() => open('history')} />
+        ) : (
+          <SubmissionForm
+            key={`${fixing?.id ?? 'new'}-${round}`}
+            owner={owner}
+            language={language}
+            today={today}
+            district={district}
+            fixing={fixing}
+            onHistory={() => open('history')}
+            onCancel={() => open('history')}
+            onSent={(site) => {
+              setFixing(null);
+              setSent(site);
+              router.refresh();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <h1
-            className="scroll-mt-20 text-3xl leading-tight font-extrabold tracking-[-0.035em] outline-none sm:text-4xl"
-            tabIndex={-1}
-            ref={heading}
-          >
-            {submitted ? t.success : editing ? t.resubmit : t.heading}
-          </h1>
-          {submitted ? (
-            <Card className="mt-4 space-y-4">
-              <Icon name="shieldCheck" className="text-ok" size={36} />
-              <p className="text-ink-2" role="status">
-                {t.sent}
-              </p>
-              <Button type="button" onClick={() => start(null)}>
-                <Icon name="plus" size={17} />
-                {t.more}
-              </Button>
-            </Card>
-          ) : (
-            <>
-              <p className="mt-2 mb-5 text-sm leading-relaxed text-ink-2">{t.intro}</p>
-              <Editor
-                key={editing?.id ?? district ?? 'new'}
-                initial={editing}
-                district={district}
-                language={language}
-                today={today}
-                sending={sending}
-                setSending={setSending}
-                cancel={() => start(null)}
-                onSuccess={() => {
-                  setSubmitted(true);
-                  setEditing(null);
-                  reload();
-                  heading.current?.focus();
-                }}
-              />
-            </>
-          )}
-        </div>
-        <Card as="section" className="min-w-0 scroll-mt-20">
-          <div id="history" className="flex scroll-mt-24 items-center justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight">
-              {t.history} <span className="text-ink-3">{rows.length}</span>
-            </h2>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-label={t.refresh}
-              title={t.refresh}
-              disabled={sending}
-              loading={refreshing}
-              onClick={reload}
-            >
-              {!refreshing && <Icon name="undo" size={19} />}
-            </Button>
-          </div>
-          {!rows.length && <p className="mt-3 text-sm leading-relaxed text-ink-2">{t.empty}</p>}
-          <ol className="mt-1 divide-y divide-line">
-            {rows.map((row) => {
-              const index = CITY_CATEGORIES.findIndex((value) => value === row.category);
-              return (
-                <li id={`entry-${row.id}`} className="scroll-mt-24 space-y-2 py-4 [overflow-wrap:anywhere] last:pb-0" key={row.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <Badge tone={tones[row.status]}>{t[row.status]}</Badge>
-                    <time dateTime={row.happened_on} className="text-xs font-medium text-ink-2">
-                      {dates.format(new Date(row.happened_on))}
-                    </time>
-                  </div>
-                  <h3 className="font-bold">{row.title}</h3>
-                  <p className="text-sm text-ink-2">
-                    {LEVEL_TITLES[row.level][language]} · {PLACE_TITLES[row.place][language]}
-                  </p>
-                  {index >= 0 && (
-                    <p className="flex items-center gap-2 text-sm font-semibold">
-                      <Icon name={icons[index]} size={16} />
-                      {city.sites[index]}
-                      {row.status === 'approved' && (
-                        <span className="text-ok">
-                          +{row.points} {city.points}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                  {row.review_note && (
-                    <p className="rounded-xl bg-surface-2 p-3 text-sm whitespace-pre-line">{row.review_note}</p>
-                  )}
-                  {row.status === 'rejected' && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={sending || editing?.id === row.id}
-                      onClick={() => start(row)}
-                    >
-                      <Icon name="pencil" size={15} />
-                      {t.fix}
-                    </Button>
-                  )}
-                  {row.status === 'approved' && (
-                    <Link
-                      href="/city"
-                      prefetch={false}
-                      className="inline-flex items-center gap-2 py-1 text-sm font-semibold hover:underline"
-                    >
-                      {city.title}
-                      <Icon name="arrow-right" size={16} />
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </Card>
-      </div>
+
+      {view === 'history' && rows.length > 0 && (
+        <ActionBar>
+          <Button size="lg" className="w-full" onClick={() => compose(null)}>
+            <Icon name="plus" size={20} strokeWidth={2.2} />
+            {t.add}
+          </Button>
+        </ActionBar>
+      )}
     </div>
   );
 }
 
-type EditorProps = Pick<Props, 'language' | 'district' | 'today'> & {
-  initial: Submission | null;
-  sending: boolean;
-  setSending: (busy: boolean) => void;
-  onSuccess: () => void;
-  cancel: () => void;
-};
+function Sent({ language, site, onMore, onHistory }: { language: Language; site: number; onMore: () => void; onHistory: () => void }) {
+  const t = labels[language];
+  const mark = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    void celebrate(mark.current);
+  }, []);
+  return (
+    <section role="status" className="mx-auto max-w-[620px] overflow-hidden rounded-[28px] bg-surface text-center">
+      <CityArt shot={buildingShot(site)} className="aspect-[16/8]" />
+      <div className="px-5 pb-7 sm:px-9 sm:pb-9">
+        <span ref={mark} className="aj-pop relative -mt-9 inline-grid h-[72px] w-[72px] place-items-center rounded-full bg-ok text-surface ring-8 ring-surface">
+          <SuccessCheck size={34} />
+        </span>
+        <h2 className="mt-4 text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{t.success}</h2>
+        <p className="mx-auto mt-2 max-w-[46ch] text-pretty text-[15px] leading-relaxed text-ink-2">{t.sent}</p>
+        <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <Button size="lg" onClick={onMore}>
+            <Icon name="plus" size={20} strokeWidth={2.2} />
+            {t.more}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={onHistory}>
+            {t.history}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-function Editor({ initial, language, district, today, sending, setSending, onSuccess, cancel }: EditorProps) {
+function History({ language, rows, onFix, onNew }: { language: Language; rows: Submission[]; onFix: (row: Submission) => void; onNew: () => void }) {
   const t = labels[language];
   const city = copy[language];
-  const [category, setCategory] = useState(
-    CITY_CATEGORIES.find((c) => c === initial?.category) ?? district ?? CITY_CATEGORIES[0],
-  );
-  const [level, setLevel] = useState<AchievementLevel>(initial?.level ?? 'school');
-  const [place, setPlace] = useState<AchievementPlace>(initial?.place ?? 'participant');
-  const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  const lock = useRef(false);
-  const index = CITY_CATEGORIES.indexOf(category);
-  const invalidFile = file ? fileError(file, t) : '';
+  const dates = dateFormat(language, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (lock.current || invalidFile) return;
-    const data = new FormData(event.currentTarget);
-    if (!file) data.delete('file');
-    const link = String(data.get('proof_url') ?? '').trim();
-    if (!file && !link) return setError(t.missing);
-    if (link && (!/^https:\/\//i.test(link) || !safeExternalUrl(link))) return setError(t.invalidLink);
-    for (const key of ['title', 'description', 'proof_url', 'organizer']) {
-      const value = String(data.get(key) ?? '').trim();
-      if (key === 'title' && value.length < 3) return setError(t.errors.invalid);
-      if (value) data.set(key, value);
-      else data.delete(key);
-    }
-
-    lock.current = true;
-    setSending(true);
-    setError('');
-    try {
-      const response = await fetch('/api/city/submissions', { method: 'POST', body: data });
-      if (response.status === 413) return setError(t.errors.too_large);
-      if (response.status === 429) return setError(t.errors.limit);
-      if (response.status === 401 || response.status === 403) return setError(t.errors.unauthorized);
-      const body = await response.json();
-      if (response.ok && body?.ok === true) {
-        onSuccess();
-      } else {
-        const code = Object.hasOwn(t.errors, body?.error) ? (body.error as keyof typeof t.errors) : 'failed';
-        setError(t.errors[code]);
-      }
-    } catch {
-      setError(t.errors.failed);
-    } finally {
-      lock.current = false;
-      setSending(false);
-    }
+  if (!rows.length) {
+    return (
+      <EmptyState
+        icon="trophy"
+        title={t.emptyTitle}
+        description={t.emptyText}
+        action={
+          <Button size="lg" onClick={onNew}>
+            <Icon name="plus" size={20} strokeWidth={2.2} />
+            {t.add}
+          </Button>
+        }
+      />
+    );
   }
 
   return (
-    <form onSubmit={submit} onChange={() => setError('')} encType="multipart/form-data" autoComplete="off">
-      <fieldset disabled={sending} className="min-w-0 space-y-4">
-        {initial && (
-          <div className="rounded-[var(--radius-card)] bg-gold-soft p-4 text-sm text-gold-ink [overflow-wrap:anywhere]">
-            {initial.review_note && <p className="mb-1 font-semibold">{initial.review_note}</p>}
-            {t.attachAgain}
-          </div>
-        )}
-        <Card className="space-y-4">
-          <label className={fieldClass}>
-            {t.title}
-            <input
-              className={inputClass}
-              name="title"
-              required
-              minLength={3}
-              maxLength={140}
-              defaultValue={initial?.title}
-              placeholder={t.example}
-            />
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className={fieldClass}>
-              {t.category}
-              <select
-                className={inputClass}
-                name="category"
-                required
-                value={category}
-                onChange={(e) => setCategory(e.target.value as Category)}
-              >
-                {CITY_CATEGORIES.map((c, i) => (
-                  <option key={c} value={c}>
-                    {city.topics[i]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={fieldClass}>
-              {t.date}
-              <input
-                type="date"
-                className={inputClass}
-                name="happened_on"
-                required
-                min="2000-01-01"
-                max={today}
-                defaultValue={initial?.happened_on}
-              />
-            </label>
-            <label className={fieldClass}>
-              {t.level}
-              <select
-                className={inputClass}
-                name="level"
-                value={level}
-                required
-                onChange={(e) => setLevel(e.target.value as AchievementLevel)}
-              >
-                {LEVELS.map((l) => (
-                  <option key={l} value={l}>
-                    {LEVEL_TITLES[l][language]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={fieldClass}>
-              {t.place}
-              <select
-                className={inputClass}
-                name="place"
-                value={place}
-                required
-                onChange={(e) => setPlace(e.target.value as AchievementPlace)}
-              >
-                {PLACES.map((p) => (
-                  <option key={p} value={p}>
-                    {PLACE_TITLES[p][language]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div
-            aria-live="polite"
-            className="flex items-center gap-3 rounded-xl bg-gold-soft px-4 py-3 text-gold-ink"
-          >
-            <Icon name={icons[index]} size={25} className="shrink-0" />
-            <div className="grow">
-              <p className="text-xs font-medium">{t.after}</p>
-              <p className="font-bold">{city.sites[index]}</p>
-            </div>
-            <strong className="text-base whitespace-nowrap">
-              +{achievementPoints(level, place)} {city.points}
-            </strong>
-          </div>
-          <label className={fieldClass}>
-            {t.organizer} <span className="font-normal text-ink-3">· {t.optional}</span>
-            <input
-              className={inputClass}
-              name="organizer"
-              maxLength={120}
-              defaultValue={initial?.organizer ?? ''}
-            />
-          </label>
-          <label className={fieldClass}>
-            {t.description} <span className="font-normal text-ink-3">· {t.optional}</span>
-            <textarea
-              className={inputClass}
-              name="description"
-              rows={2}
-              maxLength={600}
-              defaultValue={initial?.description}
-            />
-          </label>
-        </Card>
-        <Card className="space-y-4">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight">{t.proof}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">{t.proofHint}</p>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl bg-surface-2 p-2">
-            <label className="flex min-w-0 grow cursor-pointer items-center gap-3 rounded-xl p-2 focus-within:ring-2 focus-within:ring-ink">
-              <Icon name={file ? 'file' : 'image'} size={24} className="shrink-0" />
-              <span className="min-w-0">
-                <span className="block text-sm font-bold [overflow-wrap:anywhere]">{file?.name || t.upload}</span>
-                <span className="text-xs text-ink-2">{t.formats}</span>
-              </span>
-              <input
-                ref={input}
-                className="sr-only"
-                type="file"
-                aria-label={t.upload}
-                name="file"
-                accept={types.join(',')}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
-            {file && (
-              <Button
-                variant="ghost"
-                type="button"
-                aria-label={t.remove}
-                onClick={() => {
-                  if (input.current) input.current.value = '';
-                  setFile(null);
-                  setError('');
-                }}
-              >
-                <Icon name="close" size={17} />
-              </Button>
-            )}
-          </div>
-          {invalidFile && (
-            <p className="text-sm font-semibold text-hot" role="alert">
-              {invalidFile}
-            </p>
-          )}
-          <label className={fieldClass}>
-            {t.url}
-            <input
-              className={inputClass}
-              name="proof_url"
-              type="url"
-              placeholder="https://"
-              maxLength={1000}
-              defaultValue={initial?.proof_url ?? ''}
-            />
-          </label>
-          <p className="flex items-start gap-2 text-xs leading-relaxed text-ink-2">
-            <Icon name="lock" size={16} className="shrink-0" />
-            {t.privacy}
-          </p>
-        </Card>
-        {error && (
-          <p className="rounded-xl bg-hot-soft p-3 text-sm font-semibold text-hot" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" size="lg" loading={sending} disabled={!!invalidFile} className="grow">
-            {!sending && <Icon name="send" size={17} />}
-            {t.submit}
-          </Button>
-          {initial && (
-            <Button type="button" variant="secondary" onClick={cancel}>
-              {t.cancel}
-            </Button>
-          )}
-        </div>
-      </fieldset>
-    </form>
+    <>
+      <ul className="grid items-start gap-3 lg:grid-cols-2">
+        {rows.map((row, i) => {
+          const site = CITY_CATEGORIES.findIndex((item) => item === row.category);
+          const status = STATUS[row.status];
+          return (
+            <li key={row.id} id={`entry-${row.id}`} style={{ '--i': Math.min(i, 8) } as React.CSSProperties} className="aj-rise scroll-mt-24 rounded-[24px] bg-surface p-4 sm:p-5">
+              <div className="flex gap-4">
+                <CityArt shot={buildingShot(Math.max(site, 0))} className="h-[84px] w-[84px] shrink-0 rounded-[18px]" />
+                <div className="min-w-0 flex-1">
+                  <Badge tone={status.tone}>
+                    <Icon name={status.icon} size={14} strokeWidth={2.2} />
+                    {t[row.status]}
+                  </Badge>
+                  <h2 className="mt-2 text-[17px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{row.title}</h2>
+                  <p className="mt-1 text-sm leading-snug text-ink-3">
+                    {`${LEVEL_TITLES[row.level][language]}, ${PLACE_TITLES[row.place][language].toLowerCase()}`}
+                    <br />
+                    <time dateTime={row.happened_on}>{dates.format(new Date(row.happened_on)).replace(/\s?г\.$/, '')}</time>
+                  </p>
+                  {row.status === 'approved' && (
+                    <p className="mt-2.5 inline-flex min-h-8 items-center rounded-full bg-gold-soft px-3 text-sm font-bold text-gold-ink">
+                      {`+${city.points(row.points)}${site >= 0 ? `, ${city.sites[site]}` : ''}`}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {row.review_note && (
+                <div className="mt-4 rounded-[18px] bg-surface-2 px-4 py-3 text-[15px] leading-snug text-ink">
+                  <p className="text-sm font-semibold text-ink-3">{t.note}</p>
+                  <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">{row.review_note}</p>
+                </div>
+              )}
+              {row.status === 'rejected' && (
+                <Button variant="secondary" className="mt-4 w-full sm:w-auto" onClick={() => onFix(row)}>
+                  <Icon name="pencil" size={18} />
+                  {t.fix}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-6 hidden gap-2.5 lg:flex">
+        <Button size="lg" onClick={onNew}>
+          <Icon name="plus" size={20} strokeWidth={2.2} />
+          {t.add}
+        </Button>
+        <ButtonLink size="lg" variant="secondary" href="/city" className="!bg-surface hover:!bg-line">
+          {t.toCity}
+        </ButtonLink>
+      </div>
+    </>
   );
 }

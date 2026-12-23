@@ -1,99 +1,83 @@
+/*
+  Город во весь экран. Элементы управления — светлое стекло днём и тёмное
+  ночью; ночь здесь своя, её можно включить отдельно от темы сайта.
+
+  Телефон и планшет: сверху «где я», снизу действия, шторка районов.
+  От 1024 px: счётчики в шапке, масштаб справа, панель районов колонкой.
+*/
+
+/* Под городом нечего листать: без этого справа оставалась полоса прокрутки. */
+:global(html):has(.city[open]) {
+  --toast-lift: 72px;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 .city {
-  outline: none;
-  --pad: clamp(14px, 2vw, 32px);
-  /* Панели из светлого стекла днём и тёмного ночью. */
-  --panel: rgba(252, 254, 254, 0.88);
+  --pad: clamp(12px, 2vw, 28px);
+  --low: max(var(--pad), env(safe-area-inset-bottom));
+  --panel: rgba(252, 254, 254, 0.9);
+  --solid: #f7fbfc;
   --text: #0b2733;
   --muted: #3f5f6b;
   --accent: #04707f;
-  --soft: #04707f14;
+  --soft: #04707f1a;
   --softer: #0b27330d;
-  --float: 0 10px 34px #00294338;
+  --good: #0b7a4b;
+  --good-soft: #0b7a4b1c;
+  --float: 0 10px 34px #00294333;
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100dvh;
   max-width: none;
   max-height: none;
-  color: var(--text);
-  background: #1584ad;
-  border: 0;
-  padding: 0;
   margin: 0;
+  padding: 0;
   overflow: hidden;
-  font-size: 14px;
-  line-height: 1.4;
   overscroll-behavior: none;
+  border: 0;
+  outline: none;
+  background: #1584ad;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .city[data-night] {
-  --panel: rgba(9, 25, 48, 0.86);
+  --panel: rgba(11, 28, 52, 0.88);
+  --solid: #0d2140;
   --text: #f1f7fb;
   --muted: #b4c8d8;
   --accent: #ffd45e;
-  --soft: #ffffff1c;
-  --softer: #ffffff10;
+  --soft: #ffffff1f;
+  --softer: #ffffff12;
+  --good: #6fe0a6;
+  --good-soft: #6fe0a624;
   --float: 0 10px 34px #00081a80;
   background: #0a2242;
   color-scheme: dark;
 }
-.city[open] {
-  animation: city-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@keyframes city-in {
-  from {
-    opacity: 0;
-    transform: scale(1.04);
-  }
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    translate: 0 18px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .city *,
-  .city[open] {
-    animation: none !important;
-  }
-}
 .city::backdrop {
   background: #102539;
 }
-.city button,
-.city a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  color: inherit;
-  min-height: 44px;
-  border-radius: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  transition:
-    background-color 0.2s,
-    color 0.2s,
-    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+/* До открытия окна: сразу море, а не пустая страница. */
+.shore {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: var(--color-sea, #1584ad);
 }
-.city button:hover,
-.city a:hover {
-  background-color: var(--soft);
-}
-.city button:active,
-.city a:active {
-  transform: scale(0.96);
-}
-.city button:focus-visible,
-.city a:focus-visible {
-  outline: 3px solid #ffb21c;
-  outline-offset: 2px;
-}
-.city button[aria-pressed='true'],
-.panel strong,
-.fallback strong {
-  color: var(--accent);
+
+/* ---------- Картина ---------- */
+
+.backdrop {
+  position: absolute;
+  inset: -24px;
+  filter: blur(12px) saturate(1.05);
 }
 .canvas,
 .vignette {
@@ -106,355 +90,614 @@
 .canvas {
   cursor: grab;
   touch-action: none;
+  opacity: 0;
+  outline: none;
 }
 .canvas:active {
   cursor: grabbing;
+}
+.city[data-ready] .canvas {
+  opacity: 1;
 }
 .vignette {
   pointer-events: none;
   background: linear-gradient(#0729422e, transparent 18%, transparent 78%, #01243c3d);
 }
-.header,
-.footer,
-.brand,
-.tools,
-.numbers,
-.numbers > div,
-.nav,
-.zoom,
-.first,
-.row,
-.timeline > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: #fff;
+  opacity: 0;
 }
+
+/* ---------- Общее для кнопок ---------- */
+
+.city :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 16px;
+  outline: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.city :is(button, a):focus-visible {
+  box-shadow: 0 0 0 3px #ffb21c;
+}
+@media (hover: hover) {
+  .city :is(button, a):hover {
+    background-color: var(--soft);
+  }
+}
+.city button[aria-pressed='true'] {
+  background-color: var(--soft);
+  color: var(--accent);
+}
+.city .action {
+  background: #ffb21c;
+  color: #3a2500;
+}
+@media (hover: hover) {
+  .city .action:hover {
+    background: #ffc548;
+  }
+}
+.city small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Стекло под каждой группой. Плотное: читается над любым местом города. */
 .brand,
-.tools,
-.nav,
 .numbers,
-.zoom,
+.tools,
+.rail,
+.dock,
 .first,
 .timeline,
+.badge,
+.loading,
 .panel,
 .fallback,
-.loading,
-.badge,
-.city .pin {
-  color: var(--text);
+.city .pin,
+.city .pending {
   background: var(--panel);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border-radius: 22px;
+  color: var(--text);
   box-shadow: var(--float);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
   transition:
     background-color 0.5s,
     color 0.5s;
 }
-.header,
-.footer,
-.badge {
+
+/* ---------- Шапка ---------- */
+
+.header {
   position: absolute;
-  left: var(--pad);
-  right: var(--pad);
+  inset: max(var(--pad), env(safe-area-inset-top)) var(--pad) auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   pointer-events: none;
 }
-.header > *,
-.footer > * {
+.header > * {
   pointer-events: auto;
 }
-.header {
-  top: max(var(--pad), env(safe-area-inset-top));
-  justify-content: space-between;
-}
 .brand {
-  padding: 9px 22px 9px 9px;
-  line-height: 1.15;
-}
-.brand a,
-.tools button,
-.zoom button,
-.row button,
-.timeline button {
-  min-width: 40px;
-}
-.brand a {
-  background: var(--soft);
-}
-.city small {
-  display: block;
-  font-size: 12px;
-  font-weight: 550;
-}
-.brand h1 {
-  font-weight: 800;
-  font-size: 22px;
-  letter-spacing: -0.03em;
-}
-.numbers {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  gap: 0;
-  padding: 13px 6px;
-}
-.numbers > div {
-  padding: 0 18px;
-  gap: 7px;
-}
-.numbers > div + div {
-  border-left: 0;
-}
-.numbers span {
-  color: var(--muted);
-  font-size: 13px;
-}
-.numbers b {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.tools,
-.zoom {
-  gap: 2px;
-  padding: 6px;
-}
-.tools {
-  margin-left: auto;
-}
-.zoom {
-  position: absolute;
-  right: var(--pad);
-  top: 50%;
-  transform: translateY(-50%);
-  flex-direction: column;
-}
-.zoom span {
-  font-size: 24px;
-  font-weight: 400;
-}
-.loading {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 15px 24px;
-  font-weight: 700;
-}
-.badge {
-  top: calc(var(--pad) + 72px);
-  width: fit-content;
-  max-width: 88%;
-  margin: auto;
-  padding: 8px 15px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--text);
-  font-weight: 600;
-}
-.footer {
-  bottom: max(var(--pad), env(safe-area-inset-bottom));
-  flex-direction: column;
-}
-.nav,
-.numbers,
-.tools,
-.brand,
-.zoom {
-  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.12s;
-}
-.nav {
-  padding: 7px;
-  gap: 3px;
-}
-.nav button {
-  padding: 0 16px;
-  min-height: 44px;
-}
-.city .primary,
-.city .action {
-  color: #3a2500;
-  background: #ffb21c;
-}
-.city .action {
-  flex-shrink: 0;
-  padding: 0 16px;
-}
-.city .primary:hover,
-.city .action:hover {
-  background: #ffc548;
-}
-.first {
-  padding: 14px 17px;
-  gap: 20px;
-  max-width: 570px;
-}
-.first p {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 3px;
-}
-.timeline {
-  width: min(490px, 100%);
-  padding: 10px 18px 15px;
-}
-.timeline > div,
-.row {
-  justify-content: space-between;
-}
-.timeline b {
-  text-overflow: ellipsis;
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 18px 6px 6px;
+  border-radius: 22px;
   white-space: nowrap;
 }
+.brand > a {
+  background: var(--softer);
+}
+.brand h1 {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.brand p {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.numbers {
+  display: none;
+}
+.tools {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 22px;
+}
+
+/* ---------- Низ: действия под большим пальцем ---------- */
+
+.bottom {
+  position: absolute;
+  inset: auto var(--pad) var(--low);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.bottom > * {
+  pointer-events: auto;
+}
+.strip {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.strip > * {
+  pointer-events: auto;
+}
+.city .pending {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 20px;
+}
+.zoom {
+  display: contents;
+}
+/* Подсказки уезжают влево от края экрана. */
+.city [data-tip-side='left']::after {
+  top: 50%;
+  bottom: auto;
+  left: auto;
+  right: calc(100% + 10px);
+  translate: 4px -50%;
+}
+.city [data-tip-side='left']:is(:hover, :focus-visible)::after {
+  translate: 0 -50%;
+}
+
+.dock {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-self: stretch;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 24px;
+}
+.dock :is(button, a) {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 58px;
+  padding: 6px 4px;
+  border-radius: 18px;
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+.dock [data-long] {
+  display: none;
+}
+.dock[data-single] button {
+  flex-direction: row;
+  gap: 8px;
+  min-height: 50px;
+  font-size: 15px;
+}
+
+.first {
+  align-self: stretch;
+  padding: 14px 18px 15px;
+  border-radius: 22px;
+}
+.first b {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.first p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.badge {
+  position: absolute;
+  inset: calc(max(var(--pad), env(safe-area-inset-top)) + 68px) var(--pad) auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 11px 18px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.badge button {
+  flex-shrink: 0;
+  margin: -3px -10px -3px 0;
+  padding: 0 14px;
+  background: var(--soft);
+}
+
+/* ---------- История города ---------- */
+
+.timeline {
+  align-self: stretch;
+  padding: 10px 12px 10px;
+  border-radius: 24px;
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.city .play {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: #ffb21c;
+  color: #3a2500;
+}
+.moment {
+  flex: 1;
+  min-width: 0;
+}
+.moment b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 800;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .timeline input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
   width: 100%;
-  accent-color: var(--accent);
+  height: 32px;
+  margin-top: 4px;
+  background: transparent;
+  outline: none;
   cursor: pointer;
 }
-.timeline span {
-  color: var(--muted);
+.timeline input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ffb21c var(--done), var(--soft) var(--done));
 }
+.timeline input::-moz-range-track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--soft);
+}
+.timeline input::-moz-range-progress {
+  height: 6px;
+  border-radius: 99px;
+  background: #ffb21c;
+}
+.timeline input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px #00294359;
+}
+.timeline input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px #00294359;
+}
+.timeline input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px #ffb21c80;
+}
+
+/* ---------- Панель районов ---------- */
+
 .panel,
 .fallback {
   position: absolute;
-  right: var(--pad);
-  top: calc(var(--pad) + 75px);
-  bottom: var(--pad);
-  width: min(380px, 90vw);
-  padding: 16px 22px 24px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  overflow-wrap: anywhere;
-  animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  outline: none;
+  background: var(--solid);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.panel {
+  inset: auto 0 0;
+  /* Запас снизу: при рывке вверх под шторкой не видно моря. */
+  margin-bottom: -40px;
+  padding-bottom: 40px;
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -12px 44px #00294340;
+  translate: 0 var(--sheet-y, 0px);
 }
 .fallback {
-  width: min(580px, 93vw);
-  margin: auto;
-  left: var(--pad);
+  inset: calc(max(var(--pad), env(safe-area-inset-top)) + 72px) var(--pad) var(--low);
+  max-width: 560px;
+  margin-inline: auto;
+  border-radius: 28px;
 }
-.panel h2,
-.fallback h2 {
-  font-size: 30px;
-  line-height: 1.1;
+.head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 12px 6px 20px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fallback .head {
+  padding-top: 14px;
+}
+.city .grip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  min-height: 0;
+  background: none;
+}
+.grip i {
+  width: 40px;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--muted);
+  opacity: 0.35;
+}
+.head h2 {
+  margin-right: auto;
+  font-size: 24px;
   font-weight: 800;
-  letter-spacing: -0.04em;
-  margin: 7px 0;
+  letter-spacing: -0.03em;
 }
-.panel h3,
-.fallback h3 {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 22px 0 6px;
-}
-.row {
-  color: var(--muted);
-}
-.row button {
-  background: var(--softer);
-  padding: 0 10px;
-}
-.grid {
-  display: grid;
-  gap: 5px;
-  margin: 15px 0;
-}
-.grid button {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  text-align: left;
-  background: var(--softer);
-  padding: 11px 14px;
-  gap: 12px;
-}
-.grid svg,
-.grid span {
+.city .toList {
+  gap: 4px;
+  margin-left: -10px;
+  padding: 0 12px 0 6px;
   color: var(--accent);
 }
-.grid small,
-.city li small {
-  color: var(--muted);
-  font-weight: 450;
+.steps {
+  display: flex;
+  margin-left: auto;
 }
-.city aside p {
-  margin: 14px 0;
-  color: var(--muted);
-  line-height: 1.55;
-}
-.city li {
-  border-top: 1px solid var(--soft);
-  padding: 12px 0;
-}
-.city li small {
-  margin-bottom: 4px;
-}
-.city aside .action {
-  width: 100%;
-  margin-top: 12px;
-}
-/* События, чей результат построит район. */
-.events {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-}
-.city .events a {
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 14px;
+.head > button:last-child {
   background: var(--softer);
 }
-.city .events a:hover {
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(34dvh, 340px);
+  padding: 2px 20px 16px;
+  overflow-wrap: anywhere;
+}
+.panel[data-full] .body {
+  max-height: 64dvh;
+}
+.fallback .body {
+  max-height: none;
+}
+.body p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.body h3 {
+  margin: 24px 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.body .summary {
+  margin: 0 0 10px;
+}
+.body .note {
+  margin: 4px 0 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--softer);
+  color: var(--text);
+}
+.tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--softer);
+  color: var(--muted);
+}
+.tile[data-open] {
+  background: #ffb21c;
+  color: #3a2500;
+}
+.site {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.site .tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.site h2 {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+.site small {
+  margin-top: 2px;
+  font-size: 14px;
+}
+.level {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.level i {
+  width: 16px;
+  height: 8px;
+  border-radius: 6px;
   background: var(--soft);
 }
-.events b {
+.level i[data-lit] {
+  background: #ffb21c;
+}
+.body .rank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--text);
+}
+.rank .level {
+  flex: 1;
+}
+.rank .level i {
+  flex: 1;
+  height: 10px;
+}
+.rank b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.list,
+.events {
+  display: grid;
+  gap: 4px;
+}
+.list {
+  margin-inline: -10px;
+}
+.city .list button {
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 12px 8px 10px;
+  border-radius: 18px;
+  text-align: left;
+}
+.list button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.list b,
+.events b,
+.entries b {
   display: block;
   font-weight: 700;
   line-height: 1.3;
 }
-.events small {
-  margin-top: 3px;
-  color: var(--muted);
+.city .events a {
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--softer);
+  text-align: left;
 }
 .events svg {
-  flex-shrink: 0;
   color: var(--accent);
+}
+.entries {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.entries li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--softer);
+  color: var(--muted);
+}
+.mark[data-verified] {
+  background: var(--good-soft);
+  color: var(--good);
 }
 .city .link {
   display: inline;
   min-height: 0;
   color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.level {
-  display: flex;
-  gap: 5px;
-  margin: 13px 0;
+.foot {
+  padding: 10px 16px max(14px, env(safe-area-inset-bottom));
 }
-.level i {
-  background: var(--soft);
-  border-radius: 5px;
-  height: 8px;
-  transition: background-color 0.4s;
-  flex: 1;
+.city .foot .action {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 18px;
+  font-size: 16px;
 }
-.level i[data-lit='true'] {
-  background: #ffb21c;
-}
+
+/* ---------- Названия зданий ---------- */
+
 .city .pin {
   position: absolute;
   top: 0;
   left: 0;
-  min-height: 36px;
+  gap: 5px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 11px;
   border-radius: 999px;
-  font-size: 14px;
-  padding: 6px 14px;
-  transition: none;
-  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
   will-change: transform;
+  /* Едет за зданием каждый кадр: плавность здесь только отстаёт. */
+  transition: none;
 }
 .city .pin:hover {
   background: var(--panel);
-  transform: none;
 }
 /* Подсказка под курсором не перехватывает мышь у города. */
 .city .pin[data-hint] {
@@ -466,152 +709,326 @@
 .pin svg {
   color: var(--accent);
 }
-@media (min-width: 950px) {
-  .footer {
-    flex-direction: row;
-    justify-content: center;
-    align-items: flex-end;
-  }
-  .first {
-    padding: 10px 16px;
-  }
+
+/* ---------- Загрузка ---------- */
+
+.loading {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px 16px 20px;
+  border-radius: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
 }
-@media (max-width: 950px) {
-  .numbers > div {
-    padding: 0 9px;
-    gap: 4px;
-  }
-  .numbers span {
-    font-size: 12px;
-  }
+.skyline {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
 }
-@media (max-width: 810px) {
-  .numbers {
-    top: 60px;
-    padding: 8px 3px;
-    white-space: nowrap;
-  }
-  .numbers b {
-    font-size: 14px;
-  }
+.skyline i {
+  width: 6px;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+  transform-origin: bottom;
+  scale: 1 0.6;
+}
+.skyline i:nth-child(2) {
+  background: #ffb21c;
+  height: 70%;
+}
+.skyline i:nth-child(3) {
+  height: 88%;
+}
+.skyline i:nth-child(4) {
+  height: 52%;
+}
+.skyline i:nth-child(5) {
+  background: #ffb21c;
+  height: 76%;
+}
+
+/* ---------- Широкий экран ---------- */
+
+@media (max-width: 400px) {
   .brand {
-    padding: 6px 12px 6px 6px;
-    gap: 6px;
+    gap: 8px;
+    padding-right: 14px;
   }
   .brand h1 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 360px) {
+  .brand {
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 12px 6px 4px;
+    white-space: normal;
+  }
+  .brand h1 {
+    font-size: 15.5px;
+  }
+  .brand p {
+    font-size: 12px;
+  }
+  .tools {
+    flex-shrink: 0;
+    gap: 0;
+    padding: 6px 2px;
+  }
+  .tools button {
+    min-width: 40px;
+  }
+}
+/* На телефоне места мало: названия без значков и чуть мельче. */
+@media (max-width: 560px) {
+  .city .pin {
+    min-height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .pin svg {
+    display: none;
+  }
+}
+
+@media (min-width: 561px) {
+  .dock,
+  .timeline,
+  .first {
+    align-self: center;
+  }
+  .dock {
+    display: flex;
+  }
+  .dock :is(button, a) {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 16px;
     font-size: 15px;
   }
-  .tools,
-  .zoom {
-    padding: 4px;
-    gap: 0;
+  .dock [data-long] {
+    display: inline;
   }
-  .tools button,
-  .zoom button {
-    min-width: 36px;
-    min-height: 37px;
+  .dock [data-short] {
+    display: none;
   }
-  .panel,
-  .fallback {
-    top: 122px;
-  }
-}
-@media (max-width: 720px) {
-  .zoom {
-    top: calc(var(--pad) + 108px);
-    right: 50%;
-    transform: translateX(50%);
-    flex-direction: row;
-    border-radius: 16px;
-  }
-  .badge {
-    top: calc(var(--pad) + 61px);
-    font-size: 12px;
-  }
-  .nav {
-    padding: 5px;
-    max-width: 100%;
-    gap: 1px;
-    border-radius: 17px;
-  }
-  .nav button,
-  .nav .action {
-    font-size: 12px;
-    gap: 4px;
-    line-height: 1.2;
-    flex-direction: column;
-    padding: 7px 6px;
-    min-width: 0;
-    align-self: stretch;
-    text-align: center;
-    flex: 1 1 auto;
-  }
-  .nav .action {
-    width: min(30vw, 122px);
-    flex-shrink: 0;
-    overflow-wrap: anywhere;
-  }
-  .nav button svg {
-    width: 16px;
-    height: 16px;
-  }
+  .timeline,
   .first {
-    padding: 12px;
-    gap: 10px;
-    font-size: 13px;
-    max-width: 420px;
-  }
-  .first p {
-    font-size: 12px;
-    line-height: 1.35;
-  }
-  .panel,
-  .fallback {
-    top: auto;
-    right: 10px;
-    left: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    width: auto;
-    padding: 10px 16px 20px;
-    max-height: 42dvh;
-  }
-  .fallback {
-    max-height: calc(100dvh - 132px);
-  }
-  .city .pin {
-    padding: 7px;
-  }
-  .pin span {
-    display: none;
+    width: min(480px, 100%);
   }
 }
-@media (max-height: 640px) {
-  .first,
-  .numbers {
-    display: none;
+
+@media (min-width: 721px) {
+  .panel {
+    inset: calc(max(var(--pad), env(safe-area-inset-top)) + 72px) var(--pad) var(--low) auto;
+    width: 380px;
+    height: fit-content;
+    max-height: calc(100dvh - var(--pad) - var(--low) - 72px);
+    margin: 0;
+    padding: 0;
+    border-radius: 28px;
+    box-shadow: var(--float);
   }
-  .zoom {
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    flex-direction: column;
+  .grip {
+    display: none !important;
   }
-  .panel,
-  .fallback {
-    top: 75px;
-    bottom: 8px;
+  .head {
+    padding-top: 14px;
+    touch-action: auto;
+  }
+  .body,
+  .panel[data-full] .body {
     max-height: none;
   }
-  .brand,
-  .tools,
-  .nav {
-    padding: 4px;
+}
+
+@media (min-width: 1024px) {
+  .brand h1 {
+    font-size: 22px;
   }
-  .nav button {
-    min-height: 36px;
-    flex-direction: row;
+  .brand p {
+    display: none;
+  }
+  .numbers {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 56px;
+    margin-inline: auto;
+    padding: 6px;
+    border-radius: 22px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .numbers li {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    padding: 0 16px;
+  }
+  .numbers b {
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .numbers a {
+    align-items: center;
+    margin-right: -16px;
+    padding: 0 14px;
+    background: var(--softer);
+    color: var(--text);
+  }
+  .city .pending {
+    display: none;
+  }
+  .bottom,
+  .strip {
+    display: contents;
+  }
+  .rail {
+    position: absolute;
+    right: var(--pad);
+    top: 50%;
+    padding: 6px;
+    border-radius: 22px;
+    translate: 0 -50%;
+  }
+  .dock,
+  .timeline,
+  .first,
+  .badge {
+    position: absolute;
+    inset: auto var(--pad) var(--low);
+    margin-inline: auto;
+  }
+  .dock {
+    width: fit-content;
+    gap: 4px;
+  }
+  .first {
+    bottom: calc(var(--low) + 72px);
   }
   .badge {
-    top: 68px;
+    top: calc(var(--pad) + 72px);
+    bottom: auto;
+  }
+}
+
+/* На пальце масштаб меняют пальцами: плюс и минус только мешают городу. */
+@media (hover: none) and (pointer: coarse) {
+  .zoom {
+    display: none;
+  }
+}
+
+/* Телефон боком. */
+@media (max-height: 520px) {
+  .first {
+    display: none;
+  }
+  .rail {
+    flex-direction: row;
+  }
+  .bottom {
+    gap: 8px;
+  }
+}
+
+/* ---------- Движение ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .city[open] {
+    animation: city-in 0.6s var(--ease-out-expo);
+  }
+  .canvas {
+    transition: opacity 0.9s ease;
+  }
+  .brand,
+  .numbers,
+  .tools {
+    animation: drop 0.6s var(--ease-out-expo) backwards 0.1s;
+  }
+  .dock,
+  .rail,
+  .first,
+  .timeline,
+  .city .pending {
+    animation: rise 0.5s var(--ease-out-expo) backwards;
+  }
+  .badge {
+    animation: drop 0.5s var(--ease-out-expo) backwards 0.25s;
+  }
+  .swap,
+  .moment {
+    animation: rise 0.38s var(--ease-out-expo) backwards;
+  }
+  .body {
+    transition: max-height 0.42s var(--ease-out-expo);
+  }
+  .panel:not([data-drag]) {
+    transition: translate 0.36s var(--ease-out-expo);
+  }
+  .level i {
+    transition: background-color 0.4s;
+  }
+  .flash {
+    animation: flash 0.5s ease-out;
+  }
+  .skyline i {
+    animation: grow 1.25s var(--ease-in-out) infinite alternate;
+  }
+  .skyline i:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .skyline i:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  .skyline i:nth-child(4) {
+    animation-delay: 0.42s;
+  }
+  .skyline i:nth-child(5) {
+    animation-delay: 0.56s;
+  }
+}
+@keyframes city-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 0.9;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 1 0.12;
+  }
+  to {
+    scale: 1 1;
   }
 }
