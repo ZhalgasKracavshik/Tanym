@@ -12,7 +12,8 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/lib/navigation';
 import { AuthLink, AuthShell, FormMessage, PasswordField, SubmitButton } from '@/components/auth-ui';
-import { checkNewPassword, PASSWORD_TEXT } from '@/lib/security/password';
+import { revealFirstError } from '@/components/ui/fields';
+import { checkNewPassword } from '@/lib/security/password';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useLang, type Dict } from '@/lib/i18n';
 
@@ -29,8 +30,6 @@ const TEXT: Dict<{
   notFromEmail: string;
   newPassword: string;
   repeatPassword: string;
-  passwordHint: string;
-  tooShort: string;
   mismatch: string;
   linkExpired: string;
   genericError: string;
@@ -39,7 +38,7 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'Почти готово',
-    heroText: 'Придумайте пароль, который не используете больше нигде, и возвращайтесь к учёбе.',
+    heroText: 'Новый пароль, и можно возвращаться к своим событиям.',
     title: 'Новый пароль',
     subtitle: 'Придумайте пароль, который не используете больше нигде.',
     linkBroken: 'Ссылка не работает?',
@@ -50,17 +49,15 @@ const TEXT: Dict<{
     notFromEmail: 'Эта страница открывается только по ссылке из письма. Запросите письмо для сброса пароля.',
     newPassword: 'Новый пароль',
     repeatPassword: 'Ещё раз',
-    passwordHint: PASSWORD_TEXT.ru.hint,
-    tooShort: PASSWORD_TEXT.ru.short,
     mismatch: 'Пароли не совпадают.',
     linkExpired: 'Ссылка устарела. Запросите новое письмо.',
-    genericError: 'Не удалось сменить пароль.',
+    genericError: 'Не удалось сменить пароль. Попробуйте ещё раз.',
     success: 'Пароль обновлён. Открываем кабинет…',
     submit: 'Сохранить пароль',
   },
   kk: {
     heroTitle: 'Дерлік дайын',
-    heroText: 'Басқа жерде қолданбайтын құпия сөз ойлап тауып, оқуға оралыңыз.',
+    heroText: 'Жаңа құпия сөз, содан кейін іс-шараларыңызға оралуға болады.',
     title: 'Жаңа құпия сөз',
     subtitle: 'Басқа жерде қолданбайтын құпия сөз ойлап табыңыз.',
     linkBroken: 'Сілтеме жұмыс істемей тұр ма?',
@@ -71,8 +68,6 @@ const TEXT: Dict<{
     notFromEmail: 'Бұл бет тек хаттағы сілтеме арқылы ашылады. Құпия сөзді қалпына келтіру үшін хат сұраңыз.',
     newPassword: 'Жаңа құпия сөз',
     repeatPassword: 'Тағы бір рет',
-    passwordHint: PASSWORD_TEXT.kk.hint,
-    tooShort: PASSWORD_TEXT.kk.short,
     mismatch: 'Құпия сөздер сәйкес келмейді.',
     linkExpired: 'Сілтеменің мерзімі өтті. Жаңа хат сұраңыз.',
     genericError: 'Құпия сөзді ауыстыру мүмкін болмады.',
@@ -81,7 +76,7 @@ const TEXT: Dict<{
   },
   en: {
     heroTitle: 'Almost done',
-    heroText: "Pick a password you don't use anywhere else, and get back to studying.",
+    heroText: 'A new password, and you can get back to your events.',
     title: 'New password',
     subtitle: "Pick a password you don't use anywhere else.",
     linkBroken: "Link not working?",
@@ -92,8 +87,6 @@ const TEXT: Dict<{
     notFromEmail: 'This page only opens from the link in the email. Request a password reset email.',
     newPassword: 'New password',
     repeatPassword: 'Repeat it',
-    passwordHint: PASSWORD_TEXT.en.hint,
-    tooShort: PASSWORD_TEXT.en.short,
     mismatch: "Passwords don't match.",
     linkExpired: 'The link has expired. Request a new email.',
     genericError: 'Could not change the password.',
@@ -115,7 +108,6 @@ function ResetPasswordForm() {
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [repeatError, setRepeatError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
 
   /*
     Старые письма ведут прямо сюда, с необменянным кодом в адресе. Для них
@@ -147,14 +139,12 @@ function ResetPasswordForm() {
     setPasswordError(undefined);
     setRepeatError(undefined);
     setFormError(null);
-    setShakeKey((k) => k + 1);
 
-    let hasError = false;
     if (password !== repeat) {
       setRepeatError(t.mismatch);
-      hasError = true;
+      revealFirstError();
+      return;
     }
-    if (hasError) return;
 
     setStatus('loading');
     // Короткий, простой или утёкший пароль — до запроса в Supabase.
@@ -162,14 +152,15 @@ function ResetPasswordForm() {
     if (passwordIssue) {
       setStatus('idle');
       setPasswordError(passwordIssue);
+      revealFirstError();
       return;
     }
     const result = await updatePassword(password);
 
     if (!result.ok) {
       setStatus('idle');
-      setFormError(/session|expired|invalid/i.test(result.error ?? '') ? t.linkExpired : (result.error ?? t.genericError));
-      setShakeKey((k) => k + 1);
+      console.error('password update failed:', result.error);
+      setFormError(/session|expired|invalid/i.test(result.error ?? '') ? t.linkExpired : t.genericError);
       return;
     }
 
@@ -219,38 +210,34 @@ function ResetPasswordForm() {
         <FormMessage tone="info">{t.checking}</FormMessage>
       ) : (
         <form
-          className="space-y-5"
+          className="space-y-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            submit();
+            void submit();
           }}
         >
           <PasswordField
             label={t.newPassword}
             autoComplete="new-password"
-            placeholder="••••••••"
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
               if (passwordError) setPasswordError(undefined);
             }}
-            hint={t.passwordHint}
+            rules
             error={passwordError}
-            shakeKey={shakeKey}
           />
 
           <PasswordField
             label={t.repeatPassword}
             autoComplete="new-password"
-            placeholder="••••••••"
             value={repeat}
             onChange={(event) => {
               setRepeat(event.target.value);
               if (repeatError) setRepeatError(undefined);
             }}
             error={repeatError}
-            shakeKey={shakeKey}
           />
 
           {formError && <FormMessage tone="error">{formError}</FormMessage>}

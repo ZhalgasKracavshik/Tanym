@@ -30,7 +30,6 @@ import { useReducedMotion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 import type { Language } from '@/lib/types';
 import { Icon, type IconName } from './Icon';
-import { LiftCard } from './motion';
 
 export type AchievementCardTone = 'brand' | 'ink' | 'accent' | 'success';
 export type AchievementCardStatus = 'pending' | 'approved' | 'rejected';
@@ -240,17 +239,9 @@ export function AchievementCard({
     typeof points === 'number' && points > 0 && (status === undefined || status === 'approved');
 
   return (
-    <LiftCard
-      className={`group relative flex aspect-[4/5] flex-col overflow-hidden ${
-        status === 'rejected' ? 'opacity-60' : ''
-      }`}
+    <article
+      className={`aj-card group relative flex aspect-[4/5] flex-col overflow-hidden ${status === 'rejected' ? 'opacity-60' : ''}`}
       style={{ borderRadius: CLAY.radius, boxShadow: CLAY.shadow }}
-      /*
-        Свой whileHover вместо стандартного: LiftCard подставляет
-        --shadow-float, а это обычная плоская тень — она бы стирала весь
-        «глиняный» объём ровно в тот момент, когда на карточку смотрят.
-      */
-      whileHover={reduced ? undefined : { y: -6, boxShadow: CLAY.shadowLift }}
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- файл из бакета Storage, домена для next/image нет
@@ -373,6 +364,6 @@ export function AchievementCard({
           </div>
         )}
       </div>
-    </LiftCard>
+    </article>
   );
 }

@@ -37,6 +37,20 @@ export function missingCharacterSets(password: string): number {
   return REQUIRED_SETS.filter((set) => ![...password].some((char) => set.includes(char))).length;
 }
 
+export type PasswordRule = 'length' | 'letters' | 'digit' | 'symbol';
+
+/** Какие требования уже выполнены: список под полем отмечает их по ходу ввода. */
+export function passwordRules(password: string): Record<PasswordRule, boolean> {
+  const has = (set: string) => [...password].some((char) => set.includes(char));
+  const [lower, upper, digits, symbols] = REQUIRED_SETS;
+  return {
+    length: password.length >= MIN_PASSWORD_LENGTH,
+    letters: has(lower) && has(upper),
+    digit: has(digits),
+    symbol: has(symbols),
+  };
+}
+
 /**
  * Явно слабый пароль: короткий, одна и та же цифра/буква, последовательность
  * или совпадает с почтой. Утечки проверяются отдельно — это сеть.
@@ -92,6 +106,7 @@ export async function isPasswordPwned(password: string, timeoutMs = 3000): Promi
 export const PASSWORD_TEXT = {
   ru: {
     hint: `Не меньше ${MIN_PASSWORD_LENGTH} символов: латинские строчные и заглавные буквы, цифра и знак (например, Kitap-2026!).`,
+    rules: { length: `${MIN_PASSWORD_LENGTH} символов`, letters: 'латиница: a и A', digit: 'цифра', symbol: 'знак: ! ? -' },
     short: `Пароль слишком короткий: нужно не меньше ${MIN_PASSWORD_LENGTH} символов.`,
     classes: 'Нужны латинские строчная и заглавная буквы, цифра и знак (! ? - _ и т. п.). Кириллица не подходит.',
     simple: 'Такой пароль легко угадать. Добавьте слова, цифры или знаки.',
@@ -99,6 +114,7 @@ export const PASSWORD_TEXT = {
   },
   kk: {
     hint: `Кемінде ${MIN_PASSWORD_LENGTH} таңба: латын кіші және бас әріптері, сан және белгі (мысалы, Kitap-2026!).`,
+    rules: { length: `${MIN_PASSWORD_LENGTH} таңба`, letters: 'латынша: a мен A', digit: 'сан', symbol: 'белгі: ! ? -' },
     short: `Құпия сөз тым қысқа: кемінде ${MIN_PASSWORD_LENGTH} таңба керек.`,
     classes: 'Латын кіші және бас әріптері, сан және белгі (! ? - _ т.б.) керек. Кирилл әріптері есептелмейді.',
     simple: 'Мұндай құпия сөзді табу оңай. Сөз, сан немесе белгі қосыңыз.',
@@ -106,6 +122,7 @@ export const PASSWORD_TEXT = {
   },
   en: {
     hint: `At least ${MIN_PASSWORD_LENGTH} characters with a lowercase and an uppercase Latin letter, a digit and a symbol (e.g. Kitap-2026!).`,
+    rules: { length: `${MIN_PASSWORD_LENGTH} characters`, letters: 'letters: a and A', digit: 'a digit', symbol: 'a symbol: ! ? -' },
     short: `Password is too short: at least ${MIN_PASSWORD_LENGTH} characters.`,
     classes: 'Use a lowercase and an uppercase Latin letter, a digit and a symbol (! ? - _ etc.).',
     simple: 'This password is easy to guess. Add words, digits or symbols.',

@@ -25,7 +25,6 @@ import { useChatHistory } from '@/lib/supabase/chat';
 import { AiBadge } from '@/components/AiBadge';
 import { AiAnswer, AiTextScaleControl, useAiTextScale } from '@/components/AiAnswer';
 import { Icon } from '@/components/Icon';
-import { PressButton } from '@/components/motion';
 import { Button, ButtonLink, Card, EmptyState, Kicker, Skeleton } from '@/components/ui';
 import { VintageKeyboard } from '@/components/ui/vintage-keyboard';
 
@@ -546,14 +545,15 @@ export default function ChatPage() {
             */
             className="max-h-32 flex-1 resize-none bg-transparent px-3 py-2.5 text-white outline-none placeholder:text-white/40"
           />
-          <PressButton
+          <button
+            type="button"
             onClick={() => send(question)}
             disabled={loading || question.trim() === ''}
             aria-label={t.send}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)] transition-opacity disabled:opacity-40 disabled:shadow-none"
                 >
             <Icon name="arrowRight" size={19} />
-          </PressButton>
+          </button>
         </div>
       </div>
 

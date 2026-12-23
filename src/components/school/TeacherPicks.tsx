@@ -10,9 +10,17 @@ import Link from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchMyRecommendations, type StudentRecommendation } from '@/lib/supabase/schools';
-import { daysLeftUntil, formatEventDate, type SchoolEvent } from '@/lib/events';
-import type { Language } from '@/lib/types';
+import { daysLeftUntil, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
+import type { Dict, Language } from '@/lib/i18n';
+import { DaysChip } from '@/components/EventCard';
+import { EventCover } from '@/components/EventCover';
 import { Icon } from '@/components/Icon';
+
+const TEXT: Dict<{ title: string; sub: string; until: (date: string) => string }> = {
+  ru: { title: 'От учителя', sub: 'рекомендовано твоему классу', until: (date) => `до ${date}` },
+  kk: { title: 'Мұғалімнен', sub: 'сыныбыңа ұсынылған', until: (date) => kkUntil(date) },
+  en: { title: 'From your teacher', sub: 'recommended to your class', until: (date) => `by ${date}` },
+};
 
 export function TeacherPicks({ events, lang }: { events: SchoolEvent[]; lang: Language }) {
   const { profile } = useSchoolAuth();
@@ -43,43 +51,38 @@ export function TeacherPicks({ events, lang }: { events: SchoolEvent[]; lang: La
 
   if (!studentId || rows.length === 0) return null;
 
+  const t = TEXT[lang];
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-bold text-ink-900">От учителя</h2>
-        <span className="text-xs text-ink-3">рекомендовано вашему классу</span>
-      </div>
-      <ul className="space-y-2">
-        {rows.map(({ pick, event }) => {
-          const days = daysLeftUntil(event.registrationDeadline);
-          return (
-            <li key={pick.id}>
-              <Link
-                href={`/events/${event.id}`}
-                className="flex items-start gap-3 rounded-[var(--radius-card)] bg-surface p-3 transition-colors "
-              >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-ink">
-                  <Icon name="megaphone" size={16} />
+      <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
+        {t.title}
+        <span className="mt-1 block text-[15px] font-medium tracking-normal text-ink-3 sm:ml-2.5 sm:mt-0 sm:inline">{t.sub}</span>
+      </h2>
+      <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {rows.map(({ pick, event }) => (
+          <li key={pick.id}>
+            <Link
+              href={`/events/${event.id}`}
+              data-press
+              className="flex h-full items-start gap-3 rounded-[18px] bg-surface p-2 pr-3 outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
+              <span className="min-w-0 flex-1 py-0.5">
+                <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
+                <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
+                  {t.until(formatEventDate(event.registrationDeadline, lang))}
+                  <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold text-ink-900">{event.title}</span>
-                  <span className="block text-xs text-ink-3">
-                    до {formatEventDate(event.registrationDeadline, lang)}
-                    {pick.teacherName ? ` · ${pick.teacherName}` : ''}
+                {(pick.note || pick.teacherName) && (
+                  <span className="mt-1.5 flex gap-1.5 text-[14px] leading-snug text-ink-2">
+                    <Icon name="megaphone" size={16} className="mt-0.5 shrink-0 text-brand-ink" />
+                    <span>{[pick.teacherName, pick.note && `«${pick.note}»`].filter(Boolean).join(': ')}</span>
                   </span>
-                  {pick.note && <span className="mt-1 block text-sm text-ink-2">«{pick.note}»</span>}
-                </span>
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                    days <= 3 ? 'bg-hot-soft text-hot' : 'bg-surface-2 text-ink-2'
-                  }`}
-                >
-                  {days} дн.
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+                )}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );

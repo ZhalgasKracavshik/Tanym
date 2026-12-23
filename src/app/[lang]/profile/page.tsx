@@ -442,7 +442,7 @@ function ProfileView() {
               <>
                 <p className="mt-2 flex items-baseline gap-2">
                   <span
-                    className={`text-[88px] font-extrabold leading-none tracking-[-0.05em] tabular-nums ${
+                    className={`text-[88px] font-extrabold leading-none tracking-[-0.05em] ${
                       nearestDays <= 3 ? 'text-hot' : nearestDays <= 7 ? 'text-gold' : 'text-ink-900'
                     }`}
                   >
@@ -488,7 +488,7 @@ function ProfileView() {
                   <Icon name={item.icon} size={14} />
                   <span className="truncate">{item.label}</span>
                 </span>
-                <span className={`mt-2 block text-[44px] font-extrabold leading-none tracking-[-0.03em] tabular-nums ${item.tone}`}>{item.value}</span>
+                <span className={`mt-2 block text-[44px] font-extrabold leading-none tracking-[-0.03em] ${item.tone}`}>{item.value}</span>
               </>
             );
             return item.href ? (

@@ -3,24 +3,96 @@
 /**
  * «Рекомендовать классу» на странице события — для учителей школы.
  *
- * Одно нажатие: выбрать, кому (вся школа, параллель или класс), и при
- * желании короткий комментарий. Ученики увидят событие наверху «Моего
- * пути» с именем учителя. Никому, кроме активного учителя или владельца
- * школы, блок не показывается; проверяет всё равно база.
+ * Кнопка открывает окно: кому (вся школа, параллель или класс) и короткий
+ * комментарий. Ученики увидят событие наверху «Моего пути» с именем
+ * учителя. Никому, кроме активного учителя или владельца школы, блок не
+ * показывается; проверяет всё равно база.
  */
 
 import { useState } from 'react';
 import { recommendEvent, useMySchool } from '@/lib/supabase/schools';
 import { describeSchoolError, normalizeClassLetter, SCHOOL_GRADES, targetLabel } from '@/lib/schools';
+import type { Dict } from '@/lib/i18n';
+import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
-import { Button } from '@/components/ui';
+import { Alert, Button } from '@/components/ui';
+import { FieldShell, SelectField, TextArea, TextField } from '@/components/ui/fields';
+import { Segmented } from '@/components/ui/Segmented';
+import { Sheet } from '@/components/ui/Sheet';
+import { toast } from '@/components/ui/Toast';
 
 type Scope = 'school' | 'grade' | 'class';
 
-const field =
-  'min-h-11 w-full rounded-[var(--radius-control)] border border-line bg-surface px-3 text-sm text-ink-900 placeholder:text-ink-3 focus:border-brand focus:outline-none';
+const TEXT: Dict<{
+  open: string;
+  again: string;
+  title: string;
+  who: string;
+  scopes: Record<Scope, string>;
+  grade: string;
+  gradeOption: (n: number) => string;
+  letter: string;
+  letterHint: string;
+  note: string;
+  noteHint: string;
+  send: string;
+  sent: (who: string) => string;
+  seen: string;
+}> = {
+  ru: {
+    open: 'Рекомендовать классу',
+    again: 'Рекомендовать ещё',
+    title: 'Кому рекомендовать',
+    who: 'Кому',
+    scopes: { school: 'Вся школа', grade: 'Параллель', class: 'Один класс' },
+    grade: 'Класс',
+    gradeOption: (n) => `${n} класс`,
+    letter: 'Буква',
+    letterHint: 'Б',
+    note: 'Комментарий для учеников',
+    noteHint: 'Подойдёт тем, кто ходит на кружок по физике',
+    send: 'Рекомендовать',
+    sent: (who) => `Рекомендовано ${who}`,
+    seen: 'Ученики увидят событие наверху «Моего пути» с вашим именем.',
+  },
+  kk: {
+    open: 'Сыныпқа ұсыну',
+    again: 'Тағы ұсыну',
+    title: 'Кімге ұсынасыз',
+    who: 'Кімге',
+    scopes: { school: 'Бүкіл мектеп', grade: 'Параллель', class: 'Бір сынып' },
+    grade: 'Сынып',
+    gradeOption: (n) => `${n}-сынып`,
+    letter: 'Әріп',
+    letterHint: 'Ә',
+    note: 'Оқушыларға пікір',
+    noteHint: 'Физика үйірмесіне баратындарға сай келеді',
+    send: 'Ұсыну',
+    sent: (who) => `Ұсынылды: ${who}`,
+    seen: 'Оқушылар іс-шараны «Менің жолымның» басында сіздің атыңызбен көреді.',
+  },
+  en: {
+    open: 'Recommend to a class',
+    again: 'Recommend again',
+    title: 'Who to recommend it to',
+    who: 'To',
+    scopes: { school: 'Whole school', grade: 'A grade', class: 'One class' },
+    grade: 'Grade',
+    gradeOption: (n) => `Grade ${n}`,
+    letter: 'Letter',
+    letterHint: 'B',
+    note: 'Note for students',
+    noteHint: 'Good for those in the physics club',
+    send: 'Recommend',
+    sent: (who) => `Recommended ${who}`,
+    seen: 'Students will see the event at the top of “My path” with your name.',
+  },
+};
 
-export function RecommendToClass({ eventId }: { eventId: string }) {
+export function RecommendToClass({ eventId, title }: { eventId: string; title: string }) {
+  const { state } = useStore();
+  const lang = state.language;
+  const t = TEXT[lang];
   const { school } = useMySchool();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<Scope>('grade');
@@ -28,6 +100,7 @@ export function RecommendToClass({ eventId }: { eventId: string }) {
   const [letter, setLetter] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [letterError, setLetterError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -37,109 +110,89 @@ export function RecommendToClass({ eventId }: { eventId: string }) {
     setError(null);
     const cleanLetter = scope === 'class' ? normalizeClassLetter(letter) : null;
     if (scope === 'class' && !cleanLetter) {
-      setError(describeSchoolError('bad_letter'));
+      setLetterError(describeSchoolError('bad_letter', lang));
       return;
     }
     const targetGrade = scope === 'school' ? null : grade;
     setBusy(true);
-    const result = await recommendEvent(eventId, targetGrade, cleanLetter ?? null, note);
+    const result = await recommendEvent(eventId, targetGrade, cleanLetter ?? null, note.trim());
     setBusy(false);
     if (!result.ok) {
-      setError(describeSchoolError(result.error));
+      setError(describeSchoolError(result.error, lang));
       return;
     }
-    setDone(targetLabel(targetGrade, cleanLetter ?? null));
+    const label = t.sent(targetLabel(targetGrade, cleanLetter ?? null, lang));
+    setDone(label);
     setOpen(false);
+    setNote('');
+    toast(label);
   }
-
-  if (done && !open) {
-    return (
-      <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-2">
-        <Icon name="check" size={14} className="text-ok" />
-        Рекомендовано {done}. Ученики увидят на «Моём пути».
-        <button type="button" onClick={() => setOpen(true)} className="ml-auto font-semibold text-brand-ink hover:underline">
-          Ещё
-        </button>
-      </p>
-    );
-  }
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 py-2.5 text-sm font-semibold text-ink-900 hover:bg-surface-2"
-      >
-        <Icon name="megaphone" size={16} />
-        Рекомендовать классу
-      </button>
-    );
-  }
-
-  const tab = (value: Scope, label: string) => (
-    <button
-      type="button"
-      aria-pressed={scope === value}
-      onClick={() => setScope(value)}
-      className={`flex-1 rounded-[8px] px-2 py-1.5 text-xs font-semibold ${
-        scope === value ? 'bg-surface text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3'
-      }`}
-    >
-      {label}
-    </button>
-  );
 
   return (
-    <div className="mt-3 space-y-3 border-t border-line pt-3">
-      <p className="text-sm font-semibold text-ink-900">Кому рекомендовать</p>
-      <div className="flex gap-1 rounded-[14px] bg-surface-2 p-1">
-        {tab('school', 'Всей школе')}
-        {tab('grade', 'Параллели')}
-        {tab('class', 'Классу')}
-      </div>
-      {scope !== 'school' && (
-        <div className="flex gap-2">
-          <select
-            value={grade}
-            onChange={(event) => setGrade(Number(event.target.value))}
-            aria-label="Класс"
-            className={`${field} w-24`}
-          >
-            {SCHOOL_GRADES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-          {scope === 'class' && (
-            <input
-              value={letter}
-              onChange={(event) => setLetter(event.target.value.slice(0, 2))}
-              placeholder="Литера, например Б"
-              aria-label="Литера"
-              className={`${field} uppercase placeholder:normal-case`}
-            />
-          )}
-        </div>
+    <div className="mt-5 border-t border-line pt-5">
+      {done && (
+        <p className="aj-rise mb-3 flex items-start gap-2 text-[15px] font-semibold leading-snug text-ink">
+          <Icon name="check" size={18} strokeWidth={2.4} className="mt-px text-ok" />
+          {done}
+        </p>
       )}
-      <textarea
-        value={note}
-        onChange={(event) => setNote(event.target.value.slice(0, 200))}
-        rows={2}
-        placeholder="Комментарий, необязательно: «Подойдёт тем, кто ходит на кружок»"
-        aria-label="Комментарий"
-        className={`${field} py-2`}
-      />
-      {error && <p className="text-xs font-semibold text-hot">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="button" onClick={send} loading={busy}>
-          Рекомендовать
-        </Button>
-        <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-          Отмена
-        </Button>
-      </div>
+      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+        <Icon name="megaphone" size={18} />
+        {done ? t.again : t.open}
+      </Button>
+      <p className="mt-2.5 text-[14px] leading-snug text-ink-3">{t.seen}</p>
+
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t.title}
+        description={title}
+        footer={
+          <Button size="lg" className="w-full" loading={busy} onClick={() => void send()}>
+            {t.send}
+          </Button>
+        }
+      >
+        <div className="space-y-5">
+          <FieldShell id="recommend-scope" label={t.who} group>
+            <Segmented
+              fill
+              label={t.who}
+              value={scope}
+              onChange={setScope}
+              options={(['school', 'grade', 'class'] as const).map((value) => ({ value, label: t.scopes[value] }))}
+              className="[&_button]:px-1"
+            />
+          </FieldShell>
+          {scope !== 'school' && (
+            <div className={`aj-rise grid gap-3 ${scope === 'class' ? 'grid-cols-[1.4fr_1fr]' : ''}`}>
+              <SelectField
+                label={t.grade}
+                value={String(grade)}
+                onChange={(value) => setGrade(Number(value))}
+                options={SCHOOL_GRADES.map((value) => ({ value: String(value), label: t.gradeOption(value) }))}
+              />
+              {scope === 'class' && (
+                <TextField
+                  label={t.letter}
+                  value={letter}
+                  onChange={(value) => {
+                    setLetter(value.toLocaleUpperCase());
+                    setLetterError(null);
+                  }}
+                  error={letterError}
+                  maxLength={2}
+                  placeholder={t.letterHint}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                />
+              )}
+            </div>
+          )}
+          <TextArea label={t.note} optional value={note} onChange={setNote} maxLength={200} rows={2} placeholder={t.noteHint} />
+          {error && <Alert tone="danger">{error}</Alert>}
+        </div>
+      </Sheet>
     </div>
   );
 }

@@ -28,6 +28,8 @@ export function NavPill({ id, className = '' }: { id: string; className?: string
     <motion.span
       aria-hidden="true"
       layoutId={reduce ? undefined : id}
+      // Едет только при смене пункта: сдвинулась страница — плашка не догоняет.
+      layoutDependency={id}
       transition={SLIDE}
       className={`pointer-events-none absolute inset-0 -z-10 bg-marker ${className}`}
     />

@@ -864,7 +864,7 @@ function ExplanationBlock({
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-medium text-ink-400">{t.explanation}</span>
         {/* live приходит только вместе с разбором, поэтому здесь оно есть всегда */}
-        <AiBadge live={state.live ?? false} reason={state.fallbackReason} />
+        <AiBadge live={state.live ?? false} />
       </div>
       <p className="mt-2 whitespace-pre-line leading-relaxed text-ink-700">
         <MathText>{state.text ?? ''}</MathText>

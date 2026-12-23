@@ -5,7 +5,7 @@
 -- он сам бросает исключение с отчётом — транзакция откатывается всегда,
 -- даже при успехе. Отчёт — текст ошибки «SECURITY_TEST_RESULTS: …».
 --
--- Создаются временные пользователи (ученики A и B, учитель T), от их имени
+-- Создаются временные пользователи (ученики A и B, учитель T, модератор M), от их имени
 -- подставляется JWT (request.jwt.claims) и роль authenticated — ровно так,
 -- как запрос приходит через PostgREST из браузера.
 --
@@ -21,6 +21,7 @@ declare
   a uuid := gen_random_uuid();
   b uuid := gen_random_uuid();
   t uuid := gen_random_uuid();
+  m uuid := gen_random_uuid();
   ev uuid;
   n int;
   results text[] := '{}';
@@ -33,11 +34,13 @@ begin
   insert into auth.users (id, email, aud, role) values
     (a, 'sec-test-a-' || a || '@example.invalid', 'authenticated', 'authenticated'),
     (b, 'sec-test-b-' || b || '@example.invalid', 'authenticated', 'authenticated'),
-    (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated');
+    (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated'),
+    (m, 'sec-test-m-' || m || '@example.invalid', 'authenticated', 'authenticated');
   insert into public.profiles (id, role, name) values
     (a, 'student', 'Тест Ученик А'),
     (b, 'student', 'Тест Ученик Б'),
-    (t, 'teacher', 'Тест Учитель');
+    (t, 'teacher', 'Тест Учитель'),
+    (m, 'moderator', 'Тест Модератор');
   insert into public.chat_messages (student_id, role, content) values (b, 'user', 'секрет Б');
   insert into public.student_progress (student_id) values (b), (a);
   insert into public.task_attempts (student_id, task_id, difficulty, correct) values (b, 'sec-test', 1, true);
@@ -162,6 +165,23 @@ begin
 
   procedure_ok := false;
   begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (a, 'Сразу одобрено', 'approved', 'student-service', 'online');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Self-approve listing: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id) values ('card-covers', b || '/sec-test.jpg', a::text);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Upload cover into folder of B: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
     insert into public.portfolio_achievements (student_id, title, status, points, reviewed_by, reviewed_at, level, place, happened_on)
     values (a, 'Фейк', 'pending', 0, t, now(), 'school', 'first', current_date);
   exception when insufficient_privilege then procedure_ok := true;
@@ -205,6 +225,37 @@ begin
   select count(*) into n from pg_class where oid = 'public.profiles'::regclass;
   procedure_ok := procedure_ok and n = 1;
   results := results || format('SQLi via search_students: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Модератор (со вторым фактором) публикует сам, но не от чужого имени
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  procedure_ok := true;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (m, 'Кружок', 'approved', 'school-club', 'offline');
+    insert into storage.objects (bucket_id, name, owner_id) values ('card-covers', m || '/sec-test.jpg', m::text);
+  exception when others then procedure_ok := false;
+  end;
+  results := results || format('Moderator publishes listing with cover: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (a, 'Чужое имя', 'approved', 'school-club', 'offline');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Moderator publishes as A: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (m, 'Без кода', 'approved', 'school-club', 'offline');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Moderator without MFA publishes: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
   -- Гость (anon) не видит профилей и черновиков

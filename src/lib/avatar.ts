@@ -22,10 +22,10 @@ export const AVATAR_COLORS: { id: string; value: string; title: string }[] = [
     признак шаблонного интерфейса. Плоский тон с инициалами читается как
     у живых продуктов (Codeforces, Linear, Telegram).
   */
-  { id: 'brand', value: '#0e0f0c', title: 'Чернила' },
-  { id: 'amber', value: '#c77a12', title: 'Янтарь' },
+  { id: 'brand', value: '#04707f', title: 'Бирюза' },
+  { id: 'amber', value: '#a8620a', title: 'Янтарь' },
   { id: 'forest', value: '#2f7d62', title: 'Хвоя' },
-  { id: 'ocean', value: '#24779a', title: 'Море' },
+  { id: 'ocean', value: '#1f5fa8', title: 'Море' },
   { id: 'violet', value: '#6b4fa8', title: 'Ирис' },
   { id: 'rose', value: '#b8405a', title: 'Шиповник' },
   { id: 'slate', value: '#3d5870', title: 'Графит' },

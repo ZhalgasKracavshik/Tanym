@@ -96,17 +96,16 @@ function monthShort(iso: string, lang: Language) {
   return { day: String(d).padStart(2, '0'), month };
 }
 
-/** Тихая плашка «сколько дней осталось»: точка и текст, цвет означает срочность. */
+/** Тихая плашка «сколько дней осталось»: часы и текст, цвет означает срочность. */
 export function DaysChip({ days, lang, className = '' }: { days: number; lang: Language; className?: string }) {
   const t = TEXT[lang];
   if (days < 0) return null;
   const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-3';
-  const dot = days <= 3 ? 'bg-hot' : days <= 7 ? 'bg-gold' : 'bg-ink-3/50';
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold leading-none tabular-nums ${tone} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold leading-none tabular-nums ${tone} ${className}`}
     >
-      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      <Icon name="clock" size={13} strokeWidth={2.4} />
       {days === 0 ? t.lastDay : t.days(days)}
     </span>
   );
@@ -154,10 +153,10 @@ export function SaveButton({
 }) {
   const t = TEXT[lang];
   const [burst, setBurst] = useState(0);
-  const base = `t-lift grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`;
+  const base = `grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none [--press:.88] focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:h-11 pointer-coarse:w-11 ${className}`;
   if (saved === null) {
     return (
-      <Link href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`} aria-label={t.saveLogin} title={t.saveLogin} className={base}>
+      <Link href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`} aria-label={t.saveLogin} data-tip={t.saveLogin} data-tip-align="end" data-press className={base}>
         <Icon name="bookmark" size={18} />
       </Link>
     );
@@ -171,7 +170,8 @@ export function SaveButton({
       }}
       aria-pressed={saved}
       aria-label={saved ? t.saved : t.save}
-      title={saved ? t.saved : t.save}
+      data-tip={saved ? t.saved : t.save}
+      data-tip-align="end"
       className={base}
     >
       <span key={`icon-${burst}`} className={`grid place-items-center ${burst && saved ? 't-pop' : ''}`}>
@@ -203,7 +203,8 @@ const LAYOUT = {
     body: 'py-1.5',
     title: 'text-[15px] line-clamp-2',
     org: 'hidden',
-    foot: 'mt-1.5',
+    foot: 'mt-1.5 -mr-9',
+    extra: 'hidden',
     save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink',
   },
   card: {
@@ -215,6 +216,7 @@ const LAYOUT = {
     title: 'text-[17px] line-clamp-3',
     org: 'line-clamp-1',
     foot: 'mt-auto pt-4',
+    extra: '',
     save: 'right-3 top-3 bg-glass text-ink backdrop-blur-md',
   },
   auto: {
@@ -225,7 +227,8 @@ const LAYOUT = {
     body: 'py-1.5 sm:flex sm:flex-1 sm:flex-col sm:p-5',
     title: 'text-[15px] line-clamp-2 sm:text-[17px] sm:line-clamp-3',
     org: 'hidden sm:line-clamp-1',
-    foot: 'mt-1.5 sm:mt-auto sm:pt-4',
+    foot: 'mt-1.5 -mr-9 sm:mr-0 sm:mt-auto sm:pt-4',
+    extra: 'max-sm:hidden',
     save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink sm:right-3 sm:top-3 sm:bg-glass sm:text-ink sm:backdrop-blur-md',
   },
 } as const;
@@ -255,15 +258,14 @@ export function EventCard({
   const date = shortDate(event.registrationDeadline, lang);
   const facts = [
     lang === 'kk' ? kkUntil(date) : `${t.stub} ${date}`,
-    event.online ? t.online : event.location,
     gradesLabel(event.grades, t.gradeShort),
-    event.free ? t.free : null,
+    event.online ? t.online : event.location,
   ].filter(Boolean);
   const stopped = status === 'past' ? t.past : t.closed;
 
   return (
-    <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card} ${running ? '' : 'opacity-70'}`}>
-      <EventCover event={event} morph={morph} className={`shrink-0 ${css.cover}`}>
+    <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card}`}>
+      <EventCover event={event} morph={morph} className={`shrink-0 ${css.cover} ${running ? '' : 'grayscale'}`}>
         {running ? (
           <DaysBadge days={days} lang={lang} className="absolute left-3 top-3" show={css.badge} />
         ) : (
@@ -272,7 +274,7 @@ export function EventCard({
       </EventCover>
 
       <div className={`min-w-0 flex-1 ${css.body}`}>
-        <div className={`mb-1 h-4 items-center gap-2 text-[12px] font-semibold text-ink-3 ${css.chip}`}>
+        <div className={`mb-1 h-4 items-center gap-2 text-[12.5px] font-semibold text-ink-3 ${css.chip}`}>
           {running ? <DaysChip days={days} lang={lang} /> : stopped}
           <span className="truncate font-medium">{EVENT_KIND[event.type][lang]}</span>
         </div>
@@ -287,7 +289,11 @@ export function EventCard({
         {event.organizer && <p className={`mt-1.5 text-[13.5px] text-ink-3 ${css.org}`}>{event.organizer}</p>}
         <div className={css.foot}>
           <p className="flex items-center gap-1.5 text-[13px] text-ink-2">
-            <span className="truncate">{facts.join(' · ')}</span>
+            <span className="truncate">
+              {facts.join(' · ')}
+              {/* В узкой строке «бесплатно» обрезалось бы на полуслове. */}
+              {event.free && <span className={css.extra}> · {t.free}</span>}
+            </span>
             {event.verifiedAt && <Icon name="shieldCheck" size={14} className="shrink-0 text-ok" aria-label={t.verified} />}
           </p>
           {event.prize && (

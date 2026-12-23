@@ -8,6 +8,7 @@
  */
 
 import { dateFormat } from '@/lib/dateFormat';
+import type { Dict } from './i18n';
 import type { Grade, Language } from './types';
 import type { IconName } from '@/components/Icon';
 import { almatyDateIso, daysBetween } from './date';
@@ -198,7 +199,18 @@ export function pickNearestDeadline(
  * интернета: событие на весь день в дату дедлайна плюс сигнал за сутки.
  * Строки экранируются по RFC 5545 (запятая, точка с запятой, перенос).
  */
-export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>, url: string): string {
+const ICS_TEXT: Dict<{ title: string; tomorrow: string }> = {
+  ru: { title: 'Последний день регистрации', tomorrow: 'Завтра последний день регистрации' },
+  kk: { title: 'Тіркелудің соңғы күні', tomorrow: 'Ертең тіркелудің соңғы күні' },
+  en: { title: 'Last day to register', tomorrow: 'Tomorrow is the last day to register' },
+};
+
+export function deadlineIcs(
+  event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>,
+  url: string,
+  language: Language = 'ru',
+): string {
+  const t = ICS_TEXT[language];
   const escape = (value: string) =>
     value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const day = event.registrationDeadline.replace(/-/g, '');
@@ -216,13 +228,13 @@ export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrat
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${day}`,
     `DTEND;VALUE=DATE:${dayAfter}`,
-    `SUMMARY:${escape(`Дедлайн регистрации: ${event.title}`)}`,
+    `SUMMARY:${escape(`${t.title}: ${event.title}`)}`,
     `DESCRIPTION:${escape(url)}`,
     `URL:${url}`,
     'BEGIN:VALARM',
     'TRIGGER:-P1D',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escape(`Завтра последний день регистрации: ${event.title}`)}`,
+    `DESCRIPTION:${escape(`${t.tomorrow}: ${event.title}`)}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -237,9 +249,10 @@ export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrat
 export function deadlinesIcs(
   events: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>[],
   urlFor: (id: string) => string,
+  language: Language = 'ru',
 ): string {
   const bodies = events.map((event) => {
-    const lines = deadlineIcs(event, urlFor(event.id)).split('\r\n');
+    const lines = deadlineIcs(event, urlFor(event.id), language).split('\r\n');
     return lines.slice(lines.indexOf('BEGIN:VEVENT'), lines.indexOf('END:VEVENT') + 1).join('\r\n');
   });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//School Events//RU', ...bodies, 'END:VCALENDAR'].join('\r\n');

@@ -423,7 +423,7 @@ export function StudyPlan() {
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <Kicker>{t.mentorSays}</Kicker>
               <div className="flex items-center gap-2">
-                {plan && <AiBadge live={plan.live} reason={plan.fallbackReason} />}
+                {plan && <AiBadge live={plan.live} />}
                 <Button size="sm" variant="ghost" onClick={loadPlan} disabled={loading}>
                   {t.refresh}
                 </Button>

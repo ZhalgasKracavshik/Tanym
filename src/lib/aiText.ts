@@ -25,7 +25,8 @@ export type Block =
   | { kind: 'heading'; level: 2 | 3; spans: Inline[] }
   | { kind: 'paragraph'; spans: Inline[] }
   | { kind: 'bullets'; items: Inline[][] }
-  | { kind: 'numbers'; items: Inline[][] }
+  /** `start`: список после абзаца продолжается с того же номера, с которого его начала модель. */
+  | { kind: 'numbers'; start: number; items: Inline[][] }
   | { kind: 'quote'; spans: Inline[] }
   | { kind: 'code'; text: string; lang: string | null };
 
@@ -36,8 +37,13 @@ export type Block =
  * заменами: вложенные замены на `**a `b` c**` дают перекрывающиеся куски и
  * ломают текст. Порядок в чередовании важен — код первым, иначе звёздочка
  * внутри обратных кавычек будет принята за жирный шрифт.
+ *
+ * Звёздочка и подчёркивание ещё и знаки математики: «12000 * 1.2», «1*2*3»,
+ * «a_1 + a_2». Разметкой они считаются, только когда прижаты к слову
+ * изнутри и не прижаты к букве, цифре или скобке снаружи.
  */
-const INLINE_RE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(_[^_\n]+_)/g;
+const INLINE_RE =
+  /(`[^`\n]+`)|(\*\*(?!\s)[^*\n]+(?<!\s)\*\*)|((?<![\p{L}\d)])\*(?!\s)[^*\n]+(?<!\s)\*(?![\p{L}\d(]))|((?<![\p{L}\d)])_(?!\s)[^_\n]+(?<!\s)_(?![\p{L}\d(]))/gu;
 
 export function parseInline(line: string): Inline[] {
   const spans: Inline[] = [];
@@ -64,7 +70,7 @@ export function parseInline(line: string): Inline[] {
 }
 
 const BULLET_RE = /^\s*[-*•]\s+(.*)$/;
-const NUMBER_RE = /^\s*\d+[.)]\s+(.*)$/;
+const NUMBER_RE = /^\s*(\d+)[.)]\s+(.*)$/;
 const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 const QUOTE_RE = /^\s*>\s?(.*)$/;
 
@@ -139,14 +145,14 @@ export function parseAiText(input: string): Block[] {
     const numbered = NUMBER_RE.exec(line);
     if (numbered) {
       flushParagraph();
-      const items: Inline[][] = [parseInline(numbered[1].trim())];
+      const items: Inline[][] = [parseInline(numbered[2].trim())];
       while (i + 1 < lines.length) {
         const next = NUMBER_RE.exec(lines[i + 1]);
         if (!next) break;
-        items.push(parseInline(next[1].trim()));
+        items.push(parseInline(next[2].trim()));
         i++;
       }
-      blocks.push({ kind: 'numbers', items });
+      blocks.push({ kind: 'numbers', start: Number(numbered[1]), items });
       continue;
     }
 

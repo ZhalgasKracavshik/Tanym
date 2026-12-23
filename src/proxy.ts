@@ -64,7 +64,8 @@ const PUBLIC_PREFIXES = ['/auth/callback', '/api/profile', '/api/csp-report', '/
  */
 function isPublicEventsPath(pathname: string): boolean {
   if (pathname === '/events') return true;
-  return /^\/events\/[0-9a-f-]{36}$/i.test(pathname);
+  // Вторая строка — файл календаря со сроком того же события.
+  return /^\/events\/[0-9a-f-]{36}$/i.test(pathname) || /^\/api\/events\/[0-9a-f-]{36}\/calendar$/i.test(pathname);
 }
 
 function isPublic(pathname: string): boolean {

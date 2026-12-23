@@ -12,6 +12,9 @@ import { createContext, createElement, useCallback, useContext, useEffect, useRe
 import { createClient } from './client';
 import { useSchoolAuth } from './useSchoolAuth';
 import { useStore } from '@/components/StoreProvider';
+import { toast } from '@/components/ui/Toast';
+import { haptic } from '@/lib/haptics';
+import type { Dict } from '@/lib/i18n';
 import type { EventType, SchoolEvent } from '@/lib/events';
 import { almatyDateIso } from '@/lib/date';
 import { addDaysIso } from '@/lib/notifications/deadlineReminder';
@@ -77,6 +80,8 @@ export function rowToEvent(row: PublishedEventRow): SchoolEvent {
 const FRESH_MS = 60_000;
 let snapshot: { at: number; events: SchoolEvent[] } | null = null;
 let inflight: Promise<SchoolEvent[]> | null = null;
+/** Последняя загрузка не удалась и показать нечего: пустая афиша и «нет связи» — разные экраны. */
+let failed = false;
 
 function loadPublishedEvents(force: boolean): Promise<SchoolEvent[]> {
   if (!force && snapshot && Date.now() - snapshot.at < FRESH_MS) return Promise.resolve(snapshot.events);
@@ -100,7 +105,11 @@ function loadPublishedEvents(force: boolean): Promise<SchoolEvent[]> {
   )
     .then(({ data, error }) => {
       // Сбой сети не стирает уже показанный список и не запоминается как «пусто».
-      if (error) return snapshot?.events ?? [];
+      failed = Boolean(error) && !snapshot;
+      if (error) {
+        console.error('Афиша не загрузилась:', error.message);
+        return snapshot?.events ?? [];
+      }
       const events = (data ?? []).map(rowToEvent);
       snapshot = { at: Date.now(), events };
       return events;
@@ -113,20 +122,35 @@ function loadPublishedEvents(force: boolean): Promise<SchoolEvent[]> {
 }
 
 export function usePublishedEvents(refreshKey = 0, enabled = true) {
+  return usePublishedEventsState(refreshKey, enabled).events;
+}
+
+/** Афиша вместе с состоянием загрузки: для страниц, где пустоту нельзя путать со сбоем сети. */
+export function usePublishedEventsState(refreshKey = 0, enabled = true) {
   const [events, setEvents] = useState<SchoolEvent[] | null>(() => snapshot?.events ?? null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void loadPublishedEvents(refreshKey > 0).then((list) => {
-      if (!cancelled) setEvents(list);
+    void loadPublishedEvents(refreshKey > 0 || attempt > 0).then((list) => {
+      if (cancelled) return;
+      setEvents(list);
+      setError(failed);
     });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, enabled]);
+  }, [refreshKey, attempt, enabled]);
 
-  return events;
+  const retry = useCallback(() => {
+    setEvents(null);
+    setError(false);
+    setAttempt((value) => value + 1);
+  }, []);
+
+  return { events, error, retry };
 }
 
 /**
@@ -149,9 +173,31 @@ export function usePublishedEvents(refreshKey = 0, enabled = true) {
  */
 export type SaveStatus = 'saved' | 'applied' | 'participated';
 
+const SAVE_TEXT: Dict<{ saved: string; removed: string; undo: string; failed: string }> = {
+  ru: {
+    saved: 'Сохранено. Напомним за неделю и за день до срока',
+    removed: 'Убрано из моих событий',
+    undo: 'Вернуть',
+    failed: 'Не получилось сохранить. Проверьте связь и попробуйте ещё раз.',
+  },
+  kk: {
+    saved: 'Сақталды. Мерзімнен бір апта және бір күн бұрын еске саламыз',
+    removed: 'Менің іс-шараларымнан алынды',
+    undo: 'Қайтару',
+    failed: 'Сақтау мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
+  },
+  en: {
+    saved: 'Saved. We will remind you a week and a day before the deadline',
+    removed: 'Removed from my events',
+    undo: 'Undo',
+    failed: 'Could not save. Check your connection and try again.',
+  },
+};
+
 function useSavedEventsState() {
   const { profile } = useSchoolAuth();
   const { state, clearEventRegistrations } = useStore();
+  const text = SAVE_TEXT[state.language];
   const userId = profile?.id ?? null;
   const [loaded, setLoaded] = useState<{
     userId: string;
@@ -212,80 +258,111 @@ function useSavedEventsState() {
   const ids = loaded && loaded.userId === userId ? loaded.ids : null;
   const statuses = loaded && loaded.userId === userId ? loaded.statuses : null;
 
+  /** Меняет отметку на экране сразу; status undefined — события в списке нет. */
+  const place = useCallback((eventId: string, status: SaveStatus | undefined) => {
+    setLoaded((current) => {
+      if (!current) return current;
+      const nextIds = new Set(current.ids);
+      const nextStatuses = new Map(current.statuses);
+      if (status) {
+        nextIds.add(eventId);
+        nextStatuses.set(eventId, status);
+      } else {
+        nextIds.delete(eventId);
+        nextStatuses.delete(eventId);
+      }
+      return { ...current, ids: nextIds, statuses: nextStatuses };
+    });
+  }, []);
+
   /**
    * Переключает сохранение. Состояние меняется сразу, запрос идёт следом;
-   * при отказе базы отметка откатывается — иначе кнопка врала бы.
+   * при отказе базы отметка откатывается, иначе кнопка врала бы. Убранное
+   * можно вернуть из уведомления, вместе со статусом заявки.
    */
   const toggle = useCallback(
     async (eventId: string) => {
       if (!userId || !ids) return;
-      const wasSaved = ids.has(eventId);
-      const flip = (current: Set<string>, save: boolean) => {
-        const next = new Set(current);
-        if (save) next.add(eventId);
-        else next.delete(eventId);
-        return next;
-      };
-
-      /*
-        Статус меняется вместе с отметкой: убранное и снова сохранённое
-        событие в базе — новая строка со статусом «сохранено», и на экране
-        должно быть так же. Иначе «Заявка подана» оставалась висеть, а крон
-        слал напоминания «вы ещё не подали заявку».
-      */
-      const reStatus = (current: Map<string, SaveStatus>, save: boolean, previous?: SaveStatus) => {
-        const next = new Map(current);
-        if (save) next.set(eventId, previous ?? 'saved');
-        else next.delete(eventId);
-        return next;
-      };
-      const previousStatus = statuses?.get(eventId);
-
-      setLoaded((current) =>
-        current ? { ...current, ids: flip(current.ids, !wasSaved), statuses: reStatus(current.statuses, !wasSaved) } : current,
-      );
-
       const supabase = createClient();
-      const { error } = wasSaved
-        ? await supabase.from('event_saves').delete().eq('event_id', eventId).eq('user_id', userId)
-        : await supabase.from('event_saves').insert({ user_id: userId, event_id: eventId });
+      const previous = ids.has(eventId) ? (statuses?.get(eventId) ?? 'saved') : undefined;
 
-      if (error) {
-        setLoaded((current) =>
-          current
-            ? { ...current, ids: flip(current.ids, wasSaved), statuses: reStatus(current.statuses, wasSaved, previousStatus) }
-            : current,
-        );
+      if (!previous) {
+        place(eventId, 'saved');
+        haptic();
+        const { error } = await supabase.from('event_saves').insert({ user_id: userId, event_id: eventId });
+        if (error) {
+          place(eventId, undefined);
+          toast.error(text.failed);
+          return;
+        }
+        toast(text.saved, { icon: 'bell' });
+        return;
       }
+
+      place(eventId, undefined);
+      const { error } = await supabase.from('event_saves').delete().eq('event_id', eventId).eq('user_id', userId);
+      if (error) {
+        place(eventId, previous);
+        toast.error(text.failed);
+        return;
+      }
+      toast.info(text.removed, {
+        icon: 'bookmark',
+        action: {
+          label: text.undo,
+          onClick: async () => {
+            place(eventId, previous);
+            const back = await supabase.from('event_saves').insert({ user_id: userId, event_id: eventId });
+            // Новая строка в базе всегда «сохранено»: прежний статус дописываем вторым шагом.
+            const status =
+              !back.error && previous !== 'saved'
+                ? await supabase
+                    .from('event_saves')
+                    .update({ status: previous, status_changed_at: new Date().toISOString() })
+                    .eq('event_id', eventId)
+                    .eq('user_id', userId)
+                : { error: null };
+            if (back.error) place(eventId, undefined);
+            else if (status.error) place(eventId, 'saved');
+            if (back.error || status.error) toast.error(text.failed);
+          },
+        },
+      });
     },
-    [userId, ids, statuses],
+    [userId, ids, statuses, place, text],
   );
 
   /**
-   * Меняет статус сохранённого события («Я подал заявку»). Как и toggle —
-   * сразу на экране, с откатом, если база отказала.
+   * Меняет статус события («Я подал заявку»). Как и toggle — сразу на
+   * экране, с откатом, если база отказала. Ещё не сохранённое сначала
+   * сохраняет: отметить заявку можно одним нажатием.
    */
   const setStatus = useCallback(
     async (eventId: string, status: SaveStatus) => {
-      if (!userId || !statuses || !ids?.has(eventId)) return;
-      const previous = statuses.get(eventId) ?? 'saved';
-      const apply = (value: SaveStatus) =>
-        setLoaded((current) => {
-          if (!current) return current;
-          const next = new Map(current.statuses);
-          next.set(eventId, value);
-          return { ...current, statuses: next };
-        });
-
-      apply(status);
-      const { error } = await createClient()
+      if (!userId || !ids) return;
+      const supabase = createClient();
+      const previous = ids.has(eventId) ? (statuses?.get(eventId) ?? 'saved') : undefined;
+      place(eventId, status);
+      if (!previous) {
+        const { error } = await supabase.from('event_saves').insert({ user_id: userId, event_id: eventId });
+        if (error) {
+          place(eventId, undefined);
+          toast.error(text.failed);
+          return;
+        }
+        if (status === 'saved') return;
+      }
+      const { error } = await supabase
         .from('event_saves')
         .update({ status, status_changed_at: new Date().toISOString() })
         .eq('event_id', eventId)
         .eq('user_id', userId);
-      if (error) apply(previous);
+      if (error) {
+        place(eventId, previous ?? 'saved');
+        toast.error(text.failed);
+      }
     },
-    [userId, ids, statuses],
+    [userId, ids, statuses, place, text],
   );
 
   return { ids, statuses, toggle, setStatus };

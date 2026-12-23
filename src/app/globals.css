@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "./styles/motion.css";
+@import "./styles/controls.css";
+@import "./styles/mentor.css";
 
 /**
  * Дизайн-токены AltynJol: направление «Город у моря».
@@ -21,6 +24,7 @@
   --color-surface-2: var(--surface-2);
   --color-sage: var(--sage);
   --color-raised: var(--raised);
+  --color-thumb: var(--thumb);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
   --color-hero: var(--hero);
@@ -84,6 +88,8 @@
   --color-ok-soft: var(--ok-soft);
   --color-hot: var(--hot);
   --color-hot-soft: var(--hot-soft);
+  --color-hot-strong: var(--hot-strong);
+  --color-on-hot: var(--on-hot);
   --color-success-50: var(--ok-soft);
   --color-success-200: color-mix(in oklab, var(--ok) 35%, var(--surface));
   --color-success-500: var(--ok);
@@ -140,6 +146,8 @@
   --surface-2: #e6f0f2;
   --sage: #e3f1f4;
   --raised: #ffffff;
+  /* Плашка выбранного в спокойном переключателе: светлее дорожки под ней. */
+  --thumb: #ffffff;
   --line: #dbe7ea;
   --line-2: #bfd1d6;
   --ink: #0b2733;
@@ -155,7 +163,9 @@
   --gold: #ffb21c;
   --gold-soft: #fff0cd;
   --gold-ink: #7b4e00;
-  --hot: #d23a2a;
+  --hot: #bf2d1d;
+  --hot-strong: #a32415;
+  --on-hot: #ffffff;
   --hot-soft: #fee6e1;
   --ok: #167a4c;
   --ok-soft: #d8f3e3;
@@ -184,6 +194,7 @@
   --surface-2: #16294b;
   --sage: #081831;
   --raised: #132444;
+  --thumb: #30497a;
   --line: #1b3056;
   --line-2: #2c4573;
   --ink: #eef4ff;
@@ -200,6 +211,8 @@
   --gold-soft: #3a2f10;
   --gold-ink: #ffdd7a;
   --hot: #ff8066;
+  --hot-strong: #ff9a85;
+  --on-hot: #34100a;
   --hot-soft: #43201f;
   --ok: #4fd79b;
   --ok-soft: #0e3b38;
@@ -228,6 +241,7 @@
     --surface-2: #16294b;
     --sage: #081831;
     --raised: #132444;
+    --thumb: #30497a;
     --line: #1b3056;
     --line-2: #2c4573;
     --ink: #eef4ff;
@@ -244,6 +258,8 @@
     --gold-soft: #3a2f10;
     --gold-ink: #ffdd7a;
     --hot: #ff8066;
+    --hot-strong: #ff9a85;
+    --on-hot: #34100a;
     --hot-soft: #43201f;
     --ok: #4fd79b;
     --ok-soft: #0e3b38;
@@ -268,6 +284,8 @@
 html {
   /* Плавная прокрутка к якорям на лендинге */
   scroll-behavior: smooth;
+  /* Шапка и нижняя панель плавают поверх страницы: поле с фокусом и якорь не прячутся под ними. */
+  scroll-padding-block: 88px 120px;
 }
 
 body {
@@ -275,7 +293,14 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  /* Пропорциональные цифры мешают в таблицах: колонки прыгают при смене числа. */
+}
+
+/*
+  Цифры одной ширины нужны там, где они стоят столбиком или меняются на
+  глазах (таблицы, счётчики, таймеры: класс tabular-nums). В обычном тексте
+  они раздвигают единицу, и «12 000» читается как «1 2 000».
+*/
+table {
   font-variant-numeric: tabular-nums;
 }
 
@@ -479,47 +504,6 @@ h1 {
 }
 
 /*
-  Скользящая «пилюля» под активным пунктом навигации.
-
-  Цвета не зашиты: их задаёт место применения, потому что бар в сайдбаре
-  светлый, а нижняя панель на мобильном — с брендовым градиентом.
-
-  Размер и положение пишет JS замеренными значениями, здесь только правила
-  перехода. Анимируются width/height вместе с transform: пункты меню разной
-  длины, и без ширины пилюля прыгала бы скачком, доехав до места.
-*/
-:root {
-  --tabs-dur: 250ms;
-  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.t-tabs {
-  position: relative;
-}
-
-.t-tabs-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  transform: translate(0, 0);
-  transition:
-    transform var(--tabs-dur) var(--tabs-ease),
-    width var(--tabs-dur) var(--tabs-ease),
-    height var(--tabs-dur) var(--tabs-ease);
-  will-change: transform, width, height;
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* Содержимое пунктов — поверх пилюли, иначе она закрасит подписи. */
-.t-tabs > *:not(.t-tabs-pill) {
-  position: relative;
-  z-index: 1;
-}
-
-/*
   Кнопка лайка: заливка сердца, пружинный «поп» и разлёт частиц.
 
   Масштаб живёт на обёртке, а не на самом <svg>: трансформация инлайнового
@@ -615,82 +599,13 @@ h1 {
   animation: t-like-burst var(--pdur, var(--like-particle-dur)) ease-out var(--pdelay, 0ms) forwards;
 }
 
-/*
-  Переключатель: тумблер уезжает с двойным отскоком.
-  is-init появляется только после первого нажатия, иначе «выключенная»
-  анимация проигрывалась бы у всех тумблеров при загрузке страницы.
-*/
-:root {
-  --toggle-dur: 350ms;
-  --toggle-travel: 14.66px;
-  --toggle-ov1: 1px;
-  --toggle-ov2: 0px;
-  --toggle-track: 0ms;
-  --toggle-ease: cubic-bezier(0.34, 1.35, 0.64, 1);
-}
-
-.t-toggle {
-  transition: background var(--toggle-track) var(--toggle-ease);
-}
-
-.t-toggle-thumb {
-  translate: 0 0;
-  will-change: translate;
-}
-
-.t-toggle[data-on='true'] .t-toggle-thumb {
-  translate: var(--toggle-travel) 0;
-}
-
-.t-toggle.is-init[data-on='true'] .t-toggle-thumb {
-  animation: t-toggle-on var(--toggle-dur) var(--toggle-ease) both;
-}
-
-.t-toggle.is-init[data-on='false'] .t-toggle-thumb {
-  animation: t-toggle-off var(--toggle-dur) var(--toggle-ease) both;
-}
-
-@keyframes t-toggle-on {
-  0% {
-    translate: 0 0;
-  }
-  55% {
-    translate: calc(var(--toggle-travel) + var(--toggle-ov1)) 0;
-  }
-  80% {
-    translate: calc(var(--toggle-travel) - var(--toggle-ov2)) 0;
-  }
-  100% {
-    translate: var(--toggle-travel) 0;
-  }
-}
-
-@keyframes t-toggle-off {
-  0% {
-    translate: var(--toggle-travel) 0;
-  }
-  55% {
-    translate: calc(0px - var(--toggle-ov1)) 0;
-  }
-  80% {
-    translate: var(--toggle-ov2) 0;
-  }
-  100% {
-    translate: 0 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .t-tabs-pill,
   .t-like-icon,
-  .t-like-particles i,
-  .t-toggle-thumb,
-  .t-toggle {
+  .t-like-particles i {
     transition: none !important;
     animation: none !important;
   }
 }
-
 
 /* Уважаем системную настройку «уменьшить движение». */
 @media (prefers-reduced-motion: reduce) {
@@ -702,35 +617,6 @@ h1 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-@keyframes tanym-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-up {
-  animation: tanym-fade-up 0.35s ease-out both;
-}
-
-@keyframes tanym-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-.animate-soft-pulse {
-  animation: tanym-pulse 1.4s ease-in-out infinite;
 }
 
 /*
@@ -885,54 +771,9 @@ h1 {
   }
 }
 
-/* Шторка снизу (телефон): выезжает, подложка проявляется. */
-.t-sheet {
-  animation: t-sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.t-sheet-backdrop {
-  animation: t-fade-in 200ms ease-out;
-}
-@keyframes t-sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-}
-@keyframes t-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .t-sheet,
-  .t-sheet-backdrop {
-    animation: none;
-  }
-}
-
 /* ------------------------------------------------------------------ */
-/*  Отклик на нажатия: полоска, кольцо, лоадер, нажатие кнопок         */
+/*  Переход между страницами: полоска, кольцо, лоадер                   */
 /* ------------------------------------------------------------------ */
-
-/* Нажатие: кнопка чуть «вдавливается». В слое base, чтобы утилиты
-   (active:scale-*, transition-*) на конкретных кнопках имели приоритет. */
-@layer base {
-  button,
-  [role='button'],
-  a[data-press] {
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation; /* без задержки двойного тапа на телефоне */
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    button,
-    a[data-press] {
-      transition: scale 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    button:not(:disabled):not([data-nopress]):active,
-    a[data-press]:active {
-      scale: 0.96;
-    }
-  }
-}
 
 /* Полоска прогресса сверху: бирюза → золото. */
 .t-route-bar {
@@ -1069,28 +910,6 @@ h1 {
   }
 }
 
-/*
-  Смена страницы: новое содержимое мягко проявляется.
-
-  Анимация на прямых потомках <main>, а не на самом <main>: CSS-анимация
-  запускается, когда элемент вставлен в DOM, то есть ровно тогда, когда
-  React подменяет старую страницу (или лоадер) новой. Ремоунта и потери
-  состояния нет, повторные рендеры той же страницы ничего не запускают.
-  Только прозрачность, без transform: transform сделал бы <main> опорой для
-  position: fixed, и нижние панели страниц на миг уезжали бы с места.
-  fill-mode backwards: после конца анимации стиль снимается полностью.
-*/
-@media (prefers-reduced-motion: no-preference) {
-  .t-page > :not(.t-pageloader) {
-    animation: t-page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-}
-@keyframes t-page-in {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .t-route-bar--run {
     animation: none;
@@ -1110,32 +929,7 @@ h1 {
   }
 }
 
-/*
-  Движение «Тёплого табло».
-
-  t-press — кнопка слегка «проседает» под пальцем: подтверждение нажатия
-  без цвета и звука. t-row-in — строки списка появляются лесенкой при
-  первом показе (задержку даёт style). t-live-dot — точка «живых» сроков
-  спокойно пульсирует. Всё отключается при «уменьшить движение».
-*/
-.t-press {
-  transition-property: background-color, border-color, color, transform;
-  transition-duration: 160ms;
-}
-.t-press:active {
-  transform: scale(0.97);
-}
-
-@keyframes t-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-.t-row-in {
-  animation: t-row-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
+/* Точка «живых» сроков спокойно пульсирует. */
 @keyframes t-live-dot {
   0%,
   100% {
@@ -1150,7 +944,7 @@ h1 {
 }
 
 /* Закладка «впрыгивает», когда событие сохранено. */
-@keyframes t-pop {
+@keyframes t-mark-pop {
   40% {
     transform: scale(0.8);
   }
@@ -1159,78 +953,14 @@ h1 {
   }
 }
 .t-pop {
-  animation: t-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+  animation: t-mark-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-press:active {
-    transform: none;
-  }
-  .t-row-in,
   .t-live-dot,
   .t-pop {
     animation: none;
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* «Сочный»: тактильные кнопки, билеты, свечение, подчёркивание, шум   */
-/* Кривые и длительности те же, что в src/lib/motion-config.ts.        */
-/* ------------------------------------------------------------------ */
-:root {
-  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-micro: 180ms;
-  --dur-enter: 450ms;
-}
-
-/* Кнопка: на наведении приподнимается, на нажатии вдавливается. */
-.t-lift {
-  transition:
-    transform var(--dur-micro) var(--ease-out-expo),
-    background-color var(--dur-micro) var(--ease-out-expo),
-    color var(--dur-micro) var(--ease-out-expo);
-}
-@media (hover: hover) {
-  .t-lift:hover {
-    transform: translateY(-2px);
-  }
-}
-.t-lift:active {
-  transform: scale(0.97);
-}
-
-/* Билет: карточка события с корешком даты и вырезами по краям перфорации. */
-.t-ticket {
-  position: relative;
-  transition: transform 220ms var(--ease-out-expo);
-}
-.t-ticket::after {
-  /* Тень живёт на псевдоэлементе: анимируем её прозрачность, а не box-shadow. */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--shadow-2);
-  opacity: 0;
-  transition: opacity 220ms var(--ease-out-expo);
-  pointer-events: none;
-}
-@media (hover: hover) {
-  .t-ticket:hover {
-    transform: translateY(-4px);
-  }
-  .t-ticket:hover::after {
-    opacity: 1;
-  }
-}
-.t-notch {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--notch-bg, var(--bg));
-  translate: -50% 0;
-  pointer-events: none;
 }
 
 /* Свечение под курсором у крупных карточек. Только мышь, не палец. */
@@ -1255,26 +985,6 @@ h1 {
   }
 }
 
-/* Подчёркивание ссылок прочерчивается слева направо. */
-.t-ul {
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
-  transition: background-size 250ms var(--ease-out-expo);
-}
-.t-ul:hover,
-.t-ul:focus-visible {
-  background-size: 100% 2px;
-}
-
-/* Лёгкий шум на крупных цветных полосах: 4%, без картинок, одним SVG. */
-.t-noise {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.045;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 /* Индикатор прокрутки: полоска сверху, ведёт её сам браузер, без JS. */
 .t-progress {
   position: fixed;
@@ -1291,21 +1001,10 @@ h1 {
     animation: t-progress linear both;
     animation-timeline: scroll(root);
   }
-  /* Параллакс декоративных кругов: медленнее текста. */
-  .t-parallax {
-    animation: t-parallax linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 100vh;
-  }
 }
 @keyframes t-progress {
   to {
     transform: scaleX(1);
-  }
-}
-@keyframes t-parallax {
-  to {
-    transform: translateY(var(--parallax, 80px));
   }
 }
 @supports not (animation-timeline: scroll()) {
@@ -1326,20 +1025,9 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-lift,
-  .t-ticket,
-  .t-ticket::after,
-  .t-spot::before,
-  .t-ul {
+  .t-spot::before {
     transition: none;
   }
-  .t-lift:hover,
-  .t-lift:active,
-  .t-ticket:hover {
-    transform: none;
-  }
-  .t-progress,
-  .t-parallax,
   .t-grow {
     animation: none;
   }
@@ -1407,25 +1095,29 @@ h1 {
 
 /* Карточка с картинкой: картинка чуть приближается, сама карточка всплывает. */
 .aj-card {
+  --press: 0.985;
   transition:
-    transform 320ms var(--ease-out-expo),
-    box-shadow 320ms var(--ease-out-expo);
+    translate 320ms var(--ease-out-expo),
+    scale var(--dur-spring) var(--ease-spring),
+    box-shadow 320ms var(--ease-out-expo),
+    background-color var(--dur-micro) ease;
 }
 .aj-zoom {
-  transition: transform 900ms var(--ease-out-expo);
+  transition: scale 900ms var(--ease-out-expo);
 }
 @media (hover: hover) {
   .aj-card:hover {
-    transform: translateY(-5px);
+    translate: 0 -5px;
     box-shadow: var(--shadow-2);
   }
   .aj-card:hover .aj-zoom,
   .aj-card:focus-within .aj-zoom {
-    transform: scale(1.06);
+    scale: 1.06;
   }
 }
-.aj-card:active {
-  transform: scale(0.985);
+/* Нажали на саму карточку, а не на кнопку внутри неё. */
+.aj-card:active:not(:has(button:active, a[data-press]:active)) {
+  scale: var(--press);
 }
 
 /* Обложка события перетекает из карточки в шапку страницы (ViewTransition). */
@@ -1559,13 +1251,51 @@ h1 {
 .aj-rail::-webkit-scrollbar {
   display: none;
 }
+/*
+  Край ряда тает там, где за ним есть ещё: видно, что его можно листать.
+  Помещается целиком — прокрутки нет, и края остаются чёткими.
+*/
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes aj-rail-fade {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 32px;
+  }
+  12%,
+  88% {
+    --fade-start: 32px;
+    --fade-end: 32px;
+  }
+  100% {
+    --fade-start: 32px;
+    --fade-end: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .aj-rail {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    animation: aj-rail-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .aj-card:hover,
-  .aj-card:active,
+  .aj-card:active:not(:has(button:active, a[data-press]:active)),
   .aj-card:hover .aj-zoom,
   .aj-card:focus-within .aj-zoom {
-    transform: none;
+    translate: none;
+    scale: none;
   }
   .aj-drift,
   .aj-wave > svg {

@@ -143,7 +143,6 @@ export default function RegisterCenterPage() {
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
-  const [shakeKey, setShakeKey] = useState(0);
 
   async function submit() {
     const next: Record<string, string | undefined> = {};
@@ -153,7 +152,6 @@ export default function RegisterCenterPage() {
 
     setErrors(next);
     setFormError(null);
-    setShakeKey((key) => key + 1);
     if (Object.keys(next).length > 0) return;
 
     setStatus('loading');
@@ -161,7 +159,6 @@ export default function RegisterCenterPage() {
     if (!signUp.ok) {
       setStatus('idle');
       setFormError(/already registered|already exists/i.test(signUp.error ?? '') ? t.taken : (signUp.error ?? t.failed));
-      setShakeKey((key) => key + 1);
       return;
     }
 
@@ -184,7 +181,6 @@ export default function RegisterCenterPage() {
     if (!response || !response.ok) {
       setStatus('idle');
       setFormError(t.failed);
-      setShakeKey((key) => key + 1);
       return;
     }
 
@@ -223,7 +219,6 @@ export default function RegisterCenterPage() {
           value={org}
           onChange={(event) => setOrg(event.target.value)}
           error={errors.org}
-          shakeKey={shakeKey}
         />
 
         <Field
@@ -232,7 +227,6 @@ export default function RegisterCenterPage() {
           onChange={(event) => setContact(event.target.value)}
           hint={t.contactHint}
           error={errors.contact}
-          shakeKey={shakeKey}
         />
 
         <Field
@@ -259,7 +253,6 @@ export default function RegisterCenterPage() {
           onChange={(event) => setPassword(event.target.value)}
           hint={t.passwordHint}
           error={errors.password}
-          shakeKey={shakeKey}
         />
 
         {formError && <FormMessage tone="error">{formError}</FormMessage>}

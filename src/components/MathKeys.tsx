@@ -86,20 +86,18 @@ export function MathKeys({
   }
 
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
+    // На телефоне ряд листается вбок: три строки клавиш вытеснили бы само условие.
+    <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
       {KEYS.map((key) => (
         <button
           key={key.label}
           type="button"
-          title={key.title[state.language]}
+          data-tip={key.title[state.language]}
           aria-label={key.title[state.language]}
+          // Фокус остаётся в поле: иначе на телефоне после каждого знака пряталась бы клавиатура.
+          onPointerDown={(event) => event.preventDefault()}
           onClick={() => press(key)}
-          /*
-            Клавиши нарочито маленькие: это вспомогательный ряд под полем,
-            и кнопки размером с основное действие спорили бы с ним за
-            внимание. На сенсорном экране высота поднимается до пальца.
-          */
-          className="min-h-8 min-w-9 rounded-[var(--radius-control)] bg-surface px-2 font-[var(--font-math)] text-sm text-ink-800 transition-colors hover:border-ink-400 hover:bg-ink-50 [@media(pointer:coarse)]:min-h-11"
+          className="h-9 min-w-10 shrink-0 rounded-[12px] bg-surface-2 px-2 font-[family-name:var(--font-math)] text-[17px] text-ink outline-none [--press:.88] hover:bg-line focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:h-11 pointer-coarse:min-w-11"
         >
           {key.label}
         </button>

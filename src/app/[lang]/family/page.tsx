@@ -445,7 +445,7 @@ function AddChildForm({ onAdded }: { onAdded: () => void }) {
             setMessage({ tone: 'success', text: `Готово: ${result.childName} теперь в вашем списке.` });
             onAdded();
           } else {
-            setMessage({ tone: 'error', text: describeRoleError(result.error) });
+            setMessage({ tone: 'error', text: describeRoleError(result.error, 'ru') });
           }
         }}
       >

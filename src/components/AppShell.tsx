@@ -12,13 +12,47 @@ import { usePathname, useRouter } from '@/lib/navigation';
 import { SiteHeader } from './SiteHeader';
 import { SiteTopbar } from './SiteTopbar';
 import { CommandPalette } from './CommandPalette';
-import { FloatingThemeToggle } from './ThemeToggle';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
-import { Button } from './ui';
+import type { Dict } from '@/lib/i18n';
+import { Alert, Button } from './ui';
+import { TextField } from './ui/fields';
 import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
+
+const TEXT: Dict<{ title: string; text: string; label: string; example: string; submit: string; student: string; signOut: string; retry: string }> = {
+  ru: {
+    title: 'Код от ребёнка',
+    text: 'Ребёнок создаёт его в своём профиле, в разделе «Родителям».',
+    label: 'Код',
+    example: 'Например, 7FAF FC61',
+    submit: 'Связать аккаунты',
+    student: 'Я ученик',
+    signOut: 'Выйти',
+    retry: 'Попробовать ещё раз',
+  },
+  kk: {
+    title: 'Бала берген код',
+    text: 'Балаңыз оны өз профиліндегі «Ата-анаға» бөлімінде жасайды.',
+    label: 'Код',
+    example: 'Мысалы, 7FAF FC61',
+    submit: 'Аккаунттарды байланыстыру',
+    student: 'Мен оқушымын',
+    signOut: 'Шығу',
+    retry: 'Қайталап көру',
+  },
+  en: {
+    title: 'Code from your child',
+    text: 'Your child creates it in their profile, in the section for parents.',
+    label: 'Code',
+    example: 'For example, 7FAF FC61',
+    submit: 'Link accounts',
+    student: 'I am a student',
+    signOut: 'Log out',
+    retry: 'Try again',
+  },
+};
 
 /**
  * Экраны без навигации приложения вообще.
@@ -113,23 +147,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [loading, hydrated, isShellless, onboardingPending, pathname, router]);
 
-  if (isShellless) {
-    return (
-      <>
-        <FloatingThemeToggle />
-        <main className="flex-1">{children}</main>
-      </>
-    );
-  }
+  if (isShellless) return <main className="flex-1">{children}</main>;
 
   /*
-    Гость на открытой афише — без бокового меню приложения: в нём одни
-    разделы, закрытые для него входом. Вместо меню — шапка лендинга с
-    кнопками «Войти» и «Регистрация».
+    Гость видит шапку лендинга с кнопками «Войти» и «Создать аккаунт», на
+    какой бы открытой странице он ни был: афиша, приглашение в школу,
+    согласие родителя. Меню приложения ведёт в разделы, закрытые входом.
   */
-  const guestOnPublicPage = !loading && !isSignedIn && pathname.startsWith('/events');
+  const guest = !loading && !isSignedIn;
 
-  if (isLanding || guestOnPublicPage) {
+  if (isLanding || guest) {
     return (
       <>
         <SiteHeader />
@@ -190,12 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     должен быть только мастер; редирект на него стоит выше.
   */
   if (onboardingPending) {
-    return (
-      <>
-        <FloatingThemeToggle />
-        <main className="flex-1">{children}</main>
-      </>
-    );
+    return <main className="flex-1">{children}</main>;
   }
 
   return (
@@ -224,6 +246,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
  */
 function AutoStudentProfile() {
   const { chooseRole, signOut } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
   const [error, setError] = useState<string | null>(null);
   const [parentRetry, setParentRetry] = useState(false);
   const [code, setCode] = useState('');
@@ -240,7 +264,7 @@ function AutoStudentProfile() {
       return;
     }
     if (result.error === 'invite_invalid' || result.error === 'invite_own') setParentRetry(true);
-    setError(describeRoleError(result.error));
+    setError(describeRoleError(result.error, state.language));
   }
 
   useEffect(() => {
@@ -254,35 +278,34 @@ function AutoStudentProfile() {
   if (parentRetry) {
     return (
       <form
-        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-rest)]"
+        className="aj-rise w-full max-w-sm rounded-[var(--radius-card)] bg-surface p-6"
         onSubmit={(event) => {
           event.preventDefault();
           void create('parent', normalizeParentCode(code));
         }}
       >
-        <div>
-          <h1 className="text-lg font-bold text-ink-900">Код от ребёнка</h1>
-          <p className="mt-1 text-sm text-ink-500">Ребёнок создаёт его в своём профиле: «Профиль → Родителям».</p>
-        </div>
-        <input
+        <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink">{t.title}</h1>
+        <p className="mt-1.5 text-[15px] leading-snug text-ink-3">{t.text}</p>
+        <TextField
+          className="mt-5"
+          label={t.label}
           value={code}
-          onChange={(event) => setCode(event.target.value)}
-          placeholder="Например, 7FAF FC61"
+          onChange={setCode}
+          placeholder={t.example}
           autoComplete="off"
-          aria-label="Код от ребёнка"
-          className="w-full rounded-xl border border-transparent bg-surface-2 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          autoCapitalize="characters"
+          error={error}
         />
-        {error && <p className="text-sm text-danger-600">{error}</p>}
-        <Button type="submit" className="w-full" disabled={busy || normalizeParentCode(code).length !== 8}>
-          {busy ? 'Проверяем…' : 'Связать аккаунты'}
+        <Button type="submit" size="lg" className="mt-4 w-full" loading={busy} disabled={normalizeParentCode(code).length !== 8}>
+          {t.submit}
         </Button>
-        <div className="flex items-center justify-between text-sm">
-          <button type="button" onClick={() => void create('student')} className="font-semibold text-brand-600 hover:underline">
-            Я ученик
-          </button>
-          <button type="button" onClick={() => void signOut()} className="text-ink-500 hover:text-ink-800">
-            Выйти
-          </button>
+        <div className="mt-2 flex items-center justify-between">
+          <Button variant="ghost" onClick={() => void create('student')}>
+            {t.student}
+          </Button>
+          <Button variant="ghost" onClick={() => void signOut()}>
+            {t.signOut}
+          </Button>
         </div>
       </form>
     );
@@ -290,10 +313,13 @@ function AutoStudentProfile() {
 
   if (error) {
     return (
-      <div className="max-w-sm text-center">
-        <p className="text-sm text-danger-600">{error}</p>
-        <Button className="mt-4" onClick={() => void create('auto', readPendingParentCode())}>
-          Попробовать ещё раз
+      <div className="w-full max-w-sm">
+        <Alert tone="danger">{error}</Alert>
+        <Button size="lg" className="mt-4 w-full" onClick={() => void create('auto', readPendingParentCode())}>
+          {t.retry}
+        </Button>
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => void signOut()}>
+          {t.signOut}
         </Button>
       </div>
     );

@@ -22,6 +22,9 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
 import { AuthShell, Field, FormMessage, SubmitButton } from '@/components/auth-ui';
+import { Button, Skeleton } from '@/components/ui';
+import { CopyButton } from '@/components/ui/CopyButton';
+import { revealFirstError } from '@/components/ui/fields';
 import { SITE_NAME } from '@/lib/site';
 
 type Mode = 'loading' | 'enroll' | 'verify' | 'error';
@@ -36,8 +39,6 @@ const TEXT: Dict<{
   step1: string;
   step2: string;
   manualKey: string;
-  copy: string;
-  copied: string;
   code: string;
   codeHint: string;
   submit: string;
@@ -48,16 +49,14 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'Админка под двумя ключами',
-    heroText: `Пароль может утечь. Код из телефона — нет: без него никто не опубликует событие от имени ${SITE_NAME} и не увидит почты учеников.`,
+    heroText: `Пароль может утечь, код из телефона нет. Без него никто не опубликует событие от имени ${SITE_NAME} и не увидит почты учеников.`,
     enrollTitle: 'Подключите приложение-аутентификатор',
-    enrollSubtitle: 'Один раз — потом при входе в админку нужен будет только код.',
+    enrollSubtitle: 'Это нужно один раз. Потом при входе в админку понадобится только код.',
     verifyTitle: 'Код из приложения',
     verifySubtitle: `Откройте приложение-аутентификатор и введите шесть цифр для ${SITE_NAME}.`,
     step1: '1. Откройте Google Authenticator, Microsoft Authenticator или 2FAS и отсканируйте QR-код.',
     step2: '2. Введите шесть цифр, которые покажет приложение.',
     manualKey: 'Не сканируется? Введите ключ вручную:',
-    copy: 'Скопировать',
-    copied: 'Скопировано',
     code: 'Код из приложения',
     codeHint: 'Код меняется каждые 30 секунд.',
     submit: 'Подтвердить',
@@ -76,8 +75,6 @@ const TEXT: Dict<{
     step1: '1. Google Authenticator, Microsoft Authenticator немесе 2FAS ашып, QR-кодты сканерлеңіз.',
     step2: '2. Қосымша көрсеткен алты санды енгізіңіз.',
     manualKey: 'Сканерленбей ме? Кілтті қолмен енгізіңіз:',
-    copy: 'Көшіру',
-    copied: 'Көшірілді',
     code: 'Қосымшадағы код',
     codeHint: 'Код әр 30 секунд сайын өзгереді.',
     submit: 'Растау',
@@ -96,8 +93,6 @@ const TEXT: Dict<{
     step1: '1. Open Google Authenticator, Microsoft Authenticator or 2FAS and scan the QR code.',
     step2: '2. Enter the six digits the app shows.',
     manualKey: "Can't scan? Enter the key manually:",
-    copy: 'Copy',
-    copied: 'Copied',
     code: 'Code from the app',
     codeHint: 'The code changes every 30 seconds.',
     submit: 'Confirm',
@@ -119,12 +114,10 @@ function MfaForm() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,10 +168,10 @@ function MfaForm() {
   async function submit() {
     if (!factorId) return;
     setError(null);
-    setShakeKey((key) => key + 1);
     const clean = code.replace(/\D/g, '');
     if (clean.length !== 6) {
       setError(t.wrongCode);
+      revealFirstError();
       return;
     }
     setBusy(true);
@@ -187,6 +180,7 @@ function MfaForm() {
     if (verifyError) {
       setError(t.wrongCode);
       setCode('');
+      revealFirstError();
       return;
     }
     setDone(true);
@@ -210,12 +204,12 @@ function MfaForm() {
       title={enrolling ? t.enrollTitle : t.verifyTitle}
       subtitle={enrolling ? t.enrollSubtitle : t.verifySubtitle}
       footer={
-        <button type="button" onClick={() => void signOut()} className="tap text-sm font-semibold text-ink-500 hover:text-ink-800">
+        <Button variant="ghost" onClick={() => void signOut()}>
           {t.signOut}
-        </button>
+        </Button>
       }
     >
-      {mode === 'loading' && <div className="h-40 animate-pulse rounded-2xl bg-ink-100" />}
+      {mode === 'loading' && <Skeleton className="h-40" />}
       {mode === 'error' && <FormMessage tone="error">{t.loadError}</FormMessage>}
 
       {(mode === 'enroll' || mode === 'verify') && (
@@ -227,30 +221,16 @@ function MfaForm() {
           }}
         >
           {enrolling && qr && (
-            <div className="space-y-3 text-sm text-ink-600">
+            <div className="space-y-4 text-[15px] leading-relaxed text-ink-2">
               <p>{t.step1}</p>
-              <div className="flex justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element -- QR приходит data-URL от Supabase */}
-                <img src={qr} alt="QR" width={184} height={184} className="rounded-xl bg-surface p-2" />
-              </div>
+              {/* Белая подложка и в тёмной теме: иначе камера не прочитает код. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- QR приходит data-URL от Supabase */}
+              <img src={qr} alt="QR" width={200} height={200} className="mx-auto rounded-[24px] bg-white p-3" />
               {secret && (
-                <div className="rounded-xl bg-ink-50 p-3">
-                  <p className="text-xs text-ink-500">{t.manualKey}</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <code className="min-w-0 flex-1 break-all font-mono text-[13px] text-ink-900">{secret}</code>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(secret).then(
-                          () => setCopied(true),
-                          () => setCopied(false)
-                        );
-                      }}
-                      className="shrink-0 rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-surface"
-                    >
-                      {copied ? t.copied : t.copy}
-                    </button>
-                  </div>
+                <div className="rounded-[20px] bg-surface p-4">
+                  <p className="text-sm text-ink-3">{t.manualKey}</p>
+                  <code className="mt-1 block break-all font-sans text-[15px] font-bold tracking-[0.06em] text-ink">{secret}</code>
+                  <CopyButton value={secret} size="sm" className="mt-3" />
                 </div>
               )}
               <p>{t.step2}</p>
@@ -270,13 +250,12 @@ function MfaForm() {
               if (error) setError(null);
             }}
             error={error ?? undefined}
-            shakeKey={shakeKey}
             autoFocus
           />
           <SubmitButton loading={busy} success={done}>
             {t.submit}
           </SubmitButton>
-          <p className="text-xs leading-relaxed text-ink-400">{t.lostPhone}</p>
+          <p className="text-sm leading-relaxed text-ink-3">{t.lostPhone}</p>
         </form>
       )}
     </AuthShell>

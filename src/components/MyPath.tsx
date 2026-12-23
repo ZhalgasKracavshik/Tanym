@@ -42,13 +42,13 @@ import { EventCover } from './EventCover';
 import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
 import { MyCityCard } from './MyCityCard';
-import { NavPill } from './NavPill';
-import { StaggerGroup, StaggerItem, SuccessCheck } from './motion';
+import { Reveal, SuccessCheck } from './motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ENTER } from '@/lib/motion-config';
 import { celebrate } from '@/lib/celebrate';
 import { useStore } from './StoreProvider';
-import { ButtonLink, Button, Skeleton } from './ui';
+import { Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from './ui';
+import { Segmented } from './ui/Segmented';
 
 const TEXT: Dict<{
   hello: (name: string) => string;
@@ -70,13 +70,17 @@ const TEXT: Dict<{
   noDeadlineTitle: string;
   noDeadlineText: string;
   openEvents: string;
+  weekTitle: string;
   week: (n: number) => string;
   weekEmpty: string;
   weekLater: (n: number) => string;
   myEvents: string;
-  all: (n: number) => string;
+  all: () => string;
   steps: Record<SaveStatus, string>;
+  /** Короткие подписи: три вкладки с числами в ширину телефона. */
+  tabs: Record<SaveStatus, string>;
   emptyColumn: Record<SaveStatus, string>;
+  myEmptyTitle: string;
   myEmpty: string;
   hint: string;
   forYou: string;
@@ -85,7 +89,6 @@ const TEXT: Dict<{
   forYouEmpty: string;
   fresh: string;
   freshSub: (n: number) => string;
-  freshEmpty: string;
   calendar: string;
   timeline: string;
   timelineEmpty: string;
@@ -116,18 +119,21 @@ const TEXT: Dict<{
     noDeadlineTitle: 'Сейчас нет открытых регистраций',
     noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише — сохраняй их, и сроки будут здесь.',
     openEvents: 'Открыть афишу',
+    weekTitle: 'Эта неделя',
     week: (n) => `${pluralRu(n, 'регистрация закрывается', 'регистрации закрываются', 'регистраций закрываются')} на этой неделе`,
-    weekEmpty: 'На этой неделе сроков нет — можно спокойно готовиться.',
+    weekEmpty: 'Сроков нет, можно спокойно готовиться.',
     weekLater: (n) => `Ещё ${n} — позже`,
     myEvents: 'Мои события',
-    all: (n) => `Все ${n}`,
+    all: () => 'Вся афиша',
     steps: { saved: 'Сохранено', applied: 'Заявка подана', participated: 'Участие' },
+    tabs: { saved: 'Сохранено', applied: 'Подана', participated: 'Участие' },
     emptyColumn: {
       saved: 'Сохраняй события из афиши закладкой',
       applied: 'Сюда попадёт событие, когда отметишь заявку',
       participated: 'Отмечай участие на странице события — так собирается портфолио',
     },
-    myEmpty: 'Сохраняй олимпиады и конкурсы из афиши — здесь будут их сроки, чтобы ничего не пропустить.',
+    myEmptyTitle: 'Здесь будут твои сроки',
+    myEmpty: 'Сохрани олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
     hint: 'Заявка подана? Отметь — и напоминания по событию прекратятся.',
     forYou: 'Для тебя',
     forYouSub: (grade, interests) => [grade ? `${grade} класс` : null, interests].filter(Boolean).join(' · '),
@@ -135,7 +141,6 @@ const TEXT: Dict<{
     forYouEmpty: 'Всё подходящее уже у тебя в списке.',
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
-    freshEmpty: 'За неделю новых событий не было.',
     calendar: 'Календарь сроков',
     timeline: 'По порядку',
     timelineEmpty: 'Сохранённых сроков пока нет.',
@@ -166,18 +171,21 @@ const TEXT: Dict<{
     noDeadlineTitle: 'Қазір ашық тіркеу жоқ',
     noDeadlineText: 'Жаңа олимпиадалар афишада пайда болады — сақтаңыз, мерзімдері осында болады.',
     openEvents: 'Афишаны ашу',
+    weekTitle: 'Осы апта',
     week: () => 'тіркеу осы аптада жабылады',
-    weekEmpty: 'Осы аптада мерзім жоқ — асықпай дайындалуға болады.',
+    weekEmpty: 'Мерзім жоқ, асықпай дайындалуға болады.',
     weekLater: (n) => `Тағы ${n} — кейінірек`,
     myEvents: 'Менің іс-шараларым',
-    all: (n) => `Барлығы ${n}`,
+    all: () => 'Бүкіл афиша',
     steps: { saved: 'Сақталды', applied: 'Өтінім берілді', participated: 'Қатысу' },
+    tabs: { saved: 'Сақталды', applied: 'Берілді', participated: 'Қатысу' },
     emptyColumn: {
       saved: 'Афишадан бетбелгімен сақтаңыз',
       applied: 'Өтінімді белгілегенде іс-шара осында түседі',
       participated: 'Қатысқан іс-шараларыңыз осында болады',
     },
-    myEmpty: 'Афишадан олимпиадалар мен байқауларды сақтаңыз — мерзімдері осында болады.',
+    myEmptyTitle: 'Мерзімдерің осында болады',
+    myEmpty: 'Афишадан олимпиада не байқауды сақта, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
     hint: 'Өтінім бердіңіз бе? Белгілеңіз — еске салғыштар тоқтайды.',
     forYou: 'Саған',
     forYouSub: (grade, interests) => [grade ? `${grade}-сынып` : null, interests].filter(Boolean).join(' · '),
@@ -185,7 +193,6 @@ const TEXT: Dict<{
     forYouEmpty: 'Саған сайдың бәрі тізімде.',
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
-    freshEmpty: 'Бір аптада жаңа іс-шара болмады.',
     calendar: 'Мерзімдер күнтізбесі',
     timeline: 'Ретімен',
     timelineEmpty: 'Сақталған мерзімдер әзірге жоқ.',
@@ -216,18 +223,21 @@ const TEXT: Dict<{
     noDeadlineTitle: 'No open registrations right now',
     noDeadlineText: 'New olympiads and contests will show up in events — save them and their deadlines will appear here.',
     openEvents: 'Open events',
+    weekTitle: 'This week',
     week: (n) => `${n === 1 ? 'registration closes' : 'registrations close'} this week`,
-    weekEmpty: 'No deadlines this week — time to prepare.',
+    weekEmpty: 'No deadlines, so there is time to prepare.',
     weekLater: (n) => `${n} more later`,
     myEvents: 'My events',
-    all: (n) => `All ${n}`,
+    all: () => 'All events',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
+    tabs: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     emptyColumn: {
       saved: 'Save events from the list with the bookmark',
       applied: 'Events land here once you mark the application',
       participated: 'Events you took part in will be here',
     },
-    myEmpty: 'Save olympiads and contests from events — their deadlines will show up here.',
+    myEmptyTitle: 'Your deadlines will live here',
+    myEmpty: 'Save an olympiad or a contest and we will remind you about the application a week and a day before.',
     hint: 'Applied? Mark it and reminders for that event stop.',
     forYou: 'For you',
     forYouSub: (grade, interests) => [grade ? `Grade ${grade}` : null, interests].filter(Boolean).join(' · '),
@@ -235,7 +245,6 @@ const TEXT: Dict<{
     forYouEmpty: 'Everything that fits is already on your list.',
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
-    freshEmpty: 'No new events this week.',
     calendar: 'Deadline calendar',
     timeline: 'In order',
     timelineEmpty: 'No saved deadlines yet.',
@@ -384,34 +393,35 @@ export function MyPath() {
                 {forYou.length === 0 ? (
                   <p className="text-[15px] text-ink-3">{t.forYouEmpty}</p>
                 ) : (
-                  <StaggerGroup className="aj-rail -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-3">
-                    {forYou.slice(0, 3).map((event) => (
-                      <StaggerItem key={event.id} className="w-[270px] shrink-0 snap-start sm:w-auto">
+                  <div className="aj-rail -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-3">
+                    {forYou.slice(0, 3).map((event, index) => (
+                      <Reveal key={event.id} index={index} className="w-[270px] shrink-0 snap-start sm:w-auto">
                         <EventCard
                           event={event}
                           lang={lang}
                           variant="card"
+                          morph
                           saved={savedIds ? savedIds.has(event.id) : null}
                           onToggleSave={() => void toggle(event.id)}
                         />
-                      </StaggerItem>
-                    ))}
-                  </StaggerGroup>
-                )}
-              </section>
-
-              <section>
-                <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
-                {fresh.length === 0 ? (
-                  <p className="text-[15px] text-ink-3">{t.freshEmpty}</p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {fresh.slice(0, 4).map((event) => (
-                      <MiniRow key={event.id} event={event} lang={lang} t={t} />
+                      </Reveal>
                     ))}
                   </div>
                 )}
               </section>
+
+              {fresh.length > 0 && (
+                <section>
+                  <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {fresh.slice(0, 4).map((event, index) => (
+                      <Reveal key={event.id} index={index % 2}>
+                        <MiniRow event={event} lang={lang} />
+                      </Reveal>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
 
             <aside className="space-y-4 lg:sticky lg:top-[92px]">
@@ -424,7 +434,7 @@ export function MyPath() {
                 <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
                 <span>
                   {t.reminders}{' '}
-                  <Link href="/settings" className="font-semibold text-brand-ink hover:underline">
+                  <Link href="/settings/notifications" className="tap inline-block font-semibold text-brand-ink hover:underline">
                     {t.setup}
                   </Link>
                 </span>
@@ -443,17 +453,12 @@ function byDeadline(a: SchoolEvent, b: SchoolEvent) {
 
 function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: string } }) {
   return (
-    <div className="mb-4 flex items-baseline justify-between gap-3">
+    <div className="mb-3 flex items-center justify-between gap-3">
       <h2 className="min-w-0 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
         {title}
         {sub && <span className="mt-1 block text-[15px] font-medium tracking-normal text-ink-3 sm:ml-2.5 sm:mt-0 sm:inline">{sub}</span>}
       </h2>
-      {link && (
-        <Link href={link.href} className="t-ul inline-flex shrink-0 items-center gap-1 text-[15px] font-bold text-brand-ink">
-          {link.label}
-          <Icon name="arrow-right" size={15} />
-        </Link>
-      )}
+      {link && <MoreLink href={link.href}>{link.label}</MoreLink>}
     </div>
   );
 }
@@ -652,49 +657,56 @@ function WeekCard({
 }) {
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
   const fmtDay = dateFormat(lang, { weekday: 'short', timeZone: 'UTC' });
+  const weekday = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`)).replace('.', '');
   return (
     <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-5">
-      <div className="flex items-center gap-3">
-        <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{events.length}</span>
-        <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>
-      </div>
+      {events.length > 0 ? (
+        <div className="flex items-center gap-3">
+          <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{events.length}</span>
+          <h2 className="text-[15px] font-semibold leading-snug text-ink-2">{t.week(events.length)}</h2>
+        </div>
+      ) : (
+        <div>
+          <h2 className="text-[17px] font-bold text-ink">{t.weekTitle}</h2>
+          <p className="mt-0.5 text-[15px] text-ink-3">{t.weekEmpty}</p>
+        </div>
+      )}
 
-      {/* Полоска из 7 дней: цвет дня — срочность. */}
-      <div className="mt-3 grid grid-cols-7 gap-1">
+      {/* Полоска из 7 дней: цвет дня — срочность, сегодня обведено. */}
+      <div className="mt-4 grid grid-cols-7 gap-1">
         {days.map((day, index) => {
-          const has = events.filter((event) => event.registrationDeadline === day);
-          const tone = has.length ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : 'text-ink-2';
+          const has = events.filter((event) => event.registrationDeadline === day).length;
+          const tone = has ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : index === 0 ? 'bg-surface-2 text-ink' : 'text-ink-3';
           return (
-            <div key={day} className={`flex flex-col items-center rounded-xl py-2 ${tone}`}>
-              <span className="text-[12px] capitalize opacity-80">{fmtDay.format(new Date(`${day}T00:00:00Z`)).replace('.', '')}</span>
-              <span className="text-sm font-semibold tabular-nums">{Number(day.slice(8))}</span>
-              <span className={`mt-0.5 h-1 w-1 rounded-full ${has.length ? 'bg-current' : 'bg-transparent'}`} />
+            <div key={day} className={`flex flex-col items-center rounded-[14px] pb-1.5 pt-2 ${tone}`}>
+              <span className="text-[12px] capitalize">{weekday(day)}</span>
+              <span className={`text-[15px] tabular-nums ${has || index === 0 ? 'font-bold' : 'font-medium'}`}>{Number(day.slice(8))}</span>
+              <span className={`mt-1 h-1 w-1 rounded-full ${has ? 'bg-current' : 'bg-transparent'}`} />
             </div>
           );
         })}
       </div>
 
-      {events.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-3">{t.weekEmpty}</p>
-      ) : (
-        <ul className="mt-3 space-y-1.5">
+      {events.length > 0 && (
+        <ul className="-mx-2 mt-3">
           {events.slice(0, 4).map((event) => (
             <li key={event.id}>
-              <Link href={`/events/${event.id}`} className="flex items-center gap-2 rounded-lg py-1 text-sm hover:bg-surface-2">
-                <span className="w-14 shrink-0 text-[13px] font-semibold capitalize text-hot">
-                  {fmtDay.format(new Date(`${event.registrationDeadline}T00:00:00Z`)).replace('.', '')},{' '}
-                  {Number(event.registrationDeadline.slice(8))}
+              <Link
+                href={`/events/${event.id}`}
+                data-press
+                className="flex min-h-11 items-center gap-2.5 rounded-[14px] px-2 text-[15px] outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <span className="w-12 shrink-0 text-[14px] font-bold capitalize text-hot">
+                  {weekday(event.registrationDeadline)}, {Number(event.registrationDeadline.slice(8))}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-ink-900">{event.title}</span>
-                {statusOf(event) === 'applied' && (
-                  <span className="shrink-0 rounded-full bg-ok-soft px-1.5 py-0.5 text-[12px] font-semibold text-ok">{t.steps.applied}</span>
-                )}
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">{event.title}</span>
+                {statusOf(event) === 'applied' && <Icon name="check" size={18} strokeWidth={2.4} className="shrink-0 text-ok" aria-label={t.steps.applied} />}
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {later > 0 && <p className="mt-auto pt-3 text-[13px] text-ink-3">{t.weekLater(later)}</p>}
+      {later > 0 && <p className="mt-3 text-[14px] text-ink-3">{t.weekLater(later)}</p>}
     </section>
   );
 }
@@ -726,83 +738,81 @@ function MyEvents({
     list: saved.filter((event) => statusOf(event) === step.id).sort(byDeadline),
   }));
 
+  if (saved.length === 0) {
+    return (
+      <section>
+        <SectionHead title={t.myEvents} />
+        <EmptyState
+          icon="bookmark"
+          title={t.myEmptyTitle}
+          description={t.myEmpty}
+          action={
+            <ButtonLink href="/events">
+              {t.openEvents}
+              <Icon name="arrow-right" size={18} />
+            </ButtonLink>
+          }
+        />
+      </section>
+    );
+  }
+
   return (
     <section>
-      <SectionHead title={t.myEvents} link={saved.length ? { href: '/events', label: t.all(saved.length) } : undefined} />
-      {saved.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] bg-surface p-6">
-          <p className="text-sm text-ink-3">{t.myEmpty}</p>
-          <Link href="/events" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
-            {t.openEvents}
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        </div>
-      ) : (
-        <>
-          <div className="mb-3 flex rounded-full bg-surface p-1 sm:hidden" role="tablist">
-            {columns.map((column) => (
-              <button
-                key={column.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === column.id}
-                onClick={() => setTab(column.id)}
-                className={`relative isolate h-10 flex-1 rounded-full px-1 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-brand ${
-                  tab === column.id ? 'text-on-marker' : 'text-ink-2'
-                }`}
-              >
-                {tab === column.id && <NavPill id="my-events-tab" className="rounded-full" />}
-                {t.steps[column.id]} {column.list.length}
-              </button>
-            ))}
+      <SectionHead title={t.myEvents} link={{ href: '/events', label: t.all() }} />
+      <Segmented
+        tabs
+        fill
+        size="sm"
+        label={t.myEvents}
+        value={tab}
+        onChange={setTab}
+        options={columns.map((column) => ({ value: column.id, label: t.tabs[column.id], count: column.list.length }))}
+        className="mb-3 sm:hidden"
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {columns.map((column) => (
+          <div key={column.id} className={`rounded-[var(--radius-card)] bg-surface p-3 sm:block ${tab === column.id ? 'aj-rise block' : 'hidden'}`}>
+            <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold sm:flex ${column.tone}`}>
+              <Icon name={column.icon} size={17} />
+              {t.steps[column.id]}
+              <span className="font-semibold tabular-nums text-ink-3">{column.list.length}</span>
+            </p>
+            {column.list.length === 0 ? (
+              <p className="px-2 py-2 text-[14px] leading-relaxed text-ink-3 sm:pt-0">{t.emptyColumn[column.id]}</p>
+            ) : (
+              <ul className="space-y-1">
+                {column.list.map((event) => (
+                  <motion.li key={event.id} layout="position" transition={ENTER}>
+                    <MiniRow event={event} lang={lang} flat />
+                  </motion.li>
+                ))}
+              </ul>
+            )}
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {columns.map((column) => (
-              <div
-                key={column.id}
-                className={`rounded-[var(--radius-card)] bg-surface p-3 sm:block ${tab === column.id ? 'block' : 'hidden'}`}
-              >
-                <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold sm:flex ${column.tone}`}>
-                  <Icon name={column.icon} size={17} />
-                  {t.steps[column.id]}
-                  <span className="text-ink-3">{column.list.length}</span>
-                </p>
-                {column.list.length === 0 ? (
-                  <p className="px-2 pb-3 text-[13px] leading-relaxed text-ink-3">{t.emptyColumn[column.id]}</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {column.list.map((event) => (
-                      <motion.li key={event.id} layout="position" transition={ENTER}>
-                        <MiniRow event={event} lang={lang} t={t} flat />
-                      </motion.li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-3">
-            <Icon name="info" size={15} className="shrink-0" />
-            {t.hint}
-          </p>
-        </>
-      )}
+        ))}
+      </div>
+      <p className="mt-3 flex gap-2 text-[14px] leading-snug text-ink-3">
+        <Icon name="info" size={17} className="mt-px shrink-0" />
+        {t.hint}
+      </p>
     </section>
   );
 }
 
-function MiniRow({ event, lang, flat = false }: { event: SchoolEvent; lang: Language; t: T; flat?: boolean }) {
+function MiniRow({ event, lang, flat = false }: { event: SchoolEvent; lang: Language; flat?: boolean }) {
   const status = eventStatus(event);
   const isRunning = status === 'open' || status === 'closing-soon';
   return (
     <Link
       href={`/events/${event.id}`}
-      className={`flex items-center gap-3 rounded-[18px] p-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand ${flat ? 'hover:bg-surface-2' : 'bg-surface hover:bg-brand-soft'}`}
+      data-press
+      className={`group flex items-center gap-3 rounded-[18px] p-2 outline-none focus-visible:ring-2 focus-visible:ring-brand ${flat ? 'hover:bg-surface-2' : 'bg-surface pr-3 hover:bg-brand-soft'}`}
     >
-      <EventCover event={event} className="h-12 w-[60px] shrink-0 rounded-xl" />
+      <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[14px] font-bold leading-[1.25] text-ink">{event.title}</span>
-        <span className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-3">
+        <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
+        <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
           <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
           {lang === 'kk'
             ? kkUntil(formatShortDate(event.registrationDeadline, lang))
@@ -820,80 +830,93 @@ function MiniRow({ event, lang, flat = false }: { event: SchoolEvent; lang: Lang
 
 function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang: Language; t: T; today: string }) {
   const [offset, setOffset] = useState(0);
+  const [turn, setTurn] = useState(0);
+  // Нажали на день со сроком — лента ниже показывает только его.
+  const [picked, setPicked] = useState<string | null>(null);
   const base = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
   base.setUTCMonth(base.getUTCMonth() + offset);
   const year = base.getUTCFullYear();
   const month = base.getUTCMonth();
   const title = dateFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base);
   const lead = (base.getUTCDay() + 6) % 7; // понедельник — первый
-  const cells = Array.from({ length: 42 }, (_, i) => {
-    const date = new Date(Date.UTC(year, month, 1 - lead + i));
-    return date.toISOString().slice(0, 10);
-  });
+  const cells = Array.from({ length: 42 }, (_, i) => new Date(Date.UTC(year, month, 1 - lead + i)).toISOString().slice(0, 10));
+  const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
   const byDay = new Map<string, SchoolEvent[]>();
   for (const event of events) byDay.set(event.registrationDeadline, [...(byDay.get(event.registrationDeadline) ?? []), event]);
-  const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
+  const listed = picked ? (byDay.get(picked) ?? []) : events.slice(0, 5);
+  const fmtLong = dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const go = (step: number) => {
+    setOffset((value) => value + step);
+    setTurn(step);
+    setPicked(null);
+  };
 
   return (
     <section className="rounded-[var(--radius-card)] bg-surface p-5">
-      <div className="flex items-center justify-between">
+      <div className="-mr-2 flex items-center justify-between">
         <h2 className="text-[17px] font-bold text-ink first-letter:uppercase">{title}</h2>
-        <div className="flex gap-1">
-          <button type="button" aria-label={t.prev} onClick={() => setOffset((v) => v - 1)} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
-            <Icon name="chevron-left" size={15} />
-          </button>
-          <button type="button" aria-label={t.nextMonth} onClick={() => setOffset((v) => v + 1)} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
-            <Icon name="chevron-right" size={15} />
-          </button>
+        <div className="flex">
+          <IconButton icon="chevron-left" label={t.prev} size={40} onClick={() => go(-1)} />
+          <IconButton icon="chevron-right" label={t.nextMonth} size={40} data-tip-align="end" onClick={() => go(1)} />
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-[13px]">
+      <div className="mt-2 grid grid-cols-7 text-center text-[12px] font-semibold text-ink-3">
         {t.weekdays.map((day) => (
-          <span key={day} className="pb-1 text-[12px] font-semibold text-ink-3">
+          <span key={day} className="pb-1">
             {day}
           </span>
         ))}
+      </div>
+      <div key={offset} className={`grid grid-cols-7 gap-y-1 text-center text-[14px] ${turn ? 'aj-slide' : ''}`} style={{ ['--from' as string]: turn > 0 ? '24px' : '-24px' }}>
         {rows.map((day) => {
           const inMonth = Number(day.slice(5, 7)) === month + 1;
           const list = byDay.get(day) ?? [];
-          const days = daysLeftUntil(day, today);
-          const tone = list.length
-            ? days <= 3
-              ? 'bg-hot text-white font-bold'
-              : 'bg-gold-soft text-gold-ink font-bold'
-            : day === today
-              ? 'ring-1 ring-inset ring-brand text-brand-ink font-semibold'
-              : inMonth
-                ? 'text-ink-2'
-                : 'text-ink-3/50';
+          const number = Number(day.slice(8));
+          if (!list.length) {
+            return (
+              <span
+                key={day}
+                className={`mx-auto grid h-9 w-9 place-items-center rounded-full tabular-nums ${
+                  day === today ? 'bg-brand-soft font-bold text-brand-ink' : inMonth ? 'text-ink-2' : 'text-ink-3/50'
+                }`}
+              >
+                {number}
+              </span>
+            );
+          }
+          const hot = daysLeftUntil(day, today) <= 3;
           return (
-            <span key={day} className="flex justify-center" title={list.map((event) => event.title).join('\n') || undefined}>
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${tone}`}>{Number(day.slice(8))}</span>
-            </span>
+            <button
+              key={day}
+              type="button"
+              aria-pressed={picked === day}
+              aria-label={`${fmtLong.format(new Date(`${day}T00:00:00Z`))}: ${list.map((event) => event.title).join(', ')}`}
+              onClick={() => setPicked(picked === day ? null : day)}
+              className={`mx-auto grid h-9 w-9 place-items-center rounded-full font-bold tabular-nums outline-none [--press:.86] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                hot ? 'bg-hot text-on-hot' : 'bg-gold text-[#3a2500]'
+              } ${picked && picked !== day ? 'opacity-45' : ''}`}
+            >
+              {number}
+            </button>
           );
         })}
       </div>
 
-      <p className="mt-5 text-[15px] font-bold text-ink">{t.timeline}</p>
-      {events.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-3">{t.timelineEmpty}</p>
+      <h3 className="mt-5 text-[15px] font-bold text-ink">{picked ? fmtLong.format(new Date(`${picked}T00:00:00Z`)) : t.timeline}</h3>
+      {listed.length === 0 ? (
+        <p className="mt-1.5 text-[14px] text-ink-3">{t.timelineEmpty}</p>
       ) : (
-        <ol className="mt-2 space-y-2.5 border-l border-line pl-3">
-          {events.slice(0, 5).map((event) => {
+        <ol key={picked ?? 'all'} className="-mx-2 mt-1">
+          {listed.map((event, index) => {
             const days = daysLeftUntil(event.registrationDeadline, today);
             return (
-              <li key={event.id} className="relative">
-                <span
-                  aria-hidden
-                  className={`absolute -left-[17px] top-1 h-2 w-2 rounded-full ${days <= 3 ? 'bg-hot' : days <= 14 ? 'bg-gold' : 'bg-line-2'}`}
-                />
-                <Link href={`/events/${event.id}`} className="block hover:underline">
-                  <span className="block text-[12.5px] text-ink-3">
-                    {dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-                      new Date(`${event.registrationDeadline}T00:00:00Z`),
-                    )}
+              <li key={event.id} className="aj-rise" style={{ ['--i' as string]: index }}>
+                <Link href={`/events/${event.id}`} data-press className="flex items-start gap-2.5 rounded-[14px] px-2 py-2 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand">
+                  <span aria-hidden className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${days <= 3 ? 'bg-hot' : days <= 14 ? 'bg-gold' : 'bg-line-2'}`} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-semibold text-ink">{event.title}</span>
+                    {!picked && <span className="block text-[13px] text-ink-3">{fmtLong.format(new Date(`${event.registrationDeadline}T00:00:00Z`))}</span>}
                   </span>
-                  <span className="block truncate text-[13px] font-semibold text-ink-900">{event.title}</span>
                 </Link>
               </li>
             );

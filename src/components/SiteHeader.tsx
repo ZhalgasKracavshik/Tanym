@@ -52,7 +52,7 @@ export function SiteHeader() {
   }, []);
 
   const link =
-    't-lift hidden h-10 items-center rounded-full px-4 text-[15px] font-semibold text-ink outline-none hover:bg-surface/60 focus-visible:ring-2 focus-visible:ring-brand';
+    'hidden h-11 items-center rounded-full px-4 text-[15px] font-semibold text-ink outline-none hover:bg-surface/60 focus-visible:ring-2 focus-visible:ring-brand';
 
   return (
     <header
@@ -61,33 +61,38 @@ export function SiteHeader() {
       } ${scrolled || !onLanding ? 'bg-glass backdrop-blur-xl backdrop-saturate-150' : ''}`}
     >
       <div className="mx-auto flex h-full max-w-[1360px] items-center gap-2 px-4 sm:px-6">
-        <Link href="/" className="mr-auto flex shrink-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand lg:mr-6">
+        <Link
+          href="/"
+          data-press
+          className="-ml-1.5 mr-auto flex h-11 shrink-0 items-center rounded-xl px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand lg:mr-6"
+        >
           <Logo size={28} className="text-ink" />
         </Link>
 
         <nav className="hidden flex-1 items-center gap-1 md:flex">
-          <Link href="/events" className={`${link} md:inline-flex`}>
+          <Link href="/events" data-press className={`${link} md:inline-flex`}>
             {t.events}
           </Link>
-          <Link href="/archive" className={`${link} lg:inline-flex`}>
+          <Link href="/archive" data-press className={`${link} lg:inline-flex`}>
             {t.archive}
           </Link>
-          <Link href={onLanding ? '#schools' : '/#schools'} className={`${link} lg:inline-flex`}>
+          <Link href={onLanding ? '#schools' : '/#schools'} data-press className={`${link} lg:inline-flex`}>
             {t.schools}
           </Link>
         </nav>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <SearchButton />
-          <ThemeToggle size={40} className="!bg-transparent hover:!bg-surface/60" />
+          <ThemeToggle className="!bg-transparent hover:!bg-surface/60" />
           {guest ? (
             <>
-              <Link href="/login" className={`${link} sm:inline-flex`}>
+              <Link href="/login" data-press className={`${link} sm:inline-flex`}>
                 {t.login}
               </Link>
               <Link
                 href="/register"
-                className="t-lift ml-1 inline-flex h-10 items-center whitespace-nowrap rounded-full bg-marker px-4 text-sm font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:h-11 sm:px-5"
+                data-press
+                className="ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full bg-marker px-4 text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:px-5"
               >
                 {t.signup}
               </Link>

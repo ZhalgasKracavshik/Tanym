@@ -20,12 +20,13 @@ import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { EventCard } from '@/components/EventCard';
-import { Reveal, StaggerGroup, StaggerItem } from '@/components/motion';
+import { Reveal } from '@/components/motion';
 import { CityArt, type CityShot } from '@/components/city/CityArt';
 import { LiveCity } from '@/components/city/LiveCity';
 import { Wave } from '@/components/city/Wave';
 import { EventCover } from '@/components/EventCover';
-import { ButtonLink } from '@/components/ui';
+import { Button, ButtonLink, MoreLink, Skeleton } from '@/components/ui';
+import { Segmented } from '@/components/ui/Segmented';
 import { useLang, type Dict, type Language } from '@/lib/i18n';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import { useSavedEvents } from '@/lib/supabase/events';
@@ -33,7 +34,7 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { EVENT_SUBJECTS, eventStatus, formatEventDate, gradesLabel, kkUntil, type SchoolEvent } from '@/lib/events';
 import { almatyDateIso, daysBetween } from '@/lib/date';
 import { pluralRu } from '@/lib/plural';
-import { HERO, RISE, SPRING, STAGGER } from '@/lib/motion-config';
+import { SPRING } from '@/lib/motion-config';
 import { SITE_NAME } from '@/lib/site';
 import { safeExternalUrl } from '@/lib/safeUrl';
 
@@ -52,6 +53,7 @@ type Copy = {
   until: (date: string) => string;
   apply: string;
   remind: string;
+  reminded: string;
   emptyTitle: string;
   emptyText: string;
   emptyGrade: string;
@@ -59,7 +61,6 @@ type Copy = {
   openEvents: string;
   weekTitle: string;
   soonTitle: string;
-  weekEmpty: string;
   allEvents: string;
   howTitle: string;
   steps: { title: string; text: string }[];
@@ -73,9 +74,11 @@ type Copy = {
   schoolNote: string;
   studentLink: string;
   copy: string;
+  copied: string;
   waiting: string;
   teachers: { name: string; role: string }[];
   accept: string;
+  accepted: string;
   cityCta: string;
   cityAlt: string;
   archiveTitle: string;
@@ -107,14 +110,14 @@ const TEXT: Dict<Copy> = {
     until: (date) => `до ${date}`,
     apply: 'Подать заявку',
     remind: 'Напомнить',
+    reminded: 'Напомним',
     emptyTitle: 'Открытых событий пока нет',
     emptyText: 'Модераторы добавляют олимпиады по мере того, как организаторы открывают регистрацию. Знаешь событие, которого нет? Добавь его.',
     emptyGrade: 'Для этого класса открытых событий нет. Выбери другой класс или открой всю афишу.',
     suggest: 'Предложить событие',
     openEvents: 'Открыть афишу',
-    weekTitle: 'Закрываются на этой неделе',
-    soonTitle: 'Ближайшие сроки',
-    weekEmpty: 'Сейчас в афише нет событий с открытой регистрацией. Как только организаторы её откроют, они появятся здесь.',
+    weekTitle: 'Ещё закрываются на этой неделе',
+    soonTitle: 'Следующие сроки',
     allEvents: 'Вся афиша',
     howTitle: 'От первой заявки до своего города',
     cityCta: 'Начать свой город',
@@ -135,12 +138,14 @@ const TEXT: Dict<Copy> = {
     schoolNote: 'так выглядит страница школы',
     studentLink: 'Ссылка для учеников',
     copy: 'Скопировать',
+    copied: 'Скопировано',
     waiting: 'Учителя ждут подтверждения',
     teachers: [
       { name: 'Учитель математики', role: 'перешёл по ссылке для коллег' },
       { name: 'Учитель физики', role: 'перешёл по ссылке для коллег' },
     ],
     accept: 'Принять',
+    accepted: 'Принят',
     archiveTitle: 'Задания прошлых лет с разбором',
     archiveText: 'ЕНТ, олимпиады, SAT, IELTS и СОР/СОЧ. Наставник не выдаёт ответ, а задаёт наводящие вопросы.',
     archiveCta: 'Открыть архив',
@@ -172,14 +177,14 @@ const TEXT: Dict<Copy> = {
     until: (date) => kkUntil(date),
     apply: 'Өтінім беру',
     remind: 'Еске салу',
+    reminded: 'Еске саламыз',
     emptyTitle: 'Әзірге ашық іс-шаралар жоқ',
     emptyText: 'Модераторлар олимпиадаларды ұйымдастырушылар тіркеуді ашқан сайын қосады. Афишада жоқ іс-шараны білесің бе? Қос.',
     emptyGrade: 'Бұл сыныпқа ашық іс-шаралар жоқ. Басқа сыныпты таңда немесе бүкіл афишаны аш.',
     suggest: 'Іс-шара ұсыну',
     openEvents: 'Афишаны ашу',
-    weekTitle: 'Осы аптада жабылады',
-    soonTitle: 'Ең жақын мерзімдер',
-    weekEmpty: 'Қазір афишада тіркеуі ашық іс-шаралар жоқ. Ұйымдастырушылар ашқанда, олар осында шығады.',
+    weekTitle: 'Осы аптада тағы жабылады',
+    soonTitle: 'Келесі мерзімдер',
     allEvents: 'Бүкіл афиша',
     howTitle: 'Алғашқы өтінімнен өз қалаңа дейін',
     cityCta: 'Қаламды бастау',
@@ -200,12 +205,14 @@ const TEXT: Dict<Copy> = {
     schoolNote: 'мектеп беті осылай көрінеді',
     studentLink: 'Оқушыларға сілтеме',
     copy: 'Көшіру',
+    copied: 'Көшірілді',
     waiting: 'Мұғалімдер растауды күтуде',
     teachers: [
       { name: 'Математика мұғалімі', role: 'әріптестер сілтемесімен кірді' },
       { name: 'Физика мұғалімі', role: 'әріптестер сілтемесімен кірді' },
     ],
     accept: 'Қабылдау',
+    accepted: 'Қабылданды',
     archiveTitle: 'Өткен жылдардың тапсырмалары талдауымен',
     archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS және БЖБ/ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
     archiveCta: 'Мұрағатты ашу',
@@ -237,14 +244,14 @@ const TEXT: Dict<Copy> = {
     until: (date) => `by ${date}`,
     apply: 'Apply',
     remind: 'Remind me',
+    reminded: 'Reminder set',
     emptyTitle: 'No open events yet',
     emptyText: 'Moderators add olympiads as organisers open registration. Know an event that is missing? Add it.',
     emptyGrade: 'No open events for this grade. Pick another grade or open the full list.',
     suggest: 'Suggest an event',
     openEvents: 'Open events',
-    weekTitle: 'Closing this week',
-    soonTitle: 'Nearest deadlines',
-    weekEmpty: 'No events with open registration right now. They will show up here as soon as organisers open them.',
+    weekTitle: 'Also closing this week',
+    soonTitle: 'Next deadlines',
     allEvents: 'All events',
     howTitle: 'From your first application to a city of your own',
     cityCta: 'Start my city',
@@ -265,12 +272,14 @@ const TEXT: Dict<Copy> = {
     schoolNote: 'this is how the school page looks',
     studentLink: 'Link for students',
     copy: 'Copy',
+    copied: 'Copied',
     waiting: 'Teachers awaiting approval',
     teachers: [
       { name: 'Maths teacher', role: 'joined via the colleagues link' },
       { name: 'Physics teacher', role: 'joined via the colleagues link' },
     ],
     accept: 'Accept',
+    accepted: 'Accepted',
     archiveTitle: 'Past tasks with solutions',
     archiveText: 'UNT, olympiads, SAT, IELTS and term tests. The mentor asks guiding questions instead of giving the answer.',
     archiveCta: 'Open the archive',
@@ -291,19 +300,8 @@ const TEXT: Dict<Copy> = {
 
 const GRADES = [7, 8, 9, 10, 11] as const;
 
-/** Появление снизу с шагом по индексу: для первого экрана, сразу при загрузке. */
-function Rise({ i = 0, className = '', children }: { i?: number; className?: string; children: React.ReactNode }) {
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: RISE }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...HERO, delay: i * STAGGER }}
-    >
-      {children}
-    </motion.div>
-  );
-}
+/** Подходит ли событие классу. Классы не указаны — значит, для всех. */
+const fitsGrade = (event: SchoolEvent, grade: number) => event.grades.length === 0 || event.grades.includes(grade as never);
 
 /** Секунды тикают незачем: отсчёт обновляется раз в минуту. До монтирования null, чтобы сервер и браузер отрисовали одно и то же. */
 function useNow() {
@@ -343,8 +341,10 @@ export default function HomePage() {
   );
 
   const studentGrade = profile?.role === 'student' && profile.grade && profile.grade >= 7 ? profile.grade : null;
-  const [grade, setGrade] = useState<number | null>(null);
-  const activeGrade = grade ?? studentGrade;
+  const [grade, setGrade] = useState<number | null | undefined>(undefined);
+  // «Все» — тоже выбор: класс ученика подставляется, только пока он ничего не нажимал.
+  const activeGrade = grade === undefined ? studentGrade : grade;
+  const nearest = (activeGrade ? upcoming.filter((event) => fitsGrade(event, activeGrade)) : upcoming)[0] ?? null;
 
   return (
     <div className="overflow-x-clip">
@@ -360,7 +360,7 @@ export default function HomePage() {
           <span className="aj-haze absolute inset-0" />
         </div>
         <div className="mx-auto flex min-h-[800px] max-w-[1360px] flex-col px-4 pt-24 sm:px-6 md:min-h-[max(660px,min(92dvh,860px))] md:justify-center md:pb-40 md:pt-24">
-          <Rise>
+          <Reveal immediate>
             <h1 className="font-display text-[clamp(42px,11.5vw,64px)] font-extrabold leading-[0.96] tracking-[-0.04em] text-ink md:text-[clamp(48px,5.5vw,84px)]">
               {t.title.map((line) => (
                 <span key={line} className="block">
@@ -368,11 +368,11 @@ export default function HomePage() {
                 </span>
               ))}
             </h1>
-          </Rise>
-          <Rise i={1}>
+          </Reveal>
+          <Reveal immediate index={1}>
             <p className="mt-4 max-w-[32ch] text-[16px] font-medium leading-relaxed text-ink sm:max-w-[36ch] sm:text-[20px]">{t.lead}</p>
-          </Rise>
-          <Rise i={2} className="mt-6 flex items-center gap-2.5 sm:gap-3">
+          </Reveal>
+          <Reveal immediate index={2} className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
             <ButtonLink href="/events" size="lg" className="min-h-14 rounded-full px-5 text-[16px] sm:px-7 sm:text-[17px]">
               {t.ctaEvents}
               <Icon name="arrow-right" size={19} />
@@ -380,20 +380,37 @@ export default function HomePage() {
             <ButtonLink href="/school" variant="secondary" size="lg" className="min-h-14 rounded-full !bg-surface px-5 text-[16px] sm:px-6 sm:text-[17px] hover:!bg-surface-2">
               {t.ctaTeacher}
             </ButtonLink>
-          </Rise>
+          </Reveal>
         </div>
         <Wave />
       </section>
 
       {/* --- Ближайший срок: карточка заходит на море --- */}
       <div className="relative z-10 mx-auto -mt-24 max-w-[1360px] px-4 sm:px-6 md:-mt-24">
-        <Rise i={3}>
-          <NearestCard events={upcoming} loaded={events !== null} grade={activeGrade} onGrade={setGrade} t={t} lang={lang} />
-        </Rise>
+        <Reveal immediate index={3}>
+          <NearestCard
+            events={upcoming}
+            event={nearest}
+            loaded={events !== null}
+            grade={activeGrade}
+            onGrade={setGrade}
+            saved={signedIn && nearest && savedIds ? savedIds.has(nearest.id) : null}
+            onToggle={toggle}
+            t={t}
+            lang={lang}
+          />
+        </Reveal>
         <p className="mt-4 text-center text-sm text-ink-3">{t.trust}</p>
       </div>
 
-      <WeekSection upcoming={upcoming} loaded={events !== null} t={t} lang={lang} savedIds={signedIn ? savedIds : null} onToggle={toggle} />
+      <WeekSection
+        upcoming={upcoming.filter((event) => event.id !== nearest?.id)}
+        loaded={events !== null}
+        t={t}
+        lang={lang}
+        savedIds={signedIn ? savedIds : null}
+        onToggle={toggle}
+      />
 
       <JourneySection t={t} cta={signedIn ? (profile?.role === 'student' ? '/city' : null) : '/register'} />
 
@@ -413,7 +430,7 @@ export default function HomePage() {
               </ButtonLink>
             </div>
           </Reveal>
-          <Reveal delay={0.1}>
+          <Reveal index={2}>
             <SchoolMock t={t} />
           </Reveal>
         </div>
@@ -441,7 +458,7 @@ export default function HomePage() {
             </span>
           </Link>
         </Reveal>
-        <Reveal delay={0.08} className="h-full">
+        <Reveal index={2} className="h-full">
           <Link
             href="/publish"
             className="aj-card relative isolate flex h-full min-h-[380px] flex-col justify-end overflow-hidden rounded-[28px] p-7 text-white outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-9"
@@ -469,7 +486,8 @@ const GROW: CityShot[] = ['grow0', 'grow1', 'grow2', 'grow3'];
 function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
   const steps = useRef<HTMLOListElement>(null);
   const [active, setActive] = useState(0);
-  const { scrollYProgress } = useScroll({ target: steps, offset: ['start 0.55', 'end 0.55'] });
+  // Активен шаг, который дошёл до читаемой части экрана: на телефоне она под картинкой.
+  const { scrollYProgress } = useScroll({ target: steps, offset: ['start 0.62', 'end 0.62'] });
   useMotionValueEvent(scrollYProgress, 'change', (value) => {
     setActive(Math.min(GROW.length - 1, Math.max(0, Math.floor(value * GROW.length))));
   });
@@ -479,10 +497,15 @@ function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
       <Reveal>
         <h2 className="max-w-[16ch] font-display text-[clamp(32px,4.6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">{t.howTitle}</h2>
       </Reveal>
-      <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-0 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
-        <div className="hidden lg:block">
-          <div className="sticky top-[14vh] mt-12 h-[72vh] max-h-[680px]">
-            <div className="relative h-full overflow-hidden rounded-[36px] bg-sea" role="img" aria-label={t.cityAlt}>
+      <div className="mt-6 grid grid-cols-1 lg:mt-0 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
+        {/*
+          Картинка стоит на месте, а шаги проезжают мимо: город достраивается
+          на глазах. На телефоне она прилипает под шапкой, поэтому под ней
+          полоса фона, чтобы текст уходил за край, а не поверх.
+        */}
+        <div className="sticky top-14 z-10 -mx-4 bg-bg px-4 pb-4 pt-3 sm:-mx-6 sm:px-6 lg:static lg:z-auto lg:mx-0 lg:bg-transparent lg:p-0">
+          <div className="lg:sticky lg:top-[14vh] lg:mt-12 lg:h-[72vh] lg:max-h-[680px]">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-sea sm:aspect-[2/1] lg:aspect-auto lg:h-full lg:rounded-[36px]" role="img" aria-label={t.cityAlt}>
               {GROW.map((shot, index) => (
                 <CityArt
                   key={shot}
@@ -491,6 +514,14 @@ function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
                   imgClassName="aj-drift"
                 />
               ))}
+              {/* Сколько шагов пройдено. */}
+              <span aria-hidden className="absolute inset-x-4 bottom-4 flex gap-1.5 lg:inset-x-6 lg:bottom-6">
+                {GROW.map((shot, index) => (
+                  <span key={shot} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/35">
+                    <span className={`block h-full origin-left rounded-full bg-white transition-[scale] duration-500 ease-(--ease-out-expo) ${index <= active ? 'scale-x-100' : 'scale-x-0'}`} />
+                  </span>
+                ))}
+              </span>
             </div>
             <AnimatePresence>
               {active === 2 && (
@@ -499,7 +530,7 @@ function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -14 }}
                   transition={SPRING}
-                  className="absolute left-6 top-6 w-[340px]"
+                  className="absolute inset-x-7 top-6 lg:inset-x-auto lg:left-6 lg:w-[340px]"
                 >
                   <NotifyMock t={t} />
                 </motion.div>
@@ -508,18 +539,12 @@ function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
           </div>
         </div>
 
-        <ol ref={steps} className="flex flex-col gap-10 lg:gap-0">
+        <ol ref={steps} className="flex flex-col pt-2 lg:pt-0">
           {t.steps.map((step, index) => (
-            <li key={step.title} className="lg:flex lg:min-h-[58vh] lg:flex-col lg:justify-center">
-              <CityArt shot={GROW[index]} className="mb-5 aspect-[3/2] w-full rounded-[24px] lg:hidden" />
-              <div className={`transition-opacity duration-500 ${index === active ? '' : 'lg:opacity-35'}`}>
+            <li key={step.title} className="flex min-h-[38svh] flex-col last:min-h-[24svh] lg:min-h-[52vh] lg:justify-center lg:last:min-h-[52vh]">
+              <div className={`transition-opacity duration-500 ${index === active ? '' : 'opacity-35'}`}>
                 <h3 className="font-display text-[26px] font-extrabold leading-[1.12] tracking-[-0.03em] text-ink sm:text-[34px]">{step.title}</h3>
                 <p className="mt-3 max-w-[40ch] text-[17px] leading-relaxed text-ink-2">{step.text}</p>
-                {index === 2 && (
-                  <div className="mt-5 max-w-[360px] lg:hidden">
-                    <NotifyMock t={t} />
-                  </div>
-                )}
                 {index === t.steps.length - 1 && cta && (
                   <ButtonLink href={cta} size="lg" className="mt-6">
                     {t.cityCta}
@@ -541,66 +566,59 @@ function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
 
 function NearestCard({
   events,
+  event,
   loaded,
   grade,
   onGrade,
+  saved,
+  onToggle,
   t,
   lang,
 }: {
   events: SchoolEvent[];
+  event: SchoolEvent | null;
   loaded: boolean;
   grade: number | null;
   onGrade: (grade: number | null) => void;
+  /** null: гость, напоминание поставить некому. */
+  saved: boolean | null;
+  onToggle: (id: string) => void;
   t: Copy;
   lang: Language;
 }) {
   const now = useNow();
-  const pool = grade ? events.filter((event) => event.grades.length === 0 || event.grades.includes(grade as never)) : events;
-  const event = pool[0];
 
   return (
     <div className="rounded-[32px] bg-surface p-3 shadow-[var(--shadow-2)] sm:p-4">
-      <div className="flex flex-col gap-3 px-2 pt-1 sm:flex-row sm:items-center sm:justify-between sm:px-3">
-        <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-ink">
-          <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${event ? 't-live-dot bg-hot' : 'bg-ink-3'}`} />
+      <div className="flex flex-col gap-3 px-1 pt-1 sm:flex-row sm:items-center sm:justify-between sm:px-3">
+        <h2 className="flex items-center gap-2.5 px-1 text-[17px] font-bold text-ink sm:px-0">
+          <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${event ? 't-live-dot bg-hot' : 'bg-ink-3'}`} />
           {t.nearestFor(grade)}
         </h2>
-        {/* Класс: капсула переезжает к выбранному (layoutId). */}
-        <div role="group" aria-label={t.nearestFor(null)} className="flex rounded-full bg-surface-2 p-1 text-sm font-bold sm:w-[380px]">
-          {[null, ...GRADES].map((g) => {
-            const active = grade === g;
-            return (
-              <button
-                key={g ?? 'all'}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onGrade(g)}
-                className={`relative flex-1 rounded-full py-2.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand ${
-                  active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
-                }`}
-              >
-                {active && <motion.span layoutId="hero-grade" transition={SPRING} className="absolute inset-0 rounded-full bg-marker" />}
-                <span className="relative">{g ?? t.allGrades}</span>
-              </button>
-            );
-          })}
-        </div>
+        <Segmented
+          fill
+          label={t.nearestFor(null)}
+          value={String(grade ?? 'all')}
+          onChange={(value) => onGrade(value === 'all' ? null : Number(value))}
+          options={[{ value: 'all', label: t.allGrades }, ...GRADES.map((g) => ({ value: String(g), label: g }))]}
+          className="sm:!w-[400px]"
+        />
       </div>
 
       <div className="mt-3 sm:mt-4">
         {!loaded ? (
-          <div className="grid animate-pulse gap-5 md:grid-cols-[300px_1fr]" aria-hidden>
-            <div className="h-48 rounded-[24px] bg-surface-2" />
-            <div className="space-y-3 py-4">
-              <div className="h-14 w-40 rounded-2xl bg-surface-2" />
-              <div className="h-5 w-4/5 rounded-full bg-surface-2" />
-              <div className="h-4 w-3/5 rounded-full bg-surface-2" />
+          <div className="grid gap-5 md:grid-cols-[300px_1fr]" aria-hidden>
+            <Skeleton className="h-48 !rounded-[24px]" />
+            <div className="space-y-3 px-2 py-4 md:px-0">
+              <Skeleton className="h-14 w-40" />
+              <Skeleton className="h-5 w-4/5 !rounded-full" />
+              <Skeleton className="h-4 w-3/5 !rounded-full" />
             </div>
           </div>
         ) : event ? (
-          <motion.div key={event.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={HERO}>
-            <EventCountdown event={event} now={now} t={t} lang={lang} />
-          </motion.div>
+          <div key={event.id} className="aj-rise">
+            <EventCountdown event={event} now={now} saved={saved} onToggle={onToggle} t={t} lang={lang} />
+          </div>
         ) : (
           <div className="grid items-center gap-5 md:grid-cols-[300px_1fr]">
             <CityArt shot="grow0" className="aspect-[3/2] rounded-[24px]" />
@@ -621,7 +639,21 @@ function NearestCard({
   );
 }
 
-function EventCountdown({ event, now, t, lang }: { event: SchoolEvent; now: number | null; t: Copy; lang: Language }) {
+function EventCountdown({
+  event,
+  now,
+  saved,
+  onToggle,
+  t,
+  lang,
+}: {
+  event: SchoolEvent;
+  now: number | null;
+  saved: boolean | null;
+  onToggle: (id: string) => void;
+  t: Copy;
+  lang: Language;
+}) {
   const today = almatyDateIso();
   // Конец последнего дня регистрации по Астане (UTC+5).
   const end = Date.parse(`${event.registrationDeadline.slice(0, 10)}T23:59:59+05:00`);
@@ -644,7 +676,7 @@ function EventCountdown({ event, now, t, lang }: { event: SchoolEvent; now: numb
         <EventCover event={event} className="aspect-[2/1] rounded-[24px] md:aspect-[3/2]" />
       </Link>
       <div className="flex items-end gap-3 px-2 md:block md:px-0">
-        <span className="block font-display text-[76px] font-extrabold leading-[0.85] tracking-[-0.05em] tabular-nums text-ink md:text-[104px]">{days}</span>
+        <span className="block font-display text-[76px] font-extrabold leading-[0.85] tracking-[-0.05em] text-ink md:text-[104px]">{days}</span>
         <span className="block pb-1 text-lg font-bold leading-tight text-ink md:mt-3 md:pb-0">
           {days === 0 ? t.today : t.days(days)}
           {hours !== null && days > 0 && <span className="block text-[15px] font-semibold text-ink-3">{t.hours(hours)}</span>}
@@ -671,10 +703,18 @@ function EventCountdown({ event, now, t, lang }: { event: SchoolEvent; now: numb
             {t.apply}
             <Icon name="arrow-right" size={18} />
           </ButtonLink>
-          <ButtonLink href={`/events/${event.id}`} variant="secondary" size="lg" className="px-5">
-            <Icon name="bell" size={18} />
-            {t.remind}
-          </ButtonLink>
+          {/* Напоминание — это сохранённое событие. Гостю сначала нужен вход. */}
+          {saved === null ? (
+            <ButtonLink href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" size="lg" className="px-5">
+              <Icon name="bell" size={18} />
+              {t.remind}
+            </ButtonLink>
+          ) : (
+            <Button variant="secondary" size="lg" aria-pressed={saved} onClick={() => onToggle(event.id)} className="px-5">
+              <Icon key={saved ? 'on' : 'off'} name={saved ? 'check' : 'bell'} size={18} className={saved ? 'aj-draw text-ok' : ''} />
+              {saved ? t.reminded : t.remind}
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -693,6 +733,7 @@ function WeekSection({
   savedIds,
   onToggle,
 }: {
+  /** Без события, которое уже показано крупно в карточке выше. */
   upcoming: SchoolEvent[];
   loaded: boolean;
   t: Copy;
@@ -703,47 +744,51 @@ function WeekSection({
   const today = almatyDateIso();
   const thisWeek = upcoming.filter((event) => daysBetween(today, event.registrationDeadline.slice(0, 10)) <= 7);
   const list = (thisWeek.length ? thisWeek : upcoming).slice(0, 6);
+  // Показывать нечего: раздел с одним заголовком только растягивал бы страницу.
+  if (loaded && !list.length) return <div className="h-20 lg:h-28" />;
 
   return (
     <section className="mx-auto max-w-[1360px] px-4 py-20 sm:px-6 lg:py-28">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="font-display text-[clamp(32px,4.6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">
-          {thisWeek.length || !list.length ? t.weekTitle : t.soonTitle}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2 className="max-w-[18ch] font-display text-[clamp(32px,4.6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">
+          {thisWeek.length ? t.weekTitle : t.soonTitle}
         </h2>
-        <Link href="/events" className="t-ul inline-flex items-center gap-1.5 font-bold text-brand-ink">
-          {t.allEvents}
-          <Icon name="arrow-right" size={18} />
-        </Link>
+        <MoreLink href="/events">{t.allEvents}</MoreLink>
       </div>
 
-      <div className="aj-rail -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 text-[15px] font-semibold sm:mx-0 sm:flex-wrap sm:px-0">
+      <div className="aj-rail -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {EVENT_SUBJECTS.slice(0, 8).map((subject) => (
-          <Link key={subject.id} href={`/events?subject=${subject.id}`} className="t-lift shrink-0 whitespace-nowrap rounded-full bg-surface px-4 py-2.5 text-ink-2 hover:bg-brand-soft hover:text-ink">
+          <Link
+            key={subject.id}
+            href={`/events?subject=${subject.id}`}
+            data-press
+            className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-4 text-[15px] font-semibold text-ink-2 outline-none hover:bg-brand-soft hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
+          >
             {subject.title[lang]}
           </Link>
         ))}
       </div>
 
       {!loaded ? (
-        <div className="mt-7 grid animate-pulse grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-80 rounded-[var(--radius-card)] bg-surface" />
+            <Skeleton key={i} className="h-80 !rounded-[var(--radius-card)]" />
           ))}
         </div>
-      ) : list.length ? (
-        <StaggerGroup className={`mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 ${list.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-          {list.map((event) => (
-            <StaggerItem key={event.id} className="h-full">
-              <EventCard event={event} lang={lang} variant="card" morph saved={savedIds ? savedIds.has(event.id) : null} onToggleSave={() => onToggle(event.id)} />
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
       ) : (
-        <div className="mt-7 flex flex-col gap-5 rounded-[var(--radius-card)] bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <p className="max-w-xl text-[16px] leading-relaxed text-ink-2">{t.weekEmpty}</p>
-          <ButtonLink href="/publish" className="shrink-0">
-            {t.suggest}
-          </ButtonLink>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          {list.map((event, index) => (
+            <Reveal key={event.id} index={index % 3} className="h-full">
+              <EventCard
+                event={event}
+                lang={lang}
+                variant={list.length > 1 ? 'auto' : 'card'}
+                morph
+                saved={savedIds ? savedIds.has(event.id) : null}
+                onToggleSave={() => onToggle(event.id)}
+              />
+            </Reveal>
+          ))}
         </div>
       )}
     </section>
@@ -771,40 +816,77 @@ function NotifyMock({ t }: { t: Copy }) {
   );
 }
 
+/**
+ * Как выглядит страница школы. Это картинка, а не форма: программа чтения
+ * видит одну подпись, а «нажатия» сменяются сами, пока блок на экране.
+ */
 function SchoolMock({ t }: { t: Copy }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState(0);
+  useEffect(() => {
+    const node = box.current;
+    if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let timer = 0;
+    const watcher = new IntersectionObserver(
+      ([entry]) => {
+        window.clearInterval(timer);
+        if (entry?.isIntersecting) timer = window.setInterval(() => setStage((current) => (current + 1) % 5), 1500);
+      },
+      { threshold: 0.4 },
+    );
+    watcher.observe(node);
+    return () => {
+      watcher.disconnect();
+      window.clearInterval(timer);
+    };
+  }, []);
+
   return (
-    <div className="relative rounded-[28px] bg-surface p-5 sm:p-7" aria-label={t.schoolNote}>
+    <div ref={box} role="img" aria-label={t.schoolNote} className="select-none rounded-[28px] bg-surface p-5 sm:p-7">
       <div className="flex items-center gap-3">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-brand text-on-brand">
           <Icon name="school" size={24} />
         </span>
         <span>
-          <b className="block text-lg text-ink-900">{t.schoolName}</b>
+          <b className="block text-lg text-ink">{t.schoolName}</b>
           <span className="text-sm text-ink-3">{t.schoolNote}</span>
         </span>
       </div>
       <p className="mt-5 text-[13px] font-semibold text-ink-3">{t.studentLink}</p>
-      <div className="mt-2 flex items-center gap-2.5 rounded-full py-2 pl-4 pr-2 font-bold text-ink-900 bg-surface-2">
+      <div className="mt-2 flex items-center gap-2.5 rounded-[18px] bg-surface-2 py-2 pl-4 pr-2 font-bold text-ink">
         <Icon name="link" size={18} className="shrink-0 text-ink-3" />
-        <span className="min-w-0 flex-1 truncate">altynjol.kz/s/•••• </span>
-        <span className="rounded-full bg-marker px-4 py-2 text-sm text-on-marker">{t.copy}</span>
+        <span className="min-w-0 flex-1 truncate">altynjol.kz/s/••••</span>
+        <MockButton done={stage >= 1} idle={t.copy} ready={t.copied} strong />
       </div>
       <p className="mt-5 text-[13px] font-semibold text-ink-3">{t.waiting}</p>
       <ul className="mt-2 space-y-2">
-        {t.teachers.map((teacher) => (
+        {t.teachers.map((teacher, index) => (
           <li key={teacher.name} className="flex items-center gap-3 rounded-2xl bg-bg px-3.5 py-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink">
               <Icon name="user" size={16} />
             </span>
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-ink-900">{teacher.name}</b>
+              <b className="block truncate text-ink">{teacher.name}</b>
               <span className="block truncate text-[13px] text-ink-3">{teacher.role}</span>
             </span>
-            <span className="rounded-full bg-brand-soft px-3.5 py-2 text-sm font-bold text-brand-ink">{t.accept}</span>
+            <MockButton done={stage >= index + 2} idle={t.accept} ready={t.accepted} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+function MockButton({ done, idle, ready, strong = false }: { done: boolean; idle: string; ready: string; strong?: boolean }) {
+  const look = done ? 'bg-ok-soft text-ok' : strong ? 'bg-marker text-on-marker' : 'bg-brand-soft text-brand-ink';
+  return (
+    <span className={`grid shrink-0 rounded-[12px] px-3.5 py-2 text-center text-sm font-bold transition-colors duration-300 ${look}`}>
+      <span className={`col-start-1 row-start-1 transition-opacity duration-200 ${done ? 'opacity-0' : ''}`}>{idle}</span>
+      <span className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5 transition-opacity duration-200 ${done ? '' : 'opacity-0'}`}>
+        {done && <Icon name="check" size={15} strokeWidth={2.8} className="aj-draw" />}
+        {ready}
+      </span>
+    </span>
   );
 }
 
@@ -824,11 +906,11 @@ function Footer({ t }: { t: Copy }) {
             <p className="mt-4 max-w-[32ch] leading-relaxed text-white/75">{t.footAbout}</p>
           </div>
           {t.footCols.map((col) => (
-            <div key={col.title} className="flex flex-col gap-2.5">
-              <b className="text-white">{col.title}</b>
+            <div key={col.title} className="flex flex-col">
+              <b className="mb-1.5 text-white">{col.title}</b>
               {col.links.map((link) => (
-                <Link key={link.href} href={link.href} className="t-ul self-start">
-                  {link.label}
+                <Link key={link.href} href={link.href} className="group inline-flex min-h-10 items-center self-start text-white/85 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white pointer-coarse:min-h-11">
+                  <span className="t-ul">{link.label}</span>
                 </Link>
               ))}
             </div>

@@ -109,7 +109,8 @@ interface SchoolAuthValue {
    * а тихий refresh(true) в фоне сверяет их с тем, что записала база.
    */
   patchProfile: (partial: Partial<SchoolProfile>) => void;
-  signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<void>;
+  /** ok: false — страница Google не открылась, человек остаётся на форме. */
+  signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<{ ok: boolean }>;
   /** Оставлено ради существующих вызовов; внутри — signInWithProvider('google'). */
   signInWithGoogle: (nextPath: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
@@ -255,7 +256,7 @@ export function SchoolAuthProvider({
   const value = useMemo<SchoolAuthValue>(() => {
     async function signInWithProvider(provider: OAuthProvider, nextPath: string) {
       const supabase = createClient();
-      await supabase.auth.signInWithOAuth({
+      const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
@@ -270,6 +271,8 @@ export function SchoolAuthProvider({
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
         },
       });
+      if (error) console.error('oauth start failed:', error.message);
+      return { ok: !error };
     }
 
     async function signInWithGoogle(nextPath: string) {

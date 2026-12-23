@@ -1,185 +1,248 @@
 'use client';
 
 /**
- * Страница одного объявления «Возможностей».
+ * Одно объявление «Возможностей».
  *
- * Раньше объявление существовало только строкой в общей сетке — открыть его
- * отдельно было негде. Это мешало не только читателю: администратор,
- * проверяя заявку в модерации, видел лишь название, автора и категорию —
- * ни описания, ни расписания, ни того, на что он ставит галочку «проверено
- * школой». Решение принималось не глядя на то, что решают.
+ * База отдаёт эту страницу и одобренным всем, и автору его заявку, и
+ * модератору любую, поэтому отдельной проверки прав на чтение здесь нет.
+ * Решение по заявке модератор принимает тут же, глядя на всё объявление,
+ * а не на одну строку очереди.
  *
- * RLS отдаёт эту страницу и одобренным всем, и автору его собственную
- * заявку, и администратору — любую. Никакой отдельной проверки прав в коде
- * поэтому не нужно: если запрос вернул строку, значит смотреть на неё уже
- * можно.
+ * Связаться можно одним нажатием: из контакта, который автор написал
+ * текстом, достаются номер, WhatsApp, Telegram и почта. На телефоне
+ * главное действие стоит в панели под пальцем.
  */
 
-import { startNav } from '@/lib/navPending';
-import { LinkifiedText } from '@/components/LinkifiedText';
-import { isStaff } from '@/lib/roles';
 import { use, useEffect, useState } from 'react';
-import Link, { useRouter } from '@/lib/navigation';
-import { LISTING_TYPES } from '@/lib/listings';
-import type { ListingType } from '@/lib/listings';
-import { LISTING_SHOT } from '@/lib/cityShot';
-import { CityArt } from '@/components/city/CityArt';
-import { CoverPhoto } from '@/components/CoverPhoto';
-import type { Dict } from '@/lib/i18n';
-import { useStore } from '@/components/StoreProvider';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { createClient } from '@/lib/supabase/client';
-import { OwnerActions } from '@/components/OwnerActions';
+import { BarNote, DETAIL_COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fact, Facts, Host, LongText, StatusNote } from '@/components/DetailParts';
 import { Icon } from '@/components/Icon';
+import { ListingCover, listingPlace, spotsText } from '@/components/ListingCard';
+import { ListingForm, listingDraft } from '@/components/ListingForm';
+import { OwnerActions } from '@/components/OwnerActions';
+import { useStore } from '@/components/StoreProvider';
+import { BackLink, Button, ButtonLink, EmptyState, IconButton, Skeleton } from '@/components/ui';
+import { ActionBar } from '@/components/ui/ActionBar';
+import { confirmAction } from '@/components/ui/Confirm';
+import { CopyIconButton } from '@/components/ui/CopyButton';
+import { SwitchRow } from '@/components/ui/fields';
+import { toast } from '@/components/ui/Toast';
+import { contactActions, type ContactKind } from '@/lib/contact';
+import type { Dict } from '@/lib/i18n';
+import { LISTING_TYPES, authorRoleText, isFree, priceParts, priceText } from '@/lib/listings';
+import { startNav } from '@/lib/navPending';
+import { useLocale, useRouter } from '@/lib/navigation';
+import { isStaff } from '@/lib/roles';
+import { shareLink } from '@/lib/share';
+import { SITE_URL } from '@/lib/site';
 import { normalizeSocialUrl } from '@/lib/social';
-import { Badge, Button, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
-import { Reveal } from '@/components/motion';
+import { createClient } from '@/lib/supabase/client';
+import { knownListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { useMedia } from '@/lib/useMedia';
 
-const TEXT: Dict<{
-  back: string;
+interface PageText {
+  crumbs: string;
+  share: string;
+  copied: string;
+  edit: string;
+  editTitle: string;
+  editDone: string;
   notFoundTitle: string;
   notFoundText: string;
-  loadErrorTitle: string;
-  loadErrorText: string;
+  failTitle: string;
+  failText: string;
   retry: string;
-  free: string;
-  perLesson: string;
-  online: string;
-  offline: string;
-  both: string;
-  schedule: string;
-  contact: string;
-  verified: string;
-  unverified: string;
-  unverifiedHint: string;
-  pendingTitle: string;
-  pendingText: string;
-  verifiedToggle: string;
-  approve: string;
-  approving: string;
-  approveFailed: string;
-  place: string;
+  back: string;
+  ad: string;
+  about: string;
+  when: string;
+  where: string;
+  topic: string;
   spots: string;
+  price: string;
+  contactTitle: string;
   signUp: string;
-}> = {
+  actions: Record<ContactKind, string>;
+  short: Record<ContactKind, string>;
+  copy: string;
+  greeting: (title: string) => string;
+  safety: string;
+  verified: string;
+  verifiedText: string;
+  unverified: string;
+  unverifiedText: string;
+  pending: string;
+  pendingStaff: string;
+  review: string;
+  verifiedToggle: string;
+  verifiedHint: string;
+  approve: string;
+  approved: string;
+  approveFailed: string;
+  reject: string;
+  rejectTitle: string;
+  rejectText: string;
+  rejected: string;
+  rejectFailed: string;
+}
+
+const TEXT: Dict<PageText> = {
   ru: {
-    back: 'Назад к возможностям',
+    crumbs: 'Возможности',
+    share: 'Поделиться',
+    copied: 'Ссылка скопирована',
+    edit: 'Редактировать',
+    editTitle: 'Правка объявления',
+    editDone: 'Изменения сохранены',
     notFoundTitle: 'Объявление не найдено',
-    notFoundText: 'Его могли удалить, или ссылка устарела. На «Возможностях» — всё, что есть сейчас.',
-    loadErrorTitle: 'Не удалось загрузить',
-    loadErrorText: 'Похоже, пропала связь. Проверьте интернет и попробуйте ещё раз.',
-    retry: 'Повторить',
-    free: 'Бесплатно',
-    perLesson: 'тг',
-    online: 'Онлайн',
-    offline: 'Очно',
-    both: 'Очно и онлайн',
-    schedule: 'Когда',
-    place: 'Где',
+    notFoundText: 'Его могли снять с публикации. Всё актуальное есть в «Возможностях».',
+    failTitle: 'Объявление не загрузилось',
+    failText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
+    retry: 'Загрузить снова',
+    back: 'Все возможности',
+    ad: 'Реклама',
+    about: 'О предложении',
+    when: 'Когда',
+    where: 'Где',
+    topic: 'Направление',
     spots: 'Свободных мест',
-    contact: 'Как связаться',
+    price: 'Стоимость',
+    contactTitle: 'Как связаться',
     signUp: 'Записаться',
+    actions: { phone: 'Позвонить', whatsapp: 'Написать в WhatsApp', telegram: 'Написать в Telegram', instagram: 'Открыть Instagram', email: 'Написать письмо', link: 'Открыть сайт' },
+    short: { phone: 'Позвонить', whatsapp: 'WhatsApp', telegram: 'Telegram', instagram: 'Instagram', email: 'Письмо', link: 'Сайт' },
+    copy: 'Скопировать контакт',
+    greeting: (title) => `Здравствуйте! Пишу по объявлению «${title}» на AltynJol.`,
+    safety: 'Не переводи деньги вперёд и не встречайся с незнакомым человеком один. Сначала расскажи родителям.',
     verified: 'Проверено школой',
-    unverified: 'Без проверки школы',
-    unverifiedHint: 'Школа не проверяла это предложение. Обсуди с родителями, прежде чем платить.',
-    pendingTitle: 'На проверке',
-    pendingText: 'Объявление ещё не одобрено и видно только вам и администрации.',
-    verifiedToggle: 'Пометить как проверенное школой',
+    verifiedText: 'Школа знает того, кто это предлагает.',
+    unverified: 'Школа не проверяла',
+    unverifiedText: 'Обсуди с родителями, прежде чем платить или встречаться.',
+    pending: 'На проверке. Объявление увидят все, когда его одобрит модератор.',
+    pendingStaff: 'Ждёт проверки. Пока его видят только автор и модераторы.',
+    review: 'Проверка',
+    verifiedToggle: 'Проверено школой',
+    verifiedHint: 'Включайте, если школа знает автора. На карточке появится зелёный щит.',
     approve: 'Опубликовать',
-    approving: 'Публикуем…',
+    approved: 'Объявление опубликовано',
     approveFailed: 'Не получилось опубликовать. Проверьте вход с кодом из приложения и попробуйте ещё раз.',
+    reject: 'Отклонить',
+    rejectTitle: 'Отклонить объявление?',
+    rejectText: 'Заявка удалится. Автор сможет исправить её и отправить новую.',
+    rejected: 'Объявление отклонено',
+    rejectFailed: 'Не получилось отклонить. Проверьте вход с кодом из приложения и попробуйте ещё раз.',
   },
   kk: {
-    back: 'Мүмкіндіктерге оралу',
+    crumbs: 'Мүмкіндіктер',
+    share: 'Бөлісу',
+    copied: 'Сілтеме көшірілді',
+    edit: 'Өңдеу',
+    editTitle: 'Хабарландыруды өңдеу',
+    editDone: 'Өзгерістер сақталды',
     notFoundTitle: 'Хабарландыру табылмады',
-    notFoundText: 'Ол жойылған болуы мүмкін немесе сілтеме ескірген. «Мүмкіндіктерде» — қазір барының бәрі.',
-    loadErrorTitle: 'Жүктеу мүмкін болмады',
-    loadErrorText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көріңіз.',
-    retry: 'Қайталау',
-    free: 'Тегін',
-    perLesson: 'тг',
-    online: 'Онлайн',
-    offline: 'Офлайн',
-    both: 'Офлайн және онлайн',
-    schedule: 'Қашан',
-    place: 'Қайда',
+    notFoundText: 'Ол жарияланымнан алынған болуы мүмкін. Өзектінің бәрі «Мүмкіндіктерде».',
+    failTitle: 'Хабарландыру жүктелмеді',
+    failText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
+    retry: 'Қайта жүктеу',
+    back: 'Барлық мүмкіндіктер',
+    ad: 'Жарнама',
+    about: 'Ұсыныс туралы',
+    when: 'Қашан',
+    where: 'Қайда',
+    topic: 'Бағыты',
     spots: 'Бос орын',
-    contact: 'Байланыс',
-    signUp: 'Тіркелу',
+    price: 'Құны',
+    contactTitle: 'Қалай байланысуға болады',
+    signUp: 'Жазылу',
+    actions: { phone: 'Қоңырау шалу', whatsapp: 'WhatsApp-қа жазу', telegram: 'Telegram-ға жазу', instagram: 'Instagram ашу', email: 'Хат жазу', link: 'Сайтты ашу' },
+    short: { phone: 'Қоңырау', whatsapp: 'WhatsApp', telegram: 'Telegram', instagram: 'Instagram', email: 'Хат', link: 'Сайт' },
+    copy: 'Байланысты көшіру',
+    greeting: (title) => `Сәлеметсіз бе! AltynJol сайтындағы «${title}» хабарландыруы бойынша жазып тұрмын.`,
+    safety: 'Ақшаны алдын ала аударма және бейтаныс адаммен жалғыз кездеспе. Алдымен ата-анаңа айт.',
     verified: 'Мектеп тексерген',
+    verifiedText: 'Мектеп ұсынып отырған адамды біледі.',
     unverified: 'Мектеп тексермеген',
-    unverifiedHint: 'Мектеп бұл ұсынысты тексерген жоқ. Төлемес бұрын ата-анаңмен ақылдас.',
-    pendingTitle: 'Тексеруде',
-    pendingText: 'Хабарландыру әлі мақұлданбаған, оны тек сіз бен әкімшілік көреді.',
-    verifiedToggle: 'Мектеп тексерген деп белгілеу',
+    unverifiedText: 'Төлемес немесе кездеспес бұрын ата-анаңмен ақылдас.',
+    pending: 'Тексеруде. Модератор мақұлдағанда хабарландыруды бәрі көреді.',
+    pendingStaff: 'Тексеруді күтіп тұр. Әзірге оны автор мен модераторлар ғана көреді.',
+    review: 'Тексеру',
+    verifiedToggle: 'Мектеп тексерген',
+    verifiedHint: 'Мектеп авторды білсе ғана қосыңыз. Карточкада жасыл қалқан пайда болады.',
     approve: 'Жариялау',
-    approving: 'Жариялануда…',
+    approved: 'Хабарландыру жарияланды',
     approveFailed: 'Жариялау мүмкін болмады. Қосымшадағы кодпен кіргеніңізді тексеріп, қайталап көріңіз.',
+    reject: 'Қабылдамау',
+    rejectTitle: 'Хабарландыруды қабылдамау керек пе?',
+    rejectText: 'Өтінім өшіріледі. Автор түзетіп, жаңасын жібере алады.',
+    rejected: 'Хабарландыру қабылданбады',
+    rejectFailed: 'Қабылдамау мүмкін болмады. Қосымшадағы кодпен кіргеніңізді тексеріп, қайталап көріңіз.',
   },
   en: {
-    back: 'Back to opportunities',
-    notFoundTitle: 'Listing not found',
-    notFoundText: 'It may have been removed, or the link is out of date. Opportunities has everything current.',
-    loadErrorTitle: "Couldn't load",
-    loadErrorText: 'The connection seems to have dropped. Check your internet and try again.',
-    retry: 'Try again',
-    free: 'Free',
-    perLesson: 'KZT',
-    online: 'Online',
-    offline: 'In person',
-    both: 'In person and online',
-    schedule: 'When',
-    place: 'Where',
+    crumbs: 'Opportunities',
+    share: 'Share',
+    copied: 'Link copied',
+    edit: 'Edit',
+    editTitle: 'Edit the offer',
+    editDone: 'Changes saved',
+    notFoundTitle: 'Offer not found',
+    notFoundText: 'It may have been taken down. Everything current is in Opportunities.',
+    failTitle: 'The offer did not load',
+    failText: 'The connection seems to be down. Check your internet and try again.',
+    retry: 'Load again',
+    back: 'All opportunities',
+    ad: 'Ad',
+    about: 'About the offer',
+    when: 'When',
+    where: 'Where',
+    topic: 'Field',
     spots: 'Spots left',
-    contact: 'Contact',
+    price: 'Price',
+    contactTitle: 'How to get in touch',
     signUp: 'Sign up',
-    verified: 'Verified by school',
-    unverified: 'Not verified by school',
-    unverifiedHint: 'The school has not vetted this offer. Talk to your parents before paying.',
-    pendingTitle: 'Pending review',
-    pendingText: 'Not approved yet — only you and the school administration can see it.',
-    verifiedToggle: 'Mark as verified by school',
+    actions: { phone: 'Call', whatsapp: 'Message on WhatsApp', telegram: 'Message on Telegram', instagram: 'Open Instagram', email: 'Send an email', link: 'Open the website' },
+    short: { phone: 'Call', whatsapp: 'WhatsApp', telegram: 'Telegram', instagram: 'Instagram', email: 'Email', link: 'Website' },
+    copy: 'Copy contact',
+    greeting: (title) => `Hello! I am writing about “${title}” on AltynJol.`,
+    safety: 'Never send money upfront and never meet a stranger alone. Tell your parents first.',
+    verified: 'Checked by school',
+    verifiedText: 'The school knows who is offering this.',
+    unverified: 'Not checked by school',
+    unverifiedText: 'Talk to your parents before you pay or meet.',
+    pending: 'Under review. Everyone will see the offer once a moderator approves it.',
+    pendingStaff: 'Waiting for review. For now only the author and moderators see it.',
+    review: 'Review',
+    verifiedToggle: 'Checked by school',
+    verifiedHint: 'Turn on if the school knows the author. The card gets a green shield.',
     approve: 'Publish',
-    approving: 'Publishing…',
-    approveFailed: "Couldn't publish. Check that you signed in with the app code and try again.",
+    approved: 'The offer is live',
+    approveFailed: 'Could not publish. Check that you signed in with the app code and try again.',
+    reject: 'Reject',
+    rejectTitle: 'Reject this offer?',
+    rejectText: 'The submission will be deleted. The author can fix it and send a new one.',
+    rejected: 'The offer was rejected',
+    rejectFailed: 'Could not reject. Check that you signed in with the app code and try again.',
   },
 };
 
-interface ListingRow {
-  id: string;
-  admin_id: string;
-  type: ListingType;
-  title: string;
-  author_name: string;
-  author_role: string;
-  description: string;
-  category: string;
-  format: 'online' | 'offline' | 'both';
-  price: number | null;
-  price_note: string | null;
-  spots: number | null;
-  schedule: string;
-  location: string | null;
-  registration_url: string | null;
-  contact: string;
-  verified: boolean;
-  status: string;
-  cover_path: string | null;
-}
+const PAGE = 'mx-auto max-w-[1360px] px-4 pt-2 sm:px-6 md:max-lg:pb-16 lg:pb-8 lg:pt-5';
 
 export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[id]'>) {
   const { id } = use(params);
   const { state } = useStore();
+  const { language } = state;
+  const t = TEXT[language];
+  const locale = useLocale();
   const router = useRouter();
   const { profile } = useSchoolAuth();
-  const t = TEXT[state.language];
+  // На узком экране главное действие уже стоит в панели снизу.
+  const wide = useMedia('(min-width: 1024px)');
 
+  // undefined: ещё грузим, null: такой строки нет.
   const [row, setRow] = useState<ListingRow | null | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [verifiedDraft, setVerifiedDraft] = useState<boolean | null>(null);
-  const [publishing, setPublishing] = useState(false);
-  const [approveFailed, setApproveFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [preview] = useState(() => knownListing(id));
 
   useEffect(() => {
     let cancelled = false;
@@ -199,35 +262,43 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
     };
   }, [id, refreshKey]);
 
+  const refresh = () => setRefreshKey((key) => key + 1);
+  const back = <BackLink href="/marketplace">{t.crumbs}</BackLink>;
+
   if (row === undefined) {
     return (
-      <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:py-8">
-        <Skeleton className="aspect-[16/9] w-full sm:aspect-[5/2]" />
-        <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-24 w-full" />
+      <div className={PAGE}>
+        <DetailBar back={back} />
+        {preview ? <ListingCover listing={preview} morph whole className={DETAIL_COVER} /> : <Skeleton className={DETAIL_COVER} />}
+        <div className="mt-6 lg:max-w-[calc(100%-420px)] lg:pt-2">
+          {preview ? <h1 className={DETAIL_TITLE}>{preview.title}</h1> : <Skeleton className="h-10 w-2/3" />}
+          <Skeleton className="mt-5 h-40 w-full !rounded-[var(--radius-card)]" />
+        </div>
       </div>
     );
   }
 
   if (row === null) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <div className={PAGE}>
+        <DetailBar back={back} />
         <EmptyState
-          icon="backpack"
-          title={loadFailed ? t.loadErrorTitle : t.notFoundTitle}
-          description={loadFailed ? t.loadErrorText : t.notFoundText}
+          icon={loadFailed ? 'alert' : 'backpack'}
+          title={loadFailed ? t.failTitle : t.notFoundTitle}
+          description={loadFailed ? t.failText : t.notFoundText}
           action={
             loadFailed ? (
-              <Button variant="secondary" onClick={() => {
+              <Button
+                onClick={() => {
                   setRow(undefined);
-                  setRefreshKey((key) => key + 1);
-                }}>
+                  refresh();
+                }}
+              >
+                <Icon name="undo" size={18} />
                 {t.retry}
               </Button>
             ) : (
-              <ButtonLink href="/marketplace" variant="secondary">
-                {t.back}
-              </ButtonLink>
+              <ButtonLink href="/marketplace">{t.back}</ButtonLink>
             )
           }
         />
@@ -235,167 +306,242 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
     );
   }
 
-  const meta = LISTING_TYPES.find((item) => item.id === row.type);
-  const coverUrl = row.cover_path
-    ? createClient().storage.from('card-covers').getPublicUrl(row.cover_path).data.publicUrl
-    : null;
+  // Форма длиннее страницы: и туда, и обратно начинаем сверху.
+  const showEditor = (open: boolean) => {
+    setEditing(open);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  if (editing && profile) {
+    return (
+      <div className="mx-auto max-w-[1180px] px-4 pb-5 pt-5 sm:px-6 lg:py-10">
+        <h1 className="aj-rise text-[32px] leading-tight text-ink sm:text-[44px]">{t.editTitle}</h1>
+        <div className="mt-6">
+          <ListingForm
+            profile={profile}
+            edit={{ id: row.id, draft: listingDraft(row), onCancel: () => showEditor(false) }}
+            onDone={() => {
+              toast(t.editDone);
+              showEditor(false);
+              refresh();
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const listing = rowToListing(row);
+  const kind = LISTING_TYPES.find((item) => item.id === row.type);
+  const staff = isStaff(profile?.role);
+  const pending = row.status === 'pending';
   const signUpUrl = row.registration_url ? normalizeSocialUrl(row.registration_url) : null;
-  const isAdmin = isStaff(profile?.role);
-  const formatLabel = { online: t.online, offline: t.offline, both: t.both };
-  const verified = verifiedDraft ?? row.verified;
+  const contacts = contactActions(row.contact, t.greeting(row.title));
+  const price = priceText(listing, language);
+  const parts = priceParts(listing, language);
 
-  const city = <CityArt shot={LISTING_SHOT[row.type] ?? 'd02'} className="absolute inset-0" />;
-  const facts = [
-    { icon: 'calendar' as const, label: t.schedule, value: row.schedule },
-    { icon: 'school' as const, label: t.place, value: [formatLabel[row.format], row.location].filter(Boolean).join(' · ') },
-    { icon: 'users' as const, label: t.spots, value: row.spots },
-    { icon: 'mail' as const, label: t.contact, value: row.contact },
-  ].filter(({ value }) => value !== null && value !== undefined && value !== '');
+  const share = () => void shareLink({ url: `${SITE_URL}/${locale}/marketplace/${id}`, title: row.title, copied: t.copied });
 
-  async function approve() {
-    setPublishing(true);
-    setApproveFailed(false);
-    const { data, error } = await createClient()
-      .from('published_listings')
-      .update({ status: 'approved', verified })
-      .eq('id', id)
-      .select('id');
-    setPublishing(false);
-    // Отказ RLS (например, без второго фактора) приходит пустым ответом без ошибки.
+  const contactCard = (
+    <div className="rounded-[28px] bg-surface p-5 sm:p-7">
+      <p className="text-[14px] text-ink-3">{t.price}</p>
+      <p className={`mt-0.5 text-[26px] font-extrabold leading-tight tracking-[-0.02em] ${isFree(listing) ? 'text-ok' : 'text-ink'}`}>{price}</p>
+
+      {(signUpUrl || contacts.length > 0) && (
+        <div className="mt-5 grid gap-2.5">
+          {signUpUrl && (
+            <ButtonLink href={signUpUrl} external size="lg" className="w-full max-lg:hidden">
+              {t.signUp}
+              <Icon name="external" size={18} />
+            </ButtonLink>
+          )}
+          {contacts.map((action, index) => (
+            <ButtonLink key={action.kind} href={action.href} external size="lg" variant={!signUpUrl && index === 0 && wide ? 'primary' : 'secondary'} className="w-full">
+              <Icon name={action.icon} size={19} />
+              {t.actions[action.kind]}
+            </ButtonLink>
+          ))}
+        </div>
+      )}
+
+      {row.contact.trim() && (
+        <div className="mt-5 flex items-center gap-3 rounded-2xl bg-surface-2 py-2 pl-4 pr-2">
+          <div className="min-w-0 flex-1 py-1">
+            <p className="text-[13px] text-ink-3">{t.contactTitle}</p>
+            <p className="text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{row.contact}</p>
+          </div>
+          <CopyIconButton value={row.contact} label={t.copy} />
+        </div>
+      )}
+
+      <p className="mt-5 flex items-start gap-2.5 text-[14px] leading-snug text-ink-2">
+        <Icon name={row.verified ? 'shieldCheck' : 'info'} size={20} className={`shrink-0 ${row.verified ? 'text-ok' : 'text-gold-ink'}`} />
+        <span>
+          <b className={`font-bold ${row.verified ? 'text-ok' : 'text-gold-ink'}`}>{row.verified ? t.verified : t.unverified}.</b>{' '}
+          {row.verified ? t.verifiedText : t.unverifiedText}
+        </span>
+      </p>
+      <p className="mt-3 text-[14px] leading-snug text-ink-3">{t.safety}</p>
+    </div>
+  );
+
+  // Панель под пальцем: одно главное действие и одно запасное квадратом.
+  const [first, second] = contacts;
+  const spare = signUpUrl ? first : second;
+
+  return (
+    <article className={PAGE}>
+      <DetailBar back={back}>
+        {staff && (
+          <>
+            <Button variant="secondary" size="sm" onClick={() => showEditor(true)} className="max-sm:hidden">
+              <Icon name="pencil" size={16} />
+              {t.edit}
+            </Button>
+            <IconButton icon="pencil" label={t.edit} onClick={() => showEditor(true)} className="sm:hidden" />
+          </>
+        )}
+        <OwnerActions
+          compact
+          table="published_listings"
+          id={row.id}
+          authorId={row.admin_id}
+          onRemoved={() => {
+            startNav('/marketplace');
+            router.push('/marketplace');
+          }}
+        />
+        <IconButton icon="share" label={t.share} data-tip-align="end" onClick={share} className="-mr-2" />
+      </DetailBar>
+
+      {pending && <StatusNote tone="pending" title={staff ? t.pendingStaff : t.pending} />}
+      {pending && staff && (
+        <Review
+          id={row.id}
+          verified={row.verified}
+          t={t}
+          onApproved={refresh}
+          onRejected={() => {
+            startNav('/admin/moderation');
+            router.push('/admin/moderation');
+          }}
+        />
+      )}
+
+      <ListingCover listing={listing} morph whole className={DETAIL_COVER} />
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
+        <div className="min-w-0 pt-6 lg:pt-8">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] font-semibold text-ink-2">
+            {kind && (
+              <span className="inline-flex items-center gap-1.5 text-brand-ink">
+                <Icon name={kind.icon} size={18} />
+                {kind.one[language]}
+              </span>
+            )}
+            {row.type === 'external-center' && <span>{t.ad}</span>}
+          </p>
+          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{row.title}</h1>
+          {row.author_name && (
+            <div className="mt-5">
+              <Host name={row.author_name}>{row.author_role && <p className="text-[14px] text-ink-3">{authorRoleText(row.author_role, language)}</p>}</Host>
+            </div>
+          )}
+
+          <Facts>
+            {row.schedule && <Fact icon="calendar" label={t.when} value={row.schedule} />}
+            <Fact icon={row.format === 'online' ? 'monitor' : 'pin'} label={t.where} value={listingPlace(listing, language)} />
+            {row.category && <Fact icon="tag" label={t.topic} value={row.category} />}
+            {row.spots !== null && <Fact icon="users" label={t.spots} value={row.spots > 0 ? String(row.spots) : spotsText(0, language)} tone={row.spots > 0 ? undefined : 'bg-hot-soft text-hot'} />}
+          </Facts>
+
+          {row.description && (
+            <section className="mt-10">
+              <h2 className={DETAIL_H2}>{t.about}</h2>
+              <LongText text={row.description} />
+            </section>
+          )}
+          <div className="mt-10 lg:hidden">{contactCard}</div>
+        </div>
+
+        <aside className="sticky top-[92px] z-10 -mt-28 hidden lg:block">{contactCard}</aside>
+      </div>
+
+      <ActionBar className="pl-5">
+        <BarNote top={parts.note ?? (row.spots !== null ? spotsText(row.spots, language) : t.price)} main={parts.main} />
+        {signUpUrl ? (
+          <ButtonLink href={signUpUrl} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
+            {t.signUp}
+            <Icon name="external" size={17} />
+          </ButtonLink>
+        ) : first ? (
+          <ButtonLink href={first.href} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
+            <Icon name={first.icon} size={19} />
+            {t.short[first.kind]}
+          </ButtonLink>
+        ) : (
+          <ButtonLink href="/marketplace" variant="secondary" size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
+            {t.back}
+          </ButtonLink>
+        )}
+        {spare && (
+          <a
+            href={spare.href}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            data-press
+            aria-label={t.actions[spare.kind]}
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-[var(--radius-control)] bg-surface-2 text-ink outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            <Icon name={spare.icon} size={21} />
+          </a>
+        )}
+      </ActionBar>
+    </article>
+  );
+}
+
+/**
+ * Решение модератора по заявке. Отметку школы ставит он, а не автор.
+ * Статуса «отклонено» у объявлений в базе нет, поэтому отказ удаляет заявку.
+ */
+function Review({ id, verified, t, onApproved, onRejected }: { id: string; verified: boolean; t: PageText; onApproved: () => void; onRejected: () => void }) {
+  const [checked, setChecked] = useState(verified);
+  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
+
+  async function decide(kind: 'approve' | 'reject') {
+    if (kind === 'reject' && !(await confirmAction({ title: t.rejectTitle, text: t.rejectText, confirm: t.reject }))) return;
+    setBusy(kind);
+    const table = createClient().from('published_listings');
+    const { data, error } = await (kind === 'approve' ? table.update({ status: 'approved', verified: checked }) : table.delete()).eq('id', id).select('id');
+    setBusy(null);
+    // Отказ базы (например, без второго фактора) приходит пустым ответом без ошибки.
     if (error || !data?.length) {
-      setApproveFailed(true);
+      if (error) console.error('listing review:', error.message);
+      toast.error(kind === 'approve' ? t.approveFailed : t.rejectFailed, { duration: 8000 });
       return;
     }
-    setRefreshKey((key) => key + 1);
+    if (kind === 'approve') {
+      toast(t.approved);
+      onApproved();
+    } else {
+      toast(t.rejected, { icon: 'trash' });
+      onRejected();
+    }
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/marketplace"
-          className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-ink-500 outline-none transition-colors duration-150 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          <Icon name="arrow-left" size={16} />
-          {t.back}
-        </Link>
-
-        {/*
-          Убрать карточку может её автор или администрация — и делают это
-          отсюда, со страницы самой карточки. Раньше для этого нужно было
-          знать про раздел «Контент» в админке, а автор туда не ходит вовсе.
-        */}
-        <OwnerActions
-          table="published_listings"
-          id={row.id}
-          /*
-            Удалять карточки витрины политика базы разрешает только
-            администрации (staff delete listings), поэтому автору кнопку не
-            показываем: она ничего бы не сделала.
-          */
-          authorId={null}
-          onRemoved={() => { startNav('/marketplace'); router.push('/marketplace'); }}
-        />
+    <section aria-label={t.review} className="mb-4 rounded-[28px] bg-surface p-5 sm:flex sm:items-center sm:gap-8 sm:px-7">
+      <SwitchRow className="min-w-0 flex-1 !pt-0 sm:!py-0" label={t.verifiedToggle} hint={t.verifiedHint} checked={checked} onChange={setChecked} />
+      <div className="mt-4 flex gap-2.5 sm:mt-0 sm:shrink-0">
+        <Button size="lg" loading={busy === 'approve'} disabled={busy === 'reject'} onClick={() => void decide('approve')} className="min-w-0 flex-1 !px-5">
+          <Icon name="check" size={19} />
+          {t.approve}
+        </Button>
+        <Button size="lg" variant="secondary" loading={busy === 'reject'} disabled={busy === 'approve'} onClick={() => void decide('reject')} className="!px-5">
+          {t.reject}
+        </Button>
       </div>
-
-      {row.status === 'pending' && (
-        <div className="mt-5 flex items-start gap-3 rounded-[var(--radius-card)] bg-gold-soft p-5 text-ink">
-          <Icon name="clock" size={18} className="mt-0.5 shrink-0" />
-          <div>
-            <p className="text-[15px] font-bold">{t.pendingTitle}</p>
-            <p className="mt-1 text-sm">{t.pendingText}</p>
-          </div>
-        </div>
-      )}
-
-      <Reveal immediate>
-        <div className="relative mt-5 aspect-[16/9] w-full overflow-hidden rounded-[28px] sm:aspect-[5/2]">
-          {coverUrl ? <CoverPhoto src={coverUrl} whole fallback={city} /> : city}
-          <span className="absolute left-4 top-4 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-ink">
-            {meta?.title[state.language]}
-          </span>
-        </div>
-      </Reveal>
-
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
-        <div className="min-w-0">
-          <h1 className="text-[32px] leading-[1.08] text-ink sm:text-[44px]">{row.title}</h1>
-          <p className="mt-3 text-[15px] text-ink-3">{[row.author_name, row.author_role].filter(Boolean).join(' · ')}</p>
-          {row.description && (
-            <LinkifiedText text={row.description} className="mt-6 text-[17px] leading-relaxed text-ink-2" />
-          )}
-        </div>
-
-        <aside className="rounded-[var(--radius-card)] bg-surface p-6 lg:sticky lg:top-24">
-          <p className="text-[28px] font-extrabold leading-tight tabular-nums text-ink">
-            {row.price === null
-              ? t.free
-              : `${row.price.toLocaleString('ru-RU')} ${t.perLesson}${row.price_note ? ` / ${row.price_note}` : ''}`}
-          </p>
-
-          {/*
-            Ссылка ведёт наружу, поэтому проверяется ещё раз здесь.
-            Записи в базе старше проверки в форме, и доверять им как безопасным
-            нельзя: href с чужой схемой — это исполняемый код на нашей странице.
-          */}
-          {signUpUrl && (
-            <a
-              className="t-lift mt-4 inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-6 text-[15px] font-bold text-on-brand outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-              href={signUpUrl}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-            >
-              {t.signUp}
-              <Icon name="arrow-right" size={16} />
-            </a>
-          )}
-
-          <dl className="mt-5 space-y-4 text-[15px]">
-            {facts.map(({ icon, label, value }) => (
-              <div key={label} className="flex gap-3">
-                <Icon name={icon} size={18} className="mt-0.5 shrink-0 text-brand" />
-                <div className="min-w-0">
-                  <dt className="text-[13px] text-ink-3">{label}</dt>
-                  <dd className="font-semibold text-ink [overflow-wrap:anywhere]">{value}</dd>
-                </div>
-              </div>
-            ))}
-          </dl>
-
-          <div className="mt-5">
-            <Badge tone={row.verified ? 'success' : 'neutral'}>
-              <Icon name={row.verified ? 'check' : 'close'} size={13} />
-              {row.verified ? t.verified : t.unverified}
-            </Badge>
-            {!row.verified && row.status === 'approved' && <p className="mt-2 text-[13px] text-ink-3">{t.unverifiedHint}</p>}
-          </div>
-        </aside>
-      </div>
-
-      {/*
-        Решение о галочке принимается здесь же, а не заранее в форме
-        публикации. Форма фиксировала «проверено школой» ещё до того, как
-        кто-то из школы это увидел — по сути, автор сам себе её ставил.
-        Теперь это решает администратор, глядя на полное объявление, а не
-        на одну строку в очереди.
-      */}
-      {isAdmin && row.status === 'pending' && (
-        <div className="mt-8 space-y-4 rounded-[var(--radius-card)] bg-surface p-6">
-          <label className="flex items-center gap-2 text-sm font-semibold text-ink-800">
-            <input
-              type="checkbox"
-              checked={verified}
-              onChange={(event) => setVerifiedDraft(event.target.checked)}
-            />
-            {t.verifiedToggle}
-          </label>
-          <Button onClick={approve} disabled={publishing}>
-            <Icon name="check" size={16} />
-            {publishing ? t.approving : t.approve}
-          </Button>
-          {approveFailed && <p className="w-full text-xs font-medium text-danger-600">{t.approveFailed}</p>}
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

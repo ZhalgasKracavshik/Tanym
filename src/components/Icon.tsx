@@ -554,7 +554,7 @@ const EXTRA_PATHS: Partial<Record<IconName, string>> = {
   'key': '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M15 8l2 2"/>',
   'download': '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  'phone': '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  'phone': '<path d="M14 16.5a1.1 1.1 0 0 0 1.3-.4l.5-.6a2 2 0 0 1 1.5-.7h2.6a1.9 1.9 0 0 1 1.9 1.9v2.8a1.9 1.9 0 0 1-1.9 1.9C10.6 21.4 2.6 13.4 2.6 4.1a1.9 1.9 0 0 1 1.9-1.9h2.8a1.9 1.9 0 0 1 1.9 1.9v2.6a2 2 0 0 1-.7 1.5l-.6.5a1.1 1.1 0 0 0-.4 1.3 13.5 13.5 0 0 0 6.5 6.5Z"/>',
   'file': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
   'robot': '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16.5h5M2 13v3M22 13v3"/>',
   'code': '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
@@ -583,6 +583,8 @@ export function Icon({ name, size = 20, className = '', ...props }: IconProps) {
       // чтения с экрана она скрыта: рядом всегда есть подпись.
       aria-hidden="true"
       focusable="false"
+      // По имени motion.css оживляет значок при наведении и нажатии.
+      data-icon={name}
       className={`inline-block shrink-0 ${className}`}
       {...props}
       {...(PATHS[name] ? {} : { dangerouslySetInnerHTML: { __html: EXTRA_PATHS[name] ?? '' } })}

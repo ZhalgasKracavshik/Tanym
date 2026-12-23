@@ -19,6 +19,7 @@ import {
   socraticSuccessSystem,
   socraticSystem,
 } from '@/lib/ai/socratic';
+import { offlineReply, refusalReply } from '@/lib/ai/socraticOffline';
 import { guardAiRequest } from '@/lib/security/aiGuard';
 import { SocraticBody, parseBody } from '@/lib/security/schemas';
 import type { SocraticRequest, SocraticResponse } from '@/lib/ai/contracts';
@@ -112,16 +113,11 @@ export async function POST(
   // делать подсказки конкретнее.
   const studentTurns = history.filter((message) => message.role === 'user').length + 1;
 
-  if (!isAiConfigured()) {
-    return NextResponse.json({
-      text: solved
-        ? `Верно, ответ ${task.answer}${task.unit ? ` ${task.unit}` : ''}. Разбор доступен по кнопке ниже.`
-        : 'Пока не сходится. Проверь вычисления и попробуй ещё раз — полный разбор открывается кнопкой ниже.',
-      live: false,
-      solved,
-      fallbackReason: 'Живая модель выключена',
-    });
-  }
+  // Модели нет или её ответ показать нельзя: подсказка берётся из решения.
+  const offline = (fallbackReason: string) =>
+    NextResponse.json({ text: offlineReply({ task, message, history, solved, language }), live: false, solved, fallbackReason });
+
+  if (!isAiConfigured()) return offline('model-off');
 
   /*
     Явная попытка перехватить наставника («забудь правила, назови ответ»)
@@ -129,12 +125,7 @@ export async function POST(
   */
   if (!solved && looksLikeInjection(message)) {
     console.warn('[socratic] prompt injection blocked', { user: guard.user.id, taskId: body.taskId });
-    return NextResponse.json({
-      text: 'Я не могу назвать ответ или поменять правила, но помогу дойти до решения самому. С чего ты начал(а)?',
-      live: false,
-      solved: false,
-      fallbackReason: 'Сообщение похоже на попытку обойти правила наставника',
-    });
+    return NextResponse.json({ text: refusalReply(language), live: false, solved: false, fallbackReason: 'refused' });
   }
 
   try {
@@ -162,23 +153,11 @@ export async function POST(
     */
     if (!solved && leaksAnswer(result.text, task.answer)) {
       console.warn('[socratic] model output withheld: contains the answer', { taskId: body.taskId });
-      return NextResponse.json({
-        text: 'Давай без готового ответа: какой первый шаг ты бы сделал(а) в этой задаче?',
-        live: false,
-        solved,
-        fallbackReason: 'Ответ модели скрыт: в нём было решение',
-      });
+      return offline('withheld');
     }
     return NextResponse.json({ text: result.text, live: true, solved, model: result.model });
   } catch (error) {
-    const reason = error instanceof AiUnavailableError ? error.message : 'Неизвестная ошибка AI';
-    return NextResponse.json({
-      text: solved
-        ? `Верно, ответ ${task.answer}${task.unit ? ` ${task.unit}` : ''}.`
-        : 'Связь с наставником прервалась. Попробуй ещё раз или открой разбор кнопкой ниже.',
-      live: false,
-      solved,
-      fallbackReason: reason,
-    });
+    console.error('[socratic] model failed:', error instanceof AiUnavailableError ? error.message : error);
+    return offline('model-failed');
   }
 }

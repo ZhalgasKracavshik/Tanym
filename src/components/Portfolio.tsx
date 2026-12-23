@@ -29,7 +29,7 @@ import {
 } from './AchievementCard';
 import { normalizeSocialUrl } from '@/lib/social';
 import { Icon } from './Icon';
-import { PressButton, Spinner, StaggerGroup, StaggerItem } from './motion';
+import { Button } from './ui';
 import { storageObjectName } from '@/lib/storageKey';
 import { useProofUrl } from '@/lib/supabase/proofUrl';
 
@@ -491,16 +491,15 @@ export function AchievementForm({
             Отправлено на проверку. Баллы начислятся после подтверждения.
           </p>
         )}
-        <PressButton
+        <Button
           onClick={() => {
             setStatus('idle');
             setOpen(true);
           }}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)]"
-            >
-          <Icon name="plus" size={17} />
+        >
+          <Icon name="plus" size={18} />
           Добавить достижение
-        </PressButton>
+        </Button>
       </div>
     );
   }
@@ -643,20 +642,12 @@ export function AchievementForm({
       )}
 
       <div className="flex flex-wrap gap-3">
-        <PressButton
-          onClick={submit}
-          disabled={status === 'sending'}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)] disabled:opacity-60"
-            >
-          {status === 'sending' ? <Spinner /> : null}
+        <Button onClick={submit} loading={status === 'sending'}>
           Отправить на проверку
-        </PressButton>
-        <PressButton
-          onClick={() => setOpen(false)}
-          className="h-12 rounded-[var(--radius-control)] bg-surface-2 px-6 text-sm font-medium text-ink-700"
-        >
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
           Отмена
-        </PressButton>
+        </Button>
       </div>
     </div>
   );
@@ -691,18 +682,18 @@ export function PortfolioGrid({
   return (
     /* Зазор шире прежнего: «глиняная» тень карточки крупная и на gap-4
        наползала на соседку, из-за чего ряд выглядел слипшимся. */
-    <StaggerGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <StaggerItem key={item.id}>
+        <div key={item.id} className="aj-reveal">
           <AchievementCard
             achievement={item}
             language={language}
             onDelete={onDelete ? () => onDelete(item.id) : undefined}
             showProof={showProof}
           />
-        </StaggerItem>
+        </div>
       ))}
-    </StaggerGroup>
+    </div>
   );
 }
 

@@ -11,6 +11,8 @@ import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
 import { RouteProgress } from '@/components/RouteProgress';
 import { ProgressSync } from '@/components/ProgressSync';
+import { ConfirmHost } from '@/components/ui/Confirm';
+import { Toaster } from '@/components/ui/Toast';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 import { SchoolAuthProvider } from '@/lib/supabase/useSchoolAuth';
 import { getServerProfile } from '@/lib/supabase/serverProfile';
@@ -159,6 +161,8 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
             <SavedEventsProvider>
               <MotionRoot>
                 <AppShell>{children}</AppShell>
+                <ConfirmHost />
+                <Toaster />
               </MotionRoot>
             </SavedEventsProvider>
           </SchoolAuthProvider>

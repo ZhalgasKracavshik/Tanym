@@ -6,6 +6,8 @@
  * вписать его руками с пробелами, дефисом или строчными — нормализуем.
  */
 
+import type { Language } from './types';
+
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** Вытащить код из того, что вставили: сам код, «ABCD-EFGH» или целая ссылка /s/<код>. */
@@ -57,29 +59,77 @@ export function classLabel(grade: number | null, letter: string | null): string 
   return letter ? `${grade} ${letter}` : String(grade);
 }
 
+type Texts = Record<Language, string>;
+
+/** Код ошибки из функций базы и что он значит для человека. */
+const SCHOOL_ERRORS: readonly (readonly [string, Texts])[] = [
+  ['invite_invalid', {
+    ru: 'Ссылка не работает: её перевыпустили или скопировали не полностью. Попросите новую у учителя.',
+    kk: 'Сілтеме жұмыс істемейді: ол жаңартылған немесе толық көшірілмеген. Мұғалімнен жаңасын сұраңыз.',
+    en: 'This link does not work: it was reissued or copied incompletely. Ask the teacher for a new one.',
+  }],
+  ['students_only', {
+    ru: 'Это ссылка для учеников. Учителю нужна учительская ссылка школы.',
+    kk: 'Бұл сілтеме оқушыларға арналған. Мұғалімге мектептің мұғалімдерге арналған сілтемесі керек.',
+    en: 'This link is for students. Teachers need the school’s teacher link.',
+  }],
+  ['teachers_only', { ru: 'Это действие доступно учителям.', kk: 'Бұл әрекет мұғалімдерге ғана қолжетімді.', en: 'Only teachers can do this.' }],
+  ['leave_first', {
+    ru: 'Вы сейчас в школе как ученик. Сначала выйдите из неё в настройках, раздел «Школа».',
+    kk: 'Сіз қазір мектепте оқушы ретінде тұрсыз. Алдымен баптаулардағы «Мектеп» бөлімінен шығыңыз.',
+    en: 'You are in a school as a student. Leave it first in Settings, section “School”.',
+  }],
+  ['owner_cannot_switch', {
+    ru: 'Вы владелец другой школы. Перейти можно, когда в ней никого не останется.',
+    kk: 'Сіз басқа мектептің иесісіз. Онда ешкім қалмағанда ғана ауыса аласыз.',
+    en: 'You own another school. You can switch once nobody is left in it.',
+  }],
+  ['owner_has_members', {
+    ru: 'Владелец не может выйти, пока в школе есть ученики или учителя.',
+    kk: 'Мектепте оқушылар не мұғалімдер болса, иесі шыға алмайды.',
+    en: 'The owner cannot leave while the school still has students or teachers.',
+  }],
+  ['already_in_school', {
+    ru: 'Вы уже состоите в школе. Чтобы создать новую, сначала выйдите из текущей.',
+    kk: 'Сіз мектепке қосылып қойғансыз. Жаңасын ашу үшін алдымен қазіргісінен шығыңыз.',
+    en: 'You are already in a school. Leave it first to create a new one.',
+  }],
+  ['bad_name', { ru: 'Название школы: от 3 до 160 символов.', kk: 'Мектеп атауы: 3-тен 160 таңбаға дейін.', en: 'School name: 3 to 160 characters.' }],
+  ['bad_grade', { ru: 'Выберите класс от 1 до 12.', kk: '1-ден 12-ге дейінгі сыныпты таңдаңыз.', en: 'Pick a grade from 1 to 12.' }],
+  ['bad_letter', {
+    ru: 'Литера — одна или две буквы, например «Б» или «Ә».',
+    kk: 'Литер бір не екі әріптен тұрады, мысалы «Б» немесе «Ә».',
+    en: 'The class letter is one or two letters, for example “A” or “B”.',
+  }],
+  ['rate_limited', { ru: 'Слишком много школ за сутки. Попробуйте завтра.', kk: 'Бір тәулікте тым көп мектеп ашылды. Ертең қайталап көріңіз.', en: 'Too many schools in one day. Try again tomorrow.' }],
+  ['school_staff_only', { ru: 'Рекомендовать могут учителя школы.', kk: 'Тек мектеп мұғалімдері ұсына алады.', en: 'Only the school’s teachers can recommend.' }],
+  ['event_not_found', { ru: 'Событие не найдено или ещё на проверке.', kk: 'Іс-шара табылмады немесе әлі тексерілуде.', en: 'The event was not found or is still under review.' }],
+  ['note_too_long', { ru: 'Комментарий — до 200 символов.', kk: 'Пікір 200 таңбадан аспауы керек.', en: 'The comment can be up to 200 characters.' }],
+  ['consent_link_invalid', {
+    ru: 'Ссылка устарела или уже использована. Попросите ребёнка прислать новую.',
+    kk: 'Сілтеме ескірген немесе қолданылған. Балаңыздан жаңасын жіберуін сұраңыз.',
+    en: 'The link has expired or was already used. Ask your child to send a new one.',
+  }],
+  ['bad_parent_name', { ru: 'Напишите своё имя, от 2 до 80 символов.', kk: 'Атыңызды жазыңыз, 2-ден 80 таңбаға дейін.', en: 'Enter your name, 2 to 80 characters.' }],
+  ['parent_only', {
+    ru: 'Это ссылка для родителя. Перешлите её маме или папе.',
+    kk: 'Бұл сілтеме ата-анаға арналған. Оны анаңызға не әкеңізге жіберіңіз.',
+    en: 'This link is for a parent. Forward it to your mum or dad.',
+  }],
+  ['already_confirmed', { ru: 'Родитель уже подтвердил согласие.', kk: 'Ата-ана келісімін беріп қойған.', en: 'A parent has already given consent.' }],
+  ['owner_only', { ru: 'Это может только владелец школы.', kk: 'Мұны тек мектеп иесі жасай алады.', en: 'Only the school owner can do this.' }],
+];
+
+const SCHOOL_ERROR_OTHER: Texts = {
+  ru: 'Не получилось. Проверьте связь и попробуйте ещё раз.',
+  kk: 'Болмады. Байланысты тексеріп, қайталап көріңіз.',
+  en: 'That did not work. Check your connection and try again.',
+};
+
 /** Сообщение для человека по коду ошибки из функций базы. */
-export function describeSchoolError(message: string | undefined): string {
+export function describeSchoolError(message: string | undefined, language: Language = 'ru'): string {
   const text = message ?? '';
-  if (text.includes('invite_invalid')) return 'Ссылка не работает: её перевыпустили или скопировали не полностью. Попросите новую у учителя.';
-  if (text.includes('students_only')) return 'Это ссылка для учеников. Учителю нужна учительская ссылка школы.';
-  if (text.includes('teachers_only')) return 'Это действие доступно учителям.';
-  if (text.includes('leave_first')) return 'Вы сейчас в школе как ученик. Сначала выйдите из неё в настройках, раздел «Школа».';
-  if (text.includes('owner_cannot_switch')) return 'Вы владелец другой школы. Перейти можно, когда в ней никого не останется.';
-  if (text.includes('owner_has_members')) return 'Владелец не может выйти, пока в школе есть ученики или учителя.';
-  if (text.includes('already_in_school')) return 'Вы уже состоите в школе. Чтобы создать новую, сначала выйдите из текущей.';
-  if (text.includes('bad_name')) return 'Название школы: от 3 до 160 символов.';
-  if (text.includes('bad_grade')) return 'Выберите класс от 1 до 12.';
-  if (text.includes('bad_letter')) return 'Литера — одна или две буквы, например «Б» или «Ә».';
-  if (text.includes('rate_limited')) return 'Слишком много школ за сутки. Попробуйте завтра.';
-  if (text.includes('school_staff_only')) return 'Рекомендовать могут учителя школы.';
-  if (text.includes('event_not_found')) return 'Событие не найдено или ещё на проверке.';
-  if (text.includes('note_too_long')) return 'Комментарий — до 200 символов.';
-  if (text.includes('consent_link_invalid')) return 'Ссылка устарела или уже использована. Попросите ребёнка прислать новую.';
-  if (text.includes('bad_parent_name')) return 'Напишите своё имя, от 2 до 80 символов.';
-  if (text.includes('parent_only')) return 'Это ссылка для родителя. Перешлите её маме или папе.';
-  if (text.includes('already_confirmed')) return 'Родитель уже подтвердил согласие.';
-  if (text.includes('owner_only')) return 'Это может только владелец школы.';
-  return 'Не получилось. Проверьте связь и попробуйте ещё раз.';
+  return (SCHOOL_ERRORS.find(([code]) => text.includes(code))?.[1] ?? SCHOOL_ERROR_OTHER)[language];
 }
 
 /**
@@ -110,7 +160,8 @@ export function writePendingSchoolCode(code: string | null) {
 }
 
 /** Кому адресована рекомендация: «всей школе», «9 параллели», «9 Б». */
-export function targetLabel(grade: number | null, letter: string | null): string {
-  if (grade == null) return 'всей школе';
-  return letter ? `${grade} ${letter}` : `${grade} параллели`;
+export function targetLabel(grade: number | null, letter: string | null, language: Language = 'ru'): string {
+  if (grade == null) return { ru: 'всей школе', kk: 'бүкіл мектепке', en: 'the whole school' }[language];
+  if (letter) return `${grade} ${letter}`;
+  return { ru: `${grade} параллели`, kk: `барлық ${grade}-сыныпқа`, en: `all of grade ${grade}` }[language];
 }

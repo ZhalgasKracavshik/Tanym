@@ -22,7 +22,6 @@ import { createClient } from '@/lib/supabase/client';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
-import { LiftCard, StaggerGroup, StaggerItem } from './motion';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { useReactions } from '@/lib/supabase/reactions';
@@ -187,7 +186,7 @@ export function ActivityFeedItem({ item, footer }: { item: FeedItem; footer?: Re
   const videoUrl = safeExternalUrl(item.video_url);
 
   return (
-    <LiftCard className="overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-rest)]">
+    <div className="aj-card overflow-hidden rounded-[var(--radius-card)] bg-surface">
       <Link href={item.link} className="block">
         <div className="flex items-start gap-3 p-5">
           {/*
@@ -304,7 +303,7 @@ export function ActivityFeedItem({ item, footer }: { item: FeedItem; footer?: Re
       )}
 
       {footer}
-    </LiftCard>
+    </div>
   );
 }
 
@@ -346,9 +345,9 @@ export function ActivityFeed({ limit = 20, refreshKey = 0 }: { limit?: number; r
       Интервал шире прежнего: у «глиняной» карточки крупная мягкая тень,
       и на трёх пикселях зазора она наползала на соседнюю запись.
     */
-    <StaggerGroup className="space-y-5">
+    <div className="space-y-5">
       {items.map((item) => (
-        <StaggerItem key={`${item.kind}-${item.id}`}>
+        <div key={`${item.kind}-${item.id}`} className="aj-reveal">
           <ActivityFeedItem
             item={item}
             footer={
@@ -361,8 +360,8 @@ export function ActivityFeed({ limit = 20, refreshKey = 0 }: { limit?: number; r
               </div>
             }
           />
-        </StaggerItem>
+        </div>
       ))}
-    </StaggerGroup>
+    </div>
   );
 }
