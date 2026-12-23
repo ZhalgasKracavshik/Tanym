@@ -232,7 +232,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-      Мимо прокси — только настоящие файлы из public: в корне (og.png,
+      Мимо прокси — только настоящие файлы из public: в корне (og.jpg,
       robots.txt, sitemap.xml…), в /sounds, картинки города /city/<имя>.webp
       и его 3D-модели /city/m/<имя>.bin (сама страница /city проверяется).
       Раньше исключение срабатывало

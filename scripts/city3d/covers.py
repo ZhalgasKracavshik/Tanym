@@ -55,7 +55,7 @@ def main():
                 png.with_suffix('.part.png').rename(png)
                 print(name, round(time.time() - start), 's', flush=True)
             im = bloom(Image.open(png).convert('RGB'), night)
-            im.save(Path(public) / f'{name}.webp', quality=78, method=6)
+            im.save(Path(public) / f'{name}.webp', quality=72 if im.width <= 800 else 62, method=6)
 
 
 main()

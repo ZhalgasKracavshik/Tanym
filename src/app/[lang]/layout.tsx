@@ -56,9 +56,9 @@ const BASE_METADATA: Metadata = {
     title: `${SITE_NAME} — не пропусти олимпиаду из-за дедлайна`,
     description: DESCRIPTION,
     locale: 'ru_KZ',
-    images: [{ url: '/og.png', width: 1200, height: 630, alt: `${SITE_NAME} — афиша олимпиад и конкурсов` }],
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: `${SITE_NAME} — афиша олимпиад и конкурсов` }],
   },
-  twitter: { card: 'summary_large_image', images: ['/og.png'] },
+  twitter: { card: 'summary_large_image', images: ['/og.jpg'] },
   icons: { icon: [{ url: '/favicon.ico' }, { url: '/icon-192.png', type: 'image/png', sizes: '192x192' }], apple: '/apple-icon.png' },
   appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: 'default' },
   // Код подтверждения из Google Search Console (Настройки → Подтверждение → HTML-тег).

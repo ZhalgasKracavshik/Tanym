@@ -53,7 +53,7 @@
 - `sitemap.xml` с событиями афиши, `robots.txt`;
 - заголовок и описание у каждого события;
 - разметка schema.org (WebSite с написаниями «AltynJol / Altyn Jol / Altyn Zhol / Алтын жол», Event у событий);
-- картинка-превью `og.png`, иконки, manifest.
+- картинка-превью `og.jpg`, иконки, manifest.
 
 Что сделать вам:
 1. **search.google.com/search-console** → Add property → **URL prefix** → адрес сайта.
