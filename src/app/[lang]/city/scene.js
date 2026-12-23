@@ -275,8 +275,9 @@ float shadowAt(vec3 s){
 vec3 skyAt(vec3 r){
  float up=max(r.y,0.);
  vec3 day=mix(vec3(.72,.87,.97),vec3(.2,.47,.88),min(up/.55,1.));
- vec2 q=r.xz/(up+.35)*1.9+time*.012;
- day=mix(day,vec3(1.,.99,.97),.85*smoothstep(.46,.74,noise2(q)*.62+noise2(q*2.3+4.)*.38));
+ // Облака на конечной высоте: отражение плывёт по скату, а не красит его целиком.
+ vec2 q=r.xz/(up+.35)*1.9+wc.xz*.34+time*.012;
+ day=mix(day,vec3(1.,.99,.97),.8*smoothstep(.5,.76,noise2(q)*.62+noise2(q*2.3+4.)*.38));
  day=mix(day*1.3,vec3(.16,.34,.4),smoothstep(.02,-.22,r.y));
  vec3 dark=mix(vec3(.12,.22,.61),vec3(.05,.12,.41),min(up/.6,1.));
  return mix(day,mix(dark,vec3(.05,.07,.13),smoothstep(.02,-.22,r.y)),night);
@@ -355,6 +356,8 @@ void main(){
  if(!plain)glow=max(glow,pow(map.z,2.5)*2.*exp(-max(p.y,0.)*1.1));
  float chance=B.y;
  if(mat==1.)B.y=0.;
+ // В складках облаков рассеянный свет: провалы не должны чернеть.
+ if(mat==8.){B.x=mix(.6,1.,B.x);B.y*=.3;glow*=.2;}
  if(mat==7.){
  float g=noise2(p.xz*1.3),s=noise2(p.xz*28.);
  al*=mix(vec3(.72,.82,.62),vec3(1.16,1.1,.86),smoothstep(.3,.72,g))*(.82+.34*s);
@@ -362,7 +365,7 @@ void main(){
  if(mat==6.){
  // Кроны мятые, как из листьев: шум по поверхности и сбитая нормаль.
  float s=noise2(p.xz*9.+p.y*7.),l=noise2(vec2(p.x*23.+p.y*17.,p.z*23.-p.y*19.));
- al*=(.96+.42*s)*(.8+.4*l);
+ al=pow(al,vec3(1.14))*(.8+.55*s)*(.62+.72*l);
  N=normalize(N+.55*(vec3(l,noise2(p.zy*21.+3.),noise2(p.yx*22.+9.))-.5));
  lam=max(dot(N,lightV)*.8+.2,0.);
  }
@@ -614,7 +617,7 @@ void main(){
     gl.disable(gl.BLEND);
     final.use();
     final.set('night', night);
-    final.set('blur', ambient ? 0.7 : 0.35);
+    final.set('blur', ambient ? 0.4 : 0.25);
     final.set('span', 2 * halfW);
     final.set('screen', [canvas.width, canvas.height]);
     final.bind('beauty', frameBuffer.c, 0);

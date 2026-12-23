@@ -134,6 +134,7 @@ export const loadModel = async (name) => (await load(name))[0];
  */
 export function assemble(main, props) {
   const items = main.spots.map(([kind, ...rest]) => [props[kind], ...rest]);
+  const lamps = main.spots.filter(([kind]) => kind === 'lamp').map(([, x, y, z, s]) => [x, y + 0.93 * s, z]);
   let n = main.n,
     k = main.index.length,
     span = main.span;
@@ -180,6 +181,20 @@ export function assemble(main, props) {
       small[v * 16 + 15] = m.light[o + 1] >> 1;
     }
     for (let i = 0; i < m.index.length; i++) index[e++] = m.index[i] + base;
+    if (m === props.lamp || base === 0) return;
+    // Ночью ближние фонари подсвечивают листву. Шкала та же, что у glow в scene.js.
+    for (const [lx, ly, lz] of lamps) {
+      if (Math.hypot(lx - x, lz - z) > 1.9) continue;
+      for (let i = 0, j = base; i < m.n; i++, j++) {
+        const dx = lx - main.mid[0] - shorts[j * 8] / out,
+          dy = ly - main.mid[1] - shorts[j * 8 + 1] / out,
+          dz = lz - main.mid[2] - shorts[j * 8 + 2] / out,
+          d2 = dx * dx + dy * dy + dz * dz + 0.02,
+          face = (dx * small[j * 16 + 12] + dy * small[j * 16 + 13] + dz * small[j * 16 + 14]) / (127 * Math.sqrt(d2));
+        const glow = Math.pow(bytes[j * 16 + 7] / 255, 2.5) * 3.1 + (0.3 * Math.max(0, 0.25 + 0.75 * face)) / d2;
+        bytes[j * 16 + 7] = 255 * Math.pow(Math.min(1, glow / 3.1), 0.4);
+      }
+    }
   }
   put(main, 0, 0, 0, 1, 0, 0);
   for (const [p, x, y, z, s, yaw, tint] of items) put(p, x, y, z, s, yaw, tint);
