@@ -159,12 +159,12 @@ export function SchoolSummary({ owner = false }: { owner?: boolean }) {
                 <li key={rec.id} className="group flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-3 sm:gap-4">
                   {/* Срок: сколько дней осталось подать заявку */}
                   <span
-                    className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] leading-none ${
+                    className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] leading-none ${
                       left <= 3 ? 'bg-hot text-white' : 'bg-bg text-ink'
                     }`}
                   >
                     <span className="text-[17px] font-extrabold tabular-nums">{Math.max(left, 0)}</span>
-                    <span className="mt-0.5 text-[10px] font-semibold opacity-70">{pluralRu(Math.max(left, 0), 'день', 'дня', 'дней')}</span>
+                    <span className="mt-0.5 text-[12px] font-semibold opacity-70">{pluralRu(Math.max(left, 0), 'день', 'дня', 'дней')}</span>
                   </span>
                   <div className="min-w-0 flex-1">
                     <Link href={`/events/${rec.eventId}`} className="block truncate text-[15px] font-bold text-ink-900 hover:text-accent">
@@ -206,7 +206,7 @@ function Metric({ value, label, tone }: { value: number; label: string; tone: st
   return (
     <div className="text-right">
       <p className={`text-[17px] font-extrabold leading-none tabular-nums ${tone}`}>{value}</p>
-      <p className="mt-1 text-[11px] font-semibold text-ink-3">{label}</p>
+      <p className="mt-1 text-[12px] font-semibold text-ink-3">{label}</p>
     </div>
   );
 }
@@ -222,7 +222,7 @@ function Ring({ pct, savedPct, title }: { pct: number; savedPct: number; title: 
         <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-gold" strokeDasharray={`${(savedPct / 100) * c} ${c}`} />
         <circle cx="20" cy="20" r={r} fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-ok" strokeDasharray={`${(pct / 100) * c} ${c}`} />
       </svg>
-      <span className="text-[11px] font-extrabold tabular-nums text-ink">{pct}%</span>
+      <span className="text-[12px] font-extrabold tabular-nums text-ink">{pct}%</span>
     </span>
   );
 }

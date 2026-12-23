@@ -12,9 +12,9 @@
  * всегда ставит явную тему, противоположную той, что сейчас на экране.
  */
 
-import { useSyncExternalStore, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { useStore } from './StoreProvider';
-import { useThemeChoice } from './Switches';
+import { useResolvedTheme } from './Switches';
 import type { Dict } from '@/lib/i18n';
 
 const TEXT: Dict<{ toLight: string; toDark: string }> = {
@@ -22,26 +22,6 @@ const TEXT: Dict<{ toLight: string; toDark: string }> = {
   kk: { toLight: 'Ашық тақырыпқа ауысу', toDark: 'Қараңғы тақырыпқа ауысу' },
   en: { toLight: 'Switch to light theme', toDark: 'Switch to dark theme' },
 };
-
-const DARK_QUERY = '(prefers-color-scheme: dark)';
-
-function subscribeSystem(listener: () => void) {
-  const media = window.matchMedia(DARK_QUERY);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
-
-/** Какая тема реально на экране: «как в системе» раскрывается через медиазапрос. */
-function useResolvedTheme(): ['light' | 'dark', (next: 'light' | 'dark') => void] {
-  const [choice, setChoice] = useThemeChoice();
-  const systemDark = useSyncExternalStore(
-    subscribeSystem,
-    () => window.matchMedia(DARK_QUERY).matches,
-    () => true,
-  );
-  const resolved = choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
-  return [resolved, setChoice];
-}
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { ready: Promise<void> };
@@ -105,9 +85,9 @@ export function ThemeToggle({ className = '', size = 36 }: { className?: string;
         data-on={resolved === 'light'}
         className="aj-tt-icon absolute"
       >
-        <circle cx="12" cy="12" r="4" fill="#ffb020" stroke="#ff7a1a" />
+        <circle cx="12" cy="12" r="4" fill="#ffc23d" stroke="#e98a00" />
         <path
-          stroke="#ff7a1a"
+          stroke="#e98a00"
           d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
         />
       </svg>

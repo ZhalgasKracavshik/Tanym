@@ -58,7 +58,7 @@ export function TeacherPicks({ events, lang }: { events: SchoolEvent[]; lang: La
                 href={`/events/${event.id}`}
                 className="flex items-start gap-3 rounded-[var(--radius-card)] bg-surface p-3 transition-colors "
               >
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-ink">
                   <Icon name="megaphone" size={16} />
                 </span>
                 <span className="min-w-0 flex-1">

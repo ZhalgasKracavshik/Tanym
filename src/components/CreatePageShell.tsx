@@ -20,7 +20,7 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
-import { EmptyState, Kicker, Skeleton } from './ui';
+import { EmptyState, Skeleton } from './ui';
 import { Reveal } from './motion';
 
 import type { SchoolRole } from '@/lib/roles';
@@ -28,7 +28,6 @@ import type { SchoolRole } from '@/lib/roles';
 export function CreatePageShell({
   backHref,
   backLabel,
-  kicker,
   title,
   description,
   requireRole,
@@ -36,7 +35,6 @@ export function CreatePageShell({
 }: {
   backHref: string;
   backLabel: string;
-  kicker: string;
   title: string;
   description?: string;
   requireRole: SchoolRole | SchoolRole[];
@@ -46,7 +44,7 @@ export function CreatePageShell({
   const allowed = Array.isArray(requireRole) ? requireRole : [requireRole];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-3xl px-4 py-5 lg:py-8 sm:px-6">
       <Link
         href={backHref}
         className="tap inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-ink-500 outline-none transition-colors duration-150 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
@@ -57,9 +55,8 @@ export function CreatePageShell({
 
       <Reveal immediate>
         <div className="mt-5">
-          <Kicker>{kicker}</Kicker>
-          <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{title}</h1>
-          {description && <p className="mt-2 max-w-2xl text-sm text-ink-500">{description}</p>}
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{title}</h1>
+          {description && <p className="mt-3 max-w-2xl text-[15px] text-ink-3">{description}</p>}
         </div>
       </Reveal>
 

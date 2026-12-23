@@ -1,10 +1,11 @@
 'use client';
 
 /**
- * Шапка лендинга.
+ * Шапка лендинга и открытой афиши.
  *
- * Гостю — «Войти / Регистрация», вошедшему — кнопка профиля с меню
- * (ProfileMenu).
+ * Гостю «Войти» и «Создать аккаунт», вошедшему кнопка профиля с меню. На
+ * лендинге лежит прямо на картинке города и становится стеклянной, когда
+ * страница прокручена.
  */
 
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import type { Dict } from '@/lib/i18n';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { ProfileMenu } from './ProfileMenu';
+import { SearchButton } from './SiteTopbar';
 
 const TEXT: Dict<{
   profile: string;
@@ -40,11 +42,7 @@ export function SiteHeader() {
   const t = TEXT[state.language];
   const onLanding = pathname === '/';
 
-  /*
-    Состояние прокрутки: у самого верха шапка сливается с полосой первого
-    экрана, после прокрутки получает тонкую линию снизу. Слушатель пассивный
-    и меняет состояние только при переходе через порог.
-  */
+  // Слушатель пассивный и меняет состояние только при переходе через порог.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -53,38 +51,43 @@ export function SiteHeader() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const link = 't-ul rounded-sm text-[15px] font-semibold text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  const link =
+    't-lift hidden h-10 items-center rounded-full px-4 text-[15px] font-semibold text-ink outline-none hover:bg-surface/60 focus-visible:ring-2 focus-visible:ring-brand';
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-[box-shadow] duration-200 ${onLanding ? 'bg-sage' : 'bg-bg'} ${
-        scrolled ? 'shadow-[0_1px_0_var(--line)]' : ''
-      }`}
+      className={`sticky top-0 z-50 h-16 transition-[background-color,backdrop-filter] duration-300 sm:h-[72px] ${
+        onLanding ? '-mb-16 sm:-mb-[72px]' : ''
+      } ${scrolled || !onLanding ? 'bg-glass backdrop-blur-xl backdrop-saturate-150' : ''}`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ink">
-          <Logo size={28} className="text-ink-900" />
+      <div className="mx-auto flex h-full max-w-[1360px] items-center gap-2 px-4 sm:px-6">
+        <Link href="/" className="mr-auto flex shrink-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand lg:mr-6">
+          <Logo size={28} className="text-ink" />
         </Link>
 
-        <nav className="flex shrink-0 items-center gap-3 sm:gap-6">
-          <Link href="/events" className={`hidden md:inline ${link}`}>
+        <nav className="hidden flex-1 items-center gap-1 md:flex">
+          <Link href="/events" className={`${link} md:inline-flex`}>
             {t.events}
           </Link>
-          <Link href="/archive" className={`hidden lg:inline ${link}`}>
+          <Link href="/archive" className={`${link} lg:inline-flex`}>
             {t.archive}
           </Link>
-          <Link href={onLanding ? '#schools' : '/#schools'} className={`hidden lg:inline ${link}`}>
+          <Link href={onLanding ? '#schools' : '/#schools'} className={`${link} lg:inline-flex`}>
             {t.schools}
           </Link>
-          <ThemeToggle size={40} />
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <SearchButton />
+          <ThemeToggle size={40} className="!bg-transparent hover:!bg-surface/60" />
           {guest ? (
             <>
-              <Link href="/login" className={`hidden sm:inline ${link}`}>
+              <Link href="/login" className={`${link} sm:inline-flex`}>
                 {t.login}
               </Link>
               <Link
                 href="/register"
-                className="t-lift inline-flex h-10 items-center rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
+                className="t-lift ml-1 inline-flex h-10 items-center whitespace-nowrap rounded-full bg-marker px-4 text-sm font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:h-11 sm:px-5"
               >
                 {t.signup}
               </Link>
@@ -92,7 +95,7 @@ export function SiteHeader() {
           ) : (
             <ProfileMenu showName />
           )}
-        </nav>
+        </div>
       </div>
     </header>
   );

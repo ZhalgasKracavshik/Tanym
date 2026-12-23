@@ -141,7 +141,7 @@ export function InterestPicker({
         {custom.map((id) => (
           <span
             key={id}
-            className={`inline-flex items-center gap-1 rounded-full bg-accent font-semibold text-white ${chipH} pr-1.5`}
+            className={`inline-flex items-center gap-1 rounded-full bg-accent font-semibold text-on-brand ${chipH} pr-1.5`}
           >
             {id}
             <button
@@ -193,7 +193,7 @@ export function InterestPicker({
                 inputRef.current?.focus();
               }}
               aria-label={t.add}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-on-brand"
             >
               <Icon name="plus" size={14} />
             </button>

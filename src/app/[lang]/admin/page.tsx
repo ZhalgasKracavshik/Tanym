@@ -53,7 +53,7 @@ function Overview({ pendingAchievements }: { pendingAchievements?: number | null
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
+            <p className="text-[13px] font-semibold text-ink-400">
               Требует внимания
             </p>
             {pendingEvents === null || pendingListings === null || pendingMaterials === null || pendingAchievements === null ? (
@@ -73,7 +73,7 @@ function Overview({ pendingAchievements }: { pendingAchievements?: number | null
           {waiting > 0 && (
             <Link
               href="/admin/moderation"
-              className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-lift)]"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] px-4 py-2.5 text-sm font-semibold bg-marker text-on-marker t-lift shadow-[var(--shadow-lift)]"
                     >
               Перейти к проверке
               <Icon name="arrowRight" size={16} />
@@ -116,8 +116,8 @@ function Overview({ pendingAchievements }: { pendingAchievements?: number | null
 
 function Stat({ label, value }: { label: string; value: number | null }) {
   return (
-    <div className="rounded-[var(--radius-control)] border border-ink-200 bg-surface p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</p>
+    <div className="rounded-[var(--radius-control)] bg-surface p-4">
+      <p className="text-[13px] font-medium text-ink-400">{label}</p>
       {value === null ? (
         <Skeleton className="mt-2 h-8 w-12" />
       ) : (

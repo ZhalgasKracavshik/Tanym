@@ -1,19 +1,18 @@
 'use client';
 
 /**
- * Карточка события. Спокойная: белая плитка с тонкой рамкой, без цветных
- * корешков и крупных цифр.
+ * Карточка события: картинка района города, срок и «сохранить».
  *
- *  - «card»: плитка для сетки на ПК.
- *  - «row»: компактная строка для списка на телефоне.
- *  - «auto»: строка на телефоне, плитка от sm.
+ *  - «card»: картинка сверху, для сетки.
+ *  - «row»: картинка слева, для списков и узких колонок.
+ *  - «auto»: строка на телефоне, карточка с картинкой от sm.
  *
- * Цвет означает только срочность и занимает мало места: точка и текст
- * «3 дня» красные до трёх дней, янтарные до недели, серые дальше. Вся
- * карточка одна ссылка (растянутая ссылка заголовка), «сохранить»
- * отдельная кнопка поверх.
+ * Цвет означает только срочность: плашка срока красная до трёх дней, золотая
+ * до недели, спокойная дальше. Вся карточка одна ссылка (растянутая ссылка
+ * заголовка), «сохранить» отдельная кнопка поверх.
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { useState } from 'react';
 import Link from '@/lib/navigation';
 import {
@@ -27,7 +26,7 @@ import {
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
 import { Icon } from './Icon';
-import { KIND_COLOR } from './EventCover';
+import { EventCover } from './EventCover';
 
 const TEXT: Dict<{
   days: (n: number) => string;
@@ -90,8 +89,7 @@ const TEXT: Dict<{
 function monthShort(iso: string, lang: Language) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return { day: '—', month: '' };
-  const locale = lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU';
-  const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
+  const month = dateFormat(lang, { month: 'short', timeZone: 'UTC' })
     .format(new Date(Date.UTC(y, m - 1, d, 12)))
     .replace('.', '')
     .slice(0, 3);
@@ -114,30 +112,53 @@ export function DaysChip({ days, lang, className = '' }: { days: number; lang: L
   );
 }
 
-function SaveButton({
+/** Плашка срока поверх картинки: крупнее чипа и читается на любом фоне. */
+export function DaysBadge({
+  days,
+  lang,
+  className = '',
+  show = 'inline-flex',
+}: {
+  days: number;
+  lang: Language;
+  className?: string;
+  /** Класс отображения: на узкой раскладке плашку заменяет DaysChip. */
+  show?: string;
+}) {
+  const t = TEXT[lang];
+  if (days < 0) return null;
+  const tone = days <= 3 ? 'bg-[#c93222] text-white' : days <= 7 ? 'bg-gold text-[#3a2500]' : 'bg-glass text-ink backdrop-blur-md';
+  return (
+    <span className={`h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold tabular-nums ${show} ${tone} ${className}`}>
+      <Icon name="clock" size={14} strokeWidth={2.4} />
+      {days === 0 ? t.lastDay : t.days(days)}
+    </span>
+  );
+}
+
+const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+/** «Сохранить»: закладка заливается золотом, вокруг разлетаются искры. */
+export function SaveButton({
   saved,
   onToggle,
   lang,
   eventId,
+  className = '',
 }: {
   saved: boolean | null;
   onToggle?: () => void;
   lang: Language;
   eventId: string;
+  className?: string;
 }) {
   const t = TEXT[lang];
-  const [pop, setPop] = useState(false);
-  const base =
-    't-lift relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  const [burst, setBurst] = useState(0);
+  const base = `t-lift grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`;
   if (saved === null) {
     return (
-      <Link
-        href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`}
-        aria-label={t.saveLogin}
-        title={t.saveLogin}
-        className={`${base} text-ink-3 hover:bg-surface-2 hover:text-ink-900`}
-      >
-        <Icon name="star" size={16} />
+      <Link href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`} aria-label={t.saveLogin} title={t.saveLogin} className={base}>
+        <Icon name="bookmark" size={18} />
       </Link>
     );
   }
@@ -145,16 +166,24 @@ function SaveButton({
     <button
       type="button"
       onClick={() => {
-        if (!saved) setPop(true);
+        if (!saved) setBurst((n) => n + 1);
         onToggle?.();
       }}
-      onAnimationEnd={() => setPop(false)}
       aria-pressed={saved}
       aria-label={saved ? t.saved : t.save}
       title={saved ? t.saved : t.save}
-      className={`${base} ${saved ? 'text-ink-900' : 'text-ink-3 hover:bg-surface-2 hover:text-ink-900'} ${pop ? 't-pop' : ''}`}
+      className={base}
     >
-      <Icon name="star" size={16} className={saved ? 'fill-[var(--marker)] text-[color:var(--on-marker)]' : ''} />
+      <span key={`icon-${burst}`} className={`grid place-items-center ${burst && saved ? 't-pop' : ''}`}>
+        <Icon name="bookmark" size={18} className={saved ? 'fill-gold text-gold-ink' : ''} />
+      </span>
+      {burst > 0 && saved && (
+        <span key={burst} aria-hidden className="aj-burst">
+          {SPARKS.map((angle) => (
+            <i key={angle} style={{ ['--a' as string]: `${angle}deg` }} />
+          ))}
+        </span>
+      )}
     </button>
   );
 }
@@ -164,12 +193,50 @@ function shortDate(iso: string, lang: Language) {
   return `${Number(day) || day} ${month}`;
 }
 
+/* Tailwind видит только целые классы, поэтому три раскладки выписаны полностью. */
+const LAYOUT = {
+  row: {
+    card: 'flex gap-3.5 p-2.5 pr-12',
+    cover: 'w-24 self-stretch rounded-2xl',
+    badge: 'hidden',
+    chip: 'flex',
+    body: 'py-1.5',
+    title: 'text-[15px] line-clamp-2',
+    org: 'hidden',
+    foot: 'mt-1.5',
+    save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink',
+  },
+  card: {
+    card: 'flex flex-col',
+    cover: 'aspect-[16/9] w-full rounded-t-[var(--radius-card)]',
+    badge: 'inline-flex',
+    chip: 'hidden',
+    body: 'flex flex-1 flex-col p-5',
+    title: 'text-[17px] line-clamp-3',
+    org: 'line-clamp-1',
+    foot: 'mt-auto pt-4',
+    save: 'right-3 top-3 bg-glass text-ink backdrop-blur-md',
+  },
+  auto: {
+    card: 'flex gap-3.5 p-2.5 pr-12 sm:flex-col sm:gap-0 sm:p-0',
+    cover: 'w-24 self-stretch rounded-2xl sm:aspect-[16/9] sm:w-full sm:self-auto sm:rounded-b-none sm:rounded-t-[var(--radius-card)]',
+    badge: 'hidden sm:inline-flex',
+    chip: 'flex sm:hidden',
+    body: 'py-1.5 sm:flex sm:flex-1 sm:flex-col sm:p-5',
+    title: 'text-[15px] line-clamp-2 sm:text-[17px] sm:line-clamp-3',
+    org: 'hidden sm:line-clamp-1',
+    foot: 'mt-1.5 sm:mt-auto sm:pt-4',
+    save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink sm:right-3 sm:top-3 sm:bg-glass sm:text-ink sm:backdrop-blur-md',
+  },
+} as const;
+
 export function EventCard({
   event,
   lang,
   saved,
   onToggleSave,
   variant = 'auto',
+  morph = false,
 }: {
   event: SchoolEvent;
   lang: Language;
@@ -177,115 +244,62 @@ export function EventCard({
   saved: boolean | null;
   onToggleSave?: () => void;
   variant?: 'card' | 'row' | 'auto';
+  /** Картинка перетекает в страницу события. Событие на странице должно быть одно. */
+  morph?: boolean;
 }) {
-  if (variant === 'auto') {
-    return (
-      <>
-        <div className="sm:hidden">
-          <EventCard event={event} lang={lang} saved={saved} onToggleSave={onToggleSave} variant="row" />
-        </div>
-        <div className="hidden h-full sm:block">
-          <EventCard event={event} lang={lang} saved={saved} onToggleSave={onToggleSave} variant="card" />
-        </div>
-      </>
-    );
-  }
-
   const t = TEXT[lang];
+  const css = LAYOUT[variant];
   const status = eventStatus(event);
   const days = daysLeftUntil(event.registrationDeadline);
   const running = status === 'open' || status === 'closing-soon';
-  const grades = gradesLabel(event.grades, t.gradeShort);
-  const kind = EVENT_KIND[event.type][lang];
-  const where = event.online ? t.online : event.location;
-  const dim = status === 'past' ? 'opacity-60' : '';
-  const wide = variant === 'card';
-  const deadline = `${t.stub} ${shortDate(event.registrationDeadline, lang)}`;
-  const deadlineText = lang === 'kk' ? kkUntil(shortDate(event.registrationDeadline, lang)) : deadline;
-
-  const title = (
-    <Link
-      href={`/events/${event.id}`}
-      className="outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-ink"
-    >
-      {event.title}
-    </Link>
-  );
-
-  const statusLine = running ? (
-    <DaysChip days={days} lang={lang} />
-  ) : (
-    <span className="text-[12px] font-semibold leading-none text-ink-3">{status === 'past' ? t.past : t.closed}</span>
-  );
-
-  const kindLine = (
-    <p className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink-3">
-      <span aria-hidden className="h-2 w-2 shrink-0 rounded-[3px]" style={{ background: KIND_COLOR[event.type] }} />
-      <span className="truncate">{kind}</span>
-    </p>
-  );
-
-  const meta = [where, grades].filter(Boolean) as string[];
-
-  if (!wide) {
-    return (
-      <article
-        className={`t-lift relative flex min-w-0 gap-3 rounded-[var(--radius-card)] bg-surface py-3 pl-4 pr-2 transition-colors ${dim}`}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-3">
-            {kindLine}
-            <span className="ml-auto shrink-0">{statusLine}</span>
-          </div>
-          <h3 className="mt-1.5 line-clamp-2 text-[15px] font-bold leading-[1.3] text-ink-900">{title}</h3>
-          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 text-[12.5px] text-ink-3">
-            <span className="whitespace-nowrap">{deadlineText}</span>
-            {meta.map((part) => (
-              <span key={part} className="truncate before:mr-2 before:content-['·']">
-                {part}
-              </span>
-            ))}
-          </p>
-        </div>
-        <div className="self-center">
-          <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} />
-        </div>
-      </article>
-    );
-  }
+  const date = shortDate(event.registrationDeadline, lang);
+  const facts = [
+    lang === 'kk' ? kkUntil(date) : `${t.stub} ${date}`,
+    event.online ? t.online : event.location,
+    gradesLabel(event.grades, t.gradeShort),
+    event.free ? t.free : null,
+  ].filter(Boolean);
+  const stopped = status === 'past' ? t.past : t.closed;
 
   return (
-    <article
-      className={`t-lift relative flex h-full min-w-0 flex-col rounded-[var(--radius-card)] bg-surface p-5 transition-colors ${dim}`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        {kindLine}
-        {statusLine}
-      </div>
-      <h3 className="mt-3 line-clamp-3 text-[16.5px] font-bold leading-[1.3] tracking-[-0.005em] text-ink-900">{title}</h3>
-      {event.organizer && <p className="mt-1.5 line-clamp-1 text-[13px] text-ink-3">{event.organizer}</p>}
-      <div className="mt-auto flex items-end justify-between gap-3 pt-5">
-        <div className="min-w-0 space-y-1 text-[12.5px] text-ink-2">
-          <p className="flex items-center gap-1.5">
-            <Icon name="calendar" size={13} className="shrink-0 text-ink-3" />
-            <span className="truncate">{deadlineText}</span>
-            {event.verifiedAt && <Icon name="shieldCheck" size={13} className="shrink-0 text-ok" aria-label={t.verified} />}
+    <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card} ${running ? '' : 'opacity-70'}`}>
+      <EventCover event={event} morph={morph} className={`shrink-0 ${css.cover}`}>
+        {running ? (
+          <DaysBadge days={days} lang={lang} className="absolute left-3 top-3" show={css.badge} />
+        ) : (
+          <span className={`absolute left-3 top-3 h-8 items-center rounded-full bg-glass px-3 text-[13px] font-bold text-ink-2 backdrop-blur-md ${css.badge}`}>{stopped}</span>
+        )}
+      </EventCover>
+
+      <div className={`min-w-0 flex-1 ${css.body}`}>
+        <div className={`mb-1 h-4 items-center gap-2 text-[12px] font-semibold text-ink-3 ${css.chip}`}>
+          {running ? <DaysChip days={days} lang={lang} /> : stopped}
+          <span className="truncate font-medium">{EVENT_KIND[event.type][lang]}</span>
+        </div>
+        <h3 className={`font-bold leading-[1.28] tracking-[-0.01em] text-ink ${css.title}`}>
+          <Link
+            href={`/events/${event.id}`}
+            className="outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand"
+          >
+            {event.title}
+          </Link>
+        </h3>
+        {event.organizer && <p className={`mt-1.5 text-[13.5px] text-ink-3 ${css.org}`}>{event.organizer}</p>}
+        <div className={css.foot}>
+          <p className="flex items-center gap-1.5 text-[13px] text-ink-2">
+            <span className="truncate">{facts.join(' · ')}</span>
+            {event.verifiedAt && <Icon name="shieldCheck" size={14} className="shrink-0 text-ok" aria-label={t.verified} />}
           </p>
-          {meta.length > 0 && (
-            <p className="flex items-center gap-1.5">
-              <Icon name="pin" size={13} className="shrink-0 text-ink-3" />
-              <span className="truncate">{meta.join(' · ')}</span>
-            </p>
-          )}
-          {(event.free || event.prize) && (
-            <p className="flex min-w-0 items-center gap-1.5 text-ink-3">
-              <Icon name="trophy" size={13} className="shrink-0" />
-              <span className="truncate">{[event.free ? t.free : null, event.prize].filter(Boolean).join(' · ')}</span>
+          {event.prize && (
+            <p className={`mt-1.5 items-center gap-1.5 text-[13px] font-medium text-gold-ink ${css.badge === 'hidden' ? 'hidden' : 'hidden sm:flex'}`}>
+              <Icon name="trophy" size={14} className="shrink-0" />
+              <span className="truncate">{event.prize}</span>
             </p>
           )}
         </div>
-        <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} />
       </div>
+
+      <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} className={`!absolute z-10 ${css.save}`} />
     </article>
   );
 }

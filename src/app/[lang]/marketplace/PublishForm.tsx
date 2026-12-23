@@ -67,7 +67,7 @@ const TEXT = {
 } as const;
 
 const INPUT =
-  'w-full rounded-xl border border-ink-200 px-4 py-2.5 text-ink-900 outline-none transition-all duration-150 focus:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500';
+  'w-full rounded-xl border border-transparent bg-surface-2 px-4 py-2.5 text-ink-900 outline-none transition-all duration-150 focus:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500';
 
 interface Profile {
   id: string;
@@ -87,7 +87,7 @@ export function PublishForm({ language, profile, defaultContact }: {
 }) {
   const t = TEXT.ru;
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(false);
   const [sending, setSending] = useState(false);
@@ -396,7 +396,7 @@ export function PublishForm({ language, profile, defaultContact }: {
               aria-pressed={priceMode === mode}
               className={`rounded-[var(--radius-pill)] border px-4 py-2 text-sm font-medium transition-colors ${
                 priceMode === mode
-                  ? 'border-ink-900 bg-ink-900 text-bg'
+                  ? 'border-transparent bg-marker text-on-marker'
                   : 'border-ink-200 bg-surface text-ink-700 hover:border-ink-400'
               }`}
             >

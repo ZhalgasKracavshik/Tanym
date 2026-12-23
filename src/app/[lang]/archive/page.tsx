@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
 import Link from '@/lib/navigation';
+import { NavPill } from '@/components/NavPill';
 import { EmptyState } from '@/components/ui';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { isStaff } from '@/lib/roles';
@@ -254,22 +255,22 @@ export default function ArchivePage() {
   const subjects = [...new Set(all.map((item) => item.subject).filter(Boolean))].sort();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
-          <p className="mt-1 max-w-xl text-sm text-ink-3">{t.socraticHint}</p>
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{t.title}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">{t.socraticHint}</p>
         </div>
         <div className="flex gap-2">
           <label className="relative flex min-w-0 flex-1 items-center lg:w-72 lg:flex-none">
-            <Icon name="search" size={17} className="pointer-events-none absolute left-3 text-ink-3" />
+            <Icon name="search" size={17} className="pointer-events-none absolute left-4 text-ink-3" />
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t.search}
               aria-label={t.search}
-              className="h-10 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+              className="h-12 w-full rounded-full border-2 border-transparent bg-surface pl-11 pr-4 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
             />
           </label>
           {canPublish && (
@@ -293,10 +294,11 @@ export default function ArchivePage() {
                 type="button"
                 onClick={() => setCategory(item.id)}
                 aria-pressed={category === item.id}
-                className={`h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                  category === item.id ? 'bg-ink-900 text-bg' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+                className={`relative isolate h-10 shrink-0 rounded-full px-4 text-sm font-bold transition-colors ${
+                  category === item.id ? 'text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
                 }`}
               >
+                {category === item.id && <NavPill id="archive-category" className="rounded-full" />}
                 {item.label}
               </button>
             ),
@@ -307,7 +309,7 @@ export default function ArchivePage() {
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
             aria-label={t.subject}
-            className="h-9 rounded-[10px] border border-line bg-surface px-2.5 text-sm font-semibold text-ink-2 outline-none"
+            className="h-10 rounded-full border-0 bg-surface px-3.5 text-sm font-semibold text-ink-2 outline-none"
           >
             <option value="all">{t.subject}</option>
             {subjects.map((item) => (
@@ -320,7 +322,7 @@ export default function ArchivePage() {
             value={grade ?? ''}
             onChange={(event) => setGrade(event.target.value ? Number(event.target.value) : null)}
             aria-label={t.grade}
-            className="h-9 rounded-[10px] border border-line bg-surface px-2.5 text-sm font-semibold text-ink-2 outline-none"
+            className="h-10 rounded-full border-0 bg-surface px-3.5 text-sm font-semibold text-ink-2 outline-none"
           >
             <option value="">{t.grade}</option>
             {[7, 8, 9, 10, 11].map((item) => (
@@ -337,33 +339,33 @@ export default function ArchivePage() {
           <EmptyState title={t.empty} description="" />
         </div>
       ) : (
-        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
           {materials.map((material) => {
             const meta = ARCHIVE_CATEGORIES.find((item) => item.id === material.category);
             const color = ARCHIVE_COLOR[material.category];
             const href = material.fromTeacher ? `/archive/community/${material.id}` : `/archive/${material.id}`;
             return (
               <li key={material.id}>
-                <article className="t-lift group relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-4 transition-colors ">
-                  <div className="flex gap-3">
+                <article className="aj-card group relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-5">
+                  <div className="flex gap-4">
                     <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px]"
                       style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
                     >
-                      {meta && <Icon name={meta.icon} size={20} />}
+                      {meta && <Icon name={meta.icon} size={26} />}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[12px] font-medium text-ink-3">
+                      <p className="text-[13px] font-medium text-ink-3">
                         {meta?.title[state.language]} · {material.year}
                       </p>
-                      <h2 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">
+                      <h2 className="mt-0.5 line-clamp-2 text-[17px] font-bold leading-[1.25] tracking-[-0.01em] text-ink">
                         <Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand-500">
                           {material.title}
                         </Link>
                       </h2>
                     </div>
                   </div>
-                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                  <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-3">
                     {material.subject && <span>{material.subject}</span>}
                     {material.grades.length > 0 && <span>· {gradesLabel(material.grades, state.language === 'kk' ? 'сын' : state.language === 'en' ? 'gr.' : 'кл')}</span>}
                     <span className="inline-flex items-center gap-0.5" title={t.difficulty[material.difficulty]} aria-label={t.difficulty[material.difficulty]}>
@@ -373,7 +375,7 @@ export default function ArchivePage() {
                       ))}
                     </span>
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-semibold">
                     {material.fromTeacher && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-ok-soft px-1.5 py-0.5 text-ok">
                         <Icon name="school" size={11} />
@@ -388,9 +390,9 @@ export default function ArchivePage() {
                     )}
                   </div>
                   <div className="mt-auto pt-4">
-                  <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                  <div className="flex items-center justify-between gap-3">
                     <p className="min-w-0 truncate text-xs text-ink-3">{t.tasks(material.taskCount)} · {material.source}</p>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-ink-900">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[15px] font-bold text-brand-ink">
                       {t.open}
                       <Icon name="arrowRight" size={14} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
@@ -403,7 +405,7 @@ export default function ArchivePage() {
         </ul>
       )}
 
-      <p className="mt-5 flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs text-ink-3">
+      <p className="mt-5 flex gap-2 px-1 text-[13px] text-ink-3">
         <Icon name="info" size={14} className="mt-px shrink-0" />
         {t.note}
       </p>

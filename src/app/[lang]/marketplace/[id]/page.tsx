@@ -22,6 +22,9 @@ import { use, useEffect, useState } from 'react';
 import Link, { useRouter } from '@/lib/navigation';
 import { LISTING_TYPES } from '@/lib/listings';
 import type { ListingType } from '@/lib/listings';
+import { LISTING_SHOT } from '@/lib/cityShot';
+import { CityArt } from '@/components/city/CityArt';
+import { CoverPhoto } from '@/components/CoverPhoto';
 import type { Dict } from '@/lib/i18n';
 import { useStore } from '@/components/StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -29,7 +32,7 @@ import { createClient } from '@/lib/supabase/client';
 import { OwnerActions } from '@/components/OwnerActions';
 import { Icon } from '@/components/Icon';
 import { normalizeSocialUrl } from '@/lib/social';
-import { Badge, Button, ButtonLink, EmptyState, Kicker, Skeleton } from '@/components/ui';
+import { Badge, Button, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
 import { Reveal } from '@/components/motion';
 
 const TEXT: Dict<{
@@ -142,13 +145,6 @@ const TEXT: Dict<{
   },
 };
 
-const TYPE_BANNER: Record<ListingType, string> = {
-  'school-club': 'bg-success-600',
-  'teacher-course': 'bg-brand-500',
-  'student-service': 'bg-accent-500',
-  'external-center': 'bg-ink-700',
-};
-
 interface ListingRow {
   id: string;
   admin_id: string;
@@ -205,9 +201,9 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
 
   if (row === undefined) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 px-4 py-10 sm:px-6">
-        <Skeleton className="h-9 w-2/3" />
-        <Skeleton className="aspect-[16/9] w-full" />
+      <div className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:py-8">
+        <Skeleton className="aspect-[16/9] w-full sm:aspect-[5/2]" />
+        <Skeleton className="h-12 w-2/3" />
         <Skeleton className="h-24 w-full" />
       </div>
     );
@@ -248,6 +244,14 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   const formatLabel = { online: t.online, offline: t.offline, both: t.both };
   const verified = verifiedDraft ?? row.verified;
 
+  const city = <CityArt shot={LISTING_SHOT[row.type] ?? 'd02'} className="absolute inset-0" />;
+  const facts = [
+    { icon: 'calendar' as const, label: t.schedule, value: row.schedule },
+    { icon: 'school' as const, label: t.place, value: [formatLabel[row.format], row.location].filter(Boolean).join(' · ') },
+    { icon: 'users' as const, label: t.spots, value: row.spots },
+    { icon: 'mail' as const, label: t.contact, value: row.contact },
+  ].filter(({ value }) => value !== null && value !== undefined && value !== '');
+
   async function approve() {
     setPublishing(true);
     setApproveFailed(false);
@@ -266,7 +270,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/marketplace"
@@ -294,111 +298,79 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
         />
       </div>
 
-      <Reveal immediate>
-        <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <Kicker>{meta?.title[state.language]}</Kicker>
-            <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{row.title}</h1>
-            <p className="mt-2 text-sm text-ink-500">
-              {row.author_name} · {row.author_role}
-            </p>
+      {row.status === 'pending' && (
+        <div className="mt-5 flex items-start gap-3 rounded-[var(--radius-card)] bg-gold-soft p-5 text-ink">
+          <Icon name="clock" size={18} className="mt-0.5 shrink-0" />
+          <div>
+            <p className="text-[15px] font-bold">{t.pendingTitle}</p>
+            <p className="mt-1 text-sm">{t.pendingText}</p>
           </div>
+        </div>
+      )}
+
+      <Reveal immediate>
+        <div className="relative mt-5 aspect-[16/9] w-full overflow-hidden rounded-[28px] sm:aspect-[5/2]">
+          {coverUrl ? <CoverPhoto src={coverUrl} whole fallback={city} /> : city}
+          <span className="absolute left-4 top-4 rounded-full bg-surface px-4 py-2 text-sm font-semibold text-ink">
+            {meta?.title[state.language]}
+          </span>
         </div>
       </Reveal>
 
-      {row.status === 'pending' && (
-        <div className="mt-6 flex items-start gap-3 rounded-[var(--radius-card)] border border-accent-200 bg-accent-50 p-4">
-          <Icon name="clock" size={18} className="mt-0.5 shrink-0 text-accent-600" />
-          <div>
-            <p className="text-sm font-semibold text-accent-700">{t.pendingTitle}</p>
-            <p className="mt-1 text-sm text-accent-700">{t.pendingText}</p>
-          </div>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+        <div className="min-w-0">
+          <h1 className="text-[32px] leading-[1.08] text-ink sm:text-[44px]">{row.title}</h1>
+          <p className="mt-3 text-[15px] text-ink-3">{[row.author_name, row.author_role].filter(Boolean).join(' · ')}</p>
+          {row.description && (
+            <LinkifiedText text={row.description} className="mt-6 text-[17px] leading-relaxed text-ink-2" />
+          )}
         </div>
-      )}
 
-      <div className="mt-6">
-        {coverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- внешний бакет, домен для next/image не настроен
-          <img
-            src={coverUrl}
-            alt=""
-            className="aspect-[16/9] w-full rounded-[var(--radius-card)] object-cover"
-          />
-        ) : (
-          <div
-            className={`flex aspect-[16/9] items-end rounded-[var(--radius-card)] p-6 sm:p-8 ${TYPE_BANNER[row.type]}`}
-          >
-            <span className="text-3xl font-medium leading-tight text-white/90 sm:text-4xl">
-              {meta?.title[state.language]}
-            </span>
+        <aside className="rounded-[var(--radius-card)] bg-surface p-6 lg:sticky lg:top-24">
+          <p className="text-[28px] font-extrabold leading-tight tabular-nums text-ink">
+            {row.price === null
+              ? t.free
+              : `${row.price.toLocaleString('ru-RU')} ${t.perLesson}${row.price_note ? ` / ${row.price_note}` : ''}`}
+          </p>
+
+          {/*
+            Ссылка ведёт наружу, поэтому проверяется ещё раз здесь.
+            Записи в базе старше проверки в форме, и доверять им как безопасным
+            нельзя: href с чужой схемой — это исполняемый код на нашей странице.
+          */}
+          {signUpUrl && (
+            <a
+              className="t-lift mt-4 inline-flex h-12 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-6 text-[15px] font-bold text-on-brand outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              href={signUpUrl}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+            >
+              {t.signUp}
+              <Icon name="arrow-right" size={16} />
+            </a>
+          )}
+
+          <dl className="mt-5 space-y-4 text-[15px]">
+            {facts.map(({ icon, label, value }) => (
+              <div key={label} className="flex gap-3">
+                <Icon name={icon} size={18} className="mt-0.5 shrink-0 text-brand" />
+                <div className="min-w-0">
+                  <dt className="text-[13px] text-ink-3">{label}</dt>
+                  <dd className="font-semibold text-ink [overflow-wrap:anywhere]">{value}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-5">
+            <Badge tone={row.verified ? 'success' : 'neutral'}>
+              <Icon name={row.verified ? 'check' : 'close'} size={13} />
+              {row.verified ? t.verified : t.unverified}
+            </Badge>
+            {!row.verified && row.status === 'approved' && <p className="mt-2 text-[13px] text-ink-3">{t.unverifiedHint}</p>}
           </div>
-        )}
+        </aside>
       </div>
-
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Badge tone={row.price === null ? 'success' : 'neutral'} className="tabular-nums">
-          {row.price === null
-            ? t.free
-            : `${row.price.toLocaleString('ru-RU')} ${t.perLesson}${row.price_note ? ` / ${row.price_note}` : ''}`}
-        </Badge>
-        <Badge tone="neutral">{formatLabel[row.format]}</Badge>
-        <Badge tone={row.verified ? 'success' : 'neutral'}>
-          <Icon name={row.verified ? 'check' : 'close'} size={13} />
-          {row.verified ? t.verified : t.unverified}
-        </Badge>
-      </div>
-
-      {!row.verified && row.status === 'approved' && (
-        <p className="mt-3 text-sm text-ink-400">{t.unverifiedHint}</p>
-      )}
-
-      {row.description && (
-        <section className="mt-8">
-          <LinkifiedText text={row.description} className="text-[15px] leading-relaxed text-ink-700" />
-        </section>
-      )}
-
-      <dl className="mt-8 space-y-3 border-t border-ink-200 pt-6 text-sm">
-        <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink-500">{t.schedule}:</dt>
-          <dd className="text-ink-800">{row.schedule}</dd>
-        </div>
-        {row.location && (
-          <div className="flex gap-2">
-            <dt className="shrink-0 font-semibold text-ink-500">{t.place}:</dt>
-            <dd className="text-ink-800">{row.location}</dd>
-          </div>
-        )}
-        {row.spots !== null && (
-          <div className="flex gap-2">
-            <dt className="shrink-0 font-semibold text-ink-500">{t.spots}:</dt>
-            <dd className="text-ink-800">{row.spots}</dd>
-          </div>
-        )}
-        <div className="flex gap-2">
-          <dt className="shrink-0 font-semibold text-ink-500">{t.contact}:</dt>
-          <dd className="[overflow-wrap:anywhere] text-ink-800">{row.contact}</dd>
-        </div>
-      </dl>
-
-      {/*
-        Ссылка ведёт наружу, поэтому проверяется ещё раз здесь.
-        Записи в базе старше проверки в форме, и доверять им как безопасным
-        нельзя: href с чужой схемой — это исполняемый код на нашей странице.
-      */}
-      {signUpUrl && (
-        <div className="mt-6">
-          <a
-            className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] bg-ink-900 px-5 py-2.5 text-sm font-medium text-bg transition-colors hover:bg-ink-800"
-            href={signUpUrl}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-          >
-            {t.signUp}
-            <Icon name="arrow-right" size={15} />
-          </a>
-        </div>
-      )}
 
       {/*
         Решение о галочке принимается здесь же, а не заранее в форме
@@ -408,7 +380,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
         на одну строку в очереди.
       */}
       {isAdmin && row.status === 'pending' && (
-        <div className="mt-8 space-y-4 border-t border-ink-200 pt-6">
+        <div className="mt-8 space-y-4 rounded-[var(--radius-card)] bg-surface p-6">
           <label className="flex items-center gap-2 text-sm font-semibold text-ink-800">
             <input
               type="checkbox"

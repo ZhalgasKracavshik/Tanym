@@ -65,9 +65,9 @@ export function SchoolPrompt() {
     return (
       <Link
         href={`/s/${pending.code}`}
-        className="mt-4 flex items-center gap-3 rounded-[var(--radius-card)] border border-brand-200 bg-brand-soft p-4 transition-colors hover:border-brand"
+        className="mt-4 flex items-center gap-3 rounded-[var(--radius-card)] bg-brand-soft p-4 transition-colors hover:border-brand"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand text-on-brand">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-brand text-on-brand">
           <Icon name="school" size={18} />
         </span>
         <span className="min-w-0 flex-1">

@@ -3,13 +3,9 @@
 /**
  * Кирпичики экранов входа, регистрации и сброса пароля.
  *
- * Раньше эти экраны были тёмным стеклянным дизайном поверх WebGL-дыма —
- * ровно тем, что не совпадает со стилем остального сайта: Taным нигде
- * больше не тёмный, у него белые карточки на `--radius-card`,
- * `--shadow-rest` и терракотовый акцент. Теперь форма живёт на такой же
- * белой карточке, а тёмная дымка осталась только в декоративной левой
- * колонке — том же приёме, что уже используется в кабинете и профиле
- * (тёмная панель-акцент внутри светлой страницы).
+ * Слева форма на спокойном фоне, справа живой 3D-город из public/city и
+ * LiveCity: новичок сразу видит, что он будет строить. На телефоне город
+ * стоит узкой полосой над формой и не отодвигает поля за экран.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -20,9 +16,12 @@ import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
 import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
 import { LanguageSwitch } from './Switches';
+import { CityArt } from './city/CityArt';
+import { LiveCity } from './city/LiveCity';
+import { NavPill } from './NavPill';
 
 /* ------------------------------------------------------------------ */
-/*  Оболочка: форма слева, бирюзовая панель с табло сроков справа      */
+/*  Оболочка: форма слева, живой город справа                          */
 /* ------------------------------------------------------------------ */
 
 interface HeroFeature {
@@ -39,25 +38,9 @@ const heroChild = {
   show: { opacity: 1, y: 0, transition: EASE_OUT },
 };
 
-/**
- * Живой фон правой панели: лаймовые пятна медленно плывут по чернильному
- * полю, сверху зернистая текстура. Ни данных, ни картинок, ни видеофайла:
- * панель не устаревает и не весит ничего. Раньше здесь был список сроков
- * с выдуманными событиями, он устаревал и путал.
- *
- * Пятна двигаются только transform (кривые и длительности в globals.css,
- * классы t-blob-*), при «уменьшить движение» стоят на месте.
- */
-function GrainField() {
-  return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0b0b0d]">
-      <span className="t-blob t-blob-a absolute -right-[18%] -top-[12%] h-[70%] w-[80%] rounded-full bg-[#ff7a1a]" />
-      <span className="t-blob t-blob-b absolute -bottom-[22%] -left-[20%] h-[65%] w-[75%] rounded-full bg-[#ff3d00]" />
-      <span className="t-blob t-blob-c absolute bottom-[18%] right-[8%] h-[34%] w-[40%] rounded-full bg-[#ffd60a]" />
-      <span className="t-grain absolute inset-0" />
-    </div>
-  );
-}
+/** Город растёт на глазах: один и тот же ракурс, что и на картинке под ним. */
+const CITY_VIEW = { angle: 0.62, incline: 0.5, zoom: 1.7, aim: [0, 3.6, 0] as [number, number, number] };
+const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
 
 export function AuthShell({
   heroTitle,
@@ -88,11 +71,14 @@ export function AuthShell({
           </Link>
           <LanguageSwitch className="w-40" />
         </div>
+        <div className="px-5 pt-4 sm:px-8 lg:hidden">
+          <CityArt shot="wide" className="h-28 w-full rounded-[24px] sm:h-40" />
+        </div>
         {/* items-center-safe: длинная форма регистрации доскролливается до заголовка. */}
-        <div className="flex flex-1 items-center-safe justify-center px-5 py-10 sm:px-8">
-          <Reveal immediate className="w-full max-w-[400px]">
-            <h1 className="text-[32px] font-extrabold leading-tight text-ink-900">{title}</h1>
-            <p className="mt-1.5 text-[15px] text-ink-3">{subtitle}</p>
+        <div className="flex flex-1 items-center-safe justify-center px-5 py-8 sm:px-8 lg:py-10">
+          <Reveal immediate className="w-full max-w-[420px]">
+            <h1 className="text-[36px] leading-[1.05] text-ink sm:text-[44px]">{title}</h1>
+            <p className="mt-2.5 text-[16px] leading-relaxed text-ink-2">{subtitle}</p>
             <div className="mt-7">{children}</div>
             {footer && <p className="mt-6 text-center text-sm text-ink-3">{footer}</p>}
           </Reveal>
@@ -101,8 +87,12 @@ export function AuthShell({
 
       {/* --- Живая панель (ПК) --- */}
       <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
-        <div className="relative isolate flex h-full flex-col justify-end overflow-hidden rounded-[28px] p-10 text-white xl:p-14">
-          <GrainField />
+        <div className="relative isolate flex h-full flex-col justify-start overflow-hidden rounded-[32px] bg-sea p-10 text-ink xl:p-14">
+          <div aria-hidden className="absolute inset-0 -z-10">
+            <CityArt shot="side" className="absolute inset-0" />
+            <LiveCity tiers={FULL_CITY} view={CITY_VIEW} />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_46%)]" />
+          </div>
           <motion.div variants={heroParent} initial="hidden" animate="show" className="max-w-md">
             <motion.h2
               variants={heroChild}
@@ -111,7 +101,7 @@ export function AuthShell({
               {heroTitle}
             </motion.h2>
             {heroText && (
-              <motion.p variants={heroChild} className="mt-4 text-[16px] leading-relaxed text-white/80">
+              <motion.p variants={heroChild} className="mt-4 max-w-[38ch] text-[17px] font-medium leading-relaxed text-ink">
                 {heroText}
               </motion.p>
             )}
@@ -121,9 +111,9 @@ export function AuthShell({
                   <motion.li
                     key={feature.text}
                     variants={heroChild}
-                    className="inline-flex items-center gap-2 rounded-full bg-black/35 px-3.5 py-2 text-[13.5px] font-medium text-white backdrop-blur-md"
+                    className="inline-flex items-center gap-2 rounded-full bg-glass px-4 py-2.5 text-[14px] font-semibold text-ink backdrop-blur-md"
                   >
-                    <Icon name={feature.icon} size={15} className="shrink-0 text-[#ff7a1a]" />
+                    <Icon name={feature.icon} size={15} className="shrink-0 text-brand-ink" />
                     {feature.text}
                   </motion.li>
                 ))}
@@ -159,10 +149,10 @@ export function SegmentedToggle<T extends string>({
   const groupId = useId();
   return (
     <div>
-      <span id={groupId} className="text-sm font-medium text-ink-700">
+      <span id={groupId} className="text-sm font-semibold text-ink-2">
         {label}
       </span>
-      <div role="radiogroup" aria-labelledby={groupId} className="mt-2 grid grid-cols-2 gap-2.5">
+      <div role="radiogroup" aria-labelledby={groupId} className="mt-2 grid grid-cols-2 rounded-[18px] bg-surface-2 p-1">
         {options.map((option) => {
           const active = option.value === value;
           return (
@@ -172,13 +162,12 @@ export function SegmentedToggle<T extends string>({
               role="radio"
               aria-checked={active}
               onClick={() => onChange(option.value)}
-              className={`flex items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 py-3 text-sm font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active
-                  ? 'border-line-2 bg-marker text-on-marker'
-                  : 'border-ink-300 text-ink-500 hover:border-ink-3'
+              className={`relative isolate flex h-12 items-center justify-center gap-2 rounded-[14px] text-[15px] font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand ${
+                active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
               }`}
             >
-              <Icon name={option.icon} size={16} className={active ? 'text-on-marker' : 'text-ink-400'} />
+              {active && <NavPill id={`toggle-${groupId}`} className="rounded-[14px]" />}
+              <Icon name={option.icon} size={17} />
               {option.label}
             </button>
           );
@@ -262,7 +251,7 @@ export function Field({ label, hint, error, shakeKey, id, className, ...props }:
         placeholder=" "
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${fieldId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
+        className={`t-input peer block h-[60px] w-full appearance-none rounded-[16px] border-2 bg-surface px-4 pt-6 pb-2 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
           error ? 'is-error' : ''
         } ${className ?? ''}`}
       />
@@ -277,7 +266,7 @@ export function Field({ label, hint, error, shakeKey, id, className, ...props }:
       */}
       <label
         htmlFor={fieldId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75 peer-autofill:-translate-y-7 peer-autofill:scale-75"
+        className="pointer-events-none absolute left-4 top-5 origin-[0] transform text-[15px] text-ink-3 duration-200 peer-focus:-translate-y-3 peer-focus:scale-[.8] peer-focus:text-brand-ink peer-[:not(:placeholder-shown)]:-translate-y-3 peer-[:not(:placeholder-shown)]:scale-[.8] peer-autofill:-translate-y-3 peer-autofill:scale-[.8]"
       >
         {label}
       </label>
@@ -318,13 +307,13 @@ export function PasswordField({
         placeholder=" "
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${fieldId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 pr-8 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
+        className={`t-input peer block h-[60px] w-full appearance-none rounded-[16px] border-2 bg-surface px-4 pt-6 pb-2 pr-8 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
           error ? 'is-error' : ''
         } ${className ?? ''}`}
       />
       <label
         htmlFor={fieldId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75 peer-autofill:-translate-y-7 peer-autofill:scale-75"
+        className="pointer-events-none absolute left-4 top-5 origin-[0] transform text-[15px] text-ink-3 duration-200 peer-focus:-translate-y-3 peer-focus:scale-[.8] peer-focus:text-brand-ink peer-[:not(:placeholder-shown)]:-translate-y-3 peer-[:not(:placeholder-shown)]:scale-[.8] peer-autofill:-translate-y-3 peer-autofill:scale-[.8]"
       >
         {label}
       </label>
@@ -332,7 +321,7 @@ export function PasswordField({
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
-        className="absolute right-0 top-4 flex h-8 w-8 items-center justify-center text-ink-400 transition-colors hover:text-ink-700"
+        className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center text-ink-400 transition-colors hover:text-ink-700"
       >
         <Icon name={visible ? 'eyeOff' : 'eye'} size={16} />
       </button>
@@ -380,13 +369,13 @@ export function ClassCodeField({
         spellCheck={false}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? `${autoId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 text-center font-mono text-lg font-medium tracking-[0.3em] text-ink-900 outline-none transition-colors focus:ring-0 ${
+        className={`t-input peer block h-[60px] w-full appearance-none rounded-[16px] border-2 bg-surface px-4 pt-6 pb-2 text-center font-mono text-lg font-medium tracking-[0.3em] text-ink-900 outline-none transition-colors focus:ring-0 ${
           error ? 'is-error' : ''
         }`}
       />
       <label
         htmlFor={autoId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75"
+        className="pointer-events-none absolute left-4 top-5 origin-[0] transform text-[15px] text-ink-3 duration-200 peer-focus:-translate-y-3 peer-focus:scale-[.8] peer-focus:text-brand-ink peer-[:not(:placeholder-shown)]:-translate-y-3 peer-[:not(:placeholder-shown)]:scale-[.8]"
       >
         {label}
       </label>
@@ -422,7 +411,7 @@ export function SubmitButton({
       type={type}
       onClick={onClick}
       disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-full text-[15px] font-bold bg-marker text-on-marker focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
+      className="group flex h-14 w-full items-center justify-center gap-2 t-lift rounded-[18px] text-[16px] font-bold bg-marker text-on-marker focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
     >
       <AnimatePresence mode="wait" initial={false}>
         {success ? (
@@ -536,7 +525,7 @@ export function ProviderButtons({
     <div>
       <div className="relative flex items-center py-1">
         <div className="flex-grow border-t border-ink-200" />
-        <span className="mx-4 flex-shrink text-xs font-semibold uppercase tracking-widest text-ink-400">
+        <span className="mx-4 flex-shrink text-sm font-medium text-ink-3">
           {dividerLabel}
         </span>
         <div className="flex-grow border-t border-ink-200" />
@@ -545,7 +534,7 @@ export function ProviderButtons({
       <PressButton
         type="button"
         onClick={onGoogle}
-        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] bg-surface text-sm font-semibold text-ink-900"
+        className="t-lift mt-3 flex h-14 w-full items-center justify-center gap-2.5 rounded-[18px] bg-surface text-[15px] font-semibold text-ink-900"
       >
         <GoogleMark />
         Google
@@ -566,7 +555,7 @@ export function AuthLink({ href, children }: { href: string; children: ReactNode
 /** Информационный баннер (для учителя) */
 export function InfoBanner({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-[var(--radius-control)] border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-700">
+    <div className="rounded-[var(--radius-control)] bg-accent-50 px-4 py-3 text-sm text-accent-700">
       {children}
     </div>
   );

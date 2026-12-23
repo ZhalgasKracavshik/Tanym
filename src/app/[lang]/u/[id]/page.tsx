@@ -47,7 +47,7 @@ export default function StudentProfilePage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   // useSearchParams требует границы Suspense — иначе сборка падает на пререндере.
   return (
-    <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-6 sm:px-6"><Skeleton className="h-52 w-full" /></div>}>
+    <Suspense fallback={<div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6"><Skeleton className="h-52 w-full" /></div>}>
       <StudentProfile id={id} />
     </Suspense>
   );
@@ -88,7 +88,7 @@ function StudentProfile({ id }: { id: string }) {
 
   if (loading || card === undefined) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
         <Skeleton className="h-52 w-full" />
         <Skeleton className="h-40 w-full" />
       </div>
@@ -133,7 +133,7 @@ function StudentProfile({ id }: { id: string }) {
       </div>
       {sharedInterests.length > 0 && (
         <>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Интересы</p>
+          <p className="mt-3 text-[13px] font-semibold text-ink-3">Интересы</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {sharedInterests.map((item) => (
               <span key={item} className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
@@ -146,7 +146,7 @@ function StudentProfile({ id }: { id: string }) {
       )}
       {sameEvents.length > 0 && (
         <>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Идёте на одно событие</p>
+          <p className="mt-3 text-[13px] font-semibold text-ink-3">Идёте на одно событие</p>
           <ul className="mt-1.5 space-y-1.5">
             {sameEvents.slice(0, 3).map(({ event }) => (
               <li key={event.id}>
@@ -172,7 +172,7 @@ function StudentProfile({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <nav className="mb-4 flex items-center gap-1.5 text-sm text-ink-3">
         <Link href="/friends" className="inline-flex items-center gap-1 font-semibold text-ink-2 hover:text-ink-900">
           <Icon name="arrow-left" size={15} />

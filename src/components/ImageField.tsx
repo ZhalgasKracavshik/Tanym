@@ -89,7 +89,7 @@ export function ImageField({
       <span className="text-sm font-semibold text-ink-800">{label}</span>
 
       {preview ? (
-        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] border border-ink-200">
+        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
           {/* Пропорция та же, что у баннера карточки, — что видно здесь,
               то и встанет в ленту, без сюрприза после публикации. */}
           <div className="relative aspect-[16/7] bg-ink-100">
@@ -115,7 +115,7 @@ export function ImageField({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />

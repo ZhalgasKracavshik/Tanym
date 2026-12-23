@@ -101,10 +101,10 @@ export default function PublishPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:py-8">
-      <p className="text-sm text-ink-3">
+      <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">Опубликовать</h1>
+      <p className="mt-2 text-[15px] text-ink-3">
         {isStaff(role) ? 'Твои публикации выходят сразу.' : 'Всё, что ты предлагаешь, проверяет модератор — обычно за 1–2 дня.'}
       </p>
-      <h1 className="mt-0.5 text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">Опубликовать</h1>
 
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {tiles.map((tile) =>
@@ -114,7 +114,7 @@ export default function PublishPage() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                   <Icon name={tile.icon} size={19} />
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-3">
+                <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-semibold text-ink-3">
                   <Icon name="lock" size={11} />
                   {tile.locked}
                 </span>
@@ -150,7 +150,7 @@ export default function PublishPage() {
           {mine === null ? (
             <Skeleton className="h-32 w-full" />
           ) : mine.length === 0 ? (
-            <p className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-5 text-sm text-ink-3">
+            <p className="rounded-[var(--radius-card)] bg-surface p-5 text-sm text-ink-3">
               Пока ничего не отправлено. Знаешь олимпиаду, которой нет в афише? Начни с «Событие».
             </p>
           ) : (
@@ -169,7 +169,7 @@ export default function PublishPage() {
                           {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(new Date(item.createdAt))}
                         </p>
                       </div>
-                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${status.cls}`}>
+                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold ${status.cls}`}>
                         <Icon name={status.icon} size={12} />
                         {status.label}
                       </span>
@@ -184,7 +184,7 @@ export default function PublishPage() {
                         {item.kind === 'event' && (
                           <Link
                             href={hrefOf(item)}
-                            className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-hot px-3 text-xs font-semibold text-bg"
+                            className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-[14px] bg-hot px-3 text-xs font-semibold text-bg"
                           >
                             <Icon name="pencil" size={13} />
                             Исправить и отправить снова
@@ -210,7 +210,7 @@ export default function PublishPage() {
               <li key={title} className="flex gap-3">
                 <span
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                    index === 0 ? 'bg-gold text-[#2a1e04]' : 'bg-surface-2 text-ink-2'
+                    index === 0 ? 'bg-gold text-[#3a2500]' : 'bg-surface-2 text-ink-2'
                   }`}
                 >
                   {index + 1}

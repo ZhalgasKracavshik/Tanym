@@ -111,7 +111,7 @@ export function ArchiveMaterialFeed({ language, refreshKey }: { language: Langua
                       href={url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl border border-ink-200 px-3 py-2 text-sm font-semibold text-ink-700 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50"
+                      className="inline-flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm font-semibold text-ink-700 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50"
                     >
                       <Icon name="folder" size={16} />
                       {TEXT[language].open}

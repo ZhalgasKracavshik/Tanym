@@ -265,7 +265,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
   if (material && !task && fileUrl) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-bold text-ink-900 sm:text-3xl">{material.title}</h1>
+        <h1 className="text-[30px] leading-[1.08] text-ink sm:text-[44px]">{material.title}</h1>
         {material.source && <p className="mt-1 text-sm text-ink-3">{material.source}</p>}
         <div className="mt-6 rounded-[var(--radius-card)] bg-surface p-5">
           <p className="text-sm text-ink-2">
@@ -305,7 +305,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
 
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
+          <h1 className="text-[30px] leading-[1.08] text-ink sm:text-[44px]">{material.title}</h1>
           <p className="mt-2 text-xs text-ink-400">{material.source}</p>
         </div>
         {download}
@@ -341,7 +341,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
 
       <div className="mt-10 space-y-2">
         <div className="rounded-[var(--radius-card)] bg-surface px-4 py-3">
-          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
+          <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
           </p>

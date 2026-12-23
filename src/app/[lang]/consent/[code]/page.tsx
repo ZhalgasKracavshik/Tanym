@@ -94,7 +94,7 @@ export default function ConsentPage({ params }: { params: Promise<{ code: string
   return (
     <Frame>
       <form onSubmit={submit} className="rounded-[var(--radius-card)] bg-surface p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Согласие родителя</p>
+        <p className="text-[13px] font-semibold text-ink-3">Согласие родителя</p>
         <h1 className="mt-1 text-xl font-bold tracking-[-0.01em] text-ink-900">{who}</h1>
         <p className="mt-2 text-sm text-ink-2">
           Ваш ребёнок пользуется AltynJol: это афиша олимпиад, конкурсов и курсов с напоминаниями о дедлайнах. Пользоваться бесплатно.

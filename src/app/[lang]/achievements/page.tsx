@@ -44,7 +44,7 @@ export default function AchievementsPage() {
           style={{ background: 'var(--color-ink-900)' }}
         >
           <p className="text-[13px] font-medium text-white/60">Достижения</p>
-          <h1 className="mt-2 text-3xl font-medium sm:text-4xl">Достижения школы</h1>
+          <h1 className="mt-2 text-[34px] leading-[1.05] sm:text-[48px]">Достижения школы</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/60">
             Олимпиады, конкурсы и проекты учеников — по всей школе. Здесь только то, что школа
             подтвердила.

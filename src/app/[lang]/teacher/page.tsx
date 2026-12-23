@@ -128,7 +128,7 @@ export default function TeacherPage() {
 
   if (!hydrated) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-10 sm:px-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -144,19 +144,19 @@ export default function TeacherPage() {
   const customTopics = state.customTopics.filter((topic) => topic.subjectId === subject.id);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1360px] px-4 py-10 sm:px-6">
       {/*
         Заголовок без описания: учитель открывает панель, чтобы увидеть цифры
         класса, а не прочитать, зачем эта панель нужна.
       */}
-      <h1 className="text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+      <h1 className="text-[34px] leading-[1.05] sm:text-[48px]">{t.title}</h1>
 
       {/*
         Настоящий класс — те, кто реально ввёл код учителя, а не выдуманные
         одноклассники ниже. Стоит первым, до демонстрационных данных,
         потому что это единственная часть панели, которая не постановочная.
       */}
-      <div className="mt-10 rounded-xl border border-ink-200 bg-ink-50 p-5">
+      <div className="mt-10 rounded-xl bg-surface-2 bg-ink-50 p-5">
         <Suspense fallback={null}>
           <SchoolAuthGate requireRole="teacher" language={state.language}>
             {() => <TeacherClassRoster language={state.language} />}
@@ -192,7 +192,7 @@ export default function TeacherPage() {
       */}
       <div className="mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-y border-ink-200 py-6 lg:grid-cols-4 lg:divide-x lg:divide-ink-200">
         <div className="lg:pr-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.statAtRisk}</p>
+          <p className="text-[13px] font-medium text-ink-400">{t.statAtRisk}</p>
           <p className="mt-2 flex items-center gap-2 text-5xl font-medium tabular-nums text-ink-900">
             <Icon
               name="alert"
@@ -207,14 +207,14 @@ export default function TeacherPage() {
         </div>
 
         <div className="lg:px-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.statStudents}</p>
+          <p className="text-[13px] font-medium text-ink-400">{t.statStudents}</p>
           <p className="mt-2 text-2xl font-medium tabular-nums text-ink-900">
             {stats ? stats.studentCount : '—'}
           </p>
         </div>
 
         <div className="lg:px-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.statAverage}</p>
+          <p className="text-[13px] font-medium text-ink-400">{t.statAverage}</p>
           <p className="mt-2 text-2xl font-medium tabular-nums text-ink-900">
             {stats?.average === null || !stats ? '—' : Math.round(stats.average * 100)}
             {stats?.average !== null && stats && <span className="text-lg text-ink-300">%</span>}
@@ -222,7 +222,7 @@ export default function TeacherPage() {
         </div>
 
         <div className="lg:px-8">
-          <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.statWeakest}</p>
+          <p className="text-[13px] font-medium text-ink-400">{t.statWeakest}</p>
           <p className="mt-2 text-base font-semibold text-ink-900">
             {problemSkills[0] ? skillTitle(problemSkills[0].skillId) : t.noData}
           </p>

@@ -191,4 +191,4 @@ export function ListingPublishForm({ language, adminId, onPublished }: { languag
 }
 
 const inputCls =
-  'w-full rounded-xl border border-ink-200 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+  'w-full rounded-xl border border-transparent bg-surface-2 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500';

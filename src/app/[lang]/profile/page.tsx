@@ -29,8 +29,9 @@ import type { Dict } from '@/lib/i18n';
 import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { Avatar } from '@/components/Avatar';
-import { Aurora } from '@/components/ui/Aurora';
+import { CityBackdrop } from '@/components/city/CityBackdrop';
 import { Icon, type IconName } from '@/components/Icon';
+import { NavPill } from '@/components/NavPill';
 import { EventCard } from '@/components/EventCard';
 import { ParentLinkCard } from '@/components/ParentLinkCard';
 import { portfolioPoints, usePortfolio } from '@/components/Portfolio';
@@ -90,7 +91,7 @@ const T: Dict<{
     myEvents: 'Мои события',
     myPath: 'Мой путь',
     all: 'Все',
-    emptyEvents: 'Сохраняй олимпиады и конкурсы из афиши звёздочкой, они появятся здесь по статусам.',
+    emptyEvents: 'Сохраняй олимпиады и конкурсы из афиши закладкой, они появятся здесь по статусам.',
     emptyGroup: 'В этом статусе пока пусто.',
     openAfisha: 'Открыть афишу',
     portfolio: 'Портфолио',
@@ -140,7 +141,7 @@ const T: Dict<{
     myEvents: 'Менің іс-шараларым',
     myPath: 'Менің жолым',
     all: 'Барлығы',
-    emptyEvents: 'Афишадан олимпиадалар мен байқауларды жұлдызшамен сақта, олар осында мәртебесі бойынша шығады.',
+    emptyEvents: 'Афишадан олимпиадалар мен байқауларды бетбелгімен сақта, олар осында мәртебесі бойынша шығады.',
     emptyGroup: 'Бұл мәртебеде әзірге бос.',
     openAfisha: 'Афишаны ашу',
     portfolio: 'Портфолио',
@@ -190,7 +191,7 @@ const T: Dict<{
     myEvents: 'My events',
     myPath: 'My path',
     all: 'All',
-    emptyEvents: 'Star olympiads and contests in the listings and they will show up here by status.',
+    emptyEvents: 'Bookmark olympiads and contests in the listings and they will show up here by status.',
     emptyGroup: 'Nothing in this status yet.',
     openAfisha: 'Open listings',
     portfolio: 'Portfolio',
@@ -232,7 +233,7 @@ const T: Dict<{
 };
 
 const STEPS: { id: SaveStatus; icon: IconName; tone: string }[] = [
-  { id: 'saved', icon: 'star', tone: 'text-ink-900' },
+  { id: 'saved', icon: 'bookmark', tone: 'text-ink-900' },
   { id: 'applied', icon: 'check', tone: 'text-ok' },
   { id: 'participated', icon: 'trophy', tone: 'text-gold-ink' },
 ];
@@ -261,7 +262,7 @@ function ProfileView() {
 
   if (loading || !profile) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -365,13 +366,13 @@ function ProfileView() {
   const chip = 'rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        {/* --- Карточка-визитка: единственный градиент на странице --- */}
-        <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] p-5 text-white sm:p-6">
-            <Aurora variant="dusk" />
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-10">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        {/* --- Карточка-визитка на фоне города --- */}
+        <section className="relative isolate overflow-hidden rounded-[28px] p-6 text-white sm:p-8">
+            <CityBackdrop />
           <div className="flex items-start gap-4">
-            <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={72} />
+            <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={88} />
             <div className="ml-auto flex gap-2">
               {!isParent && (
                 <button
@@ -386,15 +387,15 @@ function ProfileView() {
               )}
               <Link
                 href="/profile/edit"
-                className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-bold text-[#0b0b0d]"
+                className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-bold text-[#0b2733]"
               >
                 <Icon name="pencil" size={15} />
                 {t.edit}
               </Link>
             </div>
           </div>
-          <h1 className="mt-4 break-words text-[28px] leading-[1.05] sm:text-[34px]">{profile.name}</h1>
-          <p className="mt-1 text-sm font-medium text-white/80">{subtitle}</p>
+          <h1 className="mt-5 break-words text-[34px] leading-none sm:text-[46px]">{profile.name}</h1>
+          <p className="mt-2 text-[15px] font-medium text-white/85">{subtitle}</p>
           {(level || interests.length > 0 || goal) && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {goal && (
@@ -433,23 +434,23 @@ function ProfileView() {
 
         {/* --- Отсчёт до ближайшего своего срока --- */}
         {!isParent && (
-          <section className={`${box} flex flex-col p-5 sm:p-6`}>
-            <p className="text-[13px] font-semibold text-ink-3">{t.nearest}</p>
+          <section className={`rounded-[28px] bg-surface flex flex-col p-6 sm:p-8`}>
+            <p className="text-[15px] font-bold text-ink-2">{t.nearest}</p>
             {events === null ? (
               <Skeleton className="mt-4 h-24 w-full" />
             ) : nearest ? (
               <>
                 <p className="mt-2 flex items-baseline gap-2">
                   <span
-                    className={`text-[64px] font-extrabold leading-none tracking-[-0.05em] tabular-nums ${
+                    className={`text-[88px] font-extrabold leading-none tracking-[-0.05em] tabular-nums ${
                       nearestDays <= 3 ? 'text-hot' : nearestDays <= 7 ? 'text-gold' : 'text-ink-900'
                     }`}
                   >
-                    {String(nearestDays).padStart(2, '0')}
+                    {nearestDays}
                   </span>
-                  <span className="text-lg font-bold text-ink-2">{t.days(nearestDays)}</span>
+                  <span className="text-[20px] font-extrabold text-ink">{t.days(nearestDays)}</span>
                 </p>
-                <Link href={`/events/${nearest.id}`} className="mt-3 line-clamp-2 text-[17px] font-bold leading-snug text-ink-900 hover:underline">
+                <Link href={`/events/${nearest.id}`} className="mt-3 line-clamp-2 text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink-900 hover:underline">
                   {nearest.title}
                 </Link>
                 <p className="mt-1 text-sm text-ink-3">{t.until(formatEventDate(nearest.registrationDeadline, lang))}</p>
@@ -479,7 +480,7 @@ function ProfileView() {
       </div>
 
       {stats.length > 0 && (
-        <div className={`mt-3 grid gap-3 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+        <div className={`mt-4 grid gap-4 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
           {stats.map((item) => {
             const inner = (
               <>
@@ -487,15 +488,15 @@ function ProfileView() {
                   <Icon name={item.icon} size={14} />
                   <span className="truncate">{item.label}</span>
                 </span>
-                <span className={`mt-2 block text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums ${item.tone}`}>{item.value}</span>
+                <span className={`mt-2 block text-[44px] font-extrabold leading-none tracking-[-0.03em] tabular-nums ${item.tone}`}>{item.value}</span>
               </>
             );
             return item.href ? (
-              <Link key={item.label} href={item.href} prefetch={false} className={`${box} t-lift block p-4 hover:bg-surface-2`}>
+              <Link key={item.label} href={item.href} prefetch={false} className={`${box} aj-card block p-5`}>
                 {inner}
               </Link>
             ) : (
-              <div key={item.label} className={`${box} p-4`}>
+              <div key={item.label} className={`${box} p-5`}>
                 {inner}
               </div>
             );
@@ -503,13 +504,13 @@ function ProfileView() {
         </div>
       )}
 
-      <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-3">
-        <div className="min-w-0 space-y-3">
+      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+        <div className="min-w-0 space-y-8">
           {/* События — прямо на холсте: карточки событий сами ступень поверхности. */}
           {!isParent && (
             <section className="pt-2">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
-                <h2 className="text-[20px] font-bold text-ink-900">{t.myEvents}</h2>
+                <h2 className="text-[24px] font-extrabold tracking-[-0.02em] text-ink">{t.myEvents}</h2>
                 <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink-900">
                   {t.myPath}
                   <Icon name="arrow-right" size={14} />
@@ -527,10 +528,11 @@ function ProfileView() {
                         aria-selected={on}
                         type="button"
                         onClick={() => setFilter(id)}
-                        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition-colors ${
-                          on ? 'bg-marker text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
+                        className={`relative isolate inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors ${
+                          on ? 'text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
                         }`}
                       >
+                        {on && <NavPill id="profile-filter" className="rounded-full" />}
                         {id === 'all' ? t.all : t.steps[id]}
                         <span className={`tabular-nums ${on ? 'opacity-60' : 'text-ink-3'}`}>{n}</span>
                       </button>
@@ -550,7 +552,7 @@ function ProfileView() {
               ) : shown.length === 0 ? (
                 <p className="rounded-[var(--radius-card)] bg-surface px-4 py-5 text-sm text-ink-3">{t.emptyGroup}</p>
               ) : (
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {shown.map((event) => (
                     <EventCard
                       key={event.id}
@@ -567,9 +569,9 @@ function ProfileView() {
           )}
 
           {isStudent && (
-            <section className={`${box} p-4 sm:p-5`}>
+            <section className={`${box} p-5 sm:p-6`}>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <h2 className="text-[18px] font-bold text-ink-900">{t.portfolio}</h2>
+                <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">{t.portfolio}</h2>
                 <Link
                   href="/city/submit"
                   prefetch={false}
@@ -655,7 +657,7 @@ function ProfileView() {
                           className="-mx-1.5 flex items-center gap-2.5 rounded-[var(--radius-control)] p-1.5 hover:bg-surface-2"
                         >
                           <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-white"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[14px] text-white"
                             style={{ background: meta.color }}
                           >
                             <Icon name={meta.icon} size={16} />
@@ -705,7 +707,7 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
           <Skeleton className="h-32 w-full" />
         </div>
       }

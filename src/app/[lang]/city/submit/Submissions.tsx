@@ -1,5 +1,6 @@
 'use client';
 
+import { dateFormat } from '@/lib/dateFormat';
 import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import { Badge, Button, Card } from '@/components/ui';
@@ -78,7 +79,7 @@ function StudentPage({ rows, language, today, district }: Omit<Props, 'owner'>) 
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const dates = new Intl.DateTimeFormat(language, {
+  const dates = dateFormat(language, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -94,7 +95,7 @@ function StudentPage({ rows, language, today, district }: Omit<Props, 'owner'>) 
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-5 text-ink sm:px-6 lg:py-8">
+    <div className="mx-auto w-full max-w-[1360px] px-4 py-5 text-ink sm:px-6 lg:py-8">
       <div className="mb-4 flex items-center justify-between gap-3 text-sm font-semibold">
         <Link href="/city" prefetch={false} className="inline-flex items-center gap-2 py-1.5 hover:underline">
           <Icon name="arrow-left" size={18} />

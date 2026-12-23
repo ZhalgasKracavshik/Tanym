@@ -181,7 +181,7 @@ export default function SchoolInvitePage({ params }: { params: Promise<{ code: s
   return (
     <Frame>
       <div className="rounded-[var(--radius-card)] bg-surface p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">
+        <p className="text-[13px] font-semibold text-ink-3">
           {forTeachers ? 'Приглашение для учителя' : 'Приглашение в школу'}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-[-0.01em] text-ink-900">{preview.name}</h1>

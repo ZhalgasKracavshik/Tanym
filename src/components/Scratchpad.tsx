@@ -249,7 +249,7 @@ export function Scratchpad() {
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
-        className="mt-3 h-64 w-full touch-none rounded-[var(--radius-control)] border border-ink-200 bg-surface sm:h-80"
+        className="mt-3 h-64 w-full touch-none rounded-[var(--radius-control)] bg-surface sm:h-80"
       />
 
       <p className="mt-2 text-xs text-ink-400">{t.hint}</p>

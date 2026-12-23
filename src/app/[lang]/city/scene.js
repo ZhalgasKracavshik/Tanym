@@ -1,6 +1,12 @@
 /* WebGL2 diorama. All GPU resources and input handlers belong to one canvas.
- * Vertex colours use packed RGB plus a high byte for the material. */
-export function createScene(canvas, onSelect, pins, onFailure, onStop) {
+ * Vertex colours use packed RGB plus a high byte for the material:
+ * 0 matte, 1 lit window, 2 gold, 3 sea, 4 emissive, 5 fountain water,
+ * 6 foliage (sways in the wind), 7 grass, 8 cloud. */
+export function createScene(canvas, onSelect, pins, onFailure, onStop, options = {}) {
+  // ambient: декоративный город в карточке или на первом экране. Он не ловит
+  // указатель и колесо, рисуется реже и держит заданный ракурс view.
+  // onHover: район под курсором мыши (или -1).
+  const { ambient = false, fps = 48, view = null, onHover = null } = options;
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default' });
   if (!gl) throw Error('WebGL 2');
   let active = -1,
@@ -10,7 +16,10 @@ export function createScene(canvas, onSelect, pins, onFailure, onStop) {
     frame,
     stopped = false;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const mob = () => innerWidth <= 720;
+  // Размер холста, а не окна: сцена живёт и на весь экран, и в карточке.
+  let width = canvas.clientWidth || innerWidth,
+    height = canvas.clientHeight || innerHeight;
+  const mob = () => width <= 720;
   const modelCache = new Map();
   const { PI, sin, cos, min, max, abs, round, exp } = Math,
     T = 2 * PI,
@@ -248,10 +257,12 @@ void main(){
  vec3 p=vertex*sz;
  p.xy=mat2(spin.x,spin.y,-spin.y,spin.x)*p.xy;
  p.xz=mat2(rot.x,-rot.y,rot.y,rot.x)*p.xz;
- p+=off;wc=p;
+ p+=off;mat=round(color.a*255.);
+ if(mat==6.)p.xz+=vec2(.05,.03)*max(p.y-.35,0.)*sin(time*1.5+p.x*.8+p.z*.6);
+ wc=p;
  vec3 v=p-focus;
  gl_Position=vec4(isShade>.5?lightSpace(p):vec3(dot(v,rightV)/view.x,dot(v,upV)/view.y,-dot(v,eye)/160.),1.);
- tint=color.bgr;mat=round(color.a*255.);
+ tint=color.bgr;
 }`;
   const shadow = program(vs, 'void main(){}');
   const paint = program(
@@ -262,10 +273,24 @@ in vec3 wc; flat in vec3 tint; flat in float mat;out vec4 pixel;
 uniform highp sampler2DShadow shades;
 float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+// Расстояние до берега: две плиты города и два островка.
+float slabD(vec2 w,vec2 h,float r){vec2 q=abs(w)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float shore(vec2 w){
+ float d=min(slabD(w-vec2(0.,-4.4),vec2(16.63,10.06),2.92),slabD(w-vec2(0.,10.88),vec2(14.38,3.76),2.45));
+ return min(d,min(length(w-vec2(-5.,-21.5))-2.9,length(w-vec2(23.8,11.2))-2.7));
+}
+// Тень облаков медленно плывёт и по морю, и по крышам.
+float cloudShade(vec2 w){return smoothstep(.5,.78,noise2(w*.055+vec2(time*.016,time*.009)));}
+// Вечером дороги залиты тёплым светом фонарей.
+float roadGlow(vec2 w){
+ float a=min(abs(abs(w.x)-5.),abs(abs(w.x)-14.65)),b=min(min(abs(w.y+12.07),abs(w.y+4.29)),min(abs(w.y-4.16),abs(w.y-10.4)));
+ float g=exp(-a*a*.62)*(.62+.38*cos(w.y*2.1))+exp(-b*b*.62)*(.62+.38*cos(w.x*2.1));
+ return min(g,1.)*step(shore(w),.1);
+}
 float shadowAt(vec3 s){
  if(max(abs(s.x),abs(s.y))>.993)return 1.;
  vec3 u=s*.5+.5;float a=0.;
- for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)a+=texture(shades,u+vec3(float(i)*.00052,float(j)*.00052,-.00034));
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)a+=texture(shades,u+vec3(float(i)*.0008,float(j)*.0008,-.00038));
  return a/9.;
 }
 void main(){
@@ -275,44 +300,85 @@ void main(){
  float lam=max(dot(N,lightV),0.),lit=shadowAt(lightSpace(p+N*.014));
  if(mat==3.){
  vec2 w=p.xz;
- float geo=max(abs(w.x)-13.,abs(w.y)-12.);
- float edge=length(max(abs(w)-vec2(12,10.5),0.))-3.;
- vec2 q=w*vec2(.65,1.3)+time*.13;
- float v=noise2(q+noise2(q*1.5-time*.25)),b=noise2(.15*w+v*.5);
- float fo=sin(8.*edge+v*3.-time*1.5);
- vec3 day=mix(vec3(.12,.56,.75),vec3(.30,.85,.82),clamp(.72-edge*.078+b*.37,.0,1.));
- day+=.055*(v-.5)+.06*(b-.5)+vec3(.065)*smoothstep(.7,1.,fo)*exp(-abs(edge)*.46);
- vec3 c=mix(day,vec3(.045,.136,.258)+vec3(.0,.15,.19)*clamp(.7-edge*.056,0.,1.)*b,night);
+ float edge=shore(w);
+ vec2 q=w*vec2(.42,.62)+time*vec2(.07,.05);
+ float v=noise2(q+noise2(q*1.6-time*.16)*1.3),b=noise2(.11*w+v*.35);
+ // Глубина: песчаная отмель, бирюза, открытое море.
+ float near=exp(-max(edge,0.)*.62),mid=exp(-max(edge,0.)*.105);
+ vec3 day=mix(vec3(.055,.43,.67),vec3(.13,.71,.79),clamp(mid*1.05+(b-.5)*.42,0.,1.));
+ day=mix(day,vec3(.56,.92,.84),near*.72);
+ day+=.07*(v-.5);
+ // Солнечная сетка на мелководье.
+ float net=1.-abs(noise2(w*1.15+vec2(time*.21,-time*.13))+noise2(w*1.4-vec2(time*.17,time*.1))-1.)*2.;
+ day+=vec3(.13,.16,.13)*smoothstep(.45,1.,net)*mid*mid*.8;
+ vec3 dark=mix(vec3(.03,.105,.235),vec3(.05,.27,.38),clamp(mid+(b-.5)*.35,0.,1.))+.02*(v-.5);
+ vec3 c=mix(day,dark,night);
+ // Блики: дорожка солнца днём, луны ночью.
  vec2 uv=vec2(dot(p,rightV),dot(p,upV));
- float n=noise2(uv*vec2(3.,20.)+v*7.+time*.35);
- float glint=smoothstep(.78,.995,n)*smoothstep(.26,.76,v);
- c+=vec3(.60,.86,1.)*glint*(1.-night*.72);
- c*=mix(.71,1.,lit);
+ float n=noise2(uv*vec2(1.9,9.)+v*5.+time*.3);
+ float path=.3+.9*exp(-pow((uv.x+9.)*.085,2.));
+ c+=mix(vec3(.85,.95,.92),vec3(.42,.6,.85),night)*smoothstep(.8,.97,n)*smoothstep(.3,.8,v)*path*mix(.5,.34,night);
+ // Огни города дрожат в воде у берега.
+ c+=night*vec3(.95,.55,.2)*exp(-max(edge,0.)*.42)*smoothstep(.45,.9,noise2(uv*vec2(2.6,.7)+vec2(0.,time*.5)))*.36;
+ // Прибой: кромка пены и две волны, что накатывают на берег.
+ float wob=(v-.5)*.6,wave=fract(time*.11+b*.4);
+ float foam=1.-smoothstep(.1,.3,edge+wob*.45);
+ foam+=.55*smoothstep(.17,.0,abs(edge-2.6*(1.-wave)-wob))*wave*(1.-wave*wave);
+ c=mix(c,mix(vec3(1.),vec3(.45,.62,.76),night),clamp(foam,0.,1.)*.82);
+ // Луч маяка.
+ vec2 m=w-vec2(-5.,-21.5);float turn=atan(m.y,m.x)-time*.42;
+ c+=night*vec3(.5,.45,.28)*pow(max(cos(turn),0.),260.)*exp(-length(m)*.045);
+ c*=mix(.66,1.,lit)*(1.-.13*cloudShade(w)*(1.-night));
+ float dusk=4.*night*(1.-night);
+ c=mix(c,c*vec3(1.22,.86,.8)+vec3(.09,.02,.01),dusk*.75);
  pixel=vec4(c,1.);return;
  }
  float hemi=clamp(N.y*.5+.5,0.,1.);
  float lum=dot(al,vec3(.25,.65,.1));
- vec3 amb=mix(vec3(.49,.46,.49),vec3(.74,.84,.96),hemi);
- vec3 day=al*(amb+vec3(.51,.42,.31)*lam*lit);
+ if(mat==7.){
+ // Трава живая: пятна света и полосы стрижки.
+ float g=noise2(p.xz*2.6)*.6+noise2(p.xz*9.)*.4;
+ al*=.9+.2*g+.035*sign(sin(p.x*5.2));
+ }
+ if(mat==6.)al*=.86+.2*clamp((p.y-.3)*.75,0.,1.)+.12*noise2(p.xz*3.+p.y*2.);
+ if(mat==0.&&N.y>.97&&p.y<.2&&lum>.72){
+ // Плитка на тротуарах; вдали шов растворяется, чтобы не рябило.
+ vec2 k=p.xz*2.2,f=abs(fract(k)-.5),w=fwidth(k);
+ float line=max(smoothstep(.5-.03-w.x,.5,f.x),smoothstep(.5-.03-w.y,.5,f.y));
+ al*=1.-.09*line*(1.-smoothstep(.12,.4,max(w.x,w.y)));
+ }
+ lit*=1.-.42*cloudShade(p.xz-p.y*vec2(-.64,.49));
+ vec3 amb=mix(vec3(.45,.41,.45),vec3(.64,.77,.93),hemi);
+ vec3 day=al*(amb+vec3(.6,.48,.32)*lam*lit);
  day+=vec3(.036,.027,.033)*hemi;
- vec3 dark=al*(vec3(.178,.225,.383)+vec3(.12,.2,.31)*lit*lam)+vec3(.016,.025,.07);
+ // Отсвет моря снизу и мягкий контур против солнца.
+ day+=al*vec3(.0,.075,.085)*clamp(-N.y*.5+.5,0.,1.)*exp(-p.y*.3);
+ day+=vec3(.12,.1,.07)*pow(1.-max(dot(N,eye),0.),3.)*lit;
+ vec3 dark=al*(vec3(.25,.30,.47)+vec3(.19,.27,.40)*lit*lam)+vec3(.018,.03,.075);
+ dark+=mix(vec3(dot(al,vec3(.3))),al,.6)*vec3(1.05,.6,.24)*roadGlow(p.xz)*exp(-max(p.y,0.)*1.25)*.5;
  vec3 c=mix(day,dark,night);
  bool glass=al.b>al.r+.12&&al.g>al.r+.08&&al.g<.79&&N.y<.5&&p.y>.36;
  if(glass){
- float refl=.5+.5*sin(dot(N,eye)*14.+p.y*.32+N.x*3.);
- c+=mix(vec3(.045,.085,.11),vec3(.018,.06,.11),night)*refl;
+ vec3 R=reflect(-eye,N);
+ float sky=smoothstep(.35,.75,noise2(vec2(R.x*3.+p.x*.35+p.z*.35,p.y*.5-R.y*2.)+time*.02));
+ float fres=.25+.75*pow(1.-max(dot(N,eye),0.),2.);
+ c+=mix(vec3(.13,.2,.23),vec3(.02,.06,.11),night)*(.25+sky)*fres;
+ c+=mix(vec3(.9,.8,.6),vec3(.2,.3,.4),night)*pow(max(dot(R,lightV),0.),24.)*lit;
  }
- if(mat==1.){c=mix(c,mix(vec3(1.,.61,.22),vec3(1.,.87,.6),lum),night*.99);c+=.075;}
+ if(mat==1.){c=mix(c,mix(vec3(1.,.55,.18),vec3(1.,.78,.42),lum),night*.99);c+=.075*(1.-night);}
  if(mat==2.){
  vec3 R=reflect(-eye,N);
  float g=pow(max(0.,dot(R,lightV)),16.);
  c=mix(al*vec3(.87,.69,.52),al*vec3(1.25,1.1,1.06),.55+.45*sin(R.y*6.))+g*vec3(1.,.98,.86)+.14*pow(1.-abs(dot(N,eye)),2.);
- c+=night*vec3(.19,.16,.06);
+ c=mix(c,min(c,1.)*vec3(.9,.62,.3)+vec3(.12,.05,.0),night);
  }
- if(mat==4.)c=mix(al,al*1.25,night);
+ if(mat==4.)c=mix(al,al*vec3(1.1,.98,.86),night);
+ if(mat==8.)c=mix(mix(vec3(.80,.89,.96),vec3(1.,.995,.98),clamp(N.y*.6+.5+.25*lam,0.,1.)),mix(vec3(.10,.16,.29),vec3(.20,.28,.44),hemi),night);
  if(mat==5.)c=mix(c,vec3(.2,.92,1.),.45);
  if(mat==0.&&p.y<.02)c*=.93;
- c=mix(c,vec3(.84,.88,1.),.05*clamp(dot(p,-eye)*.06,.0,1.)*(1.-night));
+ c=mix(c,vec3(.80,.9,1.),.09*clamp(dot(p,-eye)*.06,.0,1.)*(1.-night));
+ float dusk=4.*night*(1.-night);
+ c=mix(c,c*vec3(1.24,.9,.8)+vec3(.05,.012,.0)*lit,dusk*.75);
  pixel=vec4(c,1.);
 }`,
   );
@@ -320,26 +386,33 @@ void main(){
     `out vec2 uv;void main(){uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(uv*2.-1.,0.,1.);}`,
     common +
       `
-in vec2 uv;out vec4 outColor;
+in vec2 uv;out vec4 outColor;uniform float blur;
 uniform sampler2D beauty;
 uniform highp sampler2D depths;
 void main(){
  vec2 texel=1./screen;
  float d=texture(depths,uv).r;
  vec3 c=texture(beauty,uv).rgb;
- float ao=0.;vec3 bloom=vec3(0.);
+ float ao=0.;vec3 bloom=vec3(0.),soft=c;
+ // Мягкий фокус сверху и снизу: город выглядит макетом на ладони.
+ float tilt=smoothstep(.26,.5,abs(uv.y-.47));
  vec2 q=vec2(1.,0.);
  for(int j=0;j<12;j++){
   q=mat2(.866,.5,-.5,.866)*q;
   vec2 o=q*texel*clamp(screen.x/span*.115,2.,10.)*(j%2==0?.54:1.55);
   float dif=(d-texture(depths,uv+o).r)*320.;
   ao+=smoothstep(.09,.45,dif)*(1.-smoothstep(.55,2.2,dif));
-  if(night>.02){vec3 b=texture(beauty,uv+o*1.45).rgb;bloom+=b*smoothstep(.5,.91,b.r);}
+  vec3 b=texture(beauty,uv+o*.6).rgb;soft+=b;
+  if(night>.02)b=texture(beauty,uv+o*1.45).rgb;
+  bloom+=b*smoothstep(mix(.93,.5,night),mix(1.,.91,night),b.r)*mix(.16,1.,night);
  }
- c*=1.-.029*ao;
- c+=bloom*.092*night;
- c=(c-.45)*1.055+.45;
- float lum=dot(c,vec3(.24,.64,.12));c=mix(vec3(lum),c,1.065);
+ c=mix(c,soft/13.,tilt*blur);
+ c*=1.-.04*ao*(1.-tilt);
+ c+=bloom*mix(vec3(.1),vec3(.085,.066,.045),night);
+ // Плечо кривой бережёт света, тени остаются прозрачными.
+ c=min(c,1.);c=mix(c,c*c*(3.-2.*c),.22);
+ float lum=dot(c,vec3(.24,.64,.12));c=mix(vec3(lum),c,1.09);
+ c=mix(c,mix(vec3(.80,.93,.96),vec3(.10,.17,.32),night),.2*smoothstep(.62,1.05,uv.y));
  vec2 f=uv-.5;c*=1.028-.22*dot(f,f);
  outColor=vec4(c,1.);
 }`,
@@ -364,11 +437,15 @@ void main(){
     eyeVec,
     halfW,
     halfH,
-    needShadow = true;
+    needShadow = true,
+    quality = 1,
+    slow = 0;
   function resize() {
-    let ratio = min(devicePixelRatio * 1.2 + 0.15, 2, 1920 / max(innerWidth, innerHeight));
-    canvas.width = round(innerWidth * ratio);
-    canvas.height = round(innerHeight * ratio);
+    width = canvas.clientWidth || innerWidth;
+    height = canvas.clientHeight || innerHeight;
+    let ratio = min(devicePixelRatio * 1.35 + 0.15, 2, 2400 / max(width, height)) * quality;
+    canvas.width = round(width * ratio);
+    canvas.height = round(height * ratio);
     if (frameBuffer) frameBuffer.free();
     frameBuffer = target(canvas.width, canvas.height);
   }
@@ -376,14 +453,14 @@ void main(){
   function project(x, y, z) {
     let q = sub([x, y, z], aim);
     return [
-      (1 + dot(q, viewRight) / halfW) * innerWidth * 0.5,
-      (1 - dot(q, viewUp) / halfH) * innerHeight * 0.5,
+      (1 + dot(q, viewRight) / halfW) * width * 0.5,
+      (1 - dot(q, viewUp) / halfH) * height * 0.5,
       dot(q, eyeVec),
     ];
   }
   function render(time) {
     let ratio = canvas.width / canvas.height;
-    halfW = max(ratio < 0.76 ? 20.85 : 22.2, ratio * (innerHeight < 720 ? 17.5 : 16.4)) / zoom;
+    halfW = max(ratio < 0.76 ? 20.85 : 22.2, ratio * (height < 720 ? 17.5 : 16.4)) / zoom;
     halfH = halfW / ratio;
     eyeVec = [sin(angle) * cos(incline), sin(incline), cos(angle) * cos(incline)];
     viewRight = [cos(angle), 0, -sin(angle)];
@@ -417,10 +494,10 @@ void main(){
       if (!sh) p.bind('shades', shadeMap.d, 0);
       gl.enableVertexAttribArray(0);
       gl.enableVertexAttribArray(1);
-      function draw(g, x = 0, y = 0, z = 0, theta = 0, scaleY = 1, rz = 0) {
+      function draw(g, x = 0, y = 0, z = 0, theta = 0, scaleY = 1, rz = 0, wide = 1) {
         if (!g || scaleY <= 0) return;
         p.set('off', [x, y, z]);
-        p.set('sz', [1, scaleY, 1]);
+        p.set('sz', [wide, scaleY, wide]);
         p.set('rot', [cos(theta), sin(theta)]);
         p.set('spin', [cos(rz), sin(rz)]);
         gl.bindBuffer(gl.ARRAY_BUFFER, g.b);
@@ -438,6 +515,7 @@ void main(){
     gl.disableVertexAttribArray(1);
     final.use();
     final.set('night', night);
+    final.set('blur', ambient ? 0.8 : 0.4);
     final.set('span', 2 * halfW);
     final.set('screen', [canvas.width, canvas.height]);
     final.bind('beauty', frameBuffer.c, 0);
@@ -1549,17 +1627,20 @@ void main(){
         if (i === 4) break;
       }
   }
+  const LEAF = 0x6000000,
+    GRASS = 0x7000000,
+    CLOUD = 0x8000000;
   function tree(x, z, s = 1, y = 0, type = 0) {
-    let c = pick([0x239864, 0x44ac53, 0x6eba40, 0x3ba761, 0x97c33f, 0x258663]),
+    let c = LEAF + pick([0x239864, 0x44ac53, 0x6eba40, 0x3ba761, 0x97c33f, 0x258663]),
       q = 0.36 * s;
     cyl(x, y + 0.35 * s, z, s * 0.057, s * 0.032, 0.71 * s, wood, 6);
     if (type === 1) {
       for (let j = 0; j < 3; j++)
-        cyl(x, y + (0.59 + 0.31 * j) * s, z, q * (1 - 0.17 * j), 0, s * 0.89, [0x15644a, 0x218457, 0x2ba264][j], 8);
+        cyl(x, y + (0.59 + 0.31 * j) * s, z, q * (1 - 0.17 * j), 0, s * 0.89, LEAF + [0x15644a, 0x218457, 0x2ba264][j], 8);
     } else if (type === 2) {
-      ball(x, y + 0.88 * s, z, q * 0.63, 0.76 * s, q * 0.63, 0x31875a, 8);
+      ball(x, y + 0.88 * s, z, q * 0.63, 0.76 * s, q * 0.63, LEAF + 0x31875a, 8);
     } else {
-      if (type === 3) c = pick([0xed8d98, 0xffab8a, 0xfeaec0, 0xff94b6]);
+      if (type === 3) c = LEAF + pick([0xed8d98, 0xffab8a, 0xfeaec0, 0xff94b6]);
       for (let i = 0; i < 3; i++)
         ball(
           x + q * 0.42 * cos(2.1 * i),
@@ -1662,8 +1743,8 @@ void main(){
         front = i >= 5,
         w = front ? 7.64 : 7.95,
         d = front ? 5.91 : 6.51;
-      slab(x, 0.024, z, w, 0.069, d, 0.62, turf);
-      slab(x, 0.06, z, w - 0.23, 0.037, d - 0.2, 0.53, lawn);
+      slab(x, 0.024, z, w, 0.069, d, 0.62, GRASS + turf);
+      slab(x, 0.06, z, w - 0.23, 0.037, d - 0.2, 0.53, GRASS + lawn);
       slab(x, 0.086, z, w - 1.51, 0.055, d - 0.59, 0.36, 0xf9e0b2);
       for (let u of [-1, 1])
         for (let j = -2; j <= 2; j++) {
@@ -1719,7 +1800,7 @@ void main(){
       }
     }
     // central square and gardens
-    slab(0, 0.02, 0, 8.1, 0.088, 6.58, 0.73, 0x86c959);
+    slab(0, 0.02, 0, 8.1, 0.088, 6.58, 0.73, GRASS + 0x86c959);
     for (let j = 0; j < 4; j++) {
       box(0, 0.076, 0, j % 2 ? 1.15 : 8.2, 0.04, j % 2 ? 6.7 : 1.21, 0xf5d8a5);
     }
@@ -1757,6 +1838,76 @@ void main(){
           );
       for (let j = -3; j <= 3; j++) box(x * 0.52 + j * 0.286, 1.01, 8.37, 0.285, 0.1, 1.26, j % 2 ? coral : white);
     }
+  }
+  // Камень: сплющенный шар с малым числом граней.
+  function rock(x, y, z, r) {
+    ball(x, y, z, r, r * (0.55 + rand() * 0.35), r * (0.8 + rand() * 0.4), pick([0x8fa3a8, 0xa7b4b2, 0x7c9199]), 5);
+  }
+  function palm(x, z, y, s) {
+    const lean = (rand() - 0.5) * 0.5;
+    let a = [x, y, z];
+    for (let i = 1; i <= 4; i++) {
+      const b = [x + lean * (i / 4) ** 2, y + 0.3 * i * s, z + lean * 0.5 * (i / 4) ** 2];
+      column(a, b, 0.06 * s, 0.048 * s, 0xb98456, 6);
+      a = b;
+    }
+    for (let i = 0; i < 7; i++) {
+      const u = (T * i) / 7 + lean,
+        at = (d, h, w) => [a[0] + d * cos(u) - w * sin(u), a[1] + h, a[2] + d * sin(u) + w * cos(u)];
+      const c = LEAF + (i % 2 ? 0x3aa657 : 0x59bd4c);
+      quad(at(0, 0, 0), at(0.42 * s, 0.13 * s, 0.13 * s), at(0.86 * s, -0.16 * s, 0), at(0.42 * s, 0.13 * s, -0.13 * s), c);
+    }
+  }
+  /** Два островка за городом: маяк и пляж. Районы и их порядок не затронуты. */
+  function islets() {
+    const sand = 0xf6dfae;
+    // Маяк на скале.
+    let [x, z] = [-5, -21.5];
+    cyl(x, -0.98, z, 2.95, 2.5, 0.42, sand, 20);
+    cyl(x, -0.62, z, 2.35, 1.9, 0.4, GRASS + 0x7cc455, 16);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7;
+      rock(x + 2.5 * cos(a), -0.85, z + 2.5 * sin(a), 0.32 + rand() * 0.34);
+    }
+    cyl(x, -0.32, z, 0.95, 0.85, 0.3, white, 16);
+    for (let i = 0; i < 5; i++) {
+      const lo = 0.62 - i * 0.062;
+      cyl(x, 0.14 + i * 0.62, z, lo, lo - 0.062, 0.62, i % 2 ? white : coral, 16);
+    }
+    cyl(x, 2.99, z, 0.52, 0.52, 0.1, white, 16);
+    ring(x, 3.24, z, 0.49, 0.02, rail, 16);
+    cyl(x, 3.24, z, 0.25, 0.25, 0.42, lamp, 10);
+    cyl(x, 3.58, z, 0.4, 0.04, 0.32, coral, 12);
+    ball(x, 3.78, z, 0.06, 0.06, 0.06, gold, 6);
+    box(x + 1.1, -0.18, z + 0.55, 0.8, 0.5, 0.62, white, 0.4);
+    for (const k of [-1, 1])
+      box(x + 1.1 + k * 0.075, 0.17, z + 0.55 + k * 0.17, 0.92, 0.06, 0.44, coral, 0.4);
+    for (let i = 0; i < 4; i++) tree(x - 1.3 + 0.35 * (i % 2), z - 0.9 + i * 0.55, 0.8 + rand() * 0.35, -0.44, 1);
+    // Пляж: пальмы, зонтики и лодка.
+    [x, z] = [23.8, 11.2];
+    cyl(x, -0.97, z, 2.75, 2.35, 0.44, sand, 22);
+    cyl(x + 0.3, -0.7, z - 0.4, 1.7, 1.3, 0.2, GRASS + 0x86cc58, 16);
+    for (let i = 0; i < 5; i++) palm(x + 1.1 * cos(i * 1.3), z - 0.4 + 0.95 * sin(i * 1.3), -0.62, 1 + rand() * 0.5);
+    for (const [dx, dz, c] of [
+      [-1.35, 0.9, coral],
+      [-0.4, 1.55, 0xffc23a],
+      [0.95, 1.4, 0x18a0b4],
+    ]) {
+      cyl(x + dx, -0.42, z + dz, 0.02, 0.02, 0.7, white, 5);
+      cyl(x + dx, -0.02, z + dz, 0.44, 0.03, 0.2, c, 8);
+      box(x + dx + 0.34, -0.7, z + dz + 0.2, 0.2, 0.05, 0.5, white, 0.5);
+    }
+    for (let i = 0; i < 5; i++) rock(x + 2.35 * cos(3.6 + i * 0.45), -0.9, z + 2.35 * sin(3.6 + i * 0.45), 0.25 + rand() * 0.25);
+    // Камни у набережной и буйки в проливе.
+    for (const [a, b] of [
+      [-16.9, -13.4],
+      [-17, 3.9],
+      [16.9, -13.2],
+      [17, 4.1],
+      [-14.6, 8],
+      [14.7, 14],
+    ])
+      for (let i = 0; i < 4; i++) rock(a + rand() * 1.1 - 0.5, -0.98, b + rand() * 1.3 - 0.6, 0.24 + rand() * 0.32);
   }
   function garden(level) {
     for (let i of [-1, 1, 0]) {
@@ -1841,7 +1992,7 @@ void main(){
   }
 
   function greenPlot(id) {
-    slab(0, 0.09, 0, 6.22, 0.13, 4.93, 0.7, 0x8fc957);
+    slab(0, 0.09, 0, 6.22, 0.13, 4.93, 0.7, GRASS + 0x8fc957);
     for (const side of [-1, 1]) {
       for (let i = 0; i < 4; i++)
         tree(side * (2.28 + rand() * 0.43), -1.76 + i * 1.16, 0.68 + rand() * 0.74, 0.15, (i + id) % 4);
@@ -1885,7 +2036,11 @@ void main(){
     needShadow = true;
     construction = animate >= 0 && !motion.matches ? { id: animate, t: performance.now() * 0.001 } : null;
   }
-  const ground = mesh(platform),
+  seed = 77;
+  const ground = mesh(() => {
+      platform();
+      islets();
+    }),
     sea = mesh(() => box(0, -1.11, 0, 300, 0.1, 300, 0x3ffffff)),
     ferris = mesh(wheel);
   const cabs = [coral, 0x176e92, 0xffb62f, 0x11a869].map((c) =>
@@ -1898,6 +2053,51 @@ void main(){
   const boats = [white, 0xff6345, 0x258adb, 0xffba38].map((c) => mesh(() => yacht(c)));
   const cars = [0x2376be, 0xff4434, 0xfefefe, 0xffb716, 0x26c4ba, 0xf1f2f3].map((c) => mesh(() => car(c)));
   const spark = mesh(() => ball(0, 0, 0, 0.098, 0.108, 0.105, 0x4ffbc25, 6));
+  const party = [0xffd34d, 0xff6f8f, 0x6fe3ff, 0xb6ff8a].map((c) => mesh(() => ball(0, 0, 0, 0.13, 0.13, 0.13, 0x4000000 + c, 5)));
+  const halo = mesh(() => ring(0, 0, 0, 1, 0.022, 0x4ffd45e, 40));
+  // Облако: россыпь шаров с плоским дном.
+  const clouds = [0, 1, 2].map((k) =>
+    mesh(() => {
+      for (let i = 0; i < 6 + k; i++) {
+        const a = (i / (5 + k)) * 2 - 1,
+          r = (1.05 - 0.55 * a * a) * (0.85 + rand() * 0.3);
+        ball(a * (2.1 + 0.3 * k), r * 0.42, (rand() - 0.5) * 0.9, r, r * 0.72, r * 0.85, CLOUD + 0xffffff, 10);
+      }
+    }),
+  );
+  const gull = mesh(() => {
+    for (const s of [-1, 1]) {
+      tri([0, 0, 0.1], [s * 0.24, 0.15, 0.03], [0, 0, -0.08], CLOUD + 0xffffff);
+      tri([s * 0.24, 0.15, 0.03], [s * 0.52, 0.05, -0.1], [0, 0, -0.08], CLOUD + 0xe8f1f4);
+    }
+    tri([0, 0.02, 0.2], [0.045, 0, -0.18], [-0.045, 0, -0.18], CLOUD + 0xffffff);
+  });
+  const dolphin = mesh(() => {
+    ball(0, 0, 0, 0.5, 0.15, 0.13, 0x4f86a3, 10);
+    ball(0.03, -0.05, 0, 0.42, 0.11, 0.115, 0xd7e8ee, 9);
+    column([0.42, -0.01, 0], [0.66, -0.04, 0], 0.07, 0.03, 0x4f86a3, 6);
+    tri([0.06, 0.12, 0], [-0.17, 0.12, 0], [-0.17, 0.33, 0], 0x3f7593);
+    for (const s of [-1, 1]) {
+      tri([-0.44, 0, 0], [-0.68, 0.02, s * 0.2], [-0.58, 0.01, 0], 0x3f7593);
+      tri([0.18, -0.05, s * 0.1], [0.02, -0.07, s * 0.12], [0, -0.17, s * 0.3], 0x3f7593);
+    }
+  });
+  // Фонтан у Байтерека: две группы струй бьют по очереди.
+  const jets = [0, 1].map((k) =>
+    mesh(() => {
+      for (let i = k; i < 16; i += 2) {
+        const a = (i * PI) / 8;
+        let prev = null;
+        for (let j = 0; j <= 5; j++) {
+          const u = j / 5,
+            d = 2.51 - 0.34 * u,
+            p = [cos(a) * d, 3.2 * u * (1 - u), sin(a) * d];
+          if (prev) rod(prev, p, 0.03 - 0.012 * abs(u - 0.5), 0x5d8fbff, 5);
+          prev = p;
+        }
+      }
+    }),
+  );
   const barge = mesh(() => {
     box(0, 0.1, 0, 0.49, 0.19, 1.54, white);
     box(0, 0.24, 0, 0.42, 0.155, 0.94, 0x1377fae);
@@ -1941,6 +2141,7 @@ void main(){
               k,
               1 - u,
             );
+        if (!shadow && u < 1) for (const q of [0, 0.16, 0.32]) if (u > q) draw(halo, a.x, 0.24, a.z, 0, 1, 0, 0.6 + (u - q) * 6);
         if (u === 1) construction = null;
       }
       draw(a.model, a.x, i === 7 ? 0.175 : 0.11, a.z, 0, shadow ? 1 : h);
@@ -2007,6 +2208,56 @@ void main(){
       let x = 31 - ((t * 2.3 + j * 7.38) % 62);
       if (abs(x) < 14.44) draw(cars[j % 5], x, 0.046, -4.56, -PI / 2);
     }
+    for (let k = 0; k < 2; k++) draw(jets[k], 0, 0.17, 0, 0, 0.62 + 0.38 * sin(t * 1.3 + k * PI));
+    // Облака обходят город стороной и не закрывают здания.
+    for (let j = 0; j < 8; j++) {
+      const a = j * 0.79 + t * 0.006 + (j % 2) * 0.2,
+        r = 31 + 3.5 * (j % 3);
+      draw(clouds[j % 3], r * cos(a), 4.2 + 1.3 * (j % 3) + 0.2 * sin(t * 0.3 + j), r * 0.86 * sin(a), angle, 1, 0, 0.85 + 0.2 * (j % 3));
+    }
+    for (let j = 0; j < 9; j++) {
+      const flock = j < 5 ? 0 : 1,
+        a = t * (flock ? 0.17 : -0.13) + j * 0.16,
+        r = (flock ? 13 : 17.5) + (j % 3) * 0.7;
+      draw(
+        gull,
+        r * cos(a) + (flock ? 4 : -2),
+        6.6 + flock * 1.6 + 0.35 * sin(t * 0.7 + j),
+        r * 0.8 * sin(a),
+        flock ? -a : PI - a,
+        0.35 + 1.5 * abs(sin(t * (4.2 + (j % 3) * 0.5) + j)) * (0.4 + 0.6 * max(0, sin(t * 0.5 + j))),
+      );
+    }
+    // Дельфины выпрыгивают парой раз в несколько секунд.
+    for (let j = 0; j < 2; j++) {
+      const lap = t * 0.105 + j * 0.05,
+        u = (lap % 1) * 5.2,
+        n = Math.floor(lap);
+      if (u > 1) continue;
+      const side = n % 2 ? 1 : -1;
+      draw(dolphin, side * 21.5 + 3.4 * (u - 0.5), water - 0.25 + 5.2 * u * (1 - u), 4 + ((n * 5.3) % 11) - j * 0.8, 0, 1, 0.95 - 1.9 * u, 1.35);
+    }
+    // Ночью над городом, где построено три района и больше, идёт салют.
+    if (night > 0.6 && sites.filter((s, i) => i < 7 && s.tier > 0).length >= 3)
+      for (let k = 0; k < 2; k++) {
+        const lap = t * 0.24 + k * 0.5,
+          n = Math.floor(lap) * 2 + k,
+          u = lap % 1,
+          x = 17 * sin(n * 2.4),
+          z = -13 - 4 * abs(cos(n * 1.7)),
+          top = 8.2 + 1.6 * sin(n * 3.1);
+        if (u < 0.22) draw(party[n % 4], x, mix(0, top, u / 0.22), z, 0, 1.6);
+        else if (u < 0.72) {
+          const q = (u - 0.22) / 0.5,
+            out = 3 * (1 - (1 - q) ** 3);
+          for (let i = 0; i < 30; i++) {
+            const h = 1 - (2 * (i + 0.5)) / 30,
+              w = Math.sqrt(1 - h * h),
+              a = i * 2.4;
+            draw(party[(n + (i % 2)) % 4], x + out * w * cos(a), top + out * h - 1.5 * q * q, z + out * w * sin(a), 0, 1.15 * (1 - q), 0, 1.15 * (1 - q));
+          }
+        }
+      }
     for (let j = 0; j < 34; j++) {
       let a = j * 6.24 + t * 0.32;
       draw(miniPeople[j % 4], 11.8 * sin(a * 0.13), 0.053, j % 2 ? 4.904 : -5.08 - 0.065 * cos(a));
@@ -2020,15 +2271,15 @@ void main(){
     angleTo = angle + Math.atan2(sin(0.31 - angle), cos(0.31 - angle));
     incTo = 0.53;
     zTo = mob() ? 3.18 : 2.54;
-    let size = max(22.2, (innerWidth / innerHeight) * 14.7) / zTo,
-      offset = mob() ? 0 : min(0.43, 420 / innerWidth) * size;
+    let size = max(22.2, (width / height) * 14.7) / zTo,
+      offset = mob() ? 0 : min(0.43, 420 / width) * size;
     aimTo = [s.x + offset * cos(0.31), s.tier <= 0 ? 0.7 : s.y * 0.73, s.z - offset * sin(0.31)];
     if (mob())
       aimTo = add(
         aimTo,
         mul(
           [-sin(0.31) * sin(0.53), cos(0.53), -cos(0.31) * sin(0.53)],
-          ((-size * innerHeight) / innerWidth) * 0.39,
+          ((-size * height) / width) * 0.39,
         ),
       );
   }
@@ -2047,30 +2298,63 @@ void main(){
   }
   const scale = (f) => (zTo = clamp(zTo * f, 0.65, 4.6));
   const pointers = new Map();
+  const local = (e) => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
   let begin = null,
     spacing = 0;
   const distance = () => Math.hypot(...sub(...pointers.values()));
+  function siteAt(at, limit = 1.01) {
+    let best = limit,
+      idx = -1;
+    const r = width / (2 * halfW);
+    for (let [i, s] of sites.entries())
+      for (let h of [0, 0.4, 0.85]) {
+        let [x, y] = project(s.x, 0.3 + (s.tier > 0 ? s.y : 0) * h, s.z);
+        let score = Math.hypot((x - at[0]) / (r * (i === 7 ? 2.35 : 3.75)), (y - at[1]) / (r * 2.92));
+        if (score < best) {
+          best = score;
+          idx = i;
+        }
+      }
+    return idx;
+  }
+  let hovered = -1;
+  function hover(index) {
+    if (index === hovered) return;
+    hovered = index;
+    canvas.style.cursor = index >= 0 ? 'pointer' : '';
+    onHover?.(index);
+  }
+  if (!ambient) {
+  canvas.onpointerleave = () => hover(-1);
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, [e.clientX, e.clientY]);
-    begin = pointers.size === 1 ? [e.clientX, e.clientY] : null;
+    pointers.set(e.pointerId, local(e));
+    begin = pointers.size === 1 ? local(e) : null;
     if (pointers.size === 2) spacing = distance();
     spin = false;
     onStop();
   };
   canvas.onpointermove = (e) => {
     let a = pointers.get(e.pointerId);
-    if (!a) return;
-    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (!a) {
+      if (e.pointerType === 'mouse') hover(siteAt(local(e)));
+      return;
+    }
+    hover(-1);
+    pointers.set(e.pointerId, local(e));
     if (pointers.size === 2) {
       let d = distance();
       if (spacing > 2) scale(d / spacing);
       spacing = d;
       return;
     }
-    if (begin && Math.hypot(e.clientX - begin[0], e.clientY - begin[1]) > 4) begin = null;
-    angleTo -= (e.clientX - a[0]) * 0.0065;
-    incTo = clamp(incTo + (e.clientY - a[1]) * 0.004, 0.28, 1.32);
+    if (begin && Math.hypot(...sub(local(e), begin)) > 4) begin = null;
+    const at = local(e);
+    angleTo -= (at[0] - a[0]) * 0.0065;
+    incTo = clamp(incTo + (at[1] - a[1]) * 0.004, 0.28, 1.32);
   };
   canvas.onpointercancel = (e) => {
     pointers.delete(e.pointerId);
@@ -2081,25 +2365,14 @@ void main(){
     if (!begin) return;
     begin = null;
 
-    let best = 1.01,
-      idx = -1;
-    for (let [i, s] of sites.entries()) {
-      let r = innerWidth / (2 * halfW);
-      for (let h of [0, 0.4, 0.85]) {
-        let [x, y] = project(s.x, 0.3 + (s.tier > 0 ? s.y : 0) * h, s.z);
-        let score = Math.hypot((x - e.clientX) / (r * (i === 7 ? 2.35 : 3.75)), (y - e.clientY) / (r * 2.92));
-        if (score < best) {
-          best = score;
-          idx = i;
-        }
-      }
-    }
-    onSelect(idx);
+    const at = local(e);
+    onSelect(siteAt(at));
   };
+  }
 
   const events = new AbortController();
   const { signal } = events;
-  canvas.addEventListener(
+  if (!ambient) canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
@@ -2112,6 +2385,7 @@ void main(){
     () => {
       try {
         resize();
+        if (view) return;
         if (active >= 0) align(active);
         else incTo = mob() ? 0.83 : 0.625;
       } catch {
@@ -2132,7 +2406,14 @@ void main(){
     frame = requestAnimationFrame(loop);
     let t = ms * 0.001,
       dt = min(0.09, t - last);
-    if (document.hidden || dt < 1 / 48) return;
+    if (document.hidden || dt < 1 / fps) return;
+    // Слабая видеокарта: снижаем чёткость, а не плавность.
+    slow = clamp(slow + (dt > 0.042 ? 1 : -1.5), 0, 40);
+    if (slow === 40 && quality > 0.5) {
+      slow = 0;
+      quality *= 0.8;
+      resize();
+    }
     last = t;
     if (spin) angleTo += dt * 0.158;
     let k = motion.matches ? 1 : 1 - exp(-dt * 8);
@@ -2155,14 +2436,34 @@ void main(){
       pin.style.transform = 'translate(' + round(x) + 'px,' + round(y) + 'px) translate(-50%,-100%)';
     }
   }
-  if (mob()) incline = incTo = 0.83;
+  /** Ракурс для декоративного города: угол, наклон, масштаб и точка взгляда. */
+  function look(next, instant = false) {
+    if (next.angle !== undefined) angleTo = next.angle;
+    if (next.incline !== undefined) incTo = next.incline;
+    if (next.zoom !== undefined) zTo = next.zoom;
+    if (next.aim) aimTo = next.aim;
+    if (!instant) return;
+    angle = angleTo;
+    incline = incTo;
+    zoom = zTo;
+    aim = aimTo;
+  }
+  if (view) look(view, true);
+  else if (mob()) incline = incTo = 0.83;
   frame = requestAnimationFrame(loop);
   return {
+    look,
+    /** Пауза, когда карточка с городом ушла за край экрана. */
+    run(on) {
+      cancelAnimationFrame(frame);
+      if (on && !stopped) frame = requestAnimationFrame(loop);
+    },
     update,
     select,
     scale,
-    night(value) {
+    night(value, instant = false) {
       nightTo = Number(value);
+      if (instant) night = nightTo;
     },
     spin(value) {
       spin = value;
@@ -2183,7 +2484,7 @@ void main(){
       stopped = true;
       cancelAnimationFrame(frame);
       events.abort();
-      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null;
+      canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = null;
       modelCache.clear();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },

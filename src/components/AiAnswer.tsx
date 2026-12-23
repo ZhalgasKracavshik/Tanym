@@ -128,7 +128,7 @@ function renderInline(spans: Inline[], keyPrefix: string, codeClass: string) {
         <code
           key={key}
           className={
-            'rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 font-mono text-brand-700 ' + codeClass
+            'rounded-md bg-surface-2 bg-ink-50 px-1.5 py-0.5 font-mono text-brand-700 ' + codeClass
           }
         >
           <MathText plain>{span.text}</MathText>
@@ -175,7 +175,7 @@ function renderBlock(block: Block, index: number, scale: AiTextScale) {
           <li key={key + '-' + i} className="flex gap-2.5">
             <span
               aria-hidden
-              className="mt-[0.1em] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-medium tabular-nums text-brand-700"
+              className="mt-[0.1em] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[12px] font-medium tabular-nums text-brand-700"
             >
               {i + 1}
             </span>
@@ -202,7 +202,7 @@ function renderBlock(block: Block, index: number, scale: AiTextScale) {
       <pre
         key={key}
         className={
-          'my-2.5 overflow-x-auto rounded-xl border border-ink-200 bg-ink-50 p-3 font-mono text-ink-800 ' + s.code
+          'my-2.5 overflow-x-auto rounded-xl bg-surface-2 bg-ink-50 p-3 font-mono text-ink-800 ' + s.code
         }
       >
         <code>{block.text}</code>
@@ -230,7 +230,7 @@ export function AiTextScaleControl({
   return (
     <div
       className={
-        'inline-flex items-center gap-1 rounded-[var(--radius-pill)] border border-ink-200 bg-surface p-1 ' + className
+        'inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-surface p-1 ' + className
       }
       role="group"
       aria-label="Размер текста ответа"
@@ -249,7 +249,7 @@ export function AiTextScaleControl({
           className={
             // min-h/min-w 8 (32px) — по букве «А» нужно попадать пальцем.
             'flex min-h-8 min-w-8 items-center justify-center rounded-[var(--radius-pill)] px-2 font-medium transition-colors ' +
-            (option === 's' ? 'text-[11px] ' : option === 'm' ? 'text-[13px] ' : 'text-[15px] ') +
+            (option === 's' ? 'text-[12px] ' : option === 'm' ? 'text-[13px] ' : 'text-[15px] ') +
             (scale === option ? 'bg-brand-500 text-on-brand' : 'text-ink-400 hover:bg-ink-50 hover:text-ink-700')
           }
         >

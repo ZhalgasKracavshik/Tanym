@@ -19,7 +19,6 @@ export default function NewArchiveMaterialPage() {
     <CreatePageShell
       backHref="/archive"
       backLabel="В архив"
-      kicker="Материалы"
       title="Новый материал"
       description="Материал для подготовки. От учителя он попадает к модератору и появляется в архиве после проверки."
       requireRole={['teacher', 'moderator', 'admin']}

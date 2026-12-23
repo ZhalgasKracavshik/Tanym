@@ -88,13 +88,13 @@ export function ImageGalleryField({
           {files.map((file, index) => (
             <li
               key={`${file.name}-${index}`}
-              className="overflow-hidden rounded-[var(--radius-control)] border border-ink-200"
+              className="overflow-hidden rounded-[var(--radius-control)] bg-surface-2"
             >
               <div className="relative aspect-[16/9] bg-ink-100">
                 {/* eslint-disable-next-line @next/next/no-img-element -- blob-ссылка на локальный файл */}
                 <img src={previews[index]} alt="" className="h-full w-full object-cover" />
                 {index === 0 && (
-                  <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-800">
+                  <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface px-2 py-0.5 text-[12px] font-medium text-ink-800">
                     обложка
                   </span>
                 )}
@@ -132,7 +132,7 @@ export function ImageGalleryField({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="mt-3 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-7 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-3 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 py-7 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />

@@ -3,15 +3,15 @@
 /**
  * Развилка между лендингом и внутренними разделами.
  *
- * Лендинг — маркетинговая страница, ей нужна горизонтальная шапка. Внутренние
- * разделы (после онбординга) используют боковую навигацию, потому что пунктов
- * десять и вертикальный список читается без прокрутки.
+ * У лендинга своя шапка поверх картинки города. Внутренние разделы (после
+ * онбординга) живут под верхним меню SiteTopbar, на телефоне разделы внизу.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/navigation';
 import { SiteHeader } from './SiteHeader';
-import { SiteSidebar } from './SiteSidebar';
+import { SiteTopbar } from './SiteTopbar';
+import { CommandPalette } from './CommandPalette';
 import { FloatingThemeToggle } from './ThemeToggle';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
@@ -133,6 +133,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <>
         <SiteHeader />
+        <CommandPalette />
         <main className="flex-1">{children}</main>
       </>
     );
@@ -198,28 +199,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    /*
-      На мобильном это вертикальный стек, и только с md — строка.
-
-      Верхняя мобильная панель из SiteSidebar приходит соседом бокового меню
-      и позиционирована sticky, то есть остаётся в потоке. В горизонтальной
-      строке она забирала себе колонку: на экране 375px под контент
-      оставалось 216px, из-за чего карточки сжимались, а сетки с фиксированной
-      шириной ячеек наезжали друг на друга. Боковое меню на мобильном всё
-      равно display:none, поэтому колонка ничего не ломает.
-    */
-    <div className="flex min-h-full flex-1 flex-col md:flex-row">
-      <SiteSidebar />
+    <>
+      <SiteTopbar />
+      <CommandPalette />
       {/*
-        pb-20 на мобильном: нижняя панель навигации зафиксирована поверх
-        страницы, и без запаса последняя строка контента уезжает под неё.
-        От md панели нет, поэтому и отступ снимается.
+        pb-28 на телефоне: нижняя панель плавает поверх страницы, и без запаса
+        последняя строка уезжает под неё. От md панели нет.
       */}
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1360px] flex-1 flex-col pb-28 md:pb-10">
         {/* t-page: новая страница проявляется, а не возникает рывком (globals.css). */}
         <main className="t-page flex-1">{children}</main>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -279,7 +270,7 @@ function AutoStudentProfile() {
           placeholder="Например, 7FAF FC61"
           autoComplete="off"
           aria-label="Код от ребёнка"
-          className="w-full rounded-xl border border-ink-200 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="w-full rounded-xl border border-transparent bg-surface-2 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         />
         {error && <p className="text-sm text-danger-600">{error}</p>}
         <Button type="submit" className="w-full" disabled={busy || normalizeParentCode(code).length !== 8}>

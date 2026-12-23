@@ -147,7 +147,7 @@ export function AdminTabs() {
   const sections = useAdminSections();
 
   return (
-    <nav className="mt-4 flex gap-5 overflow-x-auto border-b border-line">
+    <nav className="mt-5 flex gap-2 overflow-x-auto">
       {sections.map((section) => {
         const active = pathname === section.href;
         return (
@@ -155,8 +155,8 @@ export function AdminTabs() {
             key={section.href}
             href={section.href}
             aria-current={active ? 'page' : undefined}
-            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-2.5 text-sm font-semibold transition-colors ${
-              active ? 'border-brand text-ink-900' : 'border-transparent text-ink-3 hover:text-ink-900'
+            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
+              active ? 'bg-brand text-on-brand' : 'bg-surface text-ink-2 hover:text-ink'
             }`}
           >
             <Icon name={section.icon} size={15} />
@@ -205,13 +205,13 @@ export function AdminShell({
     );
   }
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      <p className="flex items-center gap-1.5 text-xs text-ink-3">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
+      <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{title}</h1>
+      {description && <p className="mt-3 max-w-2xl text-[15px] text-ink-3">{description}</p>}
+      <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-3">
         <Icon name="shieldCheck" size={13} />
         {profile?.role === 'admin' ? 'Администратор' : 'Модератор'} · вход с 2FA
       </p>
-      <h1 className="mt-0.5 text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{title}</h1>
-      {description && <p className="mt-1 max-w-2xl text-sm text-ink-3">{description}</p>}
       <AdminTabs />
       <div className="mt-5">{children}</div>
     </div>

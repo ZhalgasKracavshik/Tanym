@@ -21,20 +21,20 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
-  Кнопка «Энергии»: прямоугольник со скруглением 12, как у полей.
+  Кнопка: прямоугольник со скруглением 14, как у полей.
 
-  Основное действие одно на экран: белое в тёмной теме, чёрное в светлой.
+  Основное действие одно на экран, бирюзовое в обеих темах.
   Второстепенное — заливка на ступень светлее фона, без обводки: кольцо
   вокруг кнопки читается как шаблон. Под
   нажатием кнопка сжимается до 97 процентов: на телефоне палец закрывает
   её целиком, и это единственное видимое подтверждение нажатия.
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
+  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-marker text-on-marker',
-  secondary: 'bg-surface-2 text-ink hover:bg-line-2',
+  primary: 'bg-marker text-on-marker hover:bg-brand-strong',
+  secondary: 'bg-surface-2 text-ink hover:bg-line',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
   danger: 'bg-hot text-white',
 };
@@ -140,7 +140,7 @@ export function Card({
 }
 
 export function CardTitle({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <h2 className={`text-lg font-medium text-ink-900 ${className}`}>{children}</h2>;
+  return <h2 className={`text-lg font-bold text-ink-900 ${className}`}>{children}</h2>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -247,10 +247,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-6 py-12 text-center">
-      <Icon name={icon} size={40} className="text-ink-300" />
-      <h3 className="mt-3 text-base font-medium text-ink-900">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-sm text-ink-500">{description}</p>
+    <div className="flex flex-col items-center rounded-[28px] bg-surface px-6 py-14 text-center">
+      <span className="grid h-16 w-16 place-items-center rounded-[20px] bg-brand-soft text-brand">
+        <Icon name={icon} size={30} />
+      </span>
+      <h3 className="mt-4 text-xl font-bold text-ink">{title}</h3>
+      <p className="mt-2 max-w-sm text-[15px] text-ink-3">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -305,7 +307,7 @@ export function Stat({
   return (
     <div className="rounded-[var(--radius-card)] bg-surface p-4 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</span>
+        <span className="text-[13px] font-medium text-ink-400">{label}</span>
         {icon && <Icon name={icon} size={16} className="text-ink-300" />}
       </div>
 
@@ -422,7 +424,7 @@ export function RailRow({
  * собственной сетки, а лишняя глубина делает страницу тяжелее.
  */
 export function Panel({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-[var(--radius-control)] border border-ink-200 bg-surface ${className}`}>{children}</div>;
+  return <div className={`rounded-[var(--radius-control)] bg-surface ${className}`}>{children}</div>;
 }
 
 /**

@@ -15,6 +15,7 @@
  *    карточки строками — в экран входит 4–5 событий.
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@/lib/navigation';
 import { canPropose, isStaff } from '@/lib/roles';
@@ -29,10 +30,12 @@ import {
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
 import { useStore } from '@/components/StoreProvider';
-import { Icon } from '@/components/Icon';
+import { Icon, type IconName } from '@/components/Icon';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { EventCard } from '@/components/EventCard';
-import { KIND_COLOR } from '@/components/EventCover';
+import { NavPill } from '@/components/NavPill';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ENTER } from '@/lib/motion-config';
 import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
@@ -55,8 +58,6 @@ const TEXT: Dict<{
   cards: string;
   list: string;
   all: string;
-  openCount: (n: number) => string;
-  closingCount: (n: number) => string;
   filters: string;
   reset: string;
   grade: string;
@@ -71,7 +72,10 @@ const TEXT: Dict<{
   onlyMine: string;
   found: (n: number) => string;
   thisWeek: string;
-  later: string;
+  closingWeek: string;
+  myGrade: (n: number) => string;
+  quick: string;
+  types: string;
   showMore: (n: number) => string;
   past: string;
   showPast: (n: number) => string;
@@ -95,8 +99,6 @@ const TEXT: Dict<{
     cards: 'Карточки',
     list: 'Список',
     all: 'Все',
-    openCount: (n) => `${n} ${pluralRu(n, 'открыто', 'открыто', 'открыто')}`,
-    closingCount: (n) => `${n} ${pluralRu(n, 'закрывается', 'закрываются', 'закрываются')}`,
     filters: 'Фильтры',
     reset: 'Сбросить',
     grade: 'Класс',
@@ -111,7 +113,10 @@ const TEXT: Dict<{
     onlyMine: 'Только мои',
     found: (n) => `Найдено ${n}`,
     thisWeek: 'Закрываются на этой неделе',
-    later: 'Дальше по сроку',
+    closingWeek: 'Успеть за неделю',
+    myGrade: (n) => `Мой ${n} класс`,
+    quick: 'Быстрые фильтры',
+    types: 'Вид события',
     showMore: (n) => `Показать ещё ${n}`,
     past: 'Прошедшие и закрытые',
     showPast: (n) => `Прошедшие события · ${n}`,
@@ -134,8 +139,6 @@ const TEXT: Dict<{
     cards: 'Карточкалар',
     list: 'Тізім',
     all: 'Барлығы',
-    openCount: (n) => `${n} ашық`,
-    closingCount: (n) => `${n} жабылады`,
     filters: 'Сүзгілер',
     reset: 'Тазарту',
     grade: 'Сынып',
@@ -150,7 +153,10 @@ const TEXT: Dict<{
     onlyMine: 'Тек менікі',
     found: (n) => `Табылды: ${n}`,
     thisWeek: 'Осы аптада жабылады',
-    later: 'Кейінірек жабылатындар',
+    closingWeek: 'Бір аптада үлгеру',
+    myGrade: (n) => `Менің ${n}-сыныбым`,
+    quick: 'Жылдам сүзгілер',
+    types: 'Іс-шара түрі',
     showMore: (n) => `Тағы ${n} көрсету`,
     past: 'Өткен және жабылған',
     showPast: (n) => `Өткен іс-шаралар · ${n}`,
@@ -173,8 +179,6 @@ const TEXT: Dict<{
     cards: 'Cards',
     list: 'List',
     all: 'All',
-    openCount: (n) => `${n} open`,
-    closingCount: (n) => `${n} closing`,
     filters: 'Filters',
     reset: 'Reset',
     grade: 'Grade',
@@ -189,7 +193,10 @@ const TEXT: Dict<{
     onlyMine: 'Mine only',
     found: (n) => `Found ${n}`,
     thisWeek: 'Closing this week',
-    later: 'Later deadlines',
+    closingWeek: 'Closing in a week',
+    myGrade: (n) => `My grade ${n}`,
+    quick: 'Quick filters',
+    types: 'Event type',
     showMore: (n) => `Show ${n} more`,
     past: 'Past and closed',
     showPast: (n) => `Past events · ${n}`,
@@ -210,6 +217,8 @@ interface Filters {
   free: boolean;
   verified: boolean;
   mine: boolean;
+  /** Регистрация закрывается в ближайшие семь дней. */
+  week: boolean;
 }
 
 const NO_FILTERS: Omit<Filters, 'type'> = {
@@ -219,6 +228,7 @@ const NO_FILTERS: Omit<Filters, 'type'> = {
   free: false,
   verified: false,
   mine: false,
+  week: false,
 };
 
 function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<string> | null, lang: Language): boolean {
@@ -230,6 +240,7 @@ function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<st
   if (f.format === 'offline' && event.online) return false;
   if (f.free && !event.free) return false;
   if (f.verified && !event.verifiedAt) return false;
+  if (f.week && daysLeftUntil(event.registrationDeadline) > 7) return false;
   if (f.mine && !savedIds?.has(event.id)) return false;
   if (query) {
     const subject = EVENT_SUBJECTS.find((item) => item.id === event.subjectId)?.title[lang] ?? '';
@@ -237,6 +248,13 @@ function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<st
     if (!hay.includes(query)) return false;
   }
   return true;
+}
+
+/** «январь», «қаңтар», «January»: заголовок группы по месяцу срока. */
+function monthTitle(iso: string, lang: Language) {
+  const date = new Date(`${iso.slice(0, 7)}-15T12:00:00Z`);
+  const name = dateFormat(lang, { month: 'long', timeZone: 'UTC' }).format(date);
+  return name.replace(/^./, (c) => c.toUpperCase());
 }
 
 const isRunning = (event: SchoolEvent) => {
@@ -275,7 +293,7 @@ export default function EventsPage() {
 
   /*
     Ссылки с главной ведут сюда с предметом или классом в адресе
-    (/events?subject=math, /events?grade=9). Читаем адрес после монтирования,
+    (/events?subject=math, /events?grade=9), быстрый поиск — с текстом (?q=). Читаем адрес после монтирования,
     а не через useSearchParams: тому нужна обёртка Suspense, а страница
     и без неё рендерится целиком.
   */
@@ -283,7 +301,9 @@ export default function EventsPage() {
     const params = new URLSearchParams(window.location.search);
     const subject = params.get('subject');
     const grade = Number(params.get('grade'));
+    const text = params.get('q')?.slice(0, 80);
     const id = window.setTimeout(() => {
+      if (text) setQuery(text);
       if (subject && EVENT_SUBJECTS.some((item) => item.id === subject)) {
         setFilters((current) => ({ ...current, subjects: [subject] }));
       }
@@ -308,13 +328,10 @@ export default function EventsPage() {
   // Счётчики плиток — по всем фильтрам, кроме самого вида события.
   const typeCounts = useMemo(() => {
     const base = running.filter((event) => matches(event, { ...filters, type: 'all' }, q, savedIds, lang));
-    const count = (type: EventType | 'all') => {
-      const list = type === 'all' ? base : base.filter((event) => event.type === type);
-      return { open: list.length, closing: list.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7).length };
-    };
+    const count = (type: EventType | 'all') => (type === 'all' ? base : base.filter((event) => event.type === type)).length;
     return { all: count('all'), ...Object.fromEntries(EVENT_TYPES.map((type) => [type.id, count(type.id)])) } as Record<
       EventType | 'all',
-      { open: number; closing: number }
+      number
     >;
   }, [running, filters, q, savedIds, lang]);
 
@@ -327,7 +344,7 @@ export default function EventsPage() {
 
   if (events === null) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6 lg:py-8">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6 lg:py-8">
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-12" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -345,12 +362,28 @@ export default function EventsPage() {
       ? (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
       : a.registrationDeadline.localeCompare(b.registrationDeadline),
   );
-  const shown = sorted.slice(0, limit);
-  const soon = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7) : [];
-  const rest = sort === 'deadline' ? shown.filter((event) => daysLeftUntil(event.registrationDeadline) > 7) : shown;
-  // Счётчики секций — по всему найденному, а не по первой странице: иначе
-  // скрытые «на этой неделе» попадали в число «дальше по сроку».
-  const soonTotal = sort === 'deadline' ? sorted.filter((event) => daysLeftUntil(event.registrationDeadline) <= 7).length : 0;
+  /*
+    Сначала то, что горит, дальше по месяцам срока: «Январь», «Февраль».
+    Месяц с одним событием склеиваем со следующим, чтобы ряд не пустовал.
+    Число у заголовка считается по всему найденному, а не по показанной части.
+  */
+  const groups: { id: string; title: string; list: SchoolEvent[]; total: number }[] = [];
+  for (const [index, event] of sorted.entries()) {
+    const id = sort === 'new' ? 'new' : daysLeftUntil(event.registrationDeadline) <= 7 ? 'week' : event.registrationDeadline.slice(0, 7);
+    let group = groups.at(-1);
+    if (group?.id !== id) {
+      const title = id === 'new' ? '' : id === 'week' ? t.thisWeek : monthTitle(id, lang);
+      if (group && group.total === 1 && group.id !== 'week') {
+        group.id = id;
+        group.title += `, ${lang === 'en' ? title : title.toLocaleLowerCase()}`;
+      } else {
+        group = { id, title, list: [], total: 0 };
+        groups.push(group);
+      }
+    }
+    group!.total += 1;
+    if (index < limit) group!.list.push(event);
+  }
   const past = events
     .filter((event) => !isRunning(event) && matches(event, { ...filters, grade: null }, q, savedIds, lang))
     .sort((a, b) => b.registrationDeadline.localeCompare(a.registrationDeadline));
@@ -362,44 +395,79 @@ export default function EventsPage() {
     (filters.format !== 'any' ? 1 : 0) +
     (filters.free ? 1 : 0) +
     (filters.verified ? 1 : 0) +
+    (filters.week ? 1 : 0) +
     (filters.mine ? 1 : 0);
   const resetFilters = () => update({ ...NO_FILTERS });
 
+  // Только то, чего нет среди быстрых фильтров: те и так видны нажатыми.
   const activeChips: { label: string; clear: () => void }[] = [];
-  if (filters.grade) activeChips.push({ label: t.gradeChip(filters.grade), clear: () => update({ grade: null }) });
+  if (filters.grade && filters.grade !== studentGrade) activeChips.push({ label: t.gradeChip(filters.grade), clear: () => update({ grade: null }) });
   if (filters.subjects.length)
     activeChips.push({
       label: filters.subjects.map((id) => EVENT_SUBJECTS.find((s) => s.id === id)?.title[lang] ?? id).join(', '),
       clear: () => update({ subjects: [] }),
     });
-  if (filters.format !== 'any') activeChips.push({ label: t.formats[filters.format], clear: () => update({ format: 'any' }) });
-  if (filters.free) activeChips.push({ label: t.onlyFree, clear: () => update({ free: false }) });
+  if (filters.format === 'offline') activeChips.push({ label: t.formats[filters.format], clear: () => update({ format: 'any' }) });
   if (filters.verified) activeChips.push({ label: t.onlyVerified, clear: () => update({ verified: false }) });
-  if (filters.mine) activeChips.push({ label: t.onlyMine, clear: () => update({ mine: false }) });
 
-  const card = (event: SchoolEvent) => (
-    <EventCard
-      key={event.id}
-      event={event}
-      lang={lang}
-      variant={view ?? 'auto'}
-      saved={guest || !savedIds ? null : savedIds.has(event.id)}
-      onToggleSave={() => void toggleSaved(event.id)}
-    />
-  );
   const grid = (list: SchoolEvent[]) => (
-    <div
+    <motion.div
+      layout="position"
       className={
         view === 'row'
-          ? 'grid gap-2.5 lg:grid-cols-2'
-          : view === 'card'
-            ? `grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 ${filtersOpen ? '' : '2xl:grid-cols-4'}`
-            : `grid gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3 ${filtersOpen ? '' : '2xl:grid-cols-4'}`
+          ? 'grid gap-3 lg:grid-cols-2'
+          : `grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 ${filtersOpen ? '' : 'xl:grid-cols-4'}`
       }
     >
-      {list.map(card)}
-    </div>
+      <AnimatePresence mode="popLayout" initial={false}>
+        {list.map((event) => (
+          <motion.div
+            key={event.id}
+            layout="position"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+            transition={ENTER}
+            className="h-full min-w-0"
+          >
+            <EventCard
+              event={event}
+              lang={lang}
+              variant={view ?? 'auto'}
+              morph
+              saved={guest || !savedIds ? null : savedIds.has(event.id)}
+              onToggleSave={() => void toggleSaved(event.id)}
+            />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </motion.div>
   );
+
+  // Самые частые фильтры всегда на виду: одно нажатие вместо панели.
+  const quick: { id: string; label: string; icon: IconName; on: boolean; toggle: () => void }[] = [
+    ...(studentGrade
+      ? [
+          {
+            id: 'grade',
+            label: t.myGrade(studentGrade),
+            icon: 'backpack' as const,
+            on: filters.grade === studentGrade,
+            toggle: () => update({ grade: filters.grade === studentGrade ? null : studentGrade }),
+          },
+        ]
+      : []),
+    { id: 'week', label: t.closingWeek, icon: 'clock', on: filters.week, toggle: () => update({ week: !filters.week }) },
+    {
+      id: 'online',
+      label: t.formats.online,
+      icon: 'monitor',
+      on: filters.format === 'online',
+      toggle: () => update({ format: filters.format === 'online' ? 'any' : 'online' }),
+    },
+    { id: 'free', label: t.onlyFree, icon: 'check', on: filters.free, toggle: () => update({ free: !filters.free }) },
+    ...(guest ? [] : [{ id: 'mine', label: t.onlyMine, icon: 'bookmark' as const, on: filters.mine, toggle: () => update({ mine: !filters.mine }) }]),
+  ];
 
   const panel = (
     <FilterPanel
@@ -414,18 +482,18 @@ export default function EventsPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
       {/* --- Заголовок --- */}
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
-          <p className="mt-1 text-sm text-ink-3">{t.summary(running.length, organizers)}</p>
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{t.title}</h1>
+          <p className="mt-2.5 text-[15px] text-ink-3">{t.summary(running.length, organizers)}</p>
         </div>
         {canPropose(profile?.role) && (
           <Link
             href="/events/new"
             aria-label={isStaff(profile?.role) ? t.add : t.propose}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-4"
+            className="t-lift inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3.5 text-sm font-bold text-ink outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand sm:px-5"
           >
             <Icon name="plus" size={17} />
             <span className="hidden sm:inline">{isStaff(profile?.role) ? t.add : t.propose}</span>
@@ -433,31 +501,73 @@ export default function EventsPage() {
         )}
       </header>
 
-      {/* --- Поиск, сортировка, вид --- */}
-      <div className="mt-4 flex flex-col gap-2.5 lg:flex-row">
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Icon name="search" size={18} className="pointer-events-none absolute left-4 text-ink-3" />
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setLimit(PAGE);
-            }}
-            placeholder={t.search}
-            aria-label={t.search}
-            data-search-input
-            className="h-12 w-full rounded-full bg-surface pl-11 pr-4 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:shadow-[inset_0_0_0_1.5px_var(--ink)]"
-          />
-        </label>
-        <div className="hidden gap-2.5 lg:flex">
+      {/* --- Поиск --- */}
+      <label className="relative mt-6 flex items-center">
+        <Icon name="search" size={20} className="pointer-events-none absolute left-5 text-brand-ink" />
+        <input
+          ref={searchRef}
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setLimit(PAGE);
+          }}
+          placeholder={t.search}
+          aria-label={t.search}
+          data-search-input
+          className="h-14 w-full rounded-full bg-surface pl-[52px] pr-5 text-base font-medium text-ink outline-none transition-shadow placeholder:font-normal placeholder:text-ink-3 focus:shadow-[inset_0_0_0_2px_var(--brand),var(--shadow-2)]"
+        />
+      </label>
+
+      {/* --- Вид события: плашка переезжает к выбранному --- */}
+      <div role="group" aria-label={t.types} className="aj-rail -mx-4 mt-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        {(['all', ...EVENT_TYPES.map((type) => type.id)] as const).map((id) => {
+          const active = filters.type === id;
+          const meta = EVENT_TYPES.find((type) => type.id === id);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => update({ type: id })}
+              aria-pressed={active}
+              className={`relative isolate inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[15px] font-bold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${
+                active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
+              }`}
+            >
+              {active && <NavPill id="events-type" className="rounded-full" />}
+              {meta && <Icon name={meta.icon} size={17} />}
+              {meta ? meta.title[lang] : t.all}
+              <span className={`text-[13px] font-semibold ${active ? 'opacity-80' : 'text-ink-3'}`}>{typeCounts[id]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* --- Быстрые фильтры, все фильтры, порядок и вид --- */}
+      <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div role="group" aria-label={t.quick} className="aj-rail -mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
+          {quick.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={chip.toggle}
+              aria-pressed={chip.on}
+              className={`t-lift inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${
+                chip.on ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 hover:text-ink'
+              }`}
+            >
+              <Icon name={chip.on ? 'check' : chip.icon} size={16} />
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setFiltersOpen((value) => !value)}
-            aria-expanded={filtersOpen}
-            className={`inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-              filtersOpen || activeCount ? 'bg-marker text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
+            onClick={() => (window.matchMedia('(min-width: 1024px)').matches ? setFiltersOpen((value) => !value) : setSheet(true))}
+            aria-expanded={filtersOpen || sheet}
+            className={`t-lift inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+              filtersOpen || activeCount ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 hover:text-ink'
             }`}
           >
             <Icon name="sliders" size={16} />
@@ -465,95 +575,14 @@ export default function EventsPage() {
             {activeCount > 0 && ` · ${activeCount}`}
           </button>
           <SortSelect t={t} sort={sort} setSort={setSort} />
-          <ViewToggle t={t} view={view ?? 'card'} setView={setView} />
+          <ViewToggle t={t} view={view} setView={setView} />
         </div>
       </div>
 
-      {/* --- Категории: плитки на ПК, чипы на телефоне --- */}
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:hidden [&::-webkit-scrollbar]:hidden">
-        {(['all', ...EVENT_TYPES.map((type) => type.id)] as const).map((id) => {
-          const active = filters.type === id;
-          const label = id === 'all' ? t.all : EVENT_TYPES.find((type) => type.id === id)!.title[lang];
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => update({ type: id })}
-              aria-pressed={active}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                active ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface text-ink-2 hover:bg-brand-soft hover:text-ink-900'
-              }`}
-            >
-              {label}
-              {id !== 'all' && <span className={`tabular-nums ${active ? 'opacity-70' : 'text-ink-3'}`}>{typeCounts[id].open}</span>}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex min-w-0 items-center gap-2 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setSheet(true)}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold ${
-            activeCount ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
-          }`}
-        >
-          <Icon name="sliders" size={16} />
-          {t.filters}
-          {activeCount > 0 && ` · ${activeCount}`}
-        </button>
-        <SortSelect t={t} sort={sort} setSort={setSort} compact />
-        <ViewToggle t={t} view={view ?? 'row'} setView={setView} compact />
-      </div>
-
-      <div className="mt-4 hidden grid-cols-5 gap-2.5 lg:grid">
-        {(['all', ...EVENT_TYPES.map((type) => type.id)] as const).map((id) => {
-          const active = filters.type === id;
-          const meta = EVENT_TYPES.find((type) => type.id === id);
-          const counts = typeCounts[id];
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => update({ type: id })}
-              aria-pressed={active}
-              className={`flex min-w-0 items-center gap-2.5 rounded-[var(--radius-card)] p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active ? 'bg-ink text-bg ring-1 ring-inset ring-ink' : 'bg-surface ring-1 ring-inset ring-line hover:ring-ink-3/40'
-              }`}
-            >
-              <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  meta ? '' : active ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-900'
-                }`}
-                style={
-                  meta
-                    ? active
-                      ? { background: 'rgba(255,255,255,0.12)', color: '#fff' }
-                      : { background: `color-mix(in srgb, ${KIND_COLOR[meta.id]} 13%, transparent)`, color: KIND_COLOR[meta.id] }
-                    : undefined
-                }
-              >
-                <Icon name={meta?.icon ?? 'calendar'} size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className={`block truncate text-sm font-semibold ${active ? '' : 'text-ink-900'}`}>
-                  {id === 'all' ? t.all : meta!.title[lang]}
-                </span>
-                <span className={`block truncate text-xs ${active ? 'opacity-70' : 'text-ink-3'}`}>
-                  {id !== 'all' && counts.closing > 0
-                    ? `${counts.open} · ${t.closingCount(counts.closing)}`
-                    : t.openCount(counts.open)}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* --- Фильтры слева и лента --- */}
-      <div className={`mt-5 ${filtersOpen ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
+      <div className={`mt-7 ${filtersOpen ? 'lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
         {filtersOpen && (
-          <aside className="sticky top-5 hidden rounded-[var(--radius-card)] bg-surface p-4 lg:block">
+          <aside className="t-row-in sticky top-[88px] hidden rounded-[var(--radius-card)] bg-surface p-5 lg:block">
             <FilterPanel
               t={t}
               lang={lang}
@@ -576,7 +605,7 @@ export default function EventsPage() {
                   key={chip.label}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex h-7 items-center gap-1 rounded-full bg-brand-soft pl-2.5 pr-1.5 text-xs font-semibold text-brand-ink hover:opacity-80"
+                  className="t-lift inline-flex h-8 items-center gap-1 rounded-full bg-brand-soft pl-3 pr-2 text-[13px] font-semibold text-brand-ink hover:opacity-80"
                 >
                   {chip.label}
                   <Icon name="close" size={13} />
@@ -606,28 +635,22 @@ export default function EventsPage() {
               }
             />
           ) : (
-            <div className="space-y-6">
-              {soon.length > 0 && (
-                <section>
-                  <SectionTitle icon="flame" tone="text-hot" title={t.thisWeek} count={soonTotal} />
-                  {grid(soon)}
+            <div className="space-y-10">
+              {groups.filter((group) => group.list.length > 0).map((group) => (
+                <section key={group.id}>
+                  {group.title && <SectionTitle hot={group.id === 'week'} title={group.title} count={group.total} />}
+                  {grid(group.list)}
                 </section>
-              )}
-              {rest.length > 0 && (
-                <section>
-                  {sort === 'deadline' && <SectionTitle title={t.later} count={found.length - soonTotal} />}
-                  {grid(rest)}
-                </section>
-              )}
+              ))}
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             {sorted.length > limit && (
               <button
                 type="button"
                 onClick={() => setLimit((value) => value + PAGE)}
-                className="inline-flex h-10 items-center rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink-900 hover:bg-line"
+                className="t-lift inline-flex h-12 items-center rounded-full bg-surface px-6 text-[15px] font-bold text-ink hover:bg-brand-soft"
               >
                 {t.showMore(Math.min(PAGE, sorted.length - limit))}
               </button>
@@ -636,7 +659,7 @@ export default function EventsPage() {
               <button
                 type="button"
                 onClick={() => setShowPast((value) => !value)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-3 text-sm font-semibold text-ink-3 hover:text-ink-900"
+                className="inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold text-ink-3 hover:text-ink-900"
               >
                 <Icon name="clock" size={16} />
                 {showPast ? t.hidePast : t.showPast(past.length)}
@@ -661,7 +684,7 @@ export default function EventsPage() {
             aria-label={t.close}
             data-nopress
             onClick={() => setSheet(false)}
-            className="t-sheet-backdrop absolute inset-0 bg-[#14110c]/45"
+            className="t-sheet-backdrop absolute inset-0 bg-[#031826]/55"
           />
           <div
             role="dialog"
@@ -687,45 +710,42 @@ export default function EventsPage() {
 
 type T = (typeof TEXT)['ru'];
 
-function SectionTitle({ title, count, icon, tone = '' }: { title: string; count: number; icon?: 'flame'; tone?: string }) {
+function SectionTitle({ title, count, hot = false }: { title: string; count: number; hot?: boolean }) {
   return (
-    <h2 className="mb-2.5 flex items-center gap-1.5 text-[15px] font-semibold text-ink-900">
-      {icon && <Icon name={icon} size={17} className={tone} />}
+    <h2 className="mb-4 flex items-center gap-2.5 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
+      {hot && <span aria-hidden className="t-live-dot h-2.5 w-2.5 rounded-full bg-hot" />}
       {title}
-      <span className="font-medium text-ink-3">{count}</span>
+      <span className="font-semibold text-ink-3">{count}</span>
     </h2>
   );
 }
 
-function SortSelect({ t, sort, setSort, compact = false }: { t: T; sort: Sort; setSort: (s: Sort) => void; compact?: boolean }) {
+function SortSelect({ t, sort, setSort }: { t: T; sort: Sort; setSort: (s: Sort) => void }) {
   return (
-    <label
-      className={`relative inline-flex min-w-0 items-center rounded-[10px] text-sm ${
-        compact ? 'h-9 px-2 text-ink-2' : 'h-11 shrink-0 bg-surface px-3'
-      }`}
-    >
-      {!compact && <span className="mr-1.5 text-ink-3">{t.sortLabel}</span>}
+    <label className="relative inline-flex h-10 min-w-0 items-center rounded-full bg-surface px-4 text-sm focus-within:ring-2 focus-within:ring-brand">
+      <span className="mr-1.5 hidden text-ink-3 sm:inline">{t.sortLabel}</span>
       <select
         value={sort}
         onChange={(event) => setSort(event.target.value as Sort)}
         aria-label={t.sortLabel}
-        className="min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-5 font-semibold text-ink-900 outline-none"
+        className="min-w-0 cursor-pointer appearance-none truncate bg-transparent pr-5 font-semibold text-ink outline-none"
       >
-        <option value="deadline">{compact ? t.sortDeadline.replace(/^./, (c) => c.toUpperCase()) : t.sortDeadline}</option>
-        <option value="new">{compact ? t.sortNew.replace(/^./, (c) => c.toUpperCase()) : t.sortNew}</option>
+        <option value="deadline">{t.sortDeadline}</option>
+        <option value="new">{t.sortNew}</option>
       </select>
-      <Icon name="chevron-down" size={14} className="pointer-events-none absolute right-2 text-ink-3" />
+      <Icon name="chevron-down" size={14} className="pointer-events-none absolute right-3 text-ink-3" />
     </label>
   );
 }
 
-function ViewToggle({ t, view, setView, compact = false }: { t: T; view: View; setView: (v: View) => void; compact?: boolean }) {
-  const items: { id: View; icon: 'grid' | 'list'; label: string }[] = [
-    { id: 'card', icon: 'grid', label: t.cards },
-    { id: 'row', icon: 'list', label: t.list },
+/** Пока вид не выбран, карточка сама решает: строка на телефоне, картинка на ПК. */
+function ViewToggle({ t, view, setView }: { t: T; view: View | null; setView: (v: View) => void }) {
+  const items: { id: View; icon: 'grid' | 'list'; label: string; on: string }[] = [
+    { id: 'card', icon: 'grid', label: t.cards, on: 'sm:bg-brand-soft sm:text-brand-ink' },
+    { id: 'row', icon: 'list', label: t.list, on: 'max-sm:bg-brand-soft max-sm:text-brand-ink' },
   ];
   return (
-    <div className={`ml-auto flex shrink-0 rounded-[10px] bg-surface-2 p-0.5 ${compact ? 'h-9' : 'h-11'}`} role="group">
+    <div className="ml-auto flex h-10 shrink-0 rounded-full bg-surface p-1" role="group">
       {items.map((item) => (
         <button
           key={item.id}
@@ -734,12 +754,11 @@ function ViewToggle({ t, view, setView, compact = false }: { t: T; view: View; s
           aria-pressed={view === item.id}
           aria-label={item.label}
           title={item.label}
-          className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 text-sm font-semibold transition-colors ${
-            view === item.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3 hover:text-ink-900'
+          className={`grid h-8 w-9 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand ${
+            view === item.id ? 'bg-brand-soft text-brand-ink' : `text-ink-3 hover:text-ink ${view === null ? item.on : ''}`
           }`}
         >
           <Icon name={item.icon} size={16} />
-          {!compact && item.label}
         </button>
       ))}
     </div>
@@ -781,7 +800,7 @@ function FilterPanel({
 }) {
   const [allSubjects, setAllSubjects] = useState(false);
   const visibleSubjects = allSubjects ? subjects : subjects.slice(0, 6);
-  const label = 'mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3';
+  const label = 'mb-2 text-[13px] font-semibold text-ink-3';
 
   return (
     <div className="space-y-5">
@@ -814,8 +833,8 @@ function FilterPanel({
               type="button"
               onClick={() => update({ grade: filters.grade === grade ? null : grade })}
               aria-pressed={filters.grade === grade}
-              className={`h-9 rounded-[10px] text-sm font-semibold tabular-nums transition-colors ${
-                filters.grade === grade ? 'bg-ink text-bg ring-2 ring-inset ring-ink' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
+              className={`h-9 rounded-[14px] text-sm font-semibold tabular-nums transition-colors ${
+                filters.grade === grade ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:text-ink-900'
               }`}
             >
               {grade}
@@ -864,7 +883,7 @@ function FilterPanel({
 
       <div>
         <p className={label}>{t.format}</p>
-        <div className="flex rounded-[10px] bg-surface-2 p-0.5">
+        <div className="flex rounded-[14px] bg-surface-2 p-0.5">
           {(['any', 'online', 'offline'] as const).map((format) => (
             <button
               key={format}

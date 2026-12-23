@@ -124,7 +124,7 @@ export function NearestDeadline({
       className={`grid gap-x-10 gap-y-5 border-y border-ink-200 py-6 sm:grid-cols-[auto_1fr] sm:items-end ${className}`}
     >
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-400">
+        <p className="text-[13px] font-medium text-ink-400">
           {fromSaved ? t.nearestSaved : t.nearest}
         </p>
         <p className="mt-2 flex items-baseline gap-2 text-5xl font-medium tabular-nums text-ink-900 sm:text-6xl">

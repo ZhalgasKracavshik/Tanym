@@ -123,7 +123,7 @@ function UsersPanel() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Имя, почта или роль"
-          className="mt-2 w-full rounded-[var(--radius-control)] border border-ink-200 px-4 py-2.5 text-sm outline-none transition-colors duration-150 focus:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-4 py-2.5 text-sm outline-none transition-colors duration-150 focus:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500"
         />
       </label>
 

@@ -63,7 +63,7 @@ export function MoreSheet({ open, onClose, subLabel }: { open: boolean; onClose:
         aria-label={t.close}
         data-nopress
         onClick={onClose}
-        className="t-sheet-backdrop absolute inset-0 bg-[#14110c]/45"
+        className="t-sheet-backdrop absolute inset-0 bg-[#031826]/55"
       />
       <div
         ref={panelRef}

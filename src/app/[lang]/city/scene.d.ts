@@ -1,9 +1,21 @@
+export interface CityView {
+  /** Поворот вокруг вертикали, радианы. */
+  angle?: number;
+  /** Наклон камеры, радианы. */
+  incline?: number;
+  zoom?: number;
+  /** Точка, на которую смотрит камера. */
+  aim?: [number, number, number];
+}
+
 export interface CityScene {
   update(tiers: number[], animate?: number): void;
   select(index: number): void;
   scale(factor: number): void;
   spin(enabled: boolean): void;
-  night(enabled: boolean): void;
+  night(enabled: boolean, instant?: boolean): void;
+  look(view: CityView, instant?: boolean): void;
+  run(enabled: boolean): void;
   snapshot(): void;
   dispose(): void;
 }
@@ -14,4 +26,5 @@ export function createScene(
   pins: (HTMLButtonElement | null)[],
   onFailure: () => void,
   onStop: () => void,
+  options?: { ambient?: boolean; fps?: number; view?: CityView; onHover?: (index: number) => void },
 ): CityScene;

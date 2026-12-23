@@ -196,7 +196,7 @@ function Metric({
 }) {
   return (
     <div className="lg:px-8">
-      <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</p>
+      <p className="text-[13px] font-medium text-ink-400">{label}</p>
       <p className="mt-1 flex items-center gap-1.5 text-2xl font-medium tabular-nums text-ink-900">
         {icon && <Icon name={icon} size={20} className={accent ? 'text-accent-500' : 'text-ink-300'} />}
         {value}
@@ -238,7 +238,7 @@ function LearningDashboard() {
 
   if (!hydrated) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-10 sm:px-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -302,7 +302,7 @@ function LearningDashboard() {
     .filter((item): item is { progress: TopicProgress; topic: Topic } => item.topic !== undefined);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-[1360px] px-4 py-10 sm:px-6">
       {/*
         Кабинет открывается иначе, чем остальные страницы, и это намеренно.
 
@@ -326,7 +326,7 @@ function LearningDashboard() {
         >
           <div className="relative flex flex-wrap items-end justify-between gap-6">
             <div>
-              <h1 className="text-3xl font-medium sm:text-4xl">
+              <h1 className="text-[34px] leading-[1.05] sm:text-[48px]">
                 {t.greeting(profile.name.split(' ')[0])}
               </h1>
               <p className="mt-2 text-sm text-white/60">{t.gradeLabel(profile.grade)}</p>
@@ -334,7 +334,7 @@ function LearningDashboard() {
 
             {daysLeft !== null && daysLeft >= 0 && (
               <div className="rounded-[var(--radius-control)] border border-white/15 bg-white/10 px-5 py-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/50">
+                <p className="text-[13px] font-medium text-white/50">
                   {t.daysLeftLabel}
                 </p>
                 <p className="mt-1 text-3xl font-medium tabular-nums">{daysLeft}</p>
@@ -425,7 +425,7 @@ function LearningDashboard() {
           */}
           <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6 border-y border-ink-200 py-6 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-ink-200">
             <div className="lg:pr-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.statAccuracy}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.statAccuracy}</p>
               <p className="mt-1 text-4xl font-medium tabular-nums text-ink-900">
                 {Math.round(stats.accuracy * 100)}
                 <span className="text-2xl text-ink-300">%</span>
@@ -500,7 +500,7 @@ function LearningDashboard() {
 
                     return (
                       <div key={subjectId}>
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">
+                        <p className="mb-2 text-[13px] font-semibold text-ink-400">
                           {subject.title}
                         </p>
                         <div className="space-y-3">
@@ -525,7 +525,7 @@ function LearningDashboard() {
                     <li key={item.topic.id}>
                       <a
                         href={`/learn/${item.topic.id}`}
-                        className="block rounded-xl border border-ink-200 p-3 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50 hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+                        className="block rounded-xl bg-surface-2 p-3 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50 hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         <span className="block text-sm font-semibold text-ink-800">{item.topic.title}</span>
                         <span className="mt-0.5 block text-xs text-ink-400">{reasonText(item.reasons[0], state.language)}</span>

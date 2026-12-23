@@ -105,7 +105,7 @@ export function SettingsView({ section }: { section: SettingsSection | null }) {
         </Link>
         <h1 className="text-xl font-bold text-ink-900">{current?.title}</h1>
       </header>
-      <h1 className={`text-[28px] font-bold tracking-[-0.02em] text-ink-900 ${current ? 'hidden lg:block' : ''}`}>Настройки</h1>
+      <h1 className={`text-[36px] leading-none text-ink sm:text-[52px] ${current ? 'hidden lg:block' : ''}`}>Настройки</h1>
 
       <div className="mt-5 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* --- Меню разделов (ПК) --- */}
@@ -181,7 +181,6 @@ function SectionBody({ id }: { id: SettingsSection }) {
   const meta = SECTIONS.find((item) => item.id === id)!;
   return (
     <section>
-      <p className="hidden font-mono text-[11px] text-ink-3 lg:block">/settings/{id}</p>
       <h2 className="hidden text-xl font-bold text-ink-900 lg:block">{meta.title}</h2>
       <p className="mb-4 text-sm text-ink-3 lg:mt-0.5">{meta.lead}</p>
       {id === 'account' && <AccountSection />}
@@ -200,7 +199,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
 function Row({ icon, title, hint, children }: { icon: IconName; title: string; hint?: string; children?: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3 p-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-ink-2">
         <Icon name={icon} size={17} />
       </span>
       <div className="min-w-0 flex-1">
@@ -379,7 +378,7 @@ function LookSection() {
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Тема</p>
+        <p className="mb-2 text-[13px] font-semibold text-ink-3">Тема</p>
         <div className="grid grid-cols-3 gap-2.5 sm:max-w-lg">
           {options.map((option) => (
             <button
@@ -400,7 +399,7 @@ function LookSection() {
       </div>
 
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Язык интерфейса</p>
+        <p className="mb-2 text-[13px] font-semibold text-ink-3">Язык интерфейса</p>
         <ul className={`${rowCard} divide-y divide-line sm:max-w-lg`}>
           {LANGUAGES.map((item) => (
             <li key={item.id}>
@@ -427,14 +426,14 @@ function LookSection() {
 
 /** Мини-экран в выборе темы: светлый, тёмный или пополам. */
 function ThemePreview({ kind, active }: { kind: ThemeChoice; active: boolean }) {
-  const light = { bg: '#f4f4f5', card: '#ffffff', line: '#ffffff', hero: '#0b0b0d' };
-  const dark = { bg: '#0b0b0d', card: '#151517', line: '#151517', hero: '#ff7a1a' };
+  const light = { bg: '#eff5f7', card: '#ffffff', line: '#dbe7ea', hero: '#04707f' };
+  const dark = { bg: '#061426', card: '#0c2039', line: '#17345a', hero: '#48c5d9' };
   const pane = (c: typeof light) => (
     <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: c.bg }}>
       <div className="h-5 rounded" style={{ background: c.hero }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
       <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
-      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#ff7a1a' }} />
+      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#ffb21c' }} />
     </div>
   );
   return (
@@ -456,7 +455,7 @@ function FamilySection() {
   if (profile?.role === 'parent') {
     return (
       <Link href="/family" className={`${rowCard} flex items-center gap-3 p-4`}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
+        <span className="flex h-9 w-9 items-center justify-center rounded-[14px] bg-brand-soft text-brand-ink">
           <Icon name="users" size={17} />
         </span>
         <span className="flex-1">
@@ -488,7 +487,7 @@ function PrivacySection() {
     <div className="space-y-4">
       {student && (
         <div>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Друзья</p>
+          <p className="mb-2 text-[13px] font-semibold text-ink-3">Друзья</p>
           <div className={`${rowCard} divide-y divide-line`}>
             <Row
               icon="search"

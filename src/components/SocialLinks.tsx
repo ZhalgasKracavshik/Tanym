@@ -123,7 +123,7 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
             save(platform);
           }}
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: meta.color }}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: meta.color }}>
             <Icon name={meta.icon} size={18} />
           </span>
           <input
@@ -139,16 +139,16 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
               if (event.key === 'Escape') setEditing(null);
             }}
             placeholder={meta.placeholder}
-            className="h-10 min-w-0 flex-1 rounded-[10px] bg-surface px-3 text-sm text-ink outline-none ring-accent placeholder:text-ink-3 focus:ring-2"
+            className="h-10 min-w-0 flex-1 rounded-[14px] bg-surface px-3 text-sm text-ink outline-none ring-accent placeholder:text-ink-3 focus:ring-2"
           />
-          <button type="submit" className="h-10 shrink-0 rounded-[10px] bg-marker px-4 text-sm font-bold text-on-marker">
+          <button type="submit" className="h-10 shrink-0 rounded-[14px] bg-marker px-4 text-sm font-bold text-on-marker">
             Готово
           </button>
           <button
             type="button"
             onClick={() => setEditing(null)}
             aria-label="Отмена"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-ink-3 hover:bg-line hover:text-ink"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-ink-3 hover:bg-line hover:text-ink"
           >
             <Icon name="close" size={15} />
           </button>
@@ -165,7 +165,7 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
         const link = links.find((entry) => entry.platform === item.id)!;
         return (
           <div key={item.id} className="flex items-center gap-3 rounded-[var(--radius-control)] bg-surface-2 p-2 pr-1.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: item.color }}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: item.color }}>
               <Icon name={item.icon} size={18} />
             </span>
             <span className="min-w-0 flex-1">
@@ -176,7 +176,7 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
               type="button"
               onClick={() => open(item.id)}
               aria-label={`Изменить ссылку ${item.title}`}
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-[14px] text-ink-3 transition-colors hover:bg-line hover:text-ink"
             >
               <Icon name="pencil" size={15} />
             </button>
@@ -184,7 +184,7 @@ function SocialLinksEditor({ links, onChange }: { links: SocialLink[]; onChange?
               type="button"
               onClick={() => onChange?.(links.filter((entry) => entry.platform !== item.id))}
               aria-label={`Удалить ссылку ${item.title}`}
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 transition-colors hover:bg-line hover:text-hot"
+              className="flex h-9 w-9 items-center justify-center rounded-[14px] text-ink-3 transition-colors hover:bg-line hover:text-hot"
             >
               <Icon name="trash" size={15} />
             </button>

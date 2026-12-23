@@ -56,7 +56,7 @@ function subscribeTheme(listener: () => void) {
 
 /** Текущая тема и смена. Сервер всегда видит «как в системе», браузер — cookie. */
 export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
-  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'dark' as ThemeChoice);
+  const theme = useSyncExternalStore(subscribeTheme, readThemeCookie, () => 'system' as ThemeChoice);
   const set = (choice: ThemeChoice) => {
     applyTheme(choice);
     themeListeners.forEach((listener) => listener());
@@ -93,4 +93,23 @@ export function ThemeSwitch({ withLabels = false, className = '' }: { withLabels
       ))}
     </div>
   );
+}
+
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function subscribeSystem(listener: () => void) {
+  const media = window.matchMedia(DARK_QUERY);
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+
+/** Какая тема реально на экране: «как в системе» раскрывается через медиазапрос. */
+export function useResolvedTheme(): ['light' | 'dark', (next: ThemeChoice) => void] {
+  const [choice, setChoice] = useThemeChoice();
+  const systemDark = useSyncExternalStore(
+    subscribeSystem,
+    () => window.matchMedia(DARK_QUERY).matches,
+    () => false,
+  );
+  return [choice === 'system' ? (systemDark ? 'dark' : 'light') : choice, setChoice];
 }

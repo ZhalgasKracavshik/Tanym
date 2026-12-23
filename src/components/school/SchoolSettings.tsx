@@ -43,7 +43,7 @@ import { pluralRu } from '@/lib/plural';
 import { isStaff } from '@/lib/roles';
 import QRCode from 'qrcode';
 import { Icon } from '@/components/Icon';
-import { Aurora } from '@/components/ui/Aurora';
+import { CityBackdrop } from '@/components/city/CityBackdrop';
 import { Button, Skeleton } from '@/components/ui';
 import { ClassPicker, type ClassChoice } from './ClassPicker';
 import { SchoolSummary } from './SchoolSummary';
@@ -130,7 +130,7 @@ function SchoolHero({ school }: { school: MySchool }) {
   const staffSide = school.role !== 'student';
   return (
     <section className="relative isolate flex min-h-[220px] flex-col justify-end overflow-hidden rounded-[var(--radius-card)] p-5 text-white sm:p-6">
-      <Aurora />
+      <CityBackdrop />
       <div className="flex flex-1 flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
       <span className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] bg-white/15 backdrop-blur-sm">
@@ -153,7 +153,7 @@ function SchoolHero({ school }: { school: MySchool }) {
           </div>
           {school.pendingTeachers ? (
             <div>
-              <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-[#ffd60a]">{school.pendingTeachers}</p>
+              <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-[#ffd45e]">{school.pendingTeachers}</p>
               <p className="mt-1 text-[13px] font-semibold text-white/75">ждут подтверждения</p>
             </div>
           ) : null}
@@ -418,7 +418,7 @@ function InvitePanel({
           <button
             type="button"
             onClick={() => copy('link')}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[10px] bg-marker px-4 text-sm font-bold text-on-marker transition-opacity hover:opacity-90"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[14px] bg-marker px-4 text-sm font-bold text-on-marker transition-opacity hover:opacity-90"
           >
             <Icon name={copied === 'link' ? 'check' : 'copy'} size={15} />
             {copied === 'link' ? 'Скопировано' : 'Копировать'}
@@ -432,7 +432,7 @@ function InvitePanel({
             title="Скопировать код"
             className="group text-left"
           >
-            <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">
+            <span className="block text-[13px] font-bold text-ink-3">
               {copied === 'code' ? 'Код скопирован' : 'Код'}
             </span>
             <code className="block font-mono text-[26px] font-extrabold tracking-[0.16em] text-ink-900 group-hover:text-accent">
@@ -479,7 +479,7 @@ function InvitePanel({
               type="button"
               onClick={rotate}
               disabled={busy}
-              className={`ml-auto inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition-colors ${
+              className={`ml-auto inline-flex h-9 items-center gap-1.5 rounded-[14px] px-3 text-[13px] font-semibold transition-colors ${
                 confirmRotate ? 'bg-hot-soft text-hot' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
               }`}
             >
@@ -503,7 +503,7 @@ function InvitePanel({
         {kind === 'student' && (
           <Link
             href="/school/poster"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[14px] text-[13px] font-semibold text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <Icon name="qr" size={14} />
             Плакат A4

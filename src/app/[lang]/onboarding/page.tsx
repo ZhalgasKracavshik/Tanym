@@ -40,6 +40,7 @@ import { SUBJECTS } from '@/data';
 import { CUSTOM_GOAL_MAX, GRADES, LEARNING_GOALS } from '@/lib/types';
 import type { Grade, LearningGoal, SubjectId } from '@/lib/types';
 import type { Dict } from '@/lib/i18n';
+import { CityArt } from '@/components/city/CityArt';
 import { Icon } from '@/components/Icon';
 import { Spinner } from '@/components/motion';
 import { SuccessCheckMark } from '@/components/SuccessCheckMark';
@@ -658,7 +659,7 @@ export default function OnboardingPage() {
   const showPreview = !isTeacher && (step === 'grade' || step === 'interests' || step === 'subjects' || step === 'goal');
 
   return (
-    <div className="mx-auto grid min-h-screen max-w-6xl gap-8 px-5 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
+    <div className="mx-auto grid min-h-screen max-w-[1360px] grid-cols-1 content-start gap-8 px-5 py-8 sm:px-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
       <main className="flex min-w-0 flex-col">
         {/* Прогресс: сегменты, а не проценты — видно, сколько осталось */}
         <div className="flex items-center gap-3">
@@ -667,7 +668,7 @@ export default function OnboardingPage() {
               <span
                 key={item}
                 className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                  index < stepIndex ? 'bg-ink' : index === stepIndex ? 'bg-accent' : 'bg-surface-2'
+                  index <= stepIndex ? 'bg-accent' : 'bg-surface-2'
                 }`}
               />
             ))}
@@ -749,7 +750,7 @@ export default function OnboardingPage() {
                       className={`flex items-center gap-3 rounded-[var(--radius-control)] p-3.5 text-left ${tile(active)}`}
                     >
                       <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-white"
                         style={{ backgroundColor: subject.accent }}
                       >
                         <Icon name={subject.icon} size={20} />
@@ -762,7 +763,7 @@ export default function OnboardingPage() {
                       </span>
                       <span
                         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                          active ? 'bg-accent text-white' : 'bg-surface-2 text-transparent'
+                          active ? 'bg-accent text-on-brand' : 'bg-surface-2 text-transparent'
                         }`}
                       >
                         <Icon name="check" size={14} />
@@ -785,7 +786,7 @@ export default function OnboardingPage() {
                     onClick={() => setGrade(item)}
                     aria-pressed={active}
                       data-option
-                    className={`flex aspect-square max-h-28 flex-col items-center justify-center rounded-[var(--radius-card)] ${tile(active)}`}
+                    className={`flex h-24 flex-col sm:h-28 items-center justify-center rounded-[var(--radius-card)] ${tile(active)}`}
                   >
                     <span className="text-[34px] font-extrabold leading-none tracking-[-0.04em]">{item}</span>
                     <span className={`mt-1.5 text-xs font-semibold ${active ? 'opacity-60' : 'text-ink-3'}`}>
@@ -818,8 +819,8 @@ export default function OnboardingPage() {
                     className={`flex items-start gap-3 rounded-[var(--radius-control)] p-4 text-left ${tile(active)}`}
                   >
                     <span
-                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                        active ? 'bg-accent text-white' : 'bg-surface-2 text-ink-2'
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] ${
+                        active ? 'bg-accent text-on-brand' : 'bg-surface-2 text-ink-2'
                       }`}
                     >
                       <Icon name={item.icon} size={18} />
@@ -943,12 +944,8 @@ function EventsPreview({
   return (
     <aside className="lg:pt-[72px]">
       <div className="sticky top-12 overflow-hidden rounded-[var(--radius-card)] bg-surface">
-        <div className="relative p-5">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full opacity-60 blur-3xl"
-            style={{ background: 'radial-gradient(circle, #ff7a1a 0%, transparent 70%)' }}
-          />
+        <CityArt shot="wide" className="m-2.5 mb-0 h-32 rounded-[18px]" />
+        <div className="relative p-5 pb-4">
           <p className="relative text-[13px] font-semibold text-ink-3">{t.previewTitle}</p>
           <p className="relative mt-1 text-[28px] font-extrabold leading-tight tracking-[-0.03em] text-ink" aria-live="polite">
             {events === null ? '…' : t.previewCount(matched.length)}
@@ -978,7 +975,7 @@ function EventRow({ event, t, lang }: { event: SchoolEvent; t: (typeof T)['ru'];
   return (
     <div className="flex items-center gap-3 rounded-[12px] bg-surface-2 px-3 py-2.5">
       <span
-        className={`flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-[10px] text-[11px] font-bold leading-tight ${
+        className={`flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-[14px] text-[12px] font-bold leading-tight ${
           left <= 3 ? 'bg-hot text-white' : 'bg-bg text-ink'
         }`}
       >

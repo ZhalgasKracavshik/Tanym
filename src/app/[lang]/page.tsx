@@ -1,26 +1,30 @@
 'use client';
 
 /**
- * Лендинг AltynJol, направление «Сочный».
+ * Лендинг AltynJol, направление «Город у моря».
  *
  * Пилот собран вокруг одной проблемы: ученик узнаёт об олимпиаде, когда
- * регистрация уже закрылась. Поэтому первый экран показывает сам продукт:
- * ближайший срок из живой афиши с отсчётом и выбором класса. Дальше идут
- * билеты событий, которые закрываются скоро, как работают напоминания,
+ * регистрация уже закрылась. Первый экран обещает не пропустить срок и сразу
+ * показывает ближайший из живой афиши с выбором класса. Дальше события,
+ * которые закрываются скоро, путь ученика (за прокруткой растёт город),
  * подключение школы, архив заданий и «предложить событие».
  *
  * Данные только настоящие. Если в афише нет открытых событий, экран честно
  * говорит об этом и предлагает добавить событие, а не рисует пример.
- * Макеты уведомлений и страницы школы подписаны как пример интерфейса.
+ * Макеты уведомления и страницы школы подписаны как пример интерфейса.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@/lib/navigation';
-import { motion } from 'framer-motion';
-import { Icon, type IconName } from '@/components/Icon';
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { EventCard } from '@/components/EventCard';
-import { Spotlight, StaggerGroup, StaggerItem } from '@/components/motion';
+import { Reveal, StaggerGroup, StaggerItem } from '@/components/motion';
+import { CityArt, type CityShot } from '@/components/city/CityArt';
+import { LiveCity } from '@/components/city/LiveCity';
+import { Wave } from '@/components/city/Wave';
+import { EventCover } from '@/components/EventCover';
 import { ButtonLink } from '@/components/ui';
 import { useLang, type Dict, type Language } from '@/lib/i18n';
 import { usePublishedEvents } from '@/lib/supabase/events';
@@ -31,9 +35,9 @@ import { almatyDateIso, daysBetween } from '@/lib/date';
 import { pluralRu } from '@/lib/plural';
 import { HERO, RISE, SPRING, STAGGER } from '@/lib/motion-config';
 import { SITE_NAME } from '@/lib/site';
+import { safeExternalUrl } from '@/lib/safeUrl';
 
 type Copy = {
-  eyebrow: string;
   title: string[];
   lead: string;
   ctaEvents: string;
@@ -41,7 +45,6 @@ type Copy = {
   trust: string;
   nearestFor: (grade: number | null) => string;
   allGrades: string;
-  live: string;
   days: (n: number) => string;
   hours: (n: number) => string;
   today: string;
@@ -54,18 +57,14 @@ type Copy = {
   emptyGrade: string;
   suggest: string;
   openEvents: string;
-  weekEyebrow: string;
   weekTitle: string;
   soonTitle: string;
   weekEmpty: string;
   allEvents: string;
-  allSubjects: string;
   howTitle: string;
   steps: { title: string; text: string }[];
   example: string;
-  notify: { title: string; text: string }[];
-  done: string;
-  schoolEyebrow: string;
+  notify: { title: string; text: string };
   schoolTitle: string;
   schoolText: string;
   schoolCta: string;
@@ -77,6 +76,8 @@ type Copy = {
   waiting: string;
   teachers: { name: string; role: string }[];
   accept: string;
+  cityCta: string;
+  cityAlt: string;
   archiveTitle: string;
   archiveText: string;
   archiveCta: string;
@@ -92,7 +93,6 @@ type Copy = {
 
 const TEXT: Dict<Copy> = {
   ru: {
-    eyebrow: 'Олимпиады, конкурсы и курсы для 7–11 классов Казахстана',
     title: ['Не пропусти', 'ни одного', 'срока заявки'],
     lead: 'У каждого события в афише есть дата, до которой нужно подать заявку. Сохрани его, и мы напомним за неделю и за день.',
     ctaEvents: 'Открыть афишу',
@@ -100,7 +100,6 @@ const TEXT: Dict<Copy> = {
     trust: 'Бесплатно. Русский, қазақша и English. Сроки проверяет модератор.',
     nearestFor: (g) => (g ? `Ближайший срок для ${g} класса` : 'Ближайший срок'),
     allGrades: 'Все',
-    live: 'из афиши',
     days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
     hours: (n) => `и ${n} ${pluralRu(n, 'час', 'часа', 'часов')}`,
     today: 'последний день',
@@ -113,25 +112,21 @@ const TEXT: Dict<Copy> = {
     emptyGrade: 'Для этого класса открытых событий нет. Выбери другой класс или открой всю афишу.',
     suggest: 'Предложить событие',
     openEvents: 'Открыть афишу',
-    weekEyebrow: 'Афиша',
     weekTitle: 'Закрываются на этой неделе',
     soonTitle: 'Ближайшие сроки',
     weekEmpty: 'Сейчас в афише нет событий с открытой регистрацией. Как только организаторы её откроют, они появятся здесь.',
     allEvents: 'Вся афиша',
-    allSubjects: 'Все предметы',
-    howTitle: 'Узнаёшь об олимпиаде до того, как закрылась регистрация',
+    howTitle: 'От первой заявки до своего города',
+    cityCta: 'Начать свой город',
+    cityAlt: '3D-город ученика с башней Байтерек у моря',
     steps: [
       { title: 'Укажи класс и предметы', text: 'Афиша сама отберёт то, куда тебя допустят.' },
       { title: 'Сохрани событие', text: 'Оно появится в «Моём пути» с отсчётом до закрытия заявок.' },
       { title: 'Получи напоминание', text: 'За неделю и за день до срока. Родителю можно отправить в WhatsApp.' },
+      { title: 'Построй свой город', text: 'Модератор подтвердил твой результат, и в 3D-городе выросло новое здание: за физику обсерватория, за код башни.' },
     ],
-    example: 'так выглядят напоминания',
-    notify: [
-      { title: 'AltynJol · завтра закрывается', text: 'Олимпиада по математике. Заявка ещё не подана.' },
-      { title: 'Мама получила ссылку', text: '«Собираюсь на областной этап, заявка до пятницы»' },
-    ],
-    done: 'Заявка подана. Удачи на этапе',
-    schoolEyebrow: 'Для школ',
+    example: 'пример напоминания',
+    notify: { title: 'AltynJol · завтра закрывается', text: 'Олимпиада по математике. Заявка ещё не подана.' },
     schoolTitle: 'Подключите школу за одну минуту',
     schoolText: 'Учитель создаёт школу и получает две ссылки, для учеников и для коллег. Ученик открывает свою, входит и сам выбирает класс. Списки собирать не нужно.',
     schoolCta: 'Подключить школу',
@@ -163,7 +158,6 @@ const TEXT: Dict<Copy> = {
     langs: 'Русский · Қазақша · English',
   },
   kk: {
-    eyebrow: 'Қазақстанның 7–11 сынып оқушыларына олимпиадалар, байқаулар және курстар',
     title: ['Өтінім', 'мерзімін', 'өткізіп алма'],
     lead: 'Афишадағы әр іс-шараның өтінім беру мерзімі бар. Оны сақта, біз бір апта және бір күн бұрын еске саламыз.',
     ctaEvents: 'Афишаны ашу',
@@ -171,7 +165,6 @@ const TEXT: Dict<Copy> = {
     trust: 'Тегін. Русский, қазақша және English. Мерзімдерді модератор тексереді.',
     nearestFor: (g) => (g ? `${g}-сыныпқа ең жақын мерзім` : 'Ең жақын мерзім'),
     allGrades: 'Барлығы',
-    live: 'афишадан',
     days: () => 'күн',
     hours: (n) => `және ${n} сағат`,
     today: 'соңғы күн',
@@ -184,25 +177,21 @@ const TEXT: Dict<Copy> = {
     emptyGrade: 'Бұл сыныпқа ашық іс-шаралар жоқ. Басқа сыныпты таңда немесе бүкіл афишаны аш.',
     suggest: 'Іс-шара ұсыну',
     openEvents: 'Афишаны ашу',
-    weekEyebrow: 'Афиша',
     weekTitle: 'Осы аптада жабылады',
     soonTitle: 'Ең жақын мерзімдер',
     weekEmpty: 'Қазір афишада тіркеуі ашық іс-шаралар жоқ. Ұйымдастырушылар ашқанда, олар осында шығады.',
     allEvents: 'Бүкіл афиша',
-    allSubjects: 'Барлық пәндер',
-    howTitle: 'Олимпиада туралы тіркеу жабылмай тұрып білесің',
+    howTitle: 'Алғашқы өтінімнен өз қалаңа дейін',
+    cityCta: 'Қаламды бастау',
+    cityAlt: 'Теңіз жағасындағы Бәйтерегі бар оқушының 3D-қаласы',
     steps: [
       { title: 'Сынып пен пәндерді көрсет', text: 'Афиша өзің қатыса алатын іс-шараларды өзі іріктейді.' },
       { title: 'Іс-шараны сақта', text: 'Ол «Менің жолымда» өтінім жабылғанға дейінгі санақпен шығады.' },
       { title: 'Еске салу ал', text: 'Мерзімнен бір апта және бір күн бұрын. Ата-анаға WhatsApp арқылы жіберуге болады.' },
+      { title: 'Өз қалаңды тұрғыз', text: 'Модератор нәтижеңді растаса, 3D-қалаңда жаңа ғимарат өседі: физика үшін обсерватория, код үшін мұнаралар.' },
     ],
-    example: 'еске салулар осылай көрінеді',
-    notify: [
-      { title: 'AltynJol · ертең жабылады', text: 'Математика олимпиадасы. Өтінім әлі берілмеген.' },
-      { title: 'Анам сілтеме алды', text: '«Облыстық кезеңге барамын, өтінім жұмаға дейін»' },
-    ],
-    done: 'Өтінім берілді. Кезеңде сәттілік тілейміз',
-    schoolEyebrow: 'Мектептерге',
+    example: 'еске салу үлгісі',
+    notify: { title: 'AltynJol · ертең жабылады', text: 'Математика олимпиадасы. Өтінім әлі берілмеген.' },
     schoolTitle: 'Мектепті бір минутта қосыңыз',
     schoolText: 'Мұғалім мектеп ашып, екі сілтеме алады: оқушыларға және әріптестерге. Оқушы өз сілтемесін ашып, кіреді де, сыныбын өзі таңдайды. Тізім жинаудың қажеті жоқ.',
     schoolCta: 'Мектепті қосу',
@@ -234,7 +223,6 @@ const TEXT: Dict<Copy> = {
     langs: 'Русский · Қазақша · English',
   },
   en: {
-    eyebrow: 'Olympiads, contests and courses for grades 7–11 in Kazakhstan',
     title: ['Never miss', 'a single', 'deadline'],
     lead: 'Every event in the list shows the date you must apply by. Save it and we will remind you a week and a day before.',
     ctaEvents: 'Open events',
@@ -242,7 +230,6 @@ const TEXT: Dict<Copy> = {
     trust: 'Free. Русский, қазақша and English. Deadlines are checked by a moderator.',
     nearestFor: (g) => (g ? `Nearest deadline for grade ${g}` : 'Nearest deadline'),
     allGrades: 'All',
-    live: 'from the list',
     days: (n) => (n === 1 ? 'day' : 'days'),
     hours: (n) => `and ${n} ${n === 1 ? 'hour' : 'hours'}`,
     today: 'last day',
@@ -255,25 +242,21 @@ const TEXT: Dict<Copy> = {
     emptyGrade: 'No open events for this grade. Pick another grade or open the full list.',
     suggest: 'Suggest an event',
     openEvents: 'Open events',
-    weekEyebrow: 'Events',
     weekTitle: 'Closing this week',
     soonTitle: 'Nearest deadlines',
     weekEmpty: 'No events with open registration right now. They will show up here as soon as organisers open them.',
     allEvents: 'All events',
-    allSubjects: 'All subjects',
-    howTitle: 'Hear about an olympiad before registration closes',
+    howTitle: 'From your first application to a city of your own',
+    cityCta: 'Start my city',
+    cityAlt: 'A student’s 3D city by the sea with the Baiterek tower',
     steps: [
       { title: 'Pick your grade and subjects', text: 'The list keeps only what you are eligible for.' },
       { title: 'Save the event', text: 'It appears in “My path” with a countdown to the deadline.' },
       { title: 'Get a reminder', text: 'A week and a day before. You can send it to a parent on WhatsApp.' },
+      { title: 'Build your city', text: 'Once a moderator confirms your result, a new building rises in your 3D city: an observatory for physics, towers for code.' },
     ],
-    example: 'this is how reminders look',
-    notify: [
-      { title: 'AltynJol · closes tomorrow', text: 'Maths olympiad. You have not applied yet.' },
-      { title: 'Mum got the link', text: '“Going to the regional round, applications close Friday”' },
-    ],
-    done: 'Applied. Good luck in the round',
-    schoolEyebrow: 'For schools',
+    example: 'example reminder',
+    notify: { title: 'AltynJol · closes tomorrow', text: 'Maths olympiad. You have not applied yet.' },
     schoolTitle: 'Connect your school in a minute',
     schoolText: 'A teacher creates the school and gets two links, one for students and one for colleagues. A student opens theirs, signs in and picks their class. No lists to collect.',
     schoolCta: 'Connect a school',
@@ -337,6 +320,11 @@ function useNow() {
   return now;
 }
 
+/** Полностью построенный город: то, к чему идёт ученик. */
+const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
+/** Тот же ракурс, с которого снята картинка hero: 3D проявляется без скачка. */
+const HERO_VIEW = { angle: 0.39, incline: 0.6, zoom: 0.95, aim: [-7.2, 2.4, 3] as [number, number, number] };
+
 export default function HomePage() {
   const lang = useLang();
   const t = TEXT[lang];
@@ -362,145 +350,188 @@ export default function HomePage() {
     <div className="overflow-x-clip">
       <div className="t-progress" aria-hidden />
 
-      {/* --- Первый экран --- */}
-      <section className="relative overflow-hidden bg-sage">
-        <div className="t-noise" aria-hidden />
-        <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 pb-20 pt-8 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:pb-24 lg:pt-12">
-          <div className="relative z-10 min-w-0">
-            <Rise>
-              <p className="text-[15px] font-bold text-ink-2 sm:text-base">{t.eyebrow}</p>
-            </Rise>
-            <Rise i={1}>
-              <h1 className="mt-4 font-display text-[clamp(40px,10.5vw,64px)] lg:text-[clamp(52px,4.9vw,70px)] font-extrabold leading-[0.98] tracking-[-0.035em] text-ink-900">
-                {t.title.map((line) => (
-                  <span key={line} className="block lg:whitespace-nowrap">
-                    {line}
-                  </span>
-                ))}
-              </h1>
-            </Rise>
-            <Rise i={2}>
-              <p className="mt-6 max-w-[34ch] text-[18px] leading-relaxed text-ink-2 sm:text-[20px]">{t.lead}</p>
-            </Rise>
-            <Rise i={3} className="mt-8 flex flex-wrap items-center gap-3">
-              <ButtonLink href="/events" size="lg" className="px-7">
-                {t.ctaEvents}
-                <Icon name="arrow-right" size={18} />
-              </ButtonLink>
-              <ButtonLink href="/school" variant="secondary" size="lg" className="px-6">
-                {t.ctaTeacher}
-              </ButtonLink>
-            </Rise>
-            <Rise i={4}>
-              <p className="mt-6 text-sm text-ink-3">{t.trust}</p>
-            </Rise>
-          </div>
-
-          <div className="relative min-w-0">
-            <div
-              aria-hidden
-              className="t-parallax pointer-events-none absolute -right-28 -top-24 h-[320px] w-[320px] rounded-full bg-[radial-gradient(circle_at_35%_35%,#ffc53d_0%,#ff7a1a_38%,#ff3d00_58%,transparent_72%)] opacity-90 blur-2xl sm:h-[480px] sm:w-[480px]"
-              style={{ ['--parallax' as string]: '70px' }}
-            />
-            <Rise i={2} className="relative">
-              <NearestCard
-                events={upcoming}
-                loaded={events !== null}
-                grade={activeGrade}
-                onGrade={(g) => setGrade(g)}
-                t={t}
-                lang={lang}
-              />
-            </Rise>
-          </div>
+      {/* --- Первый экран: город и море на всю ширину --- */}
+      <section className="relative isolate overflow-hidden bg-sea">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          <CityArt shot="hero" priority className="absolute inset-0 max-md:hidden" imgClassName="object-[70%_50%]" />
+          <CityArt shot="hero-m" priority className="absolute inset-0 md:hidden" imgClassName="object-bottom" />
+          <LiveCity tiers={FULL_CITY} view={HERO_VIEW} />
+          {/* Дымка под текстом: тёмный заголовок читается на дневной воде. */}
+          <span className="aj-haze absolute inset-0" />
         </div>
+        <div className="mx-auto flex min-h-[800px] max-w-[1360px] flex-col px-4 pt-24 sm:px-6 md:min-h-[max(660px,min(92dvh,860px))] md:justify-center md:pb-40 md:pt-24">
+          <Rise>
+            <h1 className="font-display text-[clamp(42px,11.5vw,64px)] font-extrabold leading-[0.96] tracking-[-0.04em] text-ink md:text-[clamp(48px,5.5vw,84px)]">
+              {t.title.map((line) => (
+                <span key={line} className="block">
+                  {line}
+                </span>
+              ))}
+            </h1>
+          </Rise>
+          <Rise i={1}>
+            <p className="mt-4 max-w-[32ch] text-[16px] font-medium leading-relaxed text-ink sm:max-w-[36ch] sm:text-[20px]">{t.lead}</p>
+          </Rise>
+          <Rise i={2} className="mt-6 flex items-center gap-2.5 sm:gap-3">
+            <ButtonLink href="/events" size="lg" className="min-h-14 rounded-full px-5 text-[16px] sm:px-7 sm:text-[17px]">
+              {t.ctaEvents}
+              <Icon name="arrow-right" size={19} />
+            </ButtonLink>
+            <ButtonLink href="/school" variant="secondary" size="lg" className="min-h-14 rounded-full !bg-surface px-5 text-[16px] sm:px-6 sm:text-[17px] hover:!bg-surface-2">
+              {t.ctaTeacher}
+            </ButtonLink>
+          </Rise>
+        </div>
+        <Wave />
       </section>
 
-      {/* --- Билеты: что закрывается скоро --- */}
+      {/* --- Ближайший срок: карточка заходит на море --- */}
+      <div className="relative z-10 mx-auto -mt-24 max-w-[1360px] px-4 sm:px-6 md:-mt-24">
+        <Rise i={3}>
+          <NearestCard events={upcoming} loaded={events !== null} grade={activeGrade} onGrade={setGrade} t={t} lang={lang} />
+        </Rise>
+        <p className="mt-4 text-center text-sm text-ink-3">{t.trust}</p>
+      </div>
+
       <WeekSection upcoming={upcoming} loaded={events !== null} t={t} lang={lang} savedIds={signedIn ? savedIds : null} onToggle={toggle} />
 
-      {/* --- Как это работает --- */}
-      <section className="bg-hero text-hero-ink">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:py-24">
-          <div>
-            <h2 className="font-display text-[clamp(30px,3.4vw,44px)] font-extrabold leading-[1.08] tracking-[-0.035em]">{t.howTitle}</h2>
-            <StaggerGroup className="mt-8">
-              <ol>
-                {t.steps.map((step, index) => (
-                  <StaggerItem key={step.title}>
-                    <li className="grid grid-cols-[56px_1fr] gap-4 border-t border-white/10 py-5 sm:grid-cols-[72px_1fr]">
-                      <span className="font-display text-[26px] font-extrabold text-[#ff7a1a] sm:text-[30px]">{String(index + 1).padStart(2, '0')}</span>
-                      <span>
-                        <b className="block text-[18px] sm:text-[20px]">{step.title}</b>
-                        <span className="mt-1 block text-[15px] text-hero-ink-2 sm:text-base">{step.text}</span>
-                      </span>
-                    </li>
-                  </StaggerItem>
-                ))}
-              </ol>
-            </StaggerGroup>
-          </div>
-          <NotifyMock t={t} />
-        </div>
-      </section>
+      <JourneySection t={t} cta={signedIn ? (profile?.role === 'student' ? '/city' : null) : '/register'} />
 
-      {/* --- Для школ (PR «пилот»: страница /settings/school) --- */}
-      <section id="schools" className="relative scroll-mt-20 overflow-hidden bg-sage">
-        <div className="t-noise" aria-hidden />
-        <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:py-24">
-          <div>
-            <p className="font-bold text-ink-2">{t.schoolEyebrow}</p>
-            <h2 className="mt-2 font-display text-[clamp(32px,4vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink-900">{t.schoolTitle}</h2>
+      {/* --- Для школ --- */}
+      <section id="schools" className="scroll-mt-20 px-4 sm:px-6">
+        <div className="mx-auto grid max-w-[1312px] grid-cols-1 items-center gap-12 rounded-[36px] bg-sage px-5 py-14 sm:px-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:py-20">
+          <Reveal>
+            <h2 className="font-display text-[clamp(32px,4vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink">{t.schoolTitle}</h2>
             <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-ink-2 sm:text-lg">{t.schoolText}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/school" size="lg" className="px-6">
                 {t.schoolCta}
                 <Icon name="arrow-right" size={18} />
               </ButtonLink>
-              <ButtonLink href="/school" variant="secondary" size="lg" className="px-6">
+              <ButtonLink href="/school" variant="secondary" size="lg" className="!bg-surface px-6">
                 {t.schoolCode}
               </ButtonLink>
             </div>
-          </div>
-          <SchoolMock t={t} />
+          </Reveal>
+          <Reveal delay={0.1}>
+            <SchoolMock t={t} />
+          </Reveal>
         </div>
       </section>
 
       {/* --- Архив и «предложить» --- */}
-      <section className="bg-surface">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-4 py-20 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:py-24">
-          <Spotlight className="rounded-[28px] bg-brand-soft">
-            <Link href="/archive" className="t-ticket grid h-full grid-cols-1 gap-7 rounded-[28px] p-7 outline-none focus-visible:ring-2 focus-visible:ring-ink sm:p-9 md:grid-cols-2">
-              <span className="flex flex-col">
-                <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-brand-ink sm:text-[32px]">{t.archiveTitle}</span>
-                <span className="mt-4 text-base leading-relaxed text-brand-ink">{t.archiveText}</span>
-                <span className="t-lift mt-6 inline-flex h-12 items-center gap-2 self-start rounded-[var(--radius-control)] bg-brand-ink px-6 font-bold text-on-brand">
-                  {t.archiveCta}
-                  <Icon name="arrow-right" size={18} />
-                </span>
-              </span>
-              <span aria-hidden className="self-start rounded-[20px] bg-surface p-5 text-sm text-ink-900">
-                <span className="block text-xs font-bold uppercase tracking-[0.06em] text-ink-3">{t.task}</span>
-                <span className="mt-2 block font-semibold leading-relaxed">{t.taskText}</span>
-                <span className="mt-3 block rounded-[14px] bg-bg px-3 py-2.5 text-ink-2">{t.hint}</span>
-              </span>
-            </Link>
-          </Spotlight>
+      <section className="mx-auto grid max-w-[1360px] grid-cols-1 gap-5 px-4 py-20 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:py-28">
+        <Reveal className="h-full">
           <Link
-            href="/publish"
-            className="t-ticket flex flex-col rounded-[28px] bg-hero p-7 text-hero-ink outline-none focus-visible:ring-2 focus-visible:ring-ink sm:p-9"
+            href="/archive"
+            className="aj-card grid h-full grid-cols-1 gap-7 rounded-[28px] bg-surface p-7 outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-10 md:grid-cols-2"
           >
-            <span className="font-display text-[26px] font-extrabold leading-[1.15] tracking-[-0.03em] sm:text-[28px]">{t.suggestTitle}</span>
-            <span className="mt-4 text-base leading-relaxed text-hero-ink-2">{t.suggestText}</span>
-            <span className="t-lift mt-8 inline-flex h-12 items-center gap-2 self-start rounded-[var(--radius-control)] bg-[#ff7a1a] px-6 font-bold text-[#0b0b0d] lg:mt-auto">
-              {t.suggest}
+            <span className="flex flex-col">
+              <span className="font-display text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink sm:text-[34px]">{t.archiveTitle}</span>
+              <span className="mt-4 text-base leading-relaxed text-ink-2">{t.archiveText}</span>
+              <span className="mt-6 inline-flex items-center gap-2 font-bold text-brand-ink md:mt-auto">
+                {t.archiveCta}
+                <Icon name="arrow-right" size={18} />
+              </span>
+            </span>
+            <span aria-hidden className="self-center rounded-[22px] bg-brand-soft p-5 text-sm text-ink">
+              <span className="block text-[13px] font-semibold text-brand-ink">{t.task}</span>
+              <span className="mt-2 block text-[15px] font-semibold leading-relaxed">{t.taskText}</span>
+              <span className="mt-4 block rounded-[14px] bg-surface px-3.5 py-3 text-ink-2">{t.hint}</span>
             </span>
           </Link>
-        </div>
+        </Reveal>
+        <Reveal delay={0.08} className="h-full">
+          <Link
+            href="/publish"
+            className="aj-card relative isolate flex h-full min-h-[380px] flex-col justify-end overflow-hidden rounded-[28px] p-7 text-white outline-none focus-visible:ring-2 focus-visible:ring-brand sm:p-9"
+          >
+            <CityArt shot="d61" className="absolute inset-0 -z-20" imgClassName="aj-zoom" />
+            <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(3_38_52/.05)_15%,rgb(3_38_52/.9)_72%)]" />
+            <span className="font-display text-[26px] font-extrabold leading-[1.15] tracking-[-0.03em]">{t.suggestTitle}</span>
+            <span className="mt-3 text-[15px] leading-relaxed text-white/85">{t.suggestText}</span>
+            <span className="mt-6 inline-flex h-12 items-center gap-2 self-start rounded-[var(--radius-control)] bg-gold px-6 font-bold text-[#3a2500]">{t.suggest}</span>
+          </Link>
+        </Reveal>
       </section>
 
       <Footer t={t} />
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Путь ученика: город растёт вместе с прокруткой                     */
+/* ------------------------------------------------------------------ */
+
+const GROW: CityShot[] = ['grow0', 'grow1', 'grow2', 'grow3'];
+
+function JourneySection({ t, cta }: { t: Copy; cta: string | null }) {
+  const steps = useRef<HTMLOListElement>(null);
+  const [active, setActive] = useState(0);
+  const { scrollYProgress } = useScroll({ target: steps, offset: ['start 0.55', 'end 0.55'] });
+  useMotionValueEvent(scrollYProgress, 'change', (value) => {
+    setActive(Math.min(GROW.length - 1, Math.max(0, Math.floor(value * GROW.length))));
+  });
+
+  return (
+    <section className="mx-auto max-w-[1360px] px-4 pb-20 sm:px-6 lg:pb-28">
+      <Reveal>
+        <h2 className="max-w-[16ch] font-display text-[clamp(32px,4.6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">{t.howTitle}</h2>
+      </Reveal>
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:mt-0 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
+        <div className="hidden lg:block">
+          <div className="sticky top-[14vh] mt-12 h-[72vh] max-h-[680px]">
+            <div className="relative h-full overflow-hidden rounded-[36px] bg-sea" role="img" aria-label={t.cityAlt}>
+              {GROW.map((shot, index) => (
+                <CityArt
+                  key={shot}
+                  shot={shot}
+                  className={`absolute inset-0 transition-opacity duration-700 ${index <= active ? 'opacity-100' : 'opacity-0'}`}
+                  imgClassName="aj-drift"
+                />
+              ))}
+            </div>
+            <AnimatePresence>
+              {active === 2 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -14 }}
+                  transition={SPRING}
+                  className="absolute left-6 top-6 w-[340px]"
+                >
+                  <NotifyMock t={t} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        <ol ref={steps} className="flex flex-col gap-10 lg:gap-0">
+          {t.steps.map((step, index) => (
+            <li key={step.title} className="lg:flex lg:min-h-[58vh] lg:flex-col lg:justify-center">
+              <CityArt shot={GROW[index]} className="mb-5 aspect-[3/2] w-full rounded-[24px] lg:hidden" />
+              <div className={`transition-opacity duration-500 ${index === active ? '' : 'lg:opacity-35'}`}>
+                <h3 className="font-display text-[26px] font-extrabold leading-[1.12] tracking-[-0.03em] text-ink sm:text-[34px]">{step.title}</h3>
+                <p className="mt-3 max-w-[40ch] text-[17px] leading-relaxed text-ink-2">{step.text}</p>
+                {index === 2 && (
+                  <div className="mt-5 max-w-[360px] lg:hidden">
+                    <NotifyMock t={t} />
+                  </div>
+                )}
+                {index === t.steps.length - 1 && cta && (
+                  <ButtonLink href={cta} size="lg" className="mt-6">
+                    {t.cityCta}
+                    <Icon name="arrow-right" size={18} />
+                  </ButtonLink>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -528,59 +559,64 @@ function NearestCard({
   const event = pool[0];
 
   return (
-    <div className="relative rounded-[28px] bg-surface p-5 shadow-[0_30px_60px_-30px_rgba(14,15,12,.35)] sm:p-7">
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-bold text-ink-900">
-          <span aria-hidden className={`h-2 w-2 rounded-full ${event ? 't-live-dot bg-hot' : 'bg-ink-3'}`} />
+    <div className="rounded-[32px] bg-surface p-3 shadow-[var(--shadow-2)] sm:p-4">
+      <div className="flex flex-col gap-3 px-2 pt-1 sm:flex-row sm:items-center sm:justify-between sm:px-3">
+        <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-ink">
+          <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${event ? 't-live-dot bg-hot' : 'bg-ink-3'}`} />
           {t.nearestFor(grade)}
-        </span>
-        <span className="text-[13px] text-ink-3">{t.live}</span>
-      </div>
-
-      {/* Класс: переключатель с капсулой, которая переезжает (layoutId). */}
-      <div role="group" aria-label={t.nearestFor(null)} className="mt-4 flex rounded-full bg-sage p-1 text-sm font-bold">
-        {[null, ...GRADES].map((g) => {
-          const active = grade === g;
-          return (
-            <button
-              key={g ?? 'all'}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onGrade(g)}
-              className={`relative flex-1 rounded-full py-2 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink ${
-                active ? 'text-bg' : 'text-ink-2 hover:text-ink-900'
-              }`}
-            >
-              {active && <motion.span layoutId="hero-grade" transition={SPRING} className="absolute inset-0 -z-0 rounded-full bg-ink" />}
-              <span className="relative">{g ?? t.allGrades}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {!loaded ? (
-        <div className="mt-6 animate-pulse space-y-3" aria-hidden>
-          <div className="h-20 w-40 rounded-2xl bg-surface-2" />
-          <div className="h-5 w-4/5 rounded-full bg-surface-2" />
-          <div className="h-4 w-3/5 rounded-full bg-surface-2" />
-          <div className="h-12 w-full rounded-full bg-surface-2" />
+        </h2>
+        {/* Класс: капсула переезжает к выбранному (layoutId). */}
+        <div role="group" aria-label={t.nearestFor(null)} className="flex rounded-full bg-surface-2 p-1 text-sm font-bold sm:w-[380px]">
+          {[null, ...GRADES].map((g) => {
+            const active = grade === g;
+            return (
+              <button
+                key={g ?? 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onGrade(g)}
+                className={`relative flex-1 rounded-full py-2.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand ${
+                  active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
+                }`}
+              >
+                {active && <motion.span layoutId="hero-grade" transition={SPRING} className="absolute inset-0 rounded-full bg-marker" />}
+                <span className="relative">{g ?? t.allGrades}</span>
+              </button>
+            );
+          })}
         </div>
-      ) : event ? (
-        <EventCountdown key={event.id} event={event} now={now} t={t} lang={lang} />
-      ) : (
-        <div className="mt-6">
-          <p className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink-900">{t.emptyTitle}</p>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{events.length ? t.emptyGrade : t.emptyText}</p>
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <ButtonLink href="/publish" className="flex-1">
-              {t.suggest}
-            </ButtonLink>
-            <ButtonLink href="/events" variant="secondary">
-              {t.openEvents}
-            </ButtonLink>
+      </div>
+
+      <div className="mt-3 sm:mt-4">
+        {!loaded ? (
+          <div className="grid animate-pulse gap-5 md:grid-cols-[300px_1fr]" aria-hidden>
+            <div className="h-48 rounded-[24px] bg-surface-2" />
+            <div className="space-y-3 py-4">
+              <div className="h-14 w-40 rounded-2xl bg-surface-2" />
+              <div className="h-5 w-4/5 rounded-full bg-surface-2" />
+              <div className="h-4 w-3/5 rounded-full bg-surface-2" />
+            </div>
           </div>
-        </div>
-      )}
+        ) : event ? (
+          <motion.div key={event.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={HERO}>
+            <EventCountdown event={event} now={now} t={t} lang={lang} />
+          </motion.div>
+        ) : (
+          <div className="grid items-center gap-5 md:grid-cols-[300px_1fr]">
+            <CityArt shot="grow0" className="aspect-[3/2] rounded-[24px]" />
+            <div className="px-2 pb-3 sm:px-3">
+              <p className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink">{t.emptyTitle}</p>
+              <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{events.length ? t.emptyGrade : t.emptyText}</p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <ButtonLink href="/publish">{t.suggest}</ButtonLink>
+                <ButtonLink href="/events" variant="secondary">
+                  {t.openEvents}
+                </ButtonLink>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -600,51 +636,53 @@ function EventCountdown({ event, now, t, lang }: { event: SchoolEvent; now: numb
   const meta = [event.organizer, event.free ? (lang === 'en' ? 'free' : lang === 'kk' ? 'тегін' : 'бесплатно') : null, grades]
     .filter(Boolean)
     .join(' · ');
-  const applyHref = event.registrationUrl || `/events/${event.id}`;
-  const external = Boolean(event.registrationUrl);
+  const applyHref = safeExternalUrl(event.registrationUrl);
 
   return (
-    <div>
-      <div className="mt-6 flex items-end gap-3.5">
-        <span className="font-display text-[80px] font-extrabold leading-[0.82] tracking-[-0.05em] tabular-nums text-ink-900 sm:text-[96px]">
-          {String(days).padStart(2, '0')}
-        </span>
-        <span className="pb-1.5 text-lg font-bold leading-tight text-ink-900">
+    <div className="grid items-center gap-4 md:grid-cols-[300px_auto_1fr] md:gap-8">
+      <Link href={`/events/${event.id}`} tabIndex={-1} aria-hidden className="aj-card block rounded-[24px]">
+        <EventCover event={event} className="aspect-[2/1] rounded-[24px] md:aspect-[3/2]" />
+      </Link>
+      <div className="flex items-end gap-3 px-2 md:block md:px-0">
+        <span className="block font-display text-[76px] font-extrabold leading-[0.85] tracking-[-0.05em] tabular-nums text-ink md:text-[104px]">{days}</span>
+        <span className="block pb-1 text-lg font-bold leading-tight text-ink md:mt-3 md:pb-0">
           {days === 0 ? t.today : t.days(days)}
           {hours !== null && days > 0 && <span className="block text-[15px] font-semibold text-ink-3">{t.hours(hours)}</span>}
         </span>
       </div>
-      <Link href={`/events/${event.id}`} className="t-ul mt-5 line-clamp-3 text-[19px] font-extrabold leading-[1.25] text-ink-900 sm:text-xl">
-        {event.title}
-      </Link>
-      {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
-      {total > 0 && (
-        <>
-          <div className="mt-5 h-2 overflow-hidden rounded-full bg-sage">
-            <div className="t-grow h-full rounded-full bg-ink" style={{ width: `${Math.max(6, Math.round((done / total) * 100))}%` }} />
+      <div className="min-w-0 px-2 pb-2 md:pr-4">
+        <Link href={`/events/${event.id}`} className="line-clamp-3 text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink hover:text-brand-ink sm:text-[24px]">
+          {event.title}
+        </Link>
+        {meta && <p className="mt-2 text-[15px] text-ink-2">{meta}</p>}
+        {total > 0 && (
+          <div className="mt-4 max-w-[520px]">
+            <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+              <div className="t-grow h-full rounded-full bg-gold" style={{ width: `${Math.max(6, Math.round((done / total) * 100))}%` }} />
+            </div>
+            <div className="mt-2 flex justify-between gap-3 text-[13px] text-ink-3">
+              <span>{t.openFor(done, total)}</span>
+              <span className="shrink-0">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
+            </div>
           </div>
-          <div className="mt-2 flex justify-between gap-3 text-[13px] text-ink-3">
-            <span>{t.openFor(done, total)}</span>
-            <span className="shrink-0">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
-          </div>
-        </>
-      )}
-      <div className="mt-5 flex gap-2.5">
-        <ButtonLink href={applyHref} external={external} size="lg" className="flex-1">
-          {t.apply}
-          <Icon name="arrow-right" size={18} />
-        </ButtonLink>
-        <ButtonLink href={`/events/${event.id}`} variant="secondary" size="lg" className="px-4">
-          <Icon name="bell" size={18} />
-          <span className="hidden sm:inline">{t.remind}</span>
-        </ButtonLink>
+        )}
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <ButtonLink href={applyHref ?? `/events/${event.id}`} external={Boolean(applyHref)} size="lg">
+            {t.apply}
+            <Icon name="arrow-right" size={18} />
+          </ButtonLink>
+          <ButtonLink href={`/events/${event.id}`} variant="secondary" size="lg" className="px-5">
+            <Icon name="bell" size={18} />
+            {t.remind}
+          </ButtonLink>
+        </div>
       </div>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Билеты                                                             */
+/*  Закрываются скоро                                                  */
 /* ------------------------------------------------------------------ */
 
 function WeekSection({
@@ -664,74 +702,50 @@ function WeekSection({
 }) {
   const today = almatyDateIso();
   const thisWeek = upcoming.filter((event) => daysBetween(today, event.registrationDeadline.slice(0, 10)) <= 7);
-  const list = (thisWeek.length ? thisWeek : upcoming).slice(0, 3);
-  const [first, ...rest] = list;
+  const list = (thisWeek.length ? thisWeek : upcoming).slice(0, 6);
 
   return (
-    <section className="bg-bg">
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-bold text-ink-3">{t.weekEyebrow}</p>
-            <h2 className="mt-2 font-display text-[clamp(30px,4vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink-900">
-              {thisWeek.length || !list.length ? t.weekTitle : t.soonTitle}
-            </h2>
-          </div>
-          <Link href="/events" className="t-ul inline-flex items-center gap-1.5 font-bold text-ink-900">
-            {t.allEvents}
-            <Icon name="arrow-right" size={18} />
-          </Link>
-        </div>
+    <section className="mx-auto max-w-[1360px] px-4 py-20 sm:px-6 lg:py-28">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h2 className="font-display text-[clamp(32px,4.6vw,60px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-ink">
+          {thisWeek.length || !list.length ? t.weekTitle : t.soonTitle}
+        </h2>
+        <Link href="/events" className="t-ul inline-flex items-center gap-1.5 font-bold text-brand-ink">
+          {t.allEvents}
+          <Icon name="arrow-right" size={18} />
+        </Link>
+      </div>
 
-        {!loaded ? (
-          <div className="mt-8 grid animate-pulse grid-cols-1 gap-5 lg:grid-cols-[1.25fr_1fr]" aria-hidden>
-            <div className="h-44 rounded-[var(--radius-card)] bg-surface" />
-            <div className="h-44 rounded-[var(--radius-card)] bg-surface" />
-          </div>
-        ) : first ? (
-          <StaggerGroup className={`mt-8 grid grid-cols-1 gap-5 ${rest.length === 2 ? 'lg:grid-cols-[1.25fr_1fr]' : rest.length === 1 ? 'md:grid-cols-2' : ''}`}>
-            <StaggerItem className="h-full">
-              <EventCard event={first} lang={lang} saved={savedIds ? savedIds.has(first.id) : null} onToggleSave={() => onToggle(first.id)} />
-            </StaggerItem>
-            {rest.length === 1 && (
-              <StaggerItem className="h-full">
-                <EventCard event={rest[0]} lang={lang} saved={savedIds ? savedIds.has(rest[0].id) : null} onToggleSave={() => onToggle(rest[0].id)} />
-              </StaggerItem>
-            )}
-            {rest.length === 2 && (
-              <div className="flex flex-col gap-5">
-                {rest.map((event) => (
-                  <StaggerItem key={event.id}>
-                    <EventCard event={event} lang={lang} variant="row" saved={savedIds ? savedIds.has(event.id) : null} onToggleSave={() => onToggle(event.id)} />
-                  </StaggerItem>
-                ))}
-              </div>
-            )}
-          </StaggerGroup>
-        ) : (
-          <div className="mt-8 flex flex-col gap-5 rounded-[var(--radius-card)] bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-            <p className="max-w-xl text-[16px] leading-relaxed text-ink-2">{t.weekEmpty}</p>
-            <ButtonLink href="/publish" className="shrink-0">
-              {t.suggest}
-            </ButtonLink>
-          </div>
-        )}
-
-        <div className="mt-6 flex flex-wrap gap-2.5 text-[15px] font-bold">
-          <Link href="/events" className="t-lift rounded-full bg-ink px-4 py-2.5 text-bg">
-            {t.allSubjects}
+      <div className="aj-rail -mx-4 mt-7 flex gap-2 overflow-x-auto px-4 text-[15px] font-semibold sm:mx-0 sm:flex-wrap sm:px-0">
+        {EVENT_SUBJECTS.slice(0, 8).map((subject) => (
+          <Link key={subject.id} href={`/events?subject=${subject.id}`} className="t-lift shrink-0 whitespace-nowrap rounded-full bg-surface px-4 py-2.5 text-ink-2 hover:bg-brand-soft hover:text-ink">
+            {subject.title[lang]}
           </Link>
-          {EVENT_SUBJECTS.slice(0, 7).map((subject) => (
-            <Link
-              key={subject.id}
-              href={`/events?subject=${subject.id}`}
-              className="t-lift rounded-full bg-surface px-4 py-2.5 text-ink-900 hover:bg-brand-soft"
-            >
-              {subject.title[lang]}
-            </Link>
+        ))}
+      </div>
+
+      {!loaded ? (
+        <div className="mt-7 grid animate-pulse grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-80 rounded-[var(--radius-card)] bg-surface" />
           ))}
         </div>
-      </div>
+      ) : list.length ? (
+        <StaggerGroup className={`mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 ${list.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+          {list.map((event) => (
+            <StaggerItem key={event.id} className="h-full">
+              <EventCard event={event} lang={lang} variant="card" morph saved={savedIds ? savedIds.has(event.id) : null} onToggleSave={() => onToggle(event.id)} />
+            </StaggerItem>
+          ))}
+        </StaggerGroup>
+      ) : (
+        <div className="mt-7 flex flex-col gap-5 rounded-[var(--radius-card)] bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <p className="max-w-xl text-[16px] leading-relaxed text-ink-2">{t.weekEmpty}</p>
+          <ButtonLink href="/publish" className="shrink-0">
+            {t.suggest}
+          </ButtonLink>
+        </div>
+      )}
     </section>
   );
 }
@@ -741,35 +755,18 @@ function WeekSection({
 /* ------------------------------------------------------------------ */
 
 function NotifyMock({ t }: { t: Copy }) {
-  const icons: IconName[] = ['bell', 'users'];
   return (
-    <div className="relative mx-auto h-[440px] w-full max-w-[520px]" aria-label={t.example}>
-      <div aria-hidden className="absolute inset-x-8 inset-y-6 rounded-[40px] bg-[#1f0c03] sm:left-20 sm:right-10" />
-      <p className="absolute right-4 top-0 text-xs font-semibold text-hero-ink-2 sm:right-10">{t.example}</p>
-      <StaggerGroup className="absolute inset-0">
-        {t.notify.map((item, index) => (
-          <StaggerItem
-            key={item.title}
-            className={`absolute rounded-[22px] bg-white px-5 py-4 text-[#0e0f0c] shadow-[0_20px_40px_-20px_rgba(0,0,0,.6)] ${
-              index === 0 ? 'left-0 right-10 top-14 sm:right-16' : 'left-8 right-0 top-[196px] sm:left-16 sm:top-[172px]'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${index === 0 ? 'bg-[#ff7a1a] text-[#0b0b0d]' : 'bg-surface-2'}`}>
-                <Icon name={icons[index]} size={20} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-[15px]">{item.title}</b>
-                <span className="text-sm text-[#454745]">{item.text}</span>
-              </span>
-            </div>
-          </StaggerItem>
-        ))}
-        <StaggerItem className="absolute left-4 right-14 top-[330px] flex items-center sm:top-[300px] gap-2.5 rounded-[22px] bg-[#ff7a1a] px-5 py-4 font-extrabold text-[#0b0b0d] sm:left-6 sm:right-28">
-          <Icon name="check" size={20} />
-          {t.done}
-        </StaggerItem>
-      </StaggerGroup>
+    <div className="rounded-[22px] bg-raised p-4 shadow-[var(--shadow-2)]">
+      <div className="flex items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold text-[#3a2500]">
+          <Icon name="bell" size={20} />
+        </span>
+        <span className="min-w-0">
+          <b className="block text-[15px] text-ink">{t.notify.title}</b>
+          <span className="block text-sm text-ink-2">{t.notify.text}</span>
+        </span>
+      </div>
+      <p className="mt-2.5 text-xs text-ink-3">{t.example}</p>
     </div>
   );
 }
@@ -778,7 +775,7 @@ function SchoolMock({ t }: { t: Copy }) {
   return (
     <div className="relative rounded-[28px] bg-surface p-5 sm:p-7" aria-label={t.schoolNote}>
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-[#0b0b0d] text-[#ff7a1a]">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-brand text-on-brand">
           <Icon name="school" size={24} />
         </span>
         <span>
@@ -786,13 +783,13 @@ function SchoolMock({ t }: { t: Copy }) {
           <span className="text-sm text-ink-3">{t.schoolNote}</span>
         </span>
       </div>
-      <p className="mt-5 text-xs font-bold uppercase tracking-[0.06em] text-ink-3">{t.studentLink}</p>
+      <p className="mt-5 text-[13px] font-semibold text-ink-3">{t.studentLink}</p>
       <div className="mt-2 flex items-center gap-2.5 rounded-full py-2 pl-4 pr-2 font-bold text-ink-900 bg-surface-2">
         <Icon name="link" size={18} className="shrink-0 text-ink-3" />
         <span className="min-w-0 flex-1 truncate">altynjol.kz/s/•••• </span>
         <span className="rounded-full bg-marker px-4 py-2 text-sm text-on-marker">{t.copy}</span>
       </div>
-      <p className="mt-5 text-xs font-bold uppercase tracking-[0.06em] text-ink-3">{t.waiting}</p>
+      <p className="mt-5 text-[13px] font-semibold text-ink-3">{t.waiting}</p>
       <ul className="mt-2 space-y-2">
         {t.teachers.map((teacher) => (
           <li key={teacher.name} className="flex items-center gap-3 rounded-2xl bg-bg px-3.5 py-3">
@@ -803,7 +800,7 @@ function SchoolMock({ t }: { t: Copy }) {
               <b className="block truncate text-ink-900">{teacher.name}</b>
               <span className="block truncate text-[13px] text-ink-3">{teacher.role}</span>
             </span>
-            <span className="rounded-full bg-ink px-3.5 py-2 text-sm font-bold text-bg">{t.accept}</span>
+            <span className="rounded-full bg-brand-soft px-3.5 py-2 text-sm font-bold text-brand-ink">{t.accept}</span>
           </li>
         ))}
       </ul>
@@ -817,12 +814,14 @@ function SchoolMock({ t }: { t: Copy }) {
 
 function Footer({ t }: { t: Copy }) {
   return (
-    <footer className="bg-[#0b0b0d] text-[#e8ebe6]" style={{ ['--ink' as string]: '#ffffff' }}>
-      <div className="mx-auto max-w-6xl px-4 pb-10 pt-14 sm:px-6">
+    <footer className="relative isolate overflow-hidden text-white" style={{ ['--ink' as string]: '#ffffff' }}>
+      <CityArt shot="wide" className="absolute inset-0 -z-20" imgClassName="object-bottom" />
+      <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(3_38_52/.55),rgb(3_38_52/.93)_45%)]" />
+      <div className="mx-auto max-w-[1360px] px-4 pb-10 pt-44 sm:px-6">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
             <Logo size={28} className="text-white" />
-            <p className="mt-4 max-w-[32ch] leading-relaxed text-[#9a9e95]">{t.footAbout}</p>
+            <p className="mt-4 max-w-[32ch] leading-relaxed text-white/75">{t.footAbout}</p>
           </div>
           {t.footCols.map((col) => (
             <div key={col.title} className="flex flex-col gap-2.5">
@@ -835,7 +834,7 @@ function Footer({ t }: { t: Copy }) {
             </div>
           ))}
         </div>
-        <div className="mt-12 flex flex-wrap justify-between gap-3 border-t border-[#2c2f27] pt-5 text-sm text-[#9a9e95]">
+        <div className="mt-12 flex flex-wrap justify-between gap-3 border-t border-white/20 pt-5 text-sm text-white/75">
           <span>
             © {new Date().getFullYear()} {SITE_NAME}
           </span>

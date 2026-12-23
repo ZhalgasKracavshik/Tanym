@@ -31,7 +31,7 @@ export function ErrorScreen({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
           <Icon name={icon} size={26} />
         </div>
-        {kicker && <p className="mt-5 text-xs font-bold uppercase tracking-[0.12em] text-ink-400">{kicker}</p>}
+        {kicker && <p className="mt-5 text-[13px] font-bold text-ink-400">{kicker}</p>}
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink-900">{title}</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-500">{text}</p>
         <div className="mt-6 flex flex-col items-stretch gap-2 sm:flex-row sm:justify-center">

@@ -102,11 +102,11 @@ export default function FamilyPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <header className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-ink-3 first-letter:uppercase">{dateLine}</p>
-          <h1 className="mt-0.5 text-[26px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[30px]">Куда собираются дети</h1>
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">Куда собираются дети</h1>
+          <p className="mt-2 text-[15px] text-ink-3 first-letter:uppercase">{dateLine}</p>
         </div>
         <a
           href="#add"
@@ -143,16 +143,16 @@ export default function FamilyPage() {
                   type="button"
                   onClick={() => setFilter(filter === child.id ? 'all' : child.id)}
                   className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-1 pr-3 text-sm font-semibold ${
-                    filter === child.id ? 'bg-ink-900 text-bg' : 'bg-surface text-ink-900 ring-1 ring-inset ring-line'
+                    filter === child.id ? 'bg-marker text-on-marker' : 'bg-surface text-ink-900'
                   }`}
                 >
                   <Avatar name={child.name} colorId={child.avatarColor} size={30} />
                   {firstName(child.name)}
-                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[11px] text-[#2a1e04]">{count}</span>}
+                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[12px] text-[#3a2500]">{count}</span>}
                 </button>
               );
             })}
-            <a href="#add" aria-label="Добавить ребёнка" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ring-line">
+            <a href="#add" aria-label="Добавить ребёнка" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
               <Icon name="plus" size={16} />
             </a>
           </div>
@@ -175,7 +175,7 @@ export default function FamilyPage() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-lg font-semibold text-ink-900">Дедлайны по порядку</h2>
                 {members.length > 1 && (
-                  <div className="hidden rounded-[10px] bg-surface-2 p-0.5 lg:flex">
+                  <div className="hidden rounded-[14px] bg-surface-2 p-0.5 lg:flex">
                     {[{ id: 'all', name: 'Все дети' }, ...members.map((child) => ({ id: child.id, name: firstName(child.name) }))].map((item) => (
                       <button
                         key={item.id}
@@ -192,7 +192,7 @@ export default function FamilyPage() {
                 )}
               </div>
               {shown.length === 0 ? (
-                <p className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-5 text-sm text-ink-3">
+                <p className="rounded-[var(--radius-card)] bg-surface p-5 text-sm text-ink-3">
                   Открытых сроков у детей сейчас нет. Новые появятся, когда они сохранят события из афиши.
                 </p>
               ) : (
@@ -201,7 +201,7 @@ export default function FamilyPage() {
                     .filter((bucket) => bucket.list.length > 0)
                     .map((bucket) => (
                       <div key={bucket.title}>
-                        <p className="bg-surface-2 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                        <p className="bg-surface-2 px-4 py-1.5 text-[13px] font-semibold text-ink-3">
                           {bucket.title}
                         </p>
                         <ul className="divide-y divide-line">
@@ -309,12 +309,12 @@ function ChildSummary({
         </p>
         {pick && (
           <Link href={`/events/${pick.id}`} className="mt-3 flex items-center gap-2.5 rounded-xl p-2 bg-surface-2 hover:bg-line">
-            <EventCover type={pick.type} iconSize={16} className="h-9 w-9 shrink-0 rounded-[10px]" />
+            <EventCover event={pick} className="h-11 w-14 shrink-0 rounded-xl" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{pick.title}</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-ink-3">
+              <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
                 до {formatEventDate(pick.registrationDeadline, lang)}
-                <DaysChip days={daysLeftUntil(pick.registrationDeadline)} lang={lang} className="!py-0 !text-[10px]" />
+                <DaysChip days={daysLeftUntil(pick.registrationDeadline)} lang={lang} className="!py-0 !text-[12px]" />
               </span>
             </span>
           </Link>
@@ -363,13 +363,13 @@ function ChildSummary({
         )}
       </h3>
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.07] p-2.5">
-        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#2a1e04]">
+        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#3a2500]">
           <span className="font-display text-lg font-bold leading-none">{days}</span>
           <span className="text-[9px] font-semibold">{pluralRu(days, 'день', 'дня', 'дней')}</span>
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{focus.event.title}</span>
-          <span className="block text-[11px] text-hero-ink-2">
+          <span className="block text-[12px] text-hero-ink-2">
             до {formatEventDate(focus.event.registrationDeadline, lang)} · {STATUS_CHIP[focus.status].label.toLowerCase()}
           </span>
         </span>
@@ -406,7 +406,7 @@ function DeadlineRow({ child, save, lang }: { child: FamilyMember; save: ChildSa
           <span className="block text-sm font-semibold tabular-nums text-ink-900">
             {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date).replace('.', '')}
           </span>
-          <span className="block text-[11px] text-ink-3">{new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' }).format(date)}</span>
+          <span className="block text-[12px] text-ink-3">{new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' }).format(date)}</span>
         </span>
         <Avatar name={child.name} colorId={child.avatarColor} size={26} />
         <span className="min-w-0 flex-1">
@@ -415,7 +415,7 @@ function DeadlineRow({ child, save, lang }: { child: FamilyMember; save: ChildSa
             {EVENT_KIND[event.type][lang]} · {event.online ? 'онлайн' : event.location}
           </span>
         </span>
-        <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline ${chip.cls}`}>{chip.label}</span>
+        <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold sm:inline ${chip.cls}`}>{chip.label}</span>
         <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />
       </Link>
     </li>

@@ -6,9 +6,9 @@
  * Первый пункт зависит от роли (Мой путь / Дети / Админ), дальше Афиша,
  * Архив, Профиль и «Ещё». Пять — потолок: на шести подписи переносятся.
  *
- * Белая полоса с тонкой линией сверху, значки линиями с подписями.
- * Текущий пункт отмечен лаймовой капсулой вокруг значка, она переезжает
- * между пунктами (общий layoutId), подпись под ним становится чернильной.
+ * Стеклянная панель парит над страницей, значки линиями с подписями.
+ * Текущий пункт отмечен капсулой вокруг значка, она переезжает между
+ * пунктами (общий layoutId), подпись под ним становится чернильной.
  */
 
 import Link, { usePathname } from '@/lib/navigation';
@@ -21,7 +21,7 @@ import { usePendingPath } from '@/lib/navPending';
 import { NAV_TEXT, isActive, tabLinks } from './nav';
 
 const item =
-  'relative isolate flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[14px] text-[10.5px] font-semibold leading-none outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink';
+  'relative isolate flex h-[52px] w-full flex-col items-center justify-center gap-1 rounded-[20px] text-[12px] font-semibold leading-none outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand';
 
 export function MobileTabBar({
   onMore,
@@ -48,7 +48,7 @@ export function MobileTabBar({
   return (
     <nav
       aria-label={NAV_TEXT[lang].tabs}
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] mx-auto max-w-md rounded-[26px] bg-glass p-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl backdrop-saturate-150 md:hidden"
     >
       <ul className="mx-auto flex max-w-md items-stretch gap-0.5">
         {tabs.map((tab) => {
@@ -68,7 +68,7 @@ export function MobileTabBar({
                   {active && <NavPill id="tabbar-pill" className="rounded-full" />}
                   <NavIcon name={tab.icon} size={20} pending={pending} />
                   {tab.queue && queue > 0 && (
-                    <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#2a1e04]">
+                    <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2500]">
                       {queue > 99 ? '99+' : queue}
                     </span>
                   )}
@@ -90,7 +90,7 @@ export function MobileTabBar({
               {moreOpen && <NavPill id="tabbar-pill" className="rounded-full" />}
               <Icon name="menu" size={20} />
               {requests > 0 && (
-                <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#2a1e04]">
+                <span className="absolute -right-2 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[9px] font-bold text-[#3a2500]">
                   {requests}
                 </span>
               )}

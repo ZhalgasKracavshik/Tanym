@@ -17,7 +17,9 @@ import Link from '@/lib/navigation';
 import { LISTING_TYPES } from '@/lib/listings';
 import type { Listing, ListingType } from '@/lib/listings';
 import type { Dict } from '@/lib/i18n';
+import { LISTING_SHOT } from '@/lib/cityShot';
 import { useStore } from '@/components/StoreProvider';
+import { CityArt } from '@/components/city/CityArt';
 import { Icon } from '@/components/Icon';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -186,11 +188,7 @@ const TEXT: Dict<{
   },
 };
 
-/**
- * Цвет баннера карточки по виду объявления.
- * Фотографий у объявлений нет — вместо них цветная плашка с иконкой вида,
- * тот же приём, что и на афише.
- */
+/** Обложка без фото: район города, который подходит виду объявления. */
 /** Цвет обложки по типу объявления — те же оттенки, что у видов событий. */
 const TYPE_COLOR: Record<ListingType, string> = {
   'school-club': 'var(--color-kind-school)',
@@ -218,7 +216,7 @@ export default function MarketplacePage() {
 
   if (publishedListings === null) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
         <Skeleton className="h-10 w-56" />
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-72 w-full" />
@@ -243,11 +241,11 @@ export default function MarketplacePage() {
     type === 'all' ? publishedListings.length : publishedListings.filter((listing) => listing.type === type).length;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">{t.title}</h1>
-          <p className="mt-1 max-w-xl text-sm text-ink-3">{t.subtitle}</p>
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{t.title}</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">{t.subtitle}</p>
         </div>
         {canPropose(profile?.role) && (
           <Link
@@ -270,8 +268,8 @@ export default function MarketplacePage() {
               type="button"
               aria-pressed={active}
               onClick={() => setFilter(active ? 'all' : type.id)}
-              className={`flex w-[220px] shrink-0 items-start gap-3 rounded-[var(--radius-card)] p-3 text-left transition-colors sm:w-auto ${
-                active ? 'bg-ink-900 text-bg' : 'bg-surface ring-1 ring-inset ring-line hover:ring-line-2'
+              className={`flex w-[220px] shrink-0 items-start gap-3 rounded-[var(--radius-card)] p-4 text-left transition-colors sm:w-auto ${
+                active ? 'bg-marker text-on-marker' : 'bg-surface hover:bg-brand-soft'
               }`}
             >
               <span
@@ -296,22 +294,22 @@ export default function MarketplacePage() {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <label className="relative flex min-w-0 flex-1 items-center sm:max-w-md">
-          <Icon name="search" size={17} className="pointer-events-none absolute left-3 text-ink-3" />
+          <Icon name="search" size={17} className="pointer-events-none absolute left-4 text-ink-3" />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t.search}
             aria-label={t.search}
-            className="h-10 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 pl-9 pr-3 text-sm text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
+            className="h-12 w-full rounded-full border-2 border-transparent bg-surface pl-11 pr-4 text-[15px] text-ink-900 outline-none placeholder:text-ink-3 focus:border-brand"
           />
         </label>
         <button
           type="button"
           aria-pressed={freeOnly}
           onClick={() => setFreeOnly((value) => !value)}
-          className={`inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] px-3 text-sm font-semibold ${
-            freeOnly ? 'bg-ok-soft text-ok' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
+          className={`inline-flex h-12 items-center gap-1.5 rounded-full px-5 text-sm font-semibold ${
+            freeOnly ? 'bg-ok-soft text-ok' : 'bg-surface text-ink-2'
           }`}
         >
           {freeOnly && <Icon name="check" size={15} />}
@@ -335,7 +333,7 @@ export default function MarketplacePage() {
           <EmptyState icon="backpack" title={t.empty} description="" />
         </div>
       ) : (
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {sorted.map((listing) => {
             const meta = LISTING_TYPES.find((type) => type.id === listing.type);
             const price =
@@ -345,39 +343,34 @@ export default function MarketplacePage() {
             return (
               <article
                 key={listing.id}
-                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-surface transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]"
+                className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] aj-card bg-surface"
               >
-                <div
-                  className="relative aspect-[16/8] w-full"
-                  style={listing.coverUrl ? undefined : { background: typeBackground(listing.type) }}
-                >
+                <div className="relative m-2.5 mb-0 aspect-[16/9] overflow-hidden rounded-[18px]">
                   {listing.coverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- обложки из Supabase Storage
-                    <img src={listing.coverUrl} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={listing.coverUrl} alt="" loading="lazy" className="aj-zoom absolute inset-0 h-full w-full object-cover" />
                   ) : (
-                    <span className="absolute inset-0 flex items-center justify-center text-white/95">
-                      {meta && <Icon name={meta.icon} size={36} strokeWidth={1.6} />}
-                    </span>
+                    <CityArt shot={LISTING_SHOT[listing.type] ?? 'd02'} className="absolute inset-0" imgClassName="aj-zoom" />
                   )}
                   <span className="absolute left-2.5 top-2.5 flex gap-1.5">
-                    <span className="rounded-md bg-surface px-2 py-1 text-[11px] font-semibold text-ink-900">
+                    <span className="rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink-900">
                       {meta?.title[lang]}
                     </span>
                     {listing.type === 'external-center' && (
-                      <span className="rounded-md bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#2a1e04]">
+                      <span className="rounded-md bg-gold px-1.5 py-0.5 text-[13px] font-bold text-[#3a2500]">
                         {t.ad}
                       </span>
                     )}
                   </span>
                   {listing.verified && (
-                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-bold text-[#0f7f63]">
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[12px] font-bold text-[#0f7f63]">
                       <Icon name="shieldCheck" size={11} />
                       {t.verified}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col p-3.5">
-                  <h2 className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink-900">
+                <div className="flex flex-1 flex-col p-5">
+                  <h2 className="line-clamp-2 text-[18px] font-bold leading-[1.25] tracking-[-0.01em] text-ink">
                     <Link
                       href={`/marketplace/${listing.id}`}
                       className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-brand-500"
@@ -397,19 +390,19 @@ export default function MarketplacePage() {
                     </p>
                   )}
                   <div className="mt-auto pt-3">
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-[11px] font-semibold">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                       <span
-                        className={`rounded-md px-1.5 py-0.5 ${listing.price === null ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink-900'}`}
+                        className={`rounded-md px-2.5 py-1 ${listing.price === null ? 'bg-ok-soft text-ok' : 'bg-surface-2 text-ink-900'}`}
                       >
                         {price}
                       </span>
-                      <span className="rounded-md bg-surface-2 px-1.5 py-0.5 text-ink-2">
+                      <span className="rounded-lg bg-surface-2 px-2.5 py-1 text-ink-2">
                         {formatLabel[listing.format]}
                         {listing.location ? ` · ${listing.location}` : ''}
                       </span>
                       {listing.spots !== undefined && (
                         <span
-                          className={`rounded-md px-1.5 py-0.5 ${listing.spots > 0 ? 'bg-gold-soft text-gold-ink' : 'bg-hot-soft text-hot'}`}
+                          className={`rounded-md px-2.5 py-1 ${listing.spots > 0 ? 'bg-gold-soft text-gold-ink' : 'bg-hot-soft text-hot'}`}
                         >
                           {listing.spots > 0 ? t.spots(listing.spots) : t.noSpots}
                         </span>

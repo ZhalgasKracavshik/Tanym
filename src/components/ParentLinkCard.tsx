@@ -11,6 +11,7 @@
  * правой колонке профиля.
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { useState } from 'react';
 import { createParentInvite, formatParentCode, useFamily } from '@/lib/supabase/family';
 import { Avatar } from './Avatar';
@@ -52,7 +53,7 @@ const T: Dict<Record<string, string>> = {
 };
 
 function expiresText(iso: string, lang: Language): string {
-  const time = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang === 'kk' ? 'kk-KZ' : 'ru-RU', {
+  const time = dateFormat(lang, {
     day: 'numeric',
     month: 'long',
     hour: '2-digit',
@@ -85,7 +86,7 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
     <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-ink-900">{t.title}</h2>
-        <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">
+        <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
           <Icon name="lock" size={12} />
           {t.onlyYou}
         </span>
@@ -97,7 +98,7 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
       )}
 
       <div className="mt-3 rounded-xl bg-surface-2 p-3">
-        <p className="text-[11px] text-ink-3">{t.code}</p>
+        <p className="text-[12px] text-ink-3">{t.code}</p>
         {invite ? (
           <>
             <div className="mt-1 flex items-center justify-between gap-2">
@@ -106,12 +107,12 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
                 type="button"
                 aria-label={copied ? t.copied : t.copy}
                 onClick={() => void navigator.clipboard?.writeText(invite.code).then(() => setCopied(true))}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-marker text-on-marker"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-marker text-on-marker"
               >
                 <Icon name={copied ? 'check' : 'copy'} size={16} />
               </button>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+            <div className="mt-1 flex items-center justify-between gap-2 text-[12px]">
               <span className="text-ink-3">{expiresText(invite.expiresAt, lang)}</span>
               <button type="button" onClick={() => void generate()} disabled={busy} className="font-semibold text-ink-900 hover:underline">
                 {t.newCode}
@@ -141,7 +142,7 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
               <Avatar name={parent.name} colorId={parent.avatarColor} size={30} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-ink-900">{parent.name}</span>
-                <span className="block text-[11px] text-ink-3">{t.sees}</span>
+                <span className="block text-[12px] text-ink-3">{t.sees}</span>
               </span>
               <button
                 type="button"

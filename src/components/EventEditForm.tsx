@@ -414,12 +414,12 @@ export function EventEditForm({
 
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {keptPaths.map((path, index) => (
-              <li key={path} className="overflow-hidden rounded-[var(--radius-control)] border border-ink-200">
+              <li key={path} className="overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
                 <div className="relative aspect-[16/9] bg-ink-100">
                   {/* eslint-disable-next-line @next/next/no-img-element -- публичная ссылка из бакета */}
                   <img src={keptUrls[index]} alt="" className="h-full w-full object-cover" />
                   {index === 0 && (
-                    <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-800">
+                    <span className="absolute left-2 top-2 rounded-[var(--radius-pill)] bg-surface px-2 py-0.5 text-[12px] font-medium text-ink-800">
                       {t.cover}
                     </span>
                   )}
@@ -510,4 +510,4 @@ function MoveButton({
 }
 
 const inputCls =
-  'w-full rounded-xl border border-ink-200 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+  'w-full rounded-xl border border-transparent bg-surface-2 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500';

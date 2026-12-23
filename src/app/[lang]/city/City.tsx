@@ -1,5 +1,6 @@
 'use client';
 
+import { dateFormat as localDate } from '@/lib/dateFormat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 import Link, { useRouter } from '@/lib/navigation';
@@ -8,6 +9,10 @@ import { CITY_CATEGORIES, cityProgress, type CityEntry } from '@/lib/city';
 import type { Language } from '@/lib/types';
 import type { CityScene } from './scene';
 import { copy } from './copy';
+import { usePublishedEvents } from '@/lib/supabase/events';
+import { eventDistrict } from '@/lib/cityShot';
+import { eventStatus, formatEventDate } from '@/lib/events';
+import { useResolvedTheme } from '@/components/Switches';
 import s from './city.module.css';
 
 type Props = { owner: string; language: Language; history: CityEntry[]; pending: number };
@@ -44,7 +49,12 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
   const pins = useRef<(HTMLButtonElement | null)[]>([]);
   const scene = useRef<CityScene | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
-  const [night, setNight] = useState(false);
+  // Город открывается в том же времени суток, что и весь сайт.
+  const [theme] = useResolvedTheme();
+  const [nightChoice, setNight] = useState<boolean | null>(null);
+  const night = nightChoice ?? theme === 'dark';
+  const [hover, setHover] = useState(-1);
+  const events = usePublishedEvents();
   const [spin, setSpin] = useState(false);
   const [labels, setLabels] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -60,7 +70,7 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
   const initialTiers = useRef(stats.tiers);
   const previous = useRef(stats.tiers);
   const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+    () => localDate(language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
     [language],
   );
   const format = (entry: CityEntry) => dateFormat.format(new Date(entry.date));
@@ -80,6 +90,8 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
     const box = dialog.current;
     if (!node || !box) return;
     box.showModal();
+    // Фокус на самом окне: иначе кнопка «назад» сразу открывается с обводкой
+    box.focus();
     let gone = false;
     function failed() {
       if (gone) return;
@@ -92,7 +104,9 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
     import('./scene')
       .then(({ createScene }) => {
         if (gone) return;
-        scene.current = createScene(node, select, pins.current, failed, () => setSpin(false));
+        scene.current = createScene(node, select, pins.current, failed, () => setSpin(false), {
+          onHover: setHover,
+        });
         scene.current.update(initialTiers.current);
         setStatus('ready');
       })
@@ -126,6 +140,15 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
     setStep(null);
   }
 
+  // Открытые события, чей результат построит выбранный район.
+  const matching =
+    selected >= 0 && selected < 7 && events
+      ? events
+          .filter((event) => eventDistrict(event) === selected && ['open', 'closing-soon'].includes(eventStatus(event)))
+          .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline))
+          .slice(0, 3)
+      : null;
+
   const category = CITY_CATEGORIES[selected];
   const submit = (
     <Link
@@ -141,8 +164,10 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       aria-label={t.title}
       className={s.city}
+      data-night={night || undefined}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -157,7 +182,8 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
             pins.current[i] = node;
           }}
           className={s.pin}
-          hidden={!ready || !labels || panel}
+          data-hint={!labels || undefined}
+          hidden={!ready || panel || (!labels && hover !== i)}
           onClick={() => select(i)}
           aria-label={name}
         >
@@ -171,7 +197,6 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
             <Icon name="arrow-left" size={21} />
           </Link>
           <div>
-            <small>ALTYNJOL</small>
             <h1>{preview ? t.preview : t.title}</h1>
           </div>
         </div>
@@ -343,6 +368,31 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
             </>
           )}
           {submit}
+          {matching && (
+            <>
+              <h3>{t.find}</h3>
+              {matching.length ? (
+                <div className={s.events}>
+                  {matching.map((event) => (
+                    <Link key={event.id} href={'/events/' + event.id} prefetch={false}>
+                      <span>
+                        <b>{event.title}</b>
+                        <small>{formatEventDate(event.registrationDeadline, language)}</small>
+                      </span>
+                      <Icon name="arrow-right" size={17} />
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p>
+                  {t.findEmpty}{' '}
+                  <Link href="/events" prefetch={false} className={s.link}>
+                    {t.findAll}
+                  </Link>
+                </p>
+              )}
+            </>
+          )}
           {entries.length > 0 && (
             <>
               <h3>{t.entry}</h3>

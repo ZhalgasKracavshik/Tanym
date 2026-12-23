@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: `Школа — ${SITE_NAME}`, robots
 /** Школа: визитка, QR, ссылки-приглашения, классы, рекомендации и учителя. */
 export default function SchoolPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <SchoolHub />
     </div>
   );

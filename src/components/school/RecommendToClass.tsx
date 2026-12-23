@@ -93,7 +93,7 @@ export function RecommendToClass({ eventId }: { eventId: string }) {
   return (
     <div className="mt-3 space-y-3 border-t border-line pt-3">
       <p className="text-sm font-semibold text-ink-900">Кому рекомендовать</p>
-      <div className="flex gap-1 rounded-[10px] bg-surface-2 p-1">
+      <div className="flex gap-1 rounded-[14px] bg-surface-2 p-1">
         {tab('school', 'Всей школе')}
         {tab('grade', 'Параллели')}
         {tab('class', 'Классу')}

@@ -67,19 +67,27 @@ export function rowToEvent(row: PublishedEventRow): SchoolEvent {
   };
 }
 
-export function usePublishedEvents(refreshKey = 0) {
-  const [events, setEvents] = useState<SchoolEvent[] | null>(null);
+/*
+  Общий снимок афиши на вкладку. Афишу одновременно читают шапка, поиск,
+  кабинет и сама страница: без общего снимка каждая делала свой запрос, а при
+  возврате на страницу список снова собирался из пустоты. Снимок живёт минуту,
+  старый показывается сразу и обновляется в фоне. На сервере не заполняется
+  (запрос уходит только из эффекта), поэтому между пользователями не делится.
+*/
+const FRESH_MS = 60_000;
+let snapshot: { at: number; events: SchoolEvent[] } | null = null;
+let inflight: Promise<SchoolEvent[]> | null = null;
 
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-
-    /*
-      Явный фильтр по статусу, хотя RLS и так прячет чужие заявки: автору
-      и админу политика отдаёт ещё и неодобренное, а в общей афише его
-      быть не должно. Заявки на проверке видны в /admin/moderation.
-    */
-    supabase
+function loadPublishedEvents(force: boolean): Promise<SchoolEvent[]> {
+  if (!force && snapshot && Date.now() - snapshot.at < FRESH_MS) return Promise.resolve(snapshot.events);
+  if (inflight && !force) return inflight;
+  /*
+    Явный фильтр по статусу, хотя RLS и так прячет чужие заявки: автору
+    и админу политика отдаёт ещё и неодобренное, а в общей афише его
+    быть не должно. Заявки на проверке видны в /admin/moderation.
+  */
+  const request: Promise<SchoolEvent[]> = Promise.resolve(
+    createClient()
       .from('published_events')
       .select('*')
       .eq('status', 'approved')
@@ -88,15 +96,35 @@ export function usePublishedEvents(refreshKey = 0) {
         строк, и при сортировке по сроку первыми отрезались бы как раз новые.
       */
       .gte('starts_at', addDaysIso(almatyDateIso(), -180))
-      .order('registration_deadline', { ascending: true })
-      .then(({ data }) => {
-        if (!cancelled) setEvents((data ?? []).map(rowToEvent));
-      });
+      .order('registration_deadline', { ascending: true }),
+  )
+    .then(({ data, error }) => {
+      // Сбой сети не стирает уже показанный список и не запоминается как «пусто».
+      if (error) return snapshot?.events ?? [];
+      const events = (data ?? []).map(rowToEvent);
+      snapshot = { at: Date.now(), events };
+      return events;
+    })
+    .finally(() => {
+      if (inflight === request) inflight = null;
+    });
+  inflight = request;
+  return request;
+}
 
+export function usePublishedEvents(refreshKey = 0, enabled = true) {
+  const [events, setEvents] = useState<SchoolEvent[] | null>(() => snapshot?.events ?? null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    void loadPublishedEvents(refreshKey > 0).then((list) => {
+      if (!cancelled) setEvents(list);
+    });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, enabled]);
 
   return events;
 }

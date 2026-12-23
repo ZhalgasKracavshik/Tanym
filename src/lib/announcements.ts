@@ -10,6 +10,7 @@
  * Поэтому у объявления нет регистрации, зато есть «прочитано» и «закреплено».
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import type { Grade, Language } from './types';
 import type { IconName } from '@/components/Icon';
 import { almatyDateIso, daysBetween } from './date';
@@ -89,8 +90,7 @@ export function isRelevantFor(announcement: Announcement, grade: Grade | null): 
 
 /** Дата в читаемом виде: «17 августа 2026». */
 export function formatAnnouncementDate(dateIso: string, language: Language): string {
-  const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU';
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(language, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

@@ -265,8 +265,8 @@ export function ArchiveMaterialPublishForm({
   const busy = phase === 'uploading' || phase === 'reading';
   const label = 'mb-1.5 block text-sm font-semibold text-ink-900';
   const chip = (active: boolean) =>
-    `h-9 rounded-[10px] px-3 text-sm font-semibold transition-colors ${
-      active ? 'bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line hover:text-ink-900'
+    `h-9 rounded-[14px] px-3 text-sm font-semibold transition-colors ${
+      active ? 'bg-brand-soft text-brand-ink ring-1 ring-inset ring-brand' : 'bg-surface text-ink-2 hover:text-ink-900'
     }`;
 
   return (
@@ -286,7 +286,7 @@ export function ArchiveMaterialPublishForm({
             setDragging(false);
             pickFile(event.dataTransfer.files?.[0] ?? null);
           }}
-          className={`flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border-2 border-dashed px-4 py-8 text-center transition-colors ${
+          className={`flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border-2 px-4 py-8 text-center transition-colors ${
             dragging ? 'border-brand bg-brand-soft/50' : file ? 'border-ok bg-ok-soft/40' : 'border-line-2 bg-surface hover:border-brand'
           }`}
         >
@@ -521,7 +521,7 @@ function TaskFields({
               // верный вариант: два «единственно верных» — бессмыслица.
               onChange({ kind, correct: kind === 'single' ? task.correct.slice(0, 1) : task.correct });
             }}
-            className="rounded-[var(--radius-control)] border border-ink-200 px-2 py-1.5 text-sm text-ink-800"
+            className="rounded-[var(--radius-control)] bg-surface-2 px-2 py-1.5 text-sm text-ink-800"
             aria-label={t.kind}
           >
             <option value="open">{t.kindOpen}</option>

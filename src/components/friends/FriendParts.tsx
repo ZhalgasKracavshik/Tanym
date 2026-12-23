@@ -40,7 +40,7 @@ export function FriendAction({
 
   if (relation === 'friends') {
     return (
-      <span className={`inline-flex items-center gap-1.5 rounded-[10px] bg-ok-soft font-semibold text-ok ${h}`}>
+      <span className={`inline-flex items-center gap-1.5 rounded-[14px] bg-ok-soft font-semibold text-ok ${h}`}>
         <Icon name="userCheck" size={14} />
         В друзьях
       </span>
@@ -53,7 +53,7 @@ export function FriendAction({
           type="button"
           disabled={busy}
           onClick={() => run(async () => ((await friendRespond(id, true)) ? 'friends' : null))}
-          className={`inline-flex items-center gap-1.5 rounded-[10px] bg-brand font-semibold text-on-brand disabled:opacity-60 ${h}`}
+          className={`inline-flex items-center gap-1.5 rounded-[14px] bg-brand font-semibold text-on-brand disabled:opacity-60 ${h}`}
         >
           <Icon name="check" size={14} />
           Принять
@@ -62,7 +62,7 @@ export function FriendAction({
           type="button"
           disabled={busy}
           onClick={() => run(async () => ((await friendRespond(id, false)) ? 'none' : null))}
-          className={`inline-flex items-center rounded-[10px] font-semibold text-ink-2 hover:bg-surface-2 ${h}`}
+          className={`inline-flex items-center rounded-[14px] font-semibold text-ink-2 hover:bg-surface-2 ${h}`}
         >
           Отклонить
         </button>
@@ -72,7 +72,7 @@ export function FriendAction({
   if (relation === 'outgoing') {
     return (
       <span className="inline-flex flex-wrap items-center gap-2">
-        <span className={`inline-flex items-center gap-1.5 rounded-[10px] bg-surface-2 font-semibold text-ink-2 ${h}`}>
+        <span className={`inline-flex items-center gap-1.5 rounded-[14px] bg-surface-2 font-semibold text-ink-2 ${h}`}>
           <Icon name="clock" size={14} />
           Заявка отправлена
         </span>
@@ -102,7 +102,7 @@ export function FriendAction({
             return result.relation;
           })
         }
-        className={`inline-flex items-center gap-1.5 rounded-[10px] bg-brand font-semibold text-on-brand disabled:opacity-60 ${h}`}
+        className={`inline-flex items-center gap-1.5 rounded-[14px] bg-brand font-semibold text-on-brand disabled:opacity-60 ${h}`}
       >
         <Icon name="userPlus" size={14} />
         Добавить в друзья
@@ -119,11 +119,11 @@ export function InviteCard({ code }: { code: string | null | undefined }) {
   // рисовали разные ссылки и React ругался на расхождение при гидратации.
   const url = inviteUrl(SITE_URL, code);
   const text = `Добавь меня в друзья в AltynJol — будем видеть, кто идёт на ту же олимпиаду: ${url}`;
-  const share = 'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-line-2 bg-raised text-xs font-semibold text-ink';
+  const share = 'inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-line-2 bg-raised text-xs font-semibold text-ink';
   return (
     <section className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-start gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-ink">
           <Icon name="link" size={16} />
         </span>
         <div>
@@ -131,7 +131,7 @@ export function InviteCard({ code }: { code: string | null | undefined }) {
           <p className="text-xs text-ink-3">Ссылка добавляет вас друг другу — даже если ты скрыт из поиска</p>
         </div>
       </div>
-      <div className="mt-3 flex items-center gap-2 rounded-[10px] bg-surface-2 p-1.5 pl-3">
+      <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-surface-2 p-1.5 pl-3">
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-ink-2">{url.replace(/^https?:\/\//, '')}</span>
         <button
           type="button"

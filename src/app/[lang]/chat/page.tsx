@@ -318,7 +318,7 @@ export default function ChatPage() {
   return (
     <div className="relative isolate min-h-[calc(100vh-3.5rem)]">
 
-      <div className="mx-auto flex w-full max-w-6xl gap-6 px-4 py-10 sm:px-6">
+      <div className="mx-auto flex w-full max-w-[1360px] gap-6 px-4 py-10 sm:px-6">
       {/*
         Полка разговоров.
 
@@ -395,7 +395,7 @@ export default function ChatPage() {
               не должны открываться одинаково, иначе продукт выглядит
               собранным по одному шаблону. */}
           <Kicker>{t.subtitle}</Kicker>
-          <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+          <h1 className="mt-2 text-[34px] leading-[1.05] sm:text-[48px]">{t.title}</h1>
         </div>
         <div className="flex items-center gap-2">
           {/* Кегль ответа рядом с самим диалогом, а не в общих настройках:
@@ -459,7 +459,7 @@ export default function ChatPage() {
                 <button
                   key={item}
                   onClick={() => send(item)}
-                  className="rounded-xl border border-ink-200 p-3 text-left text-sm text-ink-700 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50 hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="rounded-xl bg-surface-2 p-3 text-left text-sm text-ink-700 transition-all duration-150 hover:border-brand-300 hover:bg-brand-50 hover:shadow-[var(--shadow-lift)] focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {item}
                 </button>
@@ -550,7 +550,7 @@ export default function ChatPage() {
             onClick={() => send(question)}
             disabled={loading || question.trim() === ''}
             aria-label={t.send}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] transition-opacity disabled:opacity-40 disabled:shadow-none"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)] transition-opacity disabled:opacity-40 disabled:shadow-none"
                 >
             <Icon name="arrowRight" size={19} />
           </PressButton>

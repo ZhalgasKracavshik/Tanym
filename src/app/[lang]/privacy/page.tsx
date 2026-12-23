@@ -50,7 +50,7 @@ export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <p className="text-[13px] font-medium text-ink-500">Данные учеников</p>
-      <h1 className="mt-2 text-3xl font-medium leading-tight text-ink-900 sm:text-4xl">
+      <h1 className="mt-2 text-[34px] leading-[1.05] sm:text-[48px]">
         Что мы храним и что нет
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-600">

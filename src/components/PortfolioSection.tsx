@@ -70,7 +70,7 @@ export function PortfolioSection({ language }: { language: Language }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-4 rounded-[var(--radius-control)] border border-ink-200 bg-surface px-5 py-3">
+        <div className="flex items-center gap-4 rounded-[var(--radius-control)] bg-surface px-5 py-3">
           <span className="flex items-center gap-2 text-2xl font-medium tabular-nums text-brand-600">
             <Icon name="trophy" size={20} className="text-accent-500" />
             {approvedPoints}
@@ -84,7 +84,7 @@ export function PortfolioSection({ language }: { language: Language }) {
       </div>
 
       {pendingCount > 0 && (
-        <p className="mt-4 rounded-[var(--radius-control)] border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-700">
+        <p className="mt-4 rounded-[var(--radius-control)] bg-accent-50 px-4 py-3 text-sm text-accent-700">
           {pendingCount === 1
             ? 'Одна заявка ждёт проверки администрацией.'
             : `${pendingCount} заявки ждут проверки администрацией.`}

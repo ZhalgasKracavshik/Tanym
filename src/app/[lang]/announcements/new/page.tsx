@@ -21,7 +21,6 @@ export default function NewAnnouncementPage() {
     <CreatePageShell
       backHref="/announcements"
       backLabel="К объявлениям"
-      kicker="Объявления"
       title="Новое объявление"
       description="Появится в общем списке сразу после публикации."
       requireRole="admin"

@@ -19,7 +19,6 @@ export default function NewEventPage() {
     <CreatePageShell
       backHref="/events"
       backLabel="К афише"
-      kicker="Афиша"
       title="Новое событие"
       description="Знаете олимпиаду, конкурс или курс, которого нет в афише? Расскажите — после проверки событие увидят все."
       requireRole={['admin', 'moderator', 'teacher', 'student']}

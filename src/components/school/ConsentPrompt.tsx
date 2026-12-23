@@ -57,7 +57,7 @@ export function ConsentPrompt() {
   return (
     <div className="mt-4 rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-ink-2">
           <Icon name="shield" size={18} />
         </span>
         <div className="min-w-0 flex-1">

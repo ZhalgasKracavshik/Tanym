@@ -53,6 +53,7 @@ export type IconName =
   | 'book'
   | 'bell'
   | 'star'
+  | 'bookmark'
   | 'pin'
   | 'image'
   | 'chevron-left'
@@ -351,6 +352,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
       <path d="M10.5 19a1.8 1.8 0 0 0 3 0" />
     </>
   ),
+  bookmark: <path d="M6.5 3.5h11a1 1 0 0 1 1 1V21L12 16.6 5.5 21V4.5a1 1 0 0 1 1-1Z" />,
   star: <path d="m12 3 2.7 5.9 6.3.7-4.7 4.3 1.3 6.1L12 17l-5.6 3 1.3-6.1L3 9.6l6.3-.7L12 3Z" />,
   pin: (
     <>

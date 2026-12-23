@@ -235,7 +235,7 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
       <span className="text-sm font-semibold text-ink-700">Диплом или грамота</span>
 
       {file ? (
-        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] border border-ink-200">
+        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
           {preview ? (
             <div className="relative aspect-[16/10] bg-ink-100">
               {/* eslint-disable-next-line @next/next/no-img-element -- blob-ссылка на локальный файл */}
@@ -267,7 +267,7 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />
@@ -397,7 +397,7 @@ export function AchievementCard({
 }
 
 const INPUT =
-  'h-12 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
+  'h-12 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
 
 /** Форма подачи достижения. Показывается только владельцу-ученику. */
 export function AchievementForm({
@@ -496,7 +496,7 @@ export function AchievementForm({
             setStatus('idle');
             setOpen(true);
           }}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
+          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)]"
             >
           <Icon name="plus" size={17} />
           Добавить достижение
@@ -646,14 +646,14 @@ export function AchievementForm({
         <PressButton
           onClick={submit}
           disabled={status === 'sending'}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] disabled:opacity-60"
+          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)] disabled:opacity-60"
             >
           {status === 'sending' ? <Spinner /> : null}
           Отправить на проверку
         </PressButton>
         <PressButton
           onClick={() => setOpen(false)}
-          className="h-12 rounded-[var(--radius-control)] border border-ink-200 px-6 text-sm font-medium text-ink-700"
+          className="h-12 rounded-[var(--radius-control)] bg-surface-2 px-6 text-sm font-medium text-ink-700"
         >
           Отмена
         </PressButton>

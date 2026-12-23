@@ -229,7 +229,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
   const meta = ARCHIVE_CATEGORIES.find((item) => item.id === material.category);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-4xl px-4 py-5 lg:py-8 sm:px-6">
       {/*
         Страница материала открывается контекстной строкой, а не заголовком:
         сначала ученик видит, куда попал (категория и сложность), и только
@@ -244,7 +244,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
         <Badge>{t.difficulty[material.difficulty]}</Badge>
       </div>
 
-      <h1 className="mt-2 text-xl font-medium text-ink-900 sm:text-3xl">{material.title}</h1>
+      <h1 className="mt-3 text-[30px] leading-[1.08] text-ink sm:text-[44px]">{material.title}</h1>
       <p className="mt-2 text-xs text-ink-400">{material.source}</p>
 
       {/* Переключатель заданий */}
@@ -255,10 +255,10 @@ export function MaterialClient({ materialId }: { materialId: string }) {
             <button
               key={item.id}
               onClick={() => openTask(index)}
-              className={`h-11 w-11 rounded-xl border-2 font-medium tabular-nums transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
+              className={`t-lift h-12 w-12 rounded-[16px] text-lg font-bold tabular-nums focus-visible:ring-2 focus-visible:ring-brand-500 ${
                 index === taskIndex
-                  ? 'border-brand-500 bg-brand-50 text-brand-700'
-                  : 'border-ink-200 bg-surface text-ink-600 hover:border-brand-300 hover:shadow-[var(--shadow-lift)]'
+                  ? 'bg-brand text-on-brand'
+                  : 'bg-surface text-ink-2 hover:text-ink'
               }`}
             >
               {index + 1}
@@ -290,7 +290,7 @@ export function MaterialClient({ materialId }: { materialId: string }) {
         {/* Первый вопрос заготовлен в контенте: он не требует обращения к модели
             и задаёт разговору верный тон с первой секунды */}
         <div className="rounded-[var(--radius-card)] bg-surface px-4 py-3">
-          <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-600">
+          <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-brand-600">
             <Icon name="columns" size={14} />
             {t.mentor}
           </p>

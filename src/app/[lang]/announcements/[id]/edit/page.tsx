@@ -54,7 +54,6 @@ export default function EditAnnouncementPage({ params }: PageProps<'/[lang]/anno
     <CreatePageShell
       backHref="/announcements"
       backLabel="К объявлениям"
-      kicker="Объявления"
       title="Изменить объявление"
       description="Изменения увидят все сразу после сохранения."
       requireRole="admin"

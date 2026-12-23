@@ -7,6 +7,7 @@
  * что регистрация закрывается в пятницу. Афиша закрывает именно этот разрыв.
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import type { Grade, Language } from './types';
 import type { IconName } from '@/components/Icon';
 import { almatyDateIso, daysBetween } from './date';
@@ -114,8 +115,7 @@ export function daysLeftUntil(dateIso: string, today: string = almatyDateIso()):
 
 /** Дата в читаемом виде: «12 октября». */
 export function formatEventDate(dateIso: string, language: Language): string {
-  const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU';
-  return new Intl.DateTimeFormat(locale, {
+  return dateFormat(language, {
     day: 'numeric',
     month: 'long',
     timeZone: 'Asia/Almaty',
@@ -159,8 +159,7 @@ export function kkUntil(dateText: string): string {
 
 /** Короткая дата для строк: «1 дек». */
 export function formatShortDate(dateIso: string, language: Language): string {
-  const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU';
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' })
+  return dateFormat(language, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' })
     .format(new Date(`${dateIso}T12:00:00+05:00`))
     .replace(/\.$/, '');
 }

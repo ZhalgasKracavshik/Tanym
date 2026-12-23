@@ -28,9 +28,9 @@ const STEPS: { icon: IconName; title: string; text: string }[] = [
 
 export function ForSchools() {
   return (
-    <section id="schools" className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <section id="schools" className="mx-auto max-w-[1360px] px-4 py-12 sm:px-6">
       <div className="rounded-[var(--radius-card)] bg-surface p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Для школ</p>
+        <p className="text-[13px] font-semibold text-ink-3">Для школ</p>
         <h2 className="mt-1 max-w-2xl text-2xl font-bold tracking-[-0.01em] text-ink-900 sm:text-3xl">
           Подключить всю школу без нагрузки на учителей и завуча
         </h2>

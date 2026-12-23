@@ -3,16 +3,17 @@
 /**
  * «Мой путь» — домашний экран ученика (и учителя) на пилоте.
  *
- * Отвечает на один вопрос: «куда мне успеть?». Главный факт —
- * ближайший дедлайн: единственная тёмная плашка экрана, число дней набрано
- * золотом. Рядом сводка недели, ниже — мои события по статусам, подборка
- * «для тебя» и новое в афише. На ПК справа календарь месяца и лента сроков.
+ * Отвечает на один вопрос: «куда мне успеть?». Главный факт, ближайший
+ * срок, стоит первым: картинка события, крупное число дней и одно действие.
+ * Рядом живой 3D-город ученика, ниже мои события по статусам, подборка «для
+ * тебя» и новое в афише. Справа неделя, календарь месяца и лента сроков.
  *
  * Защита от случайного нажатия: «Я подал(а)» — не большая кнопка рядом с
  * «Подать заявку», а тихая ссылка «Уже подала? Отметить». По ней — вопрос
  * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
@@ -26,6 +27,7 @@ import {
   formatEventDate,
   formatShortDate,
   gradesLabel,
+  kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
@@ -37,13 +39,19 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose } from '@/lib/roles';
 import { DaysChip, EventCard } from './EventCard';
 import { EventCover } from './EventCover';
+import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
+import { MyCityCard } from './MyCityCard';
+import { NavPill } from './NavPill';
+import { StaggerGroup, StaggerItem, SuccessCheck } from './motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ENTER } from '@/lib/motion-config';
+import { celebrate } from '@/lib/celebrate';
 import { useStore } from './StoreProvider';
-import { Skeleton } from './ui';
+import { ButtonLink, Button, Skeleton } from './ui';
 
 const TEXT: Dict<{
   hello: (name: string) => string;
-  search: string;
   nearest: string;
   nearestOpen: string;
   until: (date: string) => string;
@@ -51,7 +59,6 @@ const TEXT: Dict<{
   apply: string;
   save: string;
   already: string;
-  mark: string;
   confirmTitle: string;
   confirmText: string;
   yes: string;
@@ -82,7 +89,7 @@ const TEXT: Dict<{
   calendar: string;
   timeline: string;
   timelineEmpty: string;
-  quick: { city: string; events: string; archive: string; propose: string; parent: string };
+  quick: { events: string; archive: string; propose: string; parent: string };
   reminders: string;
   setup: string;
   prev: string;
@@ -91,15 +98,13 @@ const TEXT: Dict<{
 }> = {
   ru: {
     hello: (name) => `Сәлем, ${name}`,
-    search: 'Олимпиада, конкурс, организатор',
     nearest: 'Ближайший дедлайн',
     nearestOpen: 'Ближайший дедлайн в афише',
     until: (date) => `до ${date}`,
     daysWord: (n) => pluralRu(n, 'день', 'дня', 'дней'),
     apply: 'Подать заявку на сайте',
     save: 'Сохранить себе',
-    already: 'Заявка уже подана?',
-    mark: 'Отметить',
+    already: 'Уже подано',
     confirmTitle: 'Заявка уже отправлена организатору?',
     confirmText: 'Отметим «Заявка подана» и выключим напоминания по этому событию. Если ошибка — можно отменить.',
     yes: 'Да, подана',
@@ -118,7 +123,7 @@ const TEXT: Dict<{
     all: (n) => `Все ${n}`,
     steps: { saved: 'Сохранено', applied: 'Заявка подана', participated: 'Участие' },
     emptyColumn: {
-      saved: 'Сохраняй события из афиши звёздочкой',
+      saved: 'Сохраняй события из афиши закладкой',
       applied: 'Сюда попадёт событие, когда отметишь заявку',
       participated: 'Отмечай участие на странице события — так собирается портфолио',
     },
@@ -134,7 +139,7 @@ const TEXT: Dict<{
     calendar: 'Календарь сроков',
     timeline: 'По порядку',
     timelineEmpty: 'Сохранённых сроков пока нет.',
-    quick: { city: 'Мой город в 3D', events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
+    quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
     reminders: 'Напоминания на почту — за 7 дней и за 1 день до конца регистрации.',
     setup: 'Настроить',
     prev: 'Предыдущий месяц',
@@ -143,15 +148,13 @@ const TEXT: Dict<{
   },
   kk: {
     hello: (name) => `Сәлем, ${name}`,
-    search: 'Олимпиада, байқау, ұйымдастырушы',
     nearest: 'Ең жақын мерзім',
     nearestOpen: 'Афишадағы ең жақын мерзім',
-    until: (date) => `${date} дейін`,
+    until: (date) => kkUntil(date),
     daysWord: () => 'күн',
     apply: 'Сайтта өтінім беру',
     save: 'Өзіме сақтау',
-    already: 'Өтінім бердіңіз бе?',
-    mark: 'Белгілеу',
+    already: 'Өтінім бердім',
     confirmTitle: 'Өтінім ұйымдастырушыға жіберілді ме?',
     confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессеңіз — болдырмауға болады.',
     yes: 'Иә, бердім',
@@ -170,7 +173,7 @@ const TEXT: Dict<{
     all: (n) => `Барлығы ${n}`,
     steps: { saved: 'Сақталды', applied: 'Өтінім берілді', participated: 'Қатысу' },
     emptyColumn: {
-      saved: 'Афишадан жұлдызшамен сақтаңыз',
+      saved: 'Афишадан бетбелгімен сақтаңыз',
       applied: 'Өтінімді белгілегенде іс-шара осында түседі',
       participated: 'Қатысқан іс-шараларыңыз осында болады',
     },
@@ -186,7 +189,7 @@ const TEXT: Dict<{
     calendar: 'Мерзімдер күнтізбесі',
     timeline: 'Ретімен',
     timelineEmpty: 'Сақталған мерзімдер әзірге жоқ.',
-    quick: { city: 'Менің 3D қалам', events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
+    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
     reminders: 'Поштаға еске салу — тіркеу аяқталуына 7 күн және 1 күн қалғанда.',
     setup: 'Баптау',
     prev: 'Алдыңғы ай',
@@ -195,15 +198,13 @@ const TEXT: Dict<{
   },
   en: {
     hello: (name) => `Hi, ${name}`,
-    search: 'Olympiad, contest, organiser',
     nearest: 'Nearest deadline',
     nearestOpen: 'Nearest deadline in events',
     until: (date) => `by ${date}`,
     daysWord: (n) => (n === 1 ? 'day' : 'days'),
     apply: 'Apply on the website',
     save: 'Save it',
-    already: 'Already applied?',
-    mark: 'Mark it',
+    already: 'Already applied',
     confirmTitle: 'Have you already sent the application?',
     confirmText: 'We’ll mark it “Applied” and stop reminders for this event. Made a mistake? You can undo.',
     yes: 'Yes, applied',
@@ -222,7 +223,7 @@ const TEXT: Dict<{
     all: (n) => `All ${n}`,
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     emptyColumn: {
-      saved: 'Save events from the list with the star',
+      saved: 'Save events from the list with the bookmark',
       applied: 'Events land here once you mark the application',
       participated: 'Events you took part in will be here',
     },
@@ -238,7 +239,7 @@ const TEXT: Dict<{
     calendar: 'Deadline calendar',
     timeline: 'In order',
     timelineEmpty: 'No saved deadlines yet.',
-    quick: { city: 'My 3D city', events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
+    quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
     reminders: 'Email reminders — 7 days and 1 day before registration closes.',
     setup: 'Settings',
     prev: 'Previous month',
@@ -248,8 +249,6 @@ const TEXT: Dict<{
 };
 
 type T = (typeof TEXT)['ru'];
-
-const locale = (lang: Language) => (lang === 'kk' ? 'kk-KZ' : lang === 'en' ? 'en-GB' : 'ru-RU');
 
 const running = (event: SchoolEvent) => {
   const status = eventStatus(event);
@@ -281,13 +280,14 @@ export function MyPath() {
     .join(', ')
     .toLocaleLowerCase();
 
-  const dateLine = new Intl.DateTimeFormat(locale(lang), {
+  const dateLine = dateFormat(lang, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     timeZone: 'Asia/Almaty',
   }).format(new Date());
 
+  const student = profile?.role === 'student';
   const all = useMemo(() => events ?? [], [events]);
   /*
     Событие, по которому только что нажали «Я подал заявку». Пока идут
@@ -321,116 +321,117 @@ export function MyPath() {
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm text-ink-3 first-letter:uppercase">{dateLine}</p>
-          <h1 className="mt-0.5 text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[30px]">
-            {t.hello(firstName)}
-          </h1>
-        </div>
-        <Link
-          href="/events?focus=search"
-          className="hidden h-10 w-72 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm text-ink-3 transition-colors lg:flex hover:bg-line"
-        >
-          <Icon name="search" size={16} />
-          {t.search}
-        </Link>
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
+      <header>
+        <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{t.hello(firstName)}</h1>
+        <p className="mt-2.5 text-[15px] text-ink-3 first-letter:uppercase">{dateLine}</p>
       </header>
 
       <SchoolPrompt />
       <ConsentPrompt />
 
       {events === null ? (
-        <div className="mt-5 space-y-4">
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-40 w-full" />
+        <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+          <Skeleton className="h-80 w-full !rounded-[28px]" />
+          <Skeleton className="h-80 w-full !rounded-[28px]" />
         </div>
       ) : (
-        <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start lg:gap-5">
-          <div className="min-w-0 space-y-7">
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-              <DeadlineHero
+        <>
+          <div className={`mt-6 grid grid-cols-1 gap-4 sm:gap-5 ${student ? 'lg:grid-cols-[1.55fr_1fr]' : ''}`}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
                 key={hero?.id ?? 'none'}
-                event={hero}
-                saved={heroSaved}
-                next={heroNext}
-                lang={lang}
-                t={t}
-                onSave={() => hero && void toggle(hero.id)}
-                onApplied={(id) => {
-                  setPinnedId(id);
-                  setStatus(id, 'applied');
-                }}
-                onUndo={(id) => {
-                  setPinnedId(null);
-                  setStatus(id, 'saved');
-                }}
-                onSettled={() => setPinnedId(null)}
-              />
-              <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
-            </div>
-
-            <TeacherPicks events={all} lang={lang} />
-
-            <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
-
-            <section>
-              <SectionHead
-                title={t.forYou}
-                sub={t.forYouSub(grade, interests)}
-                link={forYou.length > 3 ? { href: '/events', label: t.more(forYou.length - 3) } : undefined}
-              />
-              {forYou.length === 0 ? (
-                <p className="text-sm text-ink-3">{t.forYouEmpty}</p>
-              ) : (
-                <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-                  {forYou.slice(0, 3).map((event) => (
-                    <div key={event.id} className="w-[244px] shrink-0 snap-start sm:w-auto">
-                      <EventCard
-                        event={event}
-                        lang={lang}
-                        variant="card"
-                        saved={savedIds ? savedIds.has(event.id) : null}
-                        onToggleSave={() => void toggle(event.id)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
-              {fresh.length === 0 ? (
-                <p className="text-sm text-ink-3">{t.freshEmpty}</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {fresh.slice(0, 4).map((event) => (
-                    <MiniRow key={event.id} event={event} lang={lang} t={t} />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <QuickActions t={t} role={profile?.role} className="lg:hidden" />
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12, transition: { duration: 0.18 } }}
+                transition={ENTER}
+                className="min-w-0"
+              >
+                <DeadlineHero
+                  event={hero}
+                  saved={heroSaved}
+                  next={heroNext}
+                  lang={lang}
+                  t={t}
+                  onSave={() => hero && void toggle(hero.id)}
+                  onApplied={(id) => {
+                    setPinnedId(id);
+                    setStatus(id, 'applied');
+                  }}
+                  onUndo={(id) => {
+                    setPinnedId(null);
+                    setStatus(id, 'saved');
+                  }}
+                  onSettled={() => setPinnedId(null)}
+                />
+              </motion.div>
+            </AnimatePresence>
+            {student && <MyCityCard lang={lang} />}
           </div>
 
-          <aside className="mt-7 hidden space-y-4 lg:sticky lg:top-6 lg:mt-0 lg:block">
-            <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
-            <QuickActions t={t} role={profile?.role} />
-            <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs leading-relaxed text-ink-3">
-              <Icon name="bell" size={15} className="mt-px shrink-0" />
-              <span>
-                {t.reminders}{' '}
-                <Link href="/settings" className="font-semibold text-brand-ink hover:underline">
-                  {t.setup}
-                </Link>
-              </span>
-            </p>
-          </aside>
-        </div>
+          <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
+            <div className="min-w-0 space-y-12">
+              <TeacherPicks events={all} lang={lang} />
+
+              <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
+
+              <section>
+                <SectionHead
+                  title={t.forYou}
+                  sub={t.forYouSub(grade, interests)}
+                  link={forYou.length > 3 ? { href: '/events', label: t.more(forYou.length - 3) } : undefined}
+                />
+                {forYou.length === 0 ? (
+                  <p className="text-[15px] text-ink-3">{t.forYouEmpty}</p>
+                ) : (
+                  <StaggerGroup className="aj-rail -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-3">
+                    {forYou.slice(0, 3).map((event) => (
+                      <StaggerItem key={event.id} className="w-[270px] shrink-0 snap-start sm:w-auto">
+                        <EventCard
+                          event={event}
+                          lang={lang}
+                          variant="card"
+                          saved={savedIds ? savedIds.has(event.id) : null}
+                          onToggleSave={() => void toggle(event.id)}
+                        />
+                      </StaggerItem>
+                    ))}
+                  </StaggerGroup>
+                )}
+              </section>
+
+              <section>
+                <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
+                {fresh.length === 0 ? (
+                  <p className="text-[15px] text-ink-3">{t.freshEmpty}</p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {fresh.slice(0, 4).map((event) => (
+                      <MiniRow key={event.id} event={event} lang={lang} t={t} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            <aside className="space-y-4 lg:sticky lg:top-[92px]">
+              <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
+              <div className="hidden lg:block">
+                <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
+              </div>
+              <QuickActions t={t} role={profile?.role} />
+              <p className="flex gap-2.5 px-2 text-[13px] leading-relaxed text-ink-3">
+                <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
+                <span>
+                  {t.reminders}{' '}
+                  <Link href="/settings" className="font-semibold text-brand-ink hover:underline">
+                    {t.setup}
+                  </Link>
+                </span>
+              </p>
+            </aside>
+          </div>
+        </>
       )}
     </div>
   );
@@ -442,15 +443,15 @@ function byDeadline(a: SchoolEvent, b: SchoolEvent) {
 
 function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: string } }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="min-w-0 text-lg font-semibold text-ink-900">
+    <div className="mb-4 flex items-baseline justify-between gap-3">
+      <h2 className="min-w-0 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
         {title}
-        {sub && <span className="ml-2 text-sm font-normal text-ink-3">{sub}</span>}
+        {sub && <span className="mt-1 block text-[15px] font-medium tracking-normal text-ink-3 sm:ml-2.5 sm:mt-0 sm:inline">{sub}</span>}
       </h2>
       {link && (
-        <Link href={link.href} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
+        <Link href={link.href} className="t-ul inline-flex shrink-0 items-center gap-1 text-[15px] font-bold text-brand-ink">
           {link.label}
-          <Icon name="arrow-right" size={14} />
+          <Icon name="arrow-right" size={15} />
         </Link>
       )}
     </div>
@@ -503,22 +504,20 @@ function DeadlineHero({
     return () => clearTimeout(timer);
   }, [step, left]);
 
-  const shell =
-    'relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
+  const shell = 'h-full overflow-hidden rounded-[28px] bg-surface';
 
   if (!event) {
     return (
-      <section className={shell}>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{t.nearest}</p>
-        <h2 className="mt-3 text-xl font-semibold">{t.noDeadlineTitle}</h2>
-        <p className="mt-1.5 max-w-md text-sm text-hero-ink-2">{t.noDeadlineText}</p>
-        <Link
-          href="/events"
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
-        >
-          {t.openEvents}
-          <Icon name="arrow-right" size={16} />
-        </Link>
+      <section className={`${shell} grid sm:grid-cols-[1fr_44%]`}>
+        <div className="flex flex-col items-start justify-center p-6 sm:p-8">
+          <h2 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink">{t.noDeadlineTitle}</h2>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-2">{t.noDeadlineText}</p>
+          <ButtonLink href="/events" className="mt-6">
+            {t.openEvents}
+            <Icon name="arrow-right" size={17} />
+          </ButtonLink>
+        </div>
+        <CityArt shot="d02" className="order-first h-44 sm:order-none sm:h-full" />
       </section>
     );
   }
@@ -529,138 +528,105 @@ function DeadlineHero({
     .filter(Boolean)
     .join(' · ');
 
-  if (step === 'done') {
-    return (
-      <section className={shell}>
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#4ccfa0]">
-          <Icon name="check" size={14} />
-          {t.steps.applied}
-        </p>
-        <div className="mt-3 flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4ccfa0]/15 text-[#4ccfa0]">
-            <Icon name="check" size={22} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-snug">{t.appliedTitle(event.title)}</h2>
-            <p className="mt-0.5 text-sm text-hero-ink-2">{t.appliedText}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            onUndo(event.id);
-            setStep('idle');
-          }}
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-white/20 px-3.5 text-sm font-semibold hover:bg-white/10"
-        >
-          <Icon name="undo" size={15} />
-          {t.undo(left)}
-        </button>
-        {next && (
-          <p className="mt-4 border-t border-white/10 pt-3 text-xs text-hero-ink-2">
-            {t.next(next.title, daysLeftUntil(next.registrationDeadline))}
-          </p>
-        )}
-      </section>
-    );
-  }
-
   return (
-    <section className={shell}>
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
-        <Icon name="flame" size={14} />
-        {saved ? t.nearest : t.nearestOpen}
-      </p>
-
-      {step === 'confirm' ? (
-        <>
-          <h2 className="mt-3 text-lg font-semibold leading-snug">{event.title}</h2>
-          <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-            <div className="flex gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold/20 text-gold">
-                <Icon name="info" size={16} />
-              </span>
-              <div>
-                <p className="font-semibold">{t.confirmTitle}</p>
-                <p className="mt-1 text-sm text-hero-ink-2">{t.confirmText}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onApplied(event.id);
-                  setLeft(8);
-                  setStep('done');
-                }}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#2a1e04]"
-              >
-                <Icon name="check" size={16} />
-                {t.yes}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep('idle')}
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-[var(--radius-control)] border border-white/20 text-sm font-semibold hover:bg-white/10"
-              >
-                {t.notYet}
-              </button>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="mt-2 flex items-end gap-2">
-            <span className="font-display text-[64px] font-semibold leading-[0.9] tabular-nums text-gold">{days}</span>
-            <span className="pb-1 text-xl font-semibold">{t.daysWord(days)}</span>
-            <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
-          </div>
-          <Link href={`/events/${event.id}`} className="mt-3 block text-lg font-semibold leading-snug hover:underline">
-            {event.title}
-          </Link>
-          {meta && <p className="mt-1 text-sm text-hero-ink-2">{meta}</p>}
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-            {url ? (
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16] transition-opacity hover:opacity-90"
-              >
-                {t.apply}
-                <Icon name="external" size={15} />
-              </a>
+    <section className={`${shell} grid sm:grid-cols-[1fr_42%]`}>
+      <div className="flex min-w-0 flex-col p-5 sm:p-8">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -14, transition: { duration: 0.14 } }}
+            transition={ENTER}
+            className="flex flex-1 flex-col"
+          >
+            {step === 'done' ? (
+              <>
+                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ok-soft text-ok">
+                  <SuccessCheck size={28} />
+                </span>
+                <h2 className="mt-5 text-[22px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[26px]">{t.appliedTitle(event.title)}</h2>
+                <p className="mt-2 text-[15px] text-ink-2">{t.appliedText}</p>
+                <div className="mt-6">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      onUndo(event.id);
+                      setStep('idle');
+                    }}
+                  >
+                    <Icon name="undo" size={16} />
+                    {t.undo(left)}
+                  </Button>
+                </div>
+                {next && <p className="mt-auto pt-5 text-sm text-ink-3">{t.next(next.title, daysLeftUntil(next.registrationDeadline))}</p>}
+              </>
+            ) : step === 'confirm' ? (
+              <>
+                <h2 className="text-[22px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[26px]">{t.confirmTitle}</h2>
+                <p className="mt-2 text-[15px] font-semibold text-ink-2">{event.title}</p>
+                <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t.confirmText}</p>
+                <div className="mt-6 flex flex-wrap gap-2.5">
+                  <Button
+                    size="lg"
+                    onClick={(click) => {
+                      void celebrate(click.currentTarget);
+                      onApplied(event.id);
+                      setLeft(8);
+                      setStep('done');
+                    }}
+                  >
+                    <Icon name="check" size={18} />
+                    {t.yes}
+                  </Button>
+                  <Button size="lg" variant="secondary" onClick={() => setStep('idle')}>
+                    {t.notYet}
+                  </Button>
+                </div>
+              </>
             ) : (
-              <Link
-                href={`/events/${event.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
-              >
-                {t.openEvents}
-              </Link>
+              <>
+                <p className="flex items-center gap-2.5 text-[15px] font-bold text-ink-2">
+                  <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${days <= 3 ? 't-live-dot bg-hot' : 'bg-gold'}`} />
+                  {saved ? t.nearest : t.nearestOpen}
+                </p>
+                <div className="mt-4 flex items-end gap-3">
+                  <span className={`font-display text-[88px] font-extrabold leading-[0.8] tracking-[-0.05em] sm:text-[112px] ${days <= 3 ? 'text-hot' : 'text-ink'}`}>{days}</span>
+                  <span className="pb-0.5">
+                    <span className="block text-[20px] font-extrabold leading-tight text-ink">{t.daysWord(days)}</span>
+                    <span className="block text-[15px] text-ink-3">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
+                  </span>
+                </div>
+                <Link href={`/events/${event.id}`} className="mt-6 block text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:underline sm:text-[22px]">
+                  {event.title}
+                </Link>
+                {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
+
+                <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6">
+                  <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} size="lg">
+                    {url ? t.apply : t.openEvents}
+                    <Icon name={url ? 'external' : 'arrow-right'} size={17} />
+                  </ButtonLink>
+                  {saved ? (
+                    <Button size="lg" variant="ghost" onClick={() => setStep('confirm')} className="!px-4">
+                      <Icon name="check" size={17} />
+                      {t.already}
+                    </Button>
+                  ) : (
+                    <Button size="lg" variant="secondary" onClick={onSave}>
+                      <Icon name="bookmark" size={17} />
+                      {t.save}
+                    </Button>
+                  )}
+                </div>
+              </>
             )}
-            {!saved && (
-              <button
-                type="button"
-                onClick={onSave}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] border border-white/20 px-4 text-sm font-semibold hover:bg-white/10"
-              >
-                <Icon name="star" size={15} />
-                {t.save}
-              </button>
-            )}
-          </div>
-          {saved && (
-            <p className="mt-4 flex items-center gap-1.5 border-t border-white/10 pt-3 text-sm text-hero-ink-2">
-              <Icon name="check" size={14} />
-              {t.already}{' '}
-              <button type="button" onClick={() => setStep('confirm')} className="font-semibold text-hero-ink underline underline-offset-2">
-                {t.mark}
-              </button>
-            </p>
-          )}
-        </>
-      )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <Link href={`/events/${event.id}`} tabIndex={-1} aria-hidden className="aj-card order-first block p-2.5 pb-0 hover:!translate-y-0 hover:!shadow-none sm:order-none sm:p-3 sm:pl-0">
+        <EventCover event={event} className="h-44 rounded-[20px] sm:h-full" />
+      </Link>
     </section>
   );
 }
@@ -685,11 +651,11 @@ function WeekCard({
   statusOf: (event: SchoolEvent) => SaveStatus;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
-  const fmtDay = new Intl.DateTimeFormat(locale(lang), { weekday: 'short', timeZone: 'UTC' });
+  const fmtDay = dateFormat(lang, { weekday: 'short', timeZone: 'UTC' });
   return (
-    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-4">
+    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-5">
       <div className="flex items-center gap-3">
-        <span className="font-display text-[34px] font-semibold leading-none text-ink-900">{events.length}</span>
+        <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{events.length}</span>
         <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>
       </div>
 
@@ -699,8 +665,8 @@ function WeekCard({
           const has = events.filter((event) => event.registrationDeadline === day);
           const tone = has.length ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : 'text-ink-2';
           return (
-            <div key={day} className={`flex flex-col items-center rounded-lg py-1.5 ${tone}`}>
-              <span className="text-[10px] capitalize opacity-80">{fmtDay.format(new Date(`${day}T00:00:00Z`)).replace('.', '')}</span>
+            <div key={day} className={`flex flex-col items-center rounded-xl py-2 ${tone}`}>
+              <span className="text-[12px] capitalize opacity-80">{fmtDay.format(new Date(`${day}T00:00:00Z`)).replace('.', '')}</span>
               <span className="text-sm font-semibold tabular-nums">{Number(day.slice(8))}</span>
               <span className={`mt-0.5 h-1 w-1 rounded-full ${has.length ? 'bg-current' : 'bg-transparent'}`} />
             </div>
@@ -715,20 +681,20 @@ function WeekCard({
           {events.slice(0, 4).map((event) => (
             <li key={event.id}>
               <Link href={`/events/${event.id}`} className="flex items-center gap-2 rounded-lg py-1 text-sm hover:bg-surface-2">
-                <span className="w-14 shrink-0 text-xs font-semibold capitalize text-hot">
+                <span className="w-14 shrink-0 text-[13px] font-semibold capitalize text-hot">
                   {fmtDay.format(new Date(`${event.registrationDeadline}T00:00:00Z`)).replace('.', '')},{' '}
                   {Number(event.registrationDeadline.slice(8))}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-ink-900">{event.title}</span>
                 {statusOf(event) === 'applied' && (
-                  <span className="shrink-0 rounded-full bg-ok-soft px-1.5 py-0.5 text-[10px] font-semibold text-ok">{t.steps.applied}</span>
+                  <span className="shrink-0 rounded-full bg-ok-soft px-1.5 py-0.5 text-[12px] font-semibold text-ok">{t.steps.applied}</span>
                 )}
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {later > 0 && <p className="mt-auto pt-3 text-xs text-ink-3">{t.weekLater(later)}</p>}
+      {later > 0 && <p className="mt-auto pt-3 text-[13px] text-ink-3">{t.weekLater(later)}</p>}
     </section>
   );
 }
@@ -738,7 +704,7 @@ function WeekCard({
 /* ------------------------------------------------------------------ */
 
 const STEPS: { id: SaveStatus; icon: IconName; tone: string }[] = [
-  { id: 'saved', icon: 'star', tone: 'text-brand-ink' },
+  { id: 'saved', icon: 'bookmark', tone: 'text-brand-ink' },
   { id: 'applied', icon: 'check', tone: 'text-ok' },
   { id: 'participated', icon: 'trophy', tone: 'text-gold-ink' },
 ];
@@ -764,7 +730,7 @@ function MyEvents({
     <section>
       <SectionHead title={t.myEvents} link={saved.length ? { href: '/events', label: t.all(saved.length) } : undefined} />
       {saved.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-line-2 px-5 py-6">
+        <div className="rounded-[var(--radius-card)] bg-surface p-6">
           <p className="text-sm text-ink-3">{t.myEmpty}</p>
           <Link href="/events" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
             {t.openEvents}
@@ -773,7 +739,7 @@ function MyEvents({
         </div>
       ) : (
         <>
-          <div className="mb-3 flex rounded-[10px] bg-surface-2 p-0.5 sm:hidden" role="tablist">
+          <div className="mb-3 flex rounded-full bg-surface p-1 sm:hidden" role="tablist">
             {columns.map((column) => (
               <button
                 key={column.id}
@@ -781,41 +747,42 @@ function MyEvents({
                 role="tab"
                 aria-selected={tab === column.id}
                 onClick={() => setTab(column.id)}
-                className={`h-9 flex-1 rounded-[8px] text-xs font-semibold ${
-                  tab === column.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3'
+                className={`relative isolate h-10 flex-1 rounded-full px-1 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                  tab === column.id ? 'text-on-marker' : 'text-ink-2'
                 }`}
               >
+                {tab === column.id && <NavPill id="my-events-tab" className="rounded-full" />}
                 {t.steps[column.id]} {column.list.length}
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {columns.map((column) => (
               <div
                 key={column.id}
-                className={`rounded-[var(--radius-card)] bg-surface-2/70 p-2 sm:block ${tab === column.id ? 'block' : 'hidden'}`}
+                className={`rounded-[var(--radius-card)] bg-surface p-3 sm:block ${tab === column.id ? 'block' : 'hidden'}`}
               >
-                <p className={`hidden items-center gap-1.5 px-1.5 pb-2 pt-1 text-xs font-semibold sm:flex ${column.tone}`}>
-                  <Icon name={column.icon} size={13} />
+                <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold sm:flex ${column.tone}`}>
+                  <Icon name={column.icon} size={17} />
                   {t.steps[column.id]}
                   <span className="text-ink-3">{column.list.length}</span>
                 </p>
                 {column.list.length === 0 ? (
-                  <p className="px-2 py-3 text-xs text-ink-3">{t.emptyColumn[column.id]}</p>
+                  <p className="px-2 pb-3 text-[13px] leading-relaxed text-ink-3">{t.emptyColumn[column.id]}</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {column.list.map((event) => (
-                      <li key={event.id}>
-                        <MiniRow event={event} lang={lang} t={t} />
-                      </li>
+                      <motion.li key={event.id} layout="position" transition={ENTER}>
+                        <MiniRow event={event} lang={lang} t={t} flat />
+                      </motion.li>
                     ))}
                   </ul>
                 )}
               </div>
             ))}
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-3">
-            <Icon name="info" size={13} />
+          <p className="mt-3 flex items-center gap-2 text-[13px] text-ink-3">
+            <Icon name="info" size={15} className="shrink-0" />
             {t.hint}
           </p>
         </>
@@ -824,23 +791,23 @@ function MyEvents({
   );
 }
 
-function MiniRow({ event, lang }: { event: SchoolEvent; lang: Language; t: T }) {
+function MiniRow({ event, lang, flat = false }: { event: SchoolEvent; lang: Language; t: T; flat?: boolean }) {
   const status = eventStatus(event);
   const isRunning = status === 'open' || status === 'closing-soon';
   return (
     <Link
       href={`/events/${event.id}`}
-      className="flex items-center gap-2.5 rounded-xl bg-surface-2 p-2 outline-none transition-shadow hover:shadow-[var(--shadow-1)] focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-line"
+      className={`flex items-center gap-3 rounded-[18px] p-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand ${flat ? 'hover:bg-surface-2' : 'bg-surface hover:bg-brand-soft'}`}
     >
-      <EventCover type={event.type} photo={event.coverUrls?.[0]} iconSize={16} className="h-9 w-9 shrink-0 rounded-[10px]" />
+      <EventCover event={event} className="h-12 w-[60px] shrink-0 rounded-xl" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-ink-900">{event.title}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-3">
+        <span className="line-clamp-2 text-[14px] font-bold leading-[1.25] text-ink">{event.title}</span>
+        <span className="mt-1 flex items-center gap-2 text-[12.5px] text-ink-3">
           <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
           {lang === 'kk'
-            ? `${formatShortDate(event.registrationDeadline, lang)} дейін`
+            ? kkUntil(formatShortDate(event.registrationDeadline, lang))
             : `${lang === 'en' ? 'by' : 'до'} ${formatShortDate(event.registrationDeadline, lang)}`}
-          {isRunning && <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} className="!px-1.5 !py-0 !text-[10px]" />}
+          {isRunning && <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />}
         </span>
       </span>
     </Link>
@@ -857,7 +824,7 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
   base.setUTCMonth(base.getUTCMonth() + offset);
   const year = base.getUTCFullYear();
   const month = base.getUTCMonth();
-  const title = new Intl.DateTimeFormat(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base);
+  const title = dateFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base);
   const lead = (base.getUTCDay() + 6) % 7; // понедельник — первый
   const cells = Array.from({ length: 42 }, (_, i) => {
     const date = new Date(Date.UTC(year, month, 1 - lead + i));
@@ -868,21 +835,21 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
   const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
 
   return (
-    <section className="rounded-[var(--radius-card)] bg-surface p-4">
+    <section className="rounded-[var(--radius-card)] bg-surface p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold capitalize text-ink-900">{title}</h2>
+        <h2 className="text-[17px] font-bold text-ink first-letter:uppercase">{title}</h2>
         <div className="flex gap-1">
-          <button type="button" aria-label={t.prev} onClick={() => setOffset((v) => v - 1)} className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2">
+          <button type="button" aria-label={t.prev} onClick={() => setOffset((v) => v - 1)} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
             <Icon name="chevron-left" size={15} />
           </button>
-          <button type="button" aria-label={t.nextMonth} onClick={() => setOffset((v) => v + 1)} className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2">
+          <button type="button" aria-label={t.nextMonth} onClick={() => setOffset((v) => v + 1)} className="flex h-9 w-9 items-center justify-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
             <Icon name="chevron-right" size={15} />
           </button>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-xs">
+      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-[13px]">
         {t.weekdays.map((day) => (
-          <span key={day} className="pb-1 text-[10px] font-semibold text-ink-3">
+          <span key={day} className="pb-1 text-[12px] font-semibold text-ink-3">
             {day}
           </span>
         ))}
@@ -892,7 +859,7 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
           const days = daysLeftUntil(day, today);
           const tone = list.length
             ? days <= 3
-              ? 'bg-hot text-bg font-bold'
+              ? 'bg-hot text-white font-bold'
               : 'bg-gold-soft text-gold-ink font-bold'
             : day === today
               ? 'ring-1 ring-inset ring-brand text-brand-ink font-semibold'
@@ -901,13 +868,13 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
                 : 'text-ink-3/50';
           return (
             <span key={day} className="flex justify-center" title={list.map((event) => event.title).join('\n') || undefined}>
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full tabular-nums ${tone}`}>{Number(day.slice(8))}</span>
+              <span className={`flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${tone}`}>{Number(day.slice(8))}</span>
             </span>
           );
         })}
       </div>
 
-      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">{t.timeline}</p>
+      <p className="mt-5 text-[15px] font-bold text-ink">{t.timeline}</p>
       {events.length === 0 ? (
         <p className="mt-2 text-xs text-ink-3">{t.timelineEmpty}</p>
       ) : (
@@ -921,8 +888,8 @@ function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang
                   className={`absolute -left-[17px] top-1 h-2 w-2 rounded-full ${days <= 3 ? 'bg-hot' : days <= 14 ? 'bg-gold' : 'bg-line-2'}`}
                 />
                 <Link href={`/events/${event.id}`} className="block hover:underline">
-                  <span className="block text-[11px] text-ink-3">
-                    {new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+                  <span className="block text-[12.5px] text-ink-3">
+                    {dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
                       new Date(`${event.registrationDeadline}T00:00:00Z`),
                     )}
                   </span>
@@ -946,24 +913,13 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
   ];
   return (
     <div className={`grid grid-cols-2 gap-2 ${className}`}>
-      {role === 'student' && (
-        <Link
-          href="/city"
-          prefetch={false}
-          className="t-lift col-span-2 flex items-center gap-3 rounded-[var(--radius-card)] bg-brand px-4 py-3.5 text-sm font-bold text-on-brand outline-none hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Icon name="building" size={21} className="text-accent" />
-          {t.quick.city}
-          <Icon name="arrow-right" size={17} className="ml-auto" />
-        </Link>
-      )}
       {items.map((item) => (
         <Link
           key={item.href}
           href={item.href}
-          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="aj-card flex min-h-[104px] flex-col justify-between gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-[15px] font-bold leading-[1.2] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          <Icon name={item.icon} size={18} className="text-brand-ink" />
+          <Icon name={item.icon} size={22} className="text-brand-ink" />
           {item.label}
         </Link>
       ))}

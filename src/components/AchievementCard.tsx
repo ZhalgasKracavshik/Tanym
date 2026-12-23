@@ -315,7 +315,7 @@ export function AchievementCard({
 
           {statusMeta && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[11px] font-medium ${statusMeta.className}`}
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[12px] font-medium ${statusMeta.className}`}
             >
               <Icon name={statusMeta.icon} size={12} />
               {statusMeta.label[language]}
@@ -324,7 +324,7 @@ export function AchievementCard({
         </div>
 
         {/* Место надписи LIVE из образца — здесь стоит дата события. */}
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-bg">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[13px] font-medium text-bg">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-400" />
           {formatAchievementDate(date, language)}
         </span>

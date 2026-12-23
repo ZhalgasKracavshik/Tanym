@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Навигация по ролям — одна модель на боковое меню, нижнюю панель и шторку «Ещё».
+ * Навигация по ролям — одна модель на верхнее меню, нижнюю панель, поиск и шторку «Ещё».
  *
  * Раньше у каждого из трёх мест был свой список пунктов и своя таблица
  * «что спрятать от роли», и они расходились: родитель видел в шторке
@@ -9,7 +9,7 @@
  * по роли, а места только по-разному его рисуют.
  *
  * Состав по ролям взят из макета (экран «Навигация по ролям»):
- *  - ученик: Мой путь, Афиша, Архив; «Ещё» — Возможности;
+ *  - ученик: Мой путь, Афиша, Мой город, Архив, Друзья; «Ещё» — Возможности;
  *  - родитель: Дети первым — это его главный экран;
  *  - учитель: «Архив и материалы» — он туда ещё и публикует;
  *  - модератор: Модерация и Контент, ниже группа «Сайт»;
@@ -43,6 +43,7 @@ export interface NavGroup {
 
 export const NAV_TEXT: Dict<{
   dashboard: string;
+  city: string;
   family: string;
   friends: string;
   events: string;
@@ -76,6 +77,7 @@ export const NAV_TEXT: Dict<{
 }> = {
   ru: {
     dashboard: 'Мой путь',
+    city: 'Мой город',
     family: 'Дети',
     events: 'Афиша',
     archive: 'Архив',
@@ -109,6 +111,7 @@ export const NAV_TEXT: Dict<{
   },
   kk: {
     dashboard: 'Менің жолым',
+    city: 'Менің қалам',
     family: 'Балалар',
     events: 'Афиша',
     archive: 'Мұрағат',
@@ -142,6 +145,7 @@ export const NAV_TEXT: Dict<{
   },
   en: {
     dashboard: 'My path',
+    city: 'My city',
     family: 'Children',
     events: 'Events',
     archive: 'Archive',
@@ -182,7 +186,7 @@ function visible(items: NavLink[]): NavLink[] {
   return items.filter((item) => !isDisabledPath(item.href));
 }
 
-/** Группы бокового меню для роли. Без роли (гость, ещё загружается) — открытые разделы. */
+/** Группы верхнего меню для роли: первая в строке, вторая в списке «Ещё». Без роли (гость, ещё загружается) — открытые разделы. */
 export function sidebarGroups(role: SchoolRole | null | undefined, lang: Language): NavGroup[] {
   const t = NAV_TEXT[lang];
   const events: NavLink = { href: '/events', label: t.events, icon: 'calendar' };
@@ -217,7 +221,7 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
     return [
       {
         items: visible([
-          { href: '/dashboard', label: t.dashboard, icon: 'columns' },
+          { href: '/dashboard', label: t.dashboard, icon: 'compass' },
           events,
           { ...archive, label: t.archiveTeacher },
           school,
@@ -232,8 +236,9 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
   return [
     {
       items: visible([
-        { href: '/dashboard', label: t.dashboard, icon: 'columns' },
+        { href: '/dashboard', label: t.dashboard, icon: 'compass' },
         events,
+        { href: '/city', label: t.city, icon: 'building' },
         archive,
         { href: '/friends', label: t.friends, icon: 'users', match: ['/u'], requests: true },
       ]),
@@ -249,11 +254,20 @@ export function tabLinks(role: SchoolRole | null | undefined, lang: Language): N
     ? { href: '/admin/moderation', label: t.admin, icon: 'shieldCheck', match: ['/admin'], queue: true }
     : role === 'parent'
       ? { href: '/family', label: t.family, icon: 'users' }
-      : { href: '/dashboard', label: t.dashboard, icon: 'columns' };
+      : { href: '/dashboard', label: t.dashboard, icon: 'compass' };
   if (role === 'center') {
     return visible([
       { href: '/marketplace', label: t.marketplace, icon: 'backpack' },
       { href: '/profile', label: t.profile, icon: 'user' },
+    ]);
+  }
+  if (role === 'student') {
+    // Профиль у ученика — аватар в шапке, а место внизу занимает его город.
+    return visible([
+      first,
+      { href: '/events', label: t.events, icon: 'calendar' },
+      { href: '/city', label: t.city, icon: 'building' },
+      { href: '/archive', label: t.archive, icon: 'folder' },
     ]);
   }
   return visible([

@@ -18,6 +18,7 @@
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { RecommendToClass } from '@/components/school/RecommendToClass';
 import { LinkifiedText } from '@/components/LinkifiedText';
 import { isStaff } from '@/lib/roles';
@@ -39,6 +40,12 @@ import {
 import type { EventStatus, EventType, SchoolEvent } from '@/lib/events';
 import { EventCover } from '@/components/EventCover';
 import { EventCard } from '@/components/EventCard';
+import { CityArt } from '@/components/city/CityArt';
+import { SuccessCheck } from '@/components/motion';
+import { eventDistrict, eventShot } from '@/lib/cityShot';
+import { celebrate } from '@/lib/celebrate';
+import { SPRING } from '@/lib/motion-config';
+import { copy as cityCopy } from '../../city/copy';
 import type { Dict } from '@/lib/i18n';
 import type { Language } from '@/lib/types';
 import { SITE_URL } from '@/lib/site';
@@ -94,7 +101,6 @@ const TEXT: Dict<{
   daysWord: (n: number) => string;
   lastDay: string;
   closedNote: string;
-  pastNote: string;
   /** Внешняя ссылка организатора — единственное, что теперь называется «Записаться». */
   register: string;
   /**
@@ -152,6 +158,9 @@ const TEXT: Dict<{
   save: string;
   verifiedBy: string;
   photos: (n: number) => string;
+  cityBuilds: (district: string) => string;
+  cityHow: string;
+  cityOpen: string;
 }> = {
   ru: {
     back: 'Назад в афишу',
@@ -176,7 +185,6 @@ const TEXT: Dict<{
     daysWord: daysWordRu,
     lastDay: 'Сегодня последний день',
     closedNote: 'Регистрация закрыта',
-    pastNote: 'Событие уже прошло',
     register: 'Перейти к регистрации',
     markGoing: 'Сохранить в мои события',
     going: 'В ваших событиях',
@@ -224,6 +232,9 @@ const TEXT: Dict<{
     save: 'Сохранить',
     verifiedBy: 'Сроки сверены модератором',
     photos: (n) => `Все фото · ${n}`,
+    cityBuilds: (d) => `Строит в твоём городе: ${d}`,
+    cityHow: 'Добавь результат в достижения. Когда его подтвердят, в 3D-городе вырастет здание.',
+    cityOpen: 'Мой город',
   },
   kk: {
     back: 'Афишаға оралу',
@@ -248,7 +259,6 @@ const TEXT: Dict<{
     daysWord: () => 'күн',
     lastDay: 'Бүгін соңғы күн',
     closedNote: 'Тіркелу жабық',
-    pastNote: 'Іс-шара өтіп кетті',
     register: 'Тіркелуге өту',
     markGoing: 'Менің іс-шараларыма сақтау',
     going: 'Сіздің іс-шараларыңызда',
@@ -296,6 +306,9 @@ const TEXT: Dict<{
     save: 'Сақтау',
     verifiedBy: 'Мерзімдерді модератор тексерді',
     photos: (n) => `Барлық фото · ${n}`,
+    cityBuilds: (d) => `Қалаңда тұрғызады: ${d}`,
+    cityHow: 'Нәтижеңді жетістіктерге қос. Расталған соң 3D-қалаңда ғимарат өседі.',
+    cityOpen: 'Менің қалам',
   },
   en: {
     back: 'Back to events',
@@ -320,7 +333,6 @@ const TEXT: Dict<{
     daysWord: (n) => (n === 1 ? 'day' : 'days'),
     lastDay: 'Today is the last day',
     closedNote: 'Registration closed',
-    pastNote: 'The event is over',
     register: 'Go to registration',
     markGoing: 'Save to my events',
     going: 'In your events',
@@ -368,6 +380,9 @@ const TEXT: Dict<{
     save: 'Save',
     verifiedBy: 'Deadlines checked by a moderator',
     photos: (n) => `All photos · ${n}`,
+    cityBuilds: (d) => `Builds in your city: ${d}`,
+    cityHow: 'Add your result to achievements. Once confirmed, a building rises in your 3D city.',
+    cityOpen: 'My city',
   },
 };
 
@@ -433,6 +448,9 @@ function rowToEvent(row: EventRow): SchoolEvent {
   };
 }
 
+const COVER = 'aspect-[16/10] w-full rounded-[28px] sm:aspect-[16/7] lg:aspect-[16/5.2]';
+const TITLE = 'text-[30px] leading-[1.06] text-ink [overflow-wrap:anywhere] sm:text-[46px]';
+
 export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) {
   const { id } = use(params);
   const { state } = useStore();
@@ -473,15 +491,26 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
   }, [id, refreshKey]);
 
   const guest = !authLoading && !isSignedIn;
+  const preview = allEvents?.find((event) => event.id === id);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       {row === undefined ? (
-        <div className="space-y-4">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="aspect-[16/8] w-full" />
-          <Skeleton className="h-9 w-2/3" />
-          <Skeleton className="h-24 w-full" />
+        /*
+          Пока строка едет, показываем обложку и заголовок из уже загруженной
+          афиши: картинка с карточки перетекает прямо на своё место.
+        */
+        <div>
+          <Skeleton className="mb-4 h-6 w-40" />
+          {preview ? (
+            <EventCover event={preview} morph whole className={COVER} />
+          ) : (
+            <Skeleton className={COVER} />
+          )}
+          <div className="mt-6 lg:max-w-[calc(100%-420px)]">
+            {preview ? <h1 className={TITLE}>{preview.title}</h1> : <Skeleton className="h-10 w-2/3" />}
+            <Skeleton className="mt-5 h-40 w-full !rounded-[var(--radius-card)]" />
+          </div>
         </div>
       ) : row === null ? (
         <div className="mt-8">
@@ -515,6 +544,7 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
           onSetStatus={(status) => setStatus(row.id, status)}
           isAdmin={isStaff(profile?.role)}
           onVerified={() => setRefreshKey((key) => key + 1)}
+          student={profile?.role === 'student'}
           canSave={savedIds !== null && row.status === 'approved'}
           guest={guest}
           onToggleRegistration={() => toggleSaved(row.id)}
@@ -576,6 +606,7 @@ function EventBody({
   onSetStatus,
   isAdmin,
   onVerified,
+  student,
   canSave,
   guest,
   onToggleRegistration,
@@ -596,6 +627,7 @@ function EventBody({
   onSetStatus: (status: SaveStatus) => void;
   isAdmin: boolean;
   onVerified: () => void;
+  student: boolean;
   /** Сохранять можно только одобренное — так же решает политика event_saves. */
   canSave: boolean;
   /** Гость: сохранить нельзя, вместо кнопки — вход. */
@@ -691,96 +723,72 @@ function EventBody({
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
-  const weekday = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU', {
+  const weekday = dateFormat(language, {
     weekday: 'long',
     timeZone: 'Asia/Almaty',
   }).format(new Date(`${event.registrationDeadline}T12:00:00+05:00`));
 
   const secondary =
-    'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] border border-line-2 bg-raised px-2 text-[13px] font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500';
+    't-lift inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm font-semibold text-ink outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-brand';
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] bg-surface p-4 ">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink-900">
-            {formatEventDate(event.registrationDeadline, language)}
-          </p>
-          <p className="text-xs text-ink-3">
-            {weekday} · {t.astana}
-          </p>
+    <div className="rounded-[28px] bg-surface p-5 sm:p-6 lg:shadow-[var(--shadow-2)]">
+      {registrationRuns && (
+        <div className="flex items-end gap-3">
+          <span className={`font-display text-[80px] font-extrabold leading-[0.8] tracking-[-0.05em] ${daysLeft <= 3 ? 'text-hot' : 'text-ink'}`}>{daysLeft}</span>
+          <span className="pb-0.5 text-[20px] font-extrabold text-ink">{t.daysWord(daysLeft)}</span>
         </div>
-        {registrationRuns && (
-          <div
-            className={`flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-xl px-2 ${
-              daysLeft <= 3 ? 'bg-hot-soft text-hot' : daysLeft <= 14 ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-900'
-            }`}
-          >
-            <span className="font-display text-2xl font-semibold leading-none tabular-nums">{daysLeft}</span>
-            <span className="mt-0.5 text-[10px] font-semibold">{t.daysWord(daysLeft)}</span>
-          </div>
-        )}
-      </div>
+      )}
+      <p className={registrationRuns ? 'mt-4 text-[15px] text-ink-2' : 'text-[15px] text-ink-2'}>
+        {registrationRuns ? t.deadlineDate : statusLabel[status]}{' '}
+        <b className="font-bold text-ink">{formatEventDate(event.registrationDeadline, language)}</b>
+        <span className="block text-[13px] text-ink-3">
+          {weekday}, {t.astana}
+        </span>
+      </p>
 
       {registrationRuns && safeRegistrationUrl && (
-        <a
-          href={safeRegistrationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand outline-none transition-colors hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-        >
+        <ButtonLink href={safeRegistrationUrl} external size="lg" className="mt-5 min-h-14 w-full">
           {t.register}
-          <Icon name="external" size={16} />
-        </a>
+          <Icon name="external" size={17} />
+        </ButtonLink>
       )}
-      {!registrationRuns && <p className="mt-3 text-sm text-ink-3">{status === 'past' ? t.pastNote : t.closedNote}</p>}
+      {!registrationRuns && status !== 'past' && <p className="mt-3 text-sm text-ink-3">{t.closedNote}</p>}
 
       {/* Статус — шаг к портфолио: сохранил → подал → участвовал. */}
       {(canSave || guest) && (
-        <div className="mt-4">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">{t.myStatus}</p>
+        <div className="mt-6">
+          <p className="mb-3 text-[15px] font-bold text-ink">{t.myStatus}</p>
           {guest ? (
             <ButtonLink href={`/register?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" className="w-full">
-              <Icon name="star" size={15} />
+              <Icon name="bookmark" size={16} />
               {t.guestSave}
             </ButtonLink>
           ) : (
             <>
-              <div className="flex rounded-[10px] bg-surface-2 p-0.5" role="group" aria-label={t.myStatus}>
-                {(['saved', 'applied', 'participated'] as const).map((step) => {
-                  const active = registered && saveStatus === step;
-                  const disabled = !registered && step !== 'saved';
-                  return (
-                    <button
-                      key={step}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (!registered) onToggleRegistration();
-                        else if (step === saveStatus && step === 'saved') {
-                          if (window.confirm(t.confirmUnmark(event.title))) onToggleRegistration();
-                        } else onSetStatus(step);
-                      }}
-                      className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-[8px] px-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        active ? 'bg-raised text-brand-ink shadow-[var(--shadow-1)]' : 'text-ink-2 hover:text-ink-900'
-                      }`}
-                    >
-                      {step === 'saved' && <Icon name="star" size={13} className={active ? 'fill-current' : ''} />}
-                      {!registered && step === 'saved' ? t.save : t.steps[step]}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-ink-3">{t.statusHint}</p>
+              <StatusPath
+                t={t}
+                step={registered ? STEP_ORDER.indexOf(saveStatus) : -1}
+                onPick={(step, button) => {
+                  const target = STEP_ORDER[step];
+                  if (!registered) onToggleRegistration();
+                  else if (target === saveStatus) {
+                    if (target === 'saved' && window.confirm(t.confirmUnmark(event.title))) onToggleRegistration();
+                  } else {
+                    // Праздник только за шаг вперёд, не за исправление ошибки.
+                    if (step > STEP_ORDER.indexOf(saveStatus)) void celebrate(button);
+                    onSetStatus(target);
+                  }
+                }}
+              />
+              <p className="mt-3 text-[13px] leading-relaxed text-ink-3">{t.statusHint}</p>
             </>
           )}
         </div>
       )}
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-5 flex gap-2">
         {registrationRuns && (
           <button type="button" onClick={downloadIcs} className={secondary}>
             <Icon name="calendarPlus" size={16} />
@@ -796,8 +804,8 @@ function EventBody({
       {registrationRuns && <RecommendToClass eventId={event.id} />}
 
       {registered && saveStatus === 'saved' && registrationRuns && (
-        <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-3">
-          <Icon name="mail" size={14} />
+        <p className="mt-4 flex items-center gap-2 text-[13px] text-ink-3">
+          <Icon name="mail" size={15} className="shrink-0" />
           {t.remind}
         </p>
       )}
@@ -847,46 +855,44 @@ function EventBody({
         </div>
       )}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6">
-        <div className="min-w-0">
-          {images.length > 0 ? (
-            <Gallery images={images} prevLabel={t.prevImage} nextLabel={t.nextImage} countLabel={t.imageOf} />
-          ) : (
-            <EventCover type={event.type} iconSize={64} className="aspect-[16/8] w-full rounded-[var(--radius-card)]" />
-          )}
+      {images.length > 1 ? (
+        <Gallery images={images} prevLabel={t.prevImage} nextLabel={t.nextImage} countLabel={t.imageOf} />
+      ) : (
+        <EventCover event={event} morph whole className={COVER} />
+      )}
 
-          <div className="mt-4 flex flex-wrap gap-1.5 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-1 uppercase tracking-[0.06em] text-brand-ink">
-              {meta && <Icon name={meta.icon} size={13} />}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
+        <div className="t-row-in min-w-0 pt-6 lg:pt-8">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] font-semibold text-ink-2">
+            <span className="inline-flex items-center gap-1.5 text-brand-ink">
+              {meta && <Icon name={meta.icon} size={17} />}
               {kind}
             </span>
-            {registrationRuns && <span className="rounded-md bg-ok-soft px-2 py-1 text-ok">{t.statusOpen}</span>}
-            <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-ink-2">
-              <Icon name={event.online ? 'monitor' : 'pin'} size={13} />
-              {event.online ? t.online : [t.offline, event.location].filter(Boolean).join(' · ')}
-            </span>
-            <span className={`rounded-md px-2 py-1 ${event.free ? 'bg-surface-2 text-ink-2' : 'bg-gold-soft text-gold-ink'}`}>
-              {event.free ? t.free : t.paid}
-            </span>
-          </div>
+            {registrationRuns && (
+              <span className="inline-flex items-center gap-1.5 text-ok">
+                <Icon name="check" size={17} />
+                {t.statusOpen}
+              </span>
+            )}
+          </p>
 
-          <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[32px]">
+          <h1 className={`mt-3 ${TITLE}`}>
             {event.title}
           </h1>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink-900 text-sm font-bold text-bg">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-lg font-extrabold text-brand-ink">
                 {(event.organizer || '?').replace(/[«"]/g, '').trim().charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink-900">{event.organizer || t.unknown}</p>
+                <p className="truncate text-[15px] font-bold text-ink">{event.organizer || t.unknown}</p>
                 {safeSourceUrl && (
                   <a
                     href={safeSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
+                    className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-ink hover:underline"
                   >
                     {t.source}: {shortenUrl(safeSourceUrl)}
                     <Icon name="external" size={12} />
@@ -903,25 +909,22 @@ function EventBody({
             {isAdmin && <MarkVerifiedButton eventId={row.id} label={t.markVerified} onDone={onVerified} />}
           </div>
 
-          <div className="mt-5 lg:hidden">{deadlineCard}</div>
+          <div className="mt-6 lg:hidden">{deadlineCard}</div>
 
-          {/* Сетка фактов: внешние линии ячеек срезает рамка (-mr-px -mb-px), чтобы не было двойных. */}
-          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-surface">
-          <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3">
+          <dl className="mt-6 grid gap-x-6 gap-y-5 rounded-[28px] bg-surface p-5 sm:grid-cols-3 sm:p-7">
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
-            <Fact icon="pin" label={t.place} value={event.online ? t.online : event.location || t.unknown} />
+            <Fact icon={event.online ? 'monitor' : 'pin'} label={t.place} value={event.online ? t.online : event.location || t.unknown} />
             <Fact icon="users" label={t.gradesLabel} value={grades.length ? gradesLabel(grades, '').trim() : t.unknown} />
             {subject && <Fact icon="book" label={t.factSubject} value={subject} />}
-            {event.prize && <Fact icon="trophy" label={t.prize} value={event.prize} tone="text-gold" />}
+            {event.prize && <Fact icon="trophy" label={t.prize} value={event.prize} tone="bg-gold-soft text-gold-ink" />}
             <Fact icon="tag" label={t.factCost} value={event.free ? t.free : t.paid} />
           </dl>
-          </div>
 
           {event.description && (
-            <section className="mt-6">
-              <h2 className="text-lg font-semibold text-ink-900">{t.about}</h2>
+            <section className="mt-10">
+              <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">{t.about}</h2>
               <div className={`relative ${longText && !expanded ? 'max-h-48 overflow-hidden' : ''}`}>
-                <LinkifiedText text={event.description} className="mt-2 text-[15px] leading-relaxed text-ink-2" />
+                <LinkifiedText text={event.description} className="mt-3 max-w-[70ch] text-[17px] leading-relaxed text-ink-2" />
                 {longText && !expanded && (
                   <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg to-transparent" />
                 )}
@@ -938,15 +941,34 @@ function EventBody({
             </section>
           )}
 
+          {/* Связь события с 3D-городом: видно, какое здание построит результат. */}
+          {(student || guest) && (
+            <div className="mt-10 flex flex-col gap-5 rounded-[28px] bg-brand-soft p-3 sm:flex-row sm:items-center">
+              <CityArt shot={eventShot(event)} className="aspect-[16/9] w-full shrink-0 rounded-[20px] sm:aspect-[4/3] sm:w-52" />
+              <div className="px-2 pb-2 sm:py-3 sm:pr-5">
+                <h2 className="text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
+                  {t.cityBuilds(cityCopy[language].sites[eventDistrict(event)])}
+                </h2>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{t.cityHow}</p>
+                {student && (
+                  <Link href="/city" prefetch={false} className="t-ul mt-3 inline-flex items-center gap-1.5 text-[15px] font-bold text-brand-ink">
+                    {t.cityOpen}
+                    <Icon name="arrow-right" size={16} />
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
           {similar.length > 0 && (
-            <section className="mt-8">
-              <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold text-ink-900">{t.similar}</h2>
-                <Link href="/events" className="text-sm font-semibold text-brand-ink hover:underline">
+            <section className="mt-12">
+              <div className="mb-4 flex items-baseline justify-between gap-3">
+                <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">{t.similar}</h2>
+                <Link href="/events" className="t-ul text-[15px] font-bold text-brand-ink">
                   {t.allEvents}
                 </Link>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                 {similar.map((item) => (
                   <EventCard
                     key={item.id}
@@ -961,15 +983,15 @@ function EventBody({
           )}
         </div>
 
-        <aside className="sticky top-6 hidden lg:block">{deadlineCard}</aside>
+        <aside className="sticky top-[92px] z-10 -mt-28 hidden lg:block">{deadlineCard}</aside>
       </div>
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
       {registrationRuns && (
-        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
-          <div className="mx-auto flex max-w-md items-center gap-3">
+        <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[45] mx-auto max-w-lg rounded-[26px] bg-glass p-2.5 pl-5 shadow-[var(--shadow-2)] backdrop-blur-xl lg:hidden">
+          <div className="flex items-center gap-4">
             <div className="min-w-0 shrink-0">
-              <p className="text-[11px] text-ink-3">
+              <p className="text-[12px] text-ink-3">
                 {language === 'kk'
                   ? kkUntil(formatShortDate(event.registrationDeadline, language))
                   : `${t.until} ${formatShortDate(event.registrationDeadline, language)}`}
@@ -981,7 +1003,7 @@ function EventBody({
                 href={safeRegistrationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand"
+                className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[18px] bg-marker px-3 text-[15px] font-bold text-on-marker"
               >
                 <span className="truncate">{t.register}</span>
                 <Icon name="external" size={16} className="shrink-0" />
@@ -995,11 +1017,11 @@ function EventBody({
                 onClick={onToggleRegistration}
                 aria-pressed={registered}
                 aria-label={registered ? t.going : t.markGoing}
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${
-                  registered ? 'bg-brand-soft text-brand-ink' : 'border border-line-2 bg-raised text-ink-2'
+                className={`t-lift flex h-12 w-12 shrink-0 items-center justify-center rounded-[18px] ${
+                  registered ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-2'
                 }`}
               >
-                <Icon name="star" size={20} className={registered ? 'fill-current' : ''} />
+                <Icon name="bookmark" size={20} className={registered ? 'fill-gold' : ''} />
               </button>
             )}
           </div>
@@ -1009,13 +1031,62 @@ function EventBody({
   );
 }
 
-function Fact({ icon, label, value, tone = 'text-ink-3' }: { icon: IconName; label: string; value: string; tone?: string }) {
+const STEP_ORDER: SaveStatus[] = ['saved', 'applied', 'participated'];
+const STEP_ICON: IconName[] = ['bookmark', 'send', 'trophy'];
+
+/** Три шага события одной дорожкой: линия дорастает до текущего. */
+function StatusPath({ t, step, onPick }: { t: PageText; step: number; onPick: (step: number, button: HTMLElement) => void }) {
   return (
-    <div className="flex min-w-0 items-start gap-2.5 border-b border-r border-line p-3 sm:p-3.5">
-      <Icon name={icon} size={17} className={`mt-0.5 shrink-0 ${tone}`} />
+    <div role="group" aria-label={t.myStatus} className="relative grid grid-cols-3">
+      <span aria-hidden className="absolute left-[16.67%] right-[16.67%] top-[21px] h-[3px] overflow-hidden rounded-full bg-surface-2">
+        <motion.span
+          className="block h-full origin-left rounded-full bg-brand"
+          initial={false}
+          animate={{ scaleX: Math.max(0, step) / 2 }}
+          transition={SPRING}
+        />
+      </span>
+      {STEP_ORDER.map((id, index) => {
+        const done = index < step;
+        const current = index === step;
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={step < 0 && index > 0}
+            aria-pressed={current}
+            onClick={(click) => onPick(index, click.currentTarget)}
+            className="group relative flex flex-col items-center gap-2 rounded-2xl outline-none disabled:cursor-not-allowed"
+          >
+            <motion.span
+              initial={false}
+              animate={{ scale: current ? 1.08 : 1 }}
+              transition={SPRING}
+              className={`grid h-11 w-11 place-items-center rounded-full ring-4 ring-surface transition-colors duration-300 group-focus-visible:ring-brand ${
+                current ? 'bg-gold text-[#3a2500]' : done ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-3 group-enabled:group-hover:bg-brand-soft group-enabled:group-hover:text-brand-ink'
+              }`}
+            >
+              {done ? <SuccessCheck size={18} /> : <Icon name={STEP_ICON[index]} size={18} />}
+            </motion.span>
+            <span className={`text-[13px] font-bold leading-tight ${current ? 'text-ink' : done ? 'text-ink-2' : 'text-ink-3'}`}>
+              {step < 0 && index === 0 ? t.save : t.steps[id]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Fact({ icon, label, value, tone = 'bg-brand-soft text-brand-ink' }: { icon: IconName; label: string; value: string; tone?: string }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${tone}`}>
+        <Icon name={icon} size={18} />
+      </span>
       <div className="min-w-0">
-        <dt className="text-[11px] text-ink-3">{label}</dt>
-        <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900 [overflow-wrap:anywhere]">{value}</dd>
+        <dt className="text-[13px] text-ink-3">{label}</dt>
+        <dd className="mt-0.5 text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{value}</dd>
       </div>
     </div>
   );
@@ -1071,7 +1142,7 @@ function Gallery({
   }
 
   return (
-    <div className="relative aspect-[16/9] overflow-hidden rounded-[var(--radius-card)] bg-ink-900">
+    <div className="relative aspect-[16/10] overflow-hidden rounded-[28px] bg-surface-2 sm:aspect-[16/7] lg:aspect-[16/5.2]">
       <AnimatePresence initial={false} custom={direction}>
         <motion.img
           key={shown}
@@ -1095,7 +1166,7 @@ function Gallery({
           <GalleryButton side="left" label={prevLabel} onClick={() => move(-1)} />
           <GalleryButton side="right" label={nextLabel} onClick={() => move(1)} />
 
-          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg">
+          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-black/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-white">
             {countLabel(shown + 1, images.length)}
           </span>
 
@@ -1134,7 +1205,7 @@ function GalleryButton({
     <button
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
+      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white transition-colors duration-200 hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white ${
         side === 'left' ? 'left-3' : 'right-3'
       }`}
     >
@@ -1169,7 +1240,7 @@ function MarkVerifiedButton({ eventId, label, onDone }: { eventId: string; label
         }
         onDone();
       }}
-      className="rounded-[var(--radius-pill)] border border-ink-200 px-2.5 py-1 font-semibold text-ink-600 hover:border-brand-300 hover:text-brand-600 disabled:opacity-50"
+      className="rounded-[var(--radius-pill)] bg-surface-2 px-3.5 py-1.5 text-sm font-semibold text-ink-2 hover:bg-brand-soft hover:text-brand-ink disabled:opacity-50"
     >
       {failed ? `${label} ✕` : label}
     </button>

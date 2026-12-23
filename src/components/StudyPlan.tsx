@@ -472,7 +472,7 @@ export function StudyPlan() {
                     </span>
                     {item.topic.title}
                   </h3>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-ink-500">
+                  <span className="text-[13px] font-semibold text-ink-500">
                     {t.status[item.status]}
                   </span>
                 </div>

@@ -1,13 +1,19 @@
 /**
- * Обложка события: фото организатора или ровная плитка цвета вида события.
+ * Обложка события: фото организатора или район города, который за него растёт.
  *
- * Без градиентов, бликов и косых полос: вид события читается по
- * приглушённому цвету и иконке, а главным на карточке остаётся срок.
+ * Олимпиада по физике показывает обсерваторию, хакатон — стеклянные башни:
+ * ученик видит, что именно построит в «Моём городе». Районы и ракурсы
+ * выбирает lib/cityShot.ts, картинки лежат в public/city.
+ *
+ * morph: обложка с карточки перетекает в шапку страницы события. Включать
+ * только там, где событие встречается на странице один раз.
  */
 
-import type { EventType } from '@/lib/events';
-import { EVENT_TYPES } from '@/lib/events';
-import { Icon } from './Icon';
+import { ViewTransition, type ReactNode } from 'react';
+import type { EventType, SchoolEvent } from '@/lib/events';
+import { eventShot } from '@/lib/cityShot';
+import { CityArt } from './city/CityArt';
+import { CoverPhoto } from './CoverPhoto';
 
 export const KIND_COLOR: Record<EventType, string> = {
   olympiad: 'var(--color-kind-olymp)',
@@ -16,39 +22,36 @@ export const KIND_COLOR: Record<EventType, string> = {
   course: 'var(--color-kind-course)',
 };
 
-export function coverBackground(type: EventType): string {
-  // Мягкий оттенок вида события на карточке, а не сплошная заливка:
-  // цвет подсказывает вид, но не спорит со сроком за внимание.
-  return `color-mix(in oklab, ${KIND_COLOR[type]} 18%, var(--surface))`;
-}
-
 export function EventCover({
-  type,
-  photo,
-  iconSize = 40,
+  event,
+  morph = false,
+  whole = false,
   className = '',
   children,
 }: {
-  type: EventType;
-  /** Фото организатора. Есть — показываем его вместо плитки. */
-  photo?: string;
-  iconSize?: number;
+  event: Pick<SchoolEvent, 'id' | 'title' | 'subjectId' | 'coverUrls'>;
+  morph?: boolean;
+  /** Показать фото целиком: афиши бывают вертикальными, и обрезать текст нельзя. */
+  whole?: boolean;
   className?: string;
   /** Плашки поверх обложки (вид, «сохранить», счётчик фото). */
-  children?: React.ReactNode;
+  children?: ReactNode;
 }) {
-  const icon = EVENT_TYPES.find((item) => item.id === type)?.icon ?? 'calendar';
+  const photo = event.coverUrls?.[0];
+  const city = <CityArt shot={eventShot(event)} className="h-full w-full" imgClassName="aj-zoom" />;
+  const picture = (
+    <span className="absolute inset-0 block overflow-hidden rounded-[inherit]">
+      {photo ? <CoverPhoto src={photo} whole={whole} fallback={city} /> : city}
+    </span>
+  );
   return (
-    <div className={`relative isolate overflow-hidden ${className}`} style={photo ? undefined : { background: coverBackground(type) }}>
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- обложки из Supabase Storage, размеры задаёт контейнер
-        <img src={photo} alt="" loading="lazy" decoding="async" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+    <div className={`relative overflow-hidden ${className}`}>
+      {morph ? (
+        <ViewTransition name={`event-${event.id}`} share="morph" default="none">
+          {picture}
+        </ViewTransition>
       ) : (
-        <>
-          <span aria-hidden className="absolute inset-0 -z-10 flex items-center justify-center" style={{ color: KIND_COLOR[type] }}>
-            <Icon name={icon} size={iconSize} strokeWidth={1.6} />
-          </span>
-        </>
+        picture
       )}
       {children}
     </div>

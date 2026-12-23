@@ -25,7 +25,7 @@ import { checkPersonName } from '@/lib/personName';
 import { ROLE_LABELS } from '@/lib/roles';
 import { GRADES, type Grade } from '@/lib/types';
 import { Avatar } from '@/components/Avatar';
-import { Aurora } from '@/components/ui/Aurora';
+import { CityBackdrop } from '@/components/city/CityBackdrop';
 import { Icon, type IconName } from '@/components/Icon';
 import { SocialLinks } from '@/components/SocialLinks';
 import { COVER_TYPES, coverError } from '@/components/ImageField';
@@ -143,7 +143,7 @@ function Toggle({
       onClick={() => onChange(!on)}
       className="flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-line/50"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-white" style={{ backgroundColor: tint }}>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] text-white" style={{ backgroundColor: tint }}>
         <Icon name={icon} size={17} />
       </span>
       <span className="min-w-0 flex-1">
@@ -161,7 +161,7 @@ function Toggle({
 
 const PRIVACY_ROWS = [
   { key: 'profileVisible', icon: 'eye', tint: '#3b82f6' },
-  { key: 'discoverable', icon: 'search', tint: '#8b5cf6' },
+  { key: 'discoverable', icon: 'search', tint: '#04707f' },
   { key: 'friendsSeeEvents', icon: 'users', tint: '#ec4899' },
   { key: 'progressVisible', icon: 'chart', tint: '#10b981' },
 ] as const satisfies readonly { key: string; icon: IconName; tint: string }[];
@@ -360,7 +360,7 @@ export default function EditProfilePage() {
         </Link>
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-3">{t.crumbs}</p>
-          <h1 className="truncate text-[24px] text-ink-900 sm:text-[30px]">{t.title}</h1>
+          <h1 className="truncate text-[28px] leading-tight text-ink sm:text-[44px]">{t.title}</h1>
         </div>
         <div className="hidden items-center gap-3 lg:flex">
           {dirty && (
@@ -454,7 +454,7 @@ export default function EditProfilePage() {
                       type="button"
                       aria-pressed={grade === item}
                       onClick={() => patch({ grade: item })}
-                      className={`h-10 rounded-[10px] text-sm font-bold tabular-nums transition-colors ${
+                      className={`h-10 rounded-[14px] text-sm font-bold tabular-nums transition-colors ${
                         grade === item ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line-2 hover:text-ink-900'
                       }`}
                     >
@@ -551,7 +551,7 @@ export default function EditProfilePage() {
             */}
             <div className="rounded-[var(--radius-control)] bg-surface-2 p-2 sm:flex sm:items-center sm:gap-3">
               <div className="flex items-center gap-3 sm:min-w-0 sm:flex-1">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-line text-ink-2">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-line text-ink-2">
                   <Icon name="phone" size={18} />
                 </span>
                 <span className="min-w-0">
@@ -572,7 +572,7 @@ export default function EditProfilePage() {
                 value={phone}
                 onChange={(event) => patch({ phone: event.target.value })}
                 placeholder="+7 700 000 00 00"
-                className="mt-2 h-10 w-full rounded-[10px] bg-surface px-3 text-[15px] tabular-nums text-ink-900 outline-none ring-accent placeholder:text-ink-3 focus:ring-2 sm:mt-0 sm:w-56"
+                className="mt-2 h-10 w-full rounded-[14px] bg-surface px-3 text-[15px] tabular-nums text-ink-900 outline-none ring-accent placeholder:text-ink-3 focus:ring-2 sm:mt-0 sm:w-56"
               />
             </div>
             {phoneError && <p className="-mt-2 text-xs font-semibold text-hot">{phoneError}</p>}
@@ -619,7 +619,7 @@ export default function EditProfilePage() {
           </nav>
           {/* Живой предпросмотр: та же визитка, что на странице профиля. */}
           <section className="rounded-[var(--radius-card)] relative isolate overflow-hidden p-4 text-white">
-            <Aurora variant="dusk" />
+            <CityBackdrop />
             <p className="flex items-center justify-between text-[12px] font-semibold text-white/80">
               {t.preview}
               <span className="inline-flex items-center gap-1">
@@ -637,11 +637,11 @@ export default function EditProfilePage() {
             {interests.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1">
                 {interests.slice(0, 3).map((id) => (
-                  <span key={id} className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">
+                  <span key={id} className="rounded-full bg-white/15 px-2 py-0.5 text-[12px] font-semibold">
                     {interestLabel(id, lang)}
                   </span>
                 ))}
-                {interests.length > 3 && <span className="text-[11px] text-white/80">+{interests.length - 3}</span>}
+                {interests.length > 3 && <span className="text-[12px] text-white/80">+{interests.length - 3}</span>}
               </div>
             )}
             {bio && <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-white/85">{bio}</p>}

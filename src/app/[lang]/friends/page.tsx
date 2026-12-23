@@ -107,11 +107,11 @@ export default function FriendsPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
       <header className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-ink-3">Вместе веселее и не пропустишь дедлайн</p>
-          <h1 className="mt-0.5 text-[28px] font-bold tracking-[-0.02em] text-ink-900 sm:text-[32px]">Друзья</h1>
+          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">Друзья</h1>
+          <p className="mt-2 text-[15px] text-ink-3">Вместе веселее и не пропустишь дедлайн</p>
         </div>
         <a
           href="#invite"
@@ -140,8 +140,8 @@ export default function FriendsPage() {
                 {item.label}
                 {item.count !== undefined && item.count > 0 && (
                   <span
-                    className={`rounded-full px-1.5 text-[11px] ${
-                      item.id === 'requests' ? 'bg-gold text-[#2a1e04]' : 'text-ink-3'
+                    className={`rounded-full px-1.5 text-[12px] ${
+                      item.id === 'requests' ? 'bg-gold text-[#3a2500]' : 'text-ink-3'
                     }`}
                   >
                     {item.count}
@@ -173,7 +173,7 @@ export default function FriendsPage() {
               </div>
             ) : tab === 'friends' ? (
               friends.length === 0 ? (
-                <div className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-8 text-center">
+                <div className="rounded-[var(--radius-card)] bg-surface p-8 text-center">
                   <Icon name="users" size={30} className="mx-auto text-ink-3" />
                   <p className="mt-2 font-semibold text-ink-900">Пока никого — и это нормально</p>
                   <p className="mx-auto mt-1 max-w-sm text-sm text-ink-3">
@@ -259,7 +259,7 @@ export default function FriendsPage() {
                     onClick={() => setGradeOnly((value) => !value)}
                     aria-pressed={gradeOnly}
                     className={`mt-2.5 inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold ${
-                      gradeOnly ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2 ring-1 ring-inset ring-line'
+                      gradeOnly ? 'bg-brand-soft text-brand-ink' : 'bg-surface text-ink-2'
                     }`}
                   >
                     {grade} класс
@@ -270,7 +270,7 @@ export default function FriendsPage() {
                   {results === null ? (
                     <Skeleton className="h-32 w-full" />
                   ) : results.length === 0 ? (
-                    <p className="rounded-[var(--radius-card)] border border-dashed border-line-2 p-5 text-sm text-ink-3">
+                    <p className="rounded-[var(--radius-card)] bg-surface p-5 text-sm text-ink-3">
                       {query.trim().length >= 2 ? 'Никого не нашли. Проверь имя или позови по ссылке.' : 'Начни вводить имя — от двух букв.'}
                     </p>
                   ) : (
@@ -343,38 +343,32 @@ export default function FriendsPage() {
 
 function FriendCard({ friend, together }: { friend: StudentBrief; together: string[] }) {
   return (
-    <article className="flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-4">
-      <div className="flex items-center gap-3">
-        <Avatar name={friend.name} colorId={friend.avatar_color} photoUrl={avatarPhotoUrl(friend.avatar_photo_path)} size={44} />
+    <article className="aj-card relative flex h-full flex-col rounded-[var(--radius-card)] bg-surface p-5">
+      <div className="flex items-center gap-4">
+        <Avatar name={friend.name} colorId={friend.avatar_color} photoUrl={avatarPhotoUrl(friend.avatar_photo_path)} size={60} />
         <div className="min-w-0">
-          <p className="truncate font-semibold text-ink-900">{friend.name}</p>
-          {friend.grade && <p className="text-xs text-ink-3">{friend.grade} класс</p>}
+          <Link href={`/u/${friend.id}`} className="block truncate text-[18px] font-bold tracking-[-0.01em] text-ink outline-none after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand">
+            {friend.name}
+          </Link>
+          {friend.grade && <p className="text-[14px] text-ink-3">{friend.grade} класс</p>}
         </div>
       </div>
       {friend.interests.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {friend.interests.slice(0, 3).map((id) => (
-            <span key={id} className="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-ink-2">
+            <span key={id} className="rounded-full bg-surface-2 px-3 py-1 text-[13px] font-semibold text-ink-2">
               {interestTitle(id)}
             </span>
           ))}
         </div>
       )}
       {together.length > 0 && (
-        <p className="mt-3 flex gap-1.5 rounded-[10px] bg-gold-soft px-2.5 py-2 text-xs font-semibold text-gold-ink">
+        <p className="mt-3 flex gap-1.5 rounded-[14px] bg-gold-soft px-2.5 py-2 text-xs font-semibold text-gold-ink">
           <Icon name="flame" size={13} className="mt-px shrink-0" />
           Тоже идёт: {together.slice(0, 2).join(' · ')}
           {together.length > 2 && ` и ещё ${together.length - 2}`}
         </p>
       )}
-      <div className="mt-auto pt-3">
-        <Link
-          href={`/u/${friend.id}`}
-          className="inline-flex h-9 items-center rounded-[10px] bg-surface-2 px-3 text-xs font-semibold text-ink-900 hover:bg-line"
-        >
-          Открыть профиль
-        </Link>
-      </div>
     </article>
   );
 }

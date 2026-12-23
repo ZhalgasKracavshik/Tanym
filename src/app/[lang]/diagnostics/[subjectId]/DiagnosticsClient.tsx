@@ -246,7 +246,7 @@ export function DiagnosticsClient({ subjectId }: { subjectId: string }) {
           <Icon name={subject.icon} size={14} />
           {subject.title}
         </Badge>
-        <h1 className="mt-2 text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+        <h1 className="mt-2 text-[34px] leading-[1.05] sm:text-[48px]">{t.title}</h1>
         <p className="mt-4 text-ink-500">{t.introText(questions.length)}</p>
 
         <Button size="lg" className="mt-10" onClick={() => setStage('quiz')}>
@@ -266,7 +266,7 @@ export function DiagnosticsClient({ subjectId }: { subjectId: string }) {
           лежит прямо на фоне. Номер вопроса набран подписью, чтобы не спорить
           с условием задания: на этом экране крупнее всего должен быть вопрос.
         */}
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-400">
+        <p className="text-[13px] font-medium text-ink-400">
           {t.question(current + 1, questions.length)}
         </p>
         <div aria-hidden className="mt-2 h-2 w-full overflow-hidden rounded-full bg-ink-100">
@@ -304,7 +304,7 @@ export function DiagnosticsClient({ subjectId }: { subjectId: string }) {
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
             placeholder={t.numericPlaceholder}
-            className="mt-4 w-full rounded-xl border border-ink-200 px-4 py-3 text-ink-900 outline-none focus:border-brand-500"
+            className="mt-4 w-full rounded-xl border border-transparent bg-surface-2 px-4 py-3 text-ink-900 outline-none focus:border-brand-500"
           />
         )}
 

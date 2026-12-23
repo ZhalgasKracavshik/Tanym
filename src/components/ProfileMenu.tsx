@@ -28,6 +28,8 @@ import { pluralRu } from '@/lib/plural';
 import type { Dict } from '@/lib/i18n';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
+import { ThemeSwitch } from './Switches';
+import { canPropose } from '@/lib/roles';
 
 const TEXT: Dict<{
   open: string;
@@ -42,6 +44,7 @@ const TEXT: Dict<{
   propose: string;
   settings: string;
   language: string;
+  theme: string;
   signOut: string;
 }> = {
   ru: {
@@ -60,6 +63,7 @@ const TEXT: Dict<{
     propose: 'Предложить событие',
     settings: 'Настройки',
     language: 'Язык',
+    theme: 'Тема',
     signOut: 'Выйти',
   },
   kk: {
@@ -75,6 +79,7 @@ const TEXT: Dict<{
     propose: 'Іс-шара ұсыну',
     settings: 'Баптаулар',
     language: 'Тіл',
+    theme: 'Тақырып',
     signOut: 'Шығу',
   },
   en: {
@@ -90,6 +95,7 @@ const TEXT: Dict<{
     propose: 'Suggest an event',
     settings: 'Settings',
     language: 'Language',
+    theme: 'Theme',
     signOut: 'Log out',
   },
 };
@@ -119,6 +125,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile?.avatar_photo_path);
   const counts = { saved: 0, applied: 0, participated: 0 };
   for (const id of ids ?? []) counts[(statuses?.get(id) ?? 'saved') as keyof typeof counts] += 1;
+  const role = profile?.role;
   const summary = [
     counts.saved && t.saved(counts.saved),
     counts.applied && t.applied(counts.applied),
@@ -127,8 +134,8 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: '/profile', label: t.profile, icon: 'user' },
-    { href: '/dashboard', label: t.myPath, icon: 'columns' },
-    { href: '/events/new', label: t.propose, icon: 'plus' },
+    ...(role === 'student' || role === 'teacher' ? [{ href: '/dashboard', label: t.myPath, icon: 'compass' as const }] : []),
+    ...(canPropose(role) ? [{ href: '/events/new', label: t.propose, icon: 'plus' as const }] : []),
     { href: '/settings', label: t.settings, icon: 'settings' },
   ];
 
@@ -137,7 +144,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
       <DropdownMenu.Trigger
         aria-label={urgent ? `${t.open}. ${t.urgent(urgent)}` : t.open}
         className={`group flex shrink-0 items-center gap-2 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
-          showName ? 'border border-ink-200 bg-surface py-1 pl-1 pr-3 hover:border-ink-300 data-[state=open]:border-ink-400' : 'p-0.5'
+          showName ? 'bg-surface py-1 pl-1 pr-3 hover:bg-surface-2' : 'p-0.5'
         }`}
       >
         <span className="relative">
@@ -146,12 +153,12 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
             colorId={profile?.avatar_color}
             photoUrl={photo}
             size={size}
-            className="ring-2 ring-white transition-shadow group-data-[state=open]:ring-ink-900/10"
+            className="ring-2 ring-surface-2 transition-shadow group-data-[state=open]:ring-brand"
           />
           {urgent > 0 && (
             <span
               aria-hidden
-              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-hot px-1 text-[12px] font-bold leading-none text-white ring-2 ring-surface"
             >
               {urgent}
             </span>
@@ -172,7 +179,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-[min(18rem,calc(100vw-24px))] rounded-2xl bg-surface p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_140ms_ease-out]"
+          className="z-[70] w-[min(19rem,calc(100vw-24px))] rounded-[24px] bg-raised p-1.5 shadow-[var(--shadow-float)] data-[state=open]:animate-[menu-in_180ms_var(--ease-out-expo)]"
         >
           {/* Карточка: кто я и что у меня в «Моих событиях». */}
           <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
@@ -184,9 +191,11 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
               </p>
             </div>
           </div>
-          <p className="mx-3 mb-2 rounded-lg bg-ink-50 px-2.5 py-2 text-xs font-medium text-ink-600">
-            {summary.length ? summary.join(' · ') : t.nothingSaved}
-          </p>
+          {(role === 'student' || role === 'teacher') && (
+            <p className="mx-3 mb-2 rounded-xl bg-surface-2 px-3 py-2 text-xs font-medium text-ink-2">
+              {summary.length ? summary.join(' · ') : t.nothingSaved}
+            </p>
+          )}
           {urgent > 0 && (
             <DropdownMenu.Item asChild className={`${itemClass} text-danger-700 data-[highlighted]:bg-danger-50 data-[highlighted]:text-danger-700`}>
               <Link href="/dashboard">
@@ -212,7 +221,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
           {/* Язык — тремя кнопками в одну строку: переключение без подменю. */}
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
             <span className="text-xs font-semibold text-ink-500">{t.language}</span>
-            <div className="flex rounded-lg border border-ink-200 p-0.5" role="group" aria-label={t.language}>
+            <div className="flex rounded-xl bg-surface-2 p-0.5" role="group" aria-label={t.language}>
               {LANGUAGES.map((item) => (
                 <DropdownMenu.Item
                   key={item.id}
@@ -223,13 +232,18 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
                   aria-checked={state.language === item.id}
                   role="menuitemradio"
                   className={`min-w-9 cursor-pointer rounded-md px-2 py-1.5 text-center text-xs font-semibold outline-none data-[highlighted]:ring-2 data-[highlighted]:ring-brand-300 ${
-                    state.language === item.id ? 'bg-ink-900 text-bg' : 'text-ink-500'
+                    state.language === item.id ? 'bg-brand text-on-brand' : 'text-ink-500'
                   }`}
                 >
                   {item.label}
                 </DropdownMenu.Item>
               ))}
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 px-3 pb-1.5">
+            <span className="text-xs font-semibold text-ink-500">{t.theme}</span>
+            <ThemeSwitch className="w-[132px]" />
           </div>
 
           <DropdownMenu.Separator className="my-1 h-px bg-ink-100" />
@@ -239,7 +253,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
             // signOut сам уводит на лендинг (useSchoolAuth).
             onSelect={() => void signOut()}
           >
-            <Icon name="arrow-left" size={18} />
+            <Icon name="logout" size={18} />
             {t.signOut}
           </DropdownMenu.Item>
         </DropdownMenu.Content>

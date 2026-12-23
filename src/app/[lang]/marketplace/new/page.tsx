@@ -29,7 +29,6 @@ export default function NewListingPage() {
     <CreatePageShell
       backHref="/marketplace"
       backLabel="К возможностям"
-      kicker="Возможности"
       title="Разместить карточку"
       requireRole={['student', 'teacher', 'moderator', 'admin']}
     >
