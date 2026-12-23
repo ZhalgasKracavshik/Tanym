@@ -1,718 +1,644 @@
 'use client';
 
 /**
- * Профиль: витрина, а не форма.
+ * Свой профиль: визитка, ближайший срок, события по статусам, портфолио.
  *
- * Без пустой обложки: сверху компактная шапка с аватаром, ролью и
- * действиями, под ней личные цифры, заполненность профиля, события по
- * статусам (переключатель), достижения и правая колонка с «О себе»,
- * интересами, соцсетями, связью с родителем и быстрыми ссылками.
- * Правка живёт на /profile/edit, настройки на /settings.
- *
- * Старые адреса (?tab=settings, ?tab=family) ведут в нужный раздел настроек:
- * на них ссылаются письма, которые уже ушли.
+ * Правка живёт на /profile/edit, настройки на /settings: до обеих одно
+ * нажатие из визитки. Старые адреса (?tab=settings, ?tab=family) ведут в
+ * нужный раздел настроек, на них ссылаются уже отправленные письма.
  */
 
-import Link, { useRouter } from '@/lib/navigation';
-import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { CenterProfile } from '@/components/CenterProfile';
-import { useStore } from '@/components/StoreProvider';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
-import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
-import { ROLE_LABELS } from '@/lib/roles';
-import { interestLabel, knowledgeLevelText } from '@/lib/profileFields';
-import { parseSocialLinks, platformMeta, shortenUrl } from '@/lib/social';
-import { LEVEL_TITLES, PLACE_TITLES } from '@/lib/portfolio';
-import type { Dict } from '@/lib/i18n';
-import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
-import { pluralEn, pluralRu } from '@/lib/plural';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Avatar } from '@/components/Avatar';
-import { CityBackdrop } from '@/components/city/CityBackdrop';
+import { CenterProfile } from '@/components/CenterProfile';
+import { InviteSheet } from '@/components/friends/FriendParts';
 import { Icon, type IconName } from '@/components/Icon';
-import { NavPill } from '@/components/NavPill';
-import { EventCard } from '@/components/EventCard';
+import { LoadFailed } from '@/components/LoadFailed';
 import { ParentLinkCard } from '@/components/ParentLinkCard';
-import { portfolioPoints, usePortfolio } from '@/components/Portfolio';
-import { Skeleton } from '@/components/ui';
+import { portfolioPoints, usePortfolioState } from '@/components/Portfolio';
+import { AboutCard, EventsByStatus, HERO_GLASS, HERO_SOLID, HeroTag, InterestsCard, ProfileCard, ProfileHero, SocialsCard } from '@/components/profile/ProfileParts';
+import { useStore } from '@/components/StoreProvider';
+import { Button, ButtonLink, EmptyState, MoreLink, Skeleton } from '@/components/ui';
+import { toast } from '@/components/ui/Toast';
+import { daysLeftUntil, deadlinesIcs, eventStatus, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
+import type { Dict } from '@/lib/i18n';
+import Link, { useLocale, useRouter } from '@/lib/navigation';
+import { pluralEn, pluralRu } from '@/lib/plural';
+import { LEVEL_TITLES, PLACE_TITLES, type PortfolioAchievement } from '@/lib/portfolio';
+import { knowledgeLevelText } from '@/lib/profileFields';
+import { ROLE_LABELS } from '@/lib/roles';
+import { parseSocialLinks } from '@/lib/social';
+import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
+import { useFamily } from '@/lib/supabase/family';
+import { useMySchool } from '@/lib/supabase/schools';
+import { useSchoolAuth, type SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 
-const T: Dict<{
+type Gap = 'photo' | 'bio' | 'interests' | 'socials' | 'grade' | 'level';
+
+const TEXT: Dict<{
+  title: string;
   grade: (n: number) => string;
   edit: string;
-  share: string;
-  copied: string;
-  steps: Record<SaveStatus, string>;
-  achievements: string;
-  points: string;
-  myEvents: string;
-  myPath: string;
-  all: string;
-  emptyEvents: string;
-  emptyGroup: string;
-  openAfisha: string;
-  portfolio: string;
-  addAchievement: string;
-  emptyPortfolio: string;
-  pending: string;
-  rejected: string;
-  about: string;
-  interests: string;
-  whereFind: string;
-  change: string;
-  noSocials: string;
-  children: string;
-  childrenHint: string;
-  quick: string;
+  preview: string;
   settings: string;
-  settingsHint: string;
-  friends: string;
   notifications: string;
-  publicProfile: string;
-  completeness: string;
-  completeHint: string;
-  fill: Record<'photo' | 'bio' | 'interests' | 'socials' | 'grade' | 'level', string>;
-  complete: string;
+  photo: string;
+  goal: string;
+  level: (title: string) => string;
+  share: string;
+  filled: (percent: number) => string;
+  gaps: Record<Gap, string>;
   nearest: string;
   nearestNone: string;
   days: (n: number) => string;
+  today: string;
   until: (date: string) => string;
-  calendarAll: string;
-  goal: string;
+  calendar: (n: number) => string;
+  calendarDone: string;
+  events: string;
+  path: string;
+  eventsEmpty: string;
+  eventsEmptyText: string;
+  toEvents: string;
+  portfolio: string;
+  points: (n: number) => string;
+  addAward: string;
+  portfolioEmpty: string;
+  pending: string;
+  rejected: string;
+  city: string;
+  about: string;
+  aboutEmpty: string;
+  change: string;
+  socialsEmpty: string;
+  children: string;
+  childrenEmpty: string;
 }> = {
   ru: {
+    title: 'Профиль',
     grade: (n) => `${n} класс`,
     edit: 'Редактировать',
-    share: 'Ссылка на профиль',
-    copied: 'Ссылка скопирована',
-    steps: { saved: 'В планах', applied: 'Заявка подана', participated: 'Участие' },
-    achievements: 'Достижения',
-    points: 'баллов',
-    myEvents: 'Мои события',
-    myPath: 'Мой путь',
-    all: 'Все',
-    emptyEvents: 'Сохраняй олимпиады и конкурсы из афиши закладкой, они появятся здесь по статусам.',
-    emptyGroup: 'В этом статусе пока пусто.',
-    openAfisha: 'Открыть афишу',
-    portfolio: 'Портфолио',
-    addAchievement: 'Добавить',
-    emptyPortfolio: 'Добавь грамоту, фото или ссылку на результат. После одобрения в твоём городе вырастет здание.',
-    pending: 'на проверке',
-    rejected: 'отклонено',
-    about: 'О себе',
-    interests: 'Интересы',
-    whereFind: 'Где найти',
-    change: 'Изменить',
-    noSocials: 'Добавь Telegram или Instagram, так проще собрать команду на хакатон.',
-    children: 'Дети',
-    childrenHint: 'Сохранённые события детей и сроки регистрации',
-    quick: 'Быстрые ссылки',
+    preview: 'Как видят другие',
     settings: 'Настройки',
-    settingsHint: 'уведомления, тема, пароль',
-    friends: 'Друзья',
     notifications: 'Уведомления',
-    publicProfile: 'Как меня видят другие',
-    completeness: 'Профиль заполнен',
-    completeHint: 'Чем полнее профиль, тем точнее подборка событий.',
-    fill: {
-      photo: 'Фото',
-      bio: 'О себе',
-      interests: 'Интересы',
-      socials: 'Соцсети',
-      grade: 'Класс',
-      level: 'Уровень подготовки',
-    },
-    complete: 'Профиль заполнен полностью.',
-    nearest: 'Ближайший мой срок',
-    nearestNone: 'Сохрани событие в афише, и здесь появится отсчёт до конца регистрации.',
-    days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
-    until: (date) => `подать до ${date}`,
-    calendarAll: 'Все сроки в календарь',
+    photo: 'Сменить фото',
     goal: 'Цель',
+    level: (title) => `Уровень: ${title.toLowerCase()}`,
+    share: 'Поделиться',
+    filled: (percent) => `Профиль заполнен на ${percent}%`,
+    gaps: { photo: 'Фото', bio: 'О себе', interests: 'Интересы', socials: 'Соцсети', grade: 'Класс', level: 'Уровень' },
+    nearest: 'Ближайший срок',
+    nearestNone: 'Сохранённое событие появится здесь с отсчётом до конца регистрации.',
+    days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    today: 'сегодня',
+    until: (date) => `Подать заявку до ${date}`,
+    calendar: (n) => (n === 1 ? 'В календарь' : 'Все сроки в календарь'),
+    calendarDone: 'Файл календаря готов, открой его',
+    events: 'Мои события',
+    path: 'Мой путь',
+    eventsEmpty: 'Пока ничего не сохранено',
+    eventsEmptyText: 'Нажми на закладку у олимпиады или конкурса, и событие появится здесь вместе со сроком.',
+    toEvents: 'Открыть афишу',
+    portfolio: 'Портфолио',
+    points: (n) => `${n} ${pluralRu(n, 'балл', 'балла', 'баллов')}`,
+    addAward: 'Добавить достижение',
+    portfolioEmpty: 'Грамота, фото или ссылка на результат. После проверки в твоём городе вырастет здание.',
+    pending: 'на проверке',
+    rejected: 'нужно исправить',
+    city: 'Мой город',
+    about: 'О себе',
+    aboutEmpty: 'Пара слов о том, чем занимаешься: по ним проще найти команду.',
+    change: 'Изменить',
+    socialsEmpty: 'Telegram или Instagram, чтобы друзья могли написать.',
+    children: 'Дети',
+    childrenEmpty: 'Добавьте ребёнка по коду из его профиля, и здесь появятся его события и сроки.',
   },
   kk: {
-    grade: (n) => `${n} сынып`,
+    title: 'Профиль',
+    grade: (n) => `${n}-сынып`,
     edit: 'Өңдеу',
-    share: 'Профиль сілтемесі',
-    copied: 'Сілтеме көшірілді',
-    steps: { saved: 'Жоспарда', applied: 'Өтінім берілді', participated: 'Қатысу' },
-    achievements: 'Жетістіктер',
-    points: 'ұпай',
-    myEvents: 'Менің іс-шараларым',
-    myPath: 'Менің жолым',
-    all: 'Барлығы',
-    emptyEvents: 'Афишадан олимпиадалар мен байқауларды бетбелгімен сақта, олар осында мәртебесі бойынша шығады.',
-    emptyGroup: 'Бұл мәртебеде әзірге бос.',
-    openAfisha: 'Афишаны ашу',
-    portfolio: 'Портфолио',
-    addAchievement: 'Қосу',
-    emptyPortfolio: 'Мақтау қағазын, фотосуретті немесе нәтижеге сілтемені тіркеңіз. Расталған соң қалаңызда ғимарат бой көтереді.',
-    pending: 'тексерілуде',
-    rejected: 'қабылданбады',
-    about: 'Өзім туралы',
-    interests: 'Қызығушылықтар',
-    whereFind: 'Қайдан табуға болады',
-    change: 'Өзгерту',
-    noSocials: 'Telegram не Instagram қос, хакатонға команда жинау оңайырақ болады.',
-    children: 'Балалар',
-    childrenHint: 'Балалардың сақталған іс-шаралары мен тіркеу мерзімдері',
-    quick: 'Жылдам сілтемелер',
+    preview: 'Басқалар қалай көреді',
     settings: 'Баптаулар',
-    settingsHint: 'хабарламалар, тақырып, құпия сөз',
-    friends: 'Достар',
     notifications: 'Хабарламалар',
-    publicProfile: 'Мені басқалар қалай көреді',
-    completeness: 'Профиль толтырылды',
-    completeHint: 'Профиль толық болған сайын іс-шаралар іріктемесі дәлірек.',
-    fill: {
-      photo: 'Фото',
-      bio: 'Өзім туралы',
-      interests: 'Қызығушылықтар',
-      socials: 'Әлеуметтік желілер',
-      grade: 'Сынып',
-      level: 'Дайындық деңгейі',
-    },
-    complete: 'Профиль толық толтырылған.',
-    nearest: 'Менің ең жақын мерзімім',
-    nearestNone: 'Афишадан іс-шараны сақта, мұнда тіркеу аяқталғанға дейінгі кері санақ шығады.',
-    days: () => 'күн',
-    until: (date) => `${kkUntil(date)} тапсыру`,
-    calendarAll: 'Барлық мерзімді күнтізбеге',
+    photo: 'Фотоны ауыстыру',
     goal: 'Мақсат',
+    level: (title) => `Деңгей: ${title.toLowerCase()}`,
+    share: 'Бөлісу',
+    filled: (percent) => `Профиль ${percent}% толтырылған`,
+    gaps: { photo: 'Фото', bio: 'Өзім туралы', interests: 'Қызығушылықтар', socials: 'Әлеуметтік желілер', grade: 'Сынып', level: 'Деңгей' },
+    nearest: 'Ең жақын мерзім',
+    nearestNone: 'Сақталған іс-шара тіркеу аяқталғанша кері санақпен осында шығады.',
+    days: () => 'күн',
+    today: 'бүгін',
+    until: (date) => `${kkUntil(date)} өтінім беру керек`,
+    calendar: (n) => (n === 1 ? 'Күнтізбеге' : 'Барлық мерзімді күнтізбеге'),
+    calendarDone: 'Күнтізбе файлы дайын, оны аш',
+    events: 'Іс-шараларым',
+    path: 'Менің жолым',
+    eventsEmpty: 'Әзірге ештеңе сақталмаған',
+    eventsEmptyText: 'Олимпиаданың не байқаудың жанындағы бетбелгіні бас, сонда ол мерзімімен бірге осында шығады.',
+    toEvents: 'Афишаны ашу',
+    portfolio: 'Портфолио',
+    points: (n) => `${n} балл`,
+    addAward: 'Жетістік қосу',
+    portfolioEmpty: 'Мақтау қағазы, фото немесе нәтижеге сілтеме. Тексерілген соң қалаңда ғимарат бой көтереді.',
+    pending: 'тексерілуде',
+    rejected: 'түзету керек',
+    city: 'Менің қалам',
+    about: 'Өзім туралы',
+    aboutEmpty: 'Немен айналысатының туралы бір-екі сөз: команда табу оңайырақ болады.',
+    change: 'Өзгерту',
+    socialsEmpty: 'Достарың жаза алуы үшін Telegram не Instagram.',
+    children: 'Балалар',
+    childrenEmpty: 'Баланы оның профиліндегі код арқылы қосыңыз, сонда іс-шаралары мен мерзімдері осында шығады.',
   },
   en: {
+    title: 'Profile',
     grade: (n) => `Grade ${n}`,
     edit: 'Edit profile',
-    share: 'Profile link',
-    copied: 'Link copied',
-    steps: { saved: 'Planned', applied: 'Applied', participated: 'Took part' },
-    achievements: 'Achievements',
-    points: 'points',
-    myEvents: 'My events',
-    myPath: 'My path',
-    all: 'All',
-    emptyEvents: 'Bookmark olympiads and contests in the listings and they will show up here by status.',
-    emptyGroup: 'Nothing in this status yet.',
-    openAfisha: 'Open listings',
-    portfolio: 'Portfolio',
-    addAchievement: 'Add',
-    emptyPortfolio: 'Submit a certificate, photo or link to your results. A building in your city will grow after approval.',
-    pending: 'in review',
-    rejected: 'declined',
-    about: 'About me',
-    interests: 'Interests',
-    whereFind: 'Find me on',
-    change: 'Edit',
-    noSocials: 'Add Telegram or Instagram so it is easier to team up for a hackathon.',
-    children: 'Children',
-    childrenHint: 'Children’s saved events and sign-up deadlines',
-    quick: 'Quick links',
+    preview: 'How others see me',
     settings: 'Settings',
-    settingsHint: 'notifications, theme, password',
-    friends: 'Friends',
     notifications: 'Notifications',
-    publicProfile: 'How others see me',
-    completeness: 'Profile complete',
-    completeHint: 'The fuller your profile, the better the event picks.',
-    fill: {
-      photo: 'Photo',
-      bio: 'About me',
-      interests: 'Interests',
-      socials: 'Social links',
-      grade: 'Grade',
-      level: 'Skill level',
-    },
-    complete: 'Your profile is complete.',
-    nearest: 'My nearest deadline',
-    nearestNone: 'Save an event in the listings and a countdown to its deadline appears here.',
-    days: (n) => pluralEn(n, 'day', 'days'),
-    until: (date) => `apply by ${date}`,
-    calendarAll: 'All deadlines to calendar',
+    photo: 'Change photo',
     goal: 'Goal',
+    level: (title) => `Level: ${title.toLowerCase()}`,
+    share: 'Share',
+    filled: (percent) => `Your profile is ${percent}% complete`,
+    gaps: { photo: 'Photo', bio: 'About', interests: 'Interests', socials: 'Social links', grade: 'Grade', level: 'Level' },
+    nearest: 'Nearest deadline',
+    nearestNone: 'A saved event shows up here with a countdown to the end of registration.',
+    days: (n) => pluralEn(n, 'day', 'days'),
+    today: 'today',
+    until: (date) => `Apply by ${date}`,
+    calendar: (n) => (n === 1 ? 'Add to calendar' : 'All deadlines to calendar'),
+    calendarDone: 'The calendar file is ready, open it',
+    events: 'My events',
+    path: 'My path',
+    eventsEmpty: 'Nothing saved yet',
+    eventsEmptyText: 'Tap the bookmark on an olympiad or a contest and it appears here with its deadline.',
+    toEvents: 'Open events',
+    portfolio: 'Portfolio',
+    points: (n) => `${n} ${pluralEn(n, 'point', 'points')}`,
+    addAward: 'Add an achievement',
+    portfolioEmpty: 'A certificate, a photo or a link to the result. Once checked, a building rises in your city.',
+    pending: 'under review',
+    rejected: 'needs a fix',
+    city: 'My city',
+    about: 'About me',
+    aboutEmpty: 'A few words about what you do make it easier to find a team.',
+    change: 'Edit',
+    socialsEmpty: 'Telegram or Instagram so that friends can write to you.',
+    children: 'Children',
+    childrenEmpty: 'Add your child with the code from their profile to see their events and deadlines here.',
   },
 };
 
-const STEPS: { id: SaveStatus; icon: IconName; tone: string }[] = [
-  { id: 'saved', icon: 'bookmark', tone: 'text-ink-900' },
-  { id: 'applied', icon: 'check', tone: 'text-ok' },
-  { id: 'participated', icon: 'trophy', tone: 'text-gold-ink' },
-];
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Profile />
+    </Suspense>
+  );
+}
 
-/* Карточка — ступень поверхности, без рамки и тени (docs/design.md). */
-const box = 'rounded-[var(--radius-card)] bg-surface';
+function Shell({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">{children}</div>;
+}
 
-function ProfileView() {
+function Loading() {
+  return (
+    <Shell>
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <Skeleton className="h-[340px] rounded-[28px]" />
+        <Skeleton className="h-[240px] rounded-[28px] lg:h-full" />
+      </div>
+      <Skeleton className="mt-6 h-64 rounded-[var(--radius-card)]" />
+    </Shell>
+  );
+}
+
+function Profile() {
   const router = useRouter();
   const tab = useSearchParams().get('tab');
-  const { state } = useStore();
-  const lang = state.language;
-  const t = T[lang];
-  const { profile, loading, schoolClass } = useSchoolAuth();
-  const events = usePublishedEvents();
-  const { ids: savedIds, statuses, toggle } = useSavedEvents();
-  const portfolio = usePortfolio(profile?.role === 'student' ? profile.id : null);
-  const [filter, setFilter] = useState<SaveStatus | 'all'>('all');
-  const [copied, setCopied] = useState(false);
+  const { profile, loading } = useSchoolAuth();
 
-  // Старые ссылки из писем и закладок ведут в нужный раздел настроек.
   useEffect(() => {
     if (tab === 'settings') router.replace('/settings');
     else if (tab === 'family') router.replace('/settings/family');
   }, [tab, router]);
 
-  if (loading || !profile) {
-    return (
-      <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
+  if (loading || !profile) return <Loading />;
   if (profile.role === 'center') return <CenterProfile />;
+  return profile.role === 'parent' ? <ParentProfile profile={profile} /> : <OwnProfile profile={profile} />;
+}
 
-  const role = profile.role;
-  const isParent = role === 'parent';
-  const isStudent = role === 'student';
+/* ------------------------------------------------------------------ */
+/*  Визитка                                                            */
+/* ------------------------------------------------------------------ */
+
+function OwnHero({ profile, details, gaps = [], total = 0, tags = [] }: { profile: SchoolProfile; details: (string | null)[]; gaps?: Gap[]; total?: number; tags?: string[] }) {
+  const { state } = useStore();
+  const lang = state.language;
+  const t = TEXT[lang];
+  const [inviting, setInviting] = useState(false);
+  const isStudent = profile.role === 'student';
+  const code = isStudent ? profile.friend_code : null;
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
-  const level = knowledgeLevelText(profile.knowledge_level, lang);
-  const subtitle = [ROLE_LABELS[role]?.[lang], isStudent && profile.grade ? t.grade(profile.grade) : null, schoolClass?.name ?? null]
-    .filter(Boolean)
-    .join(' · ');
-  const interests = (profile.interests ?? []).map((id) => interestLabel(id, lang));
-  const socials = parseSocialLinks(profile.social_links);
-
-  const saved = (events ?? []).filter((event) => savedIds?.has(event.id));
-  const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
-  const counts = Object.fromEntries(STEPS.map((step) => [step.id, saved.filter((e) => statusOf(e) === step.id).length])) as Record<
-    SaveStatus,
-    number
-  >;
-  const shown = saved
-    .filter((event) => filter === 'all' || statusOf(event) === filter)
-    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
-
-  const approved = (portfolio ?? []).filter((item) => item.status === 'approved');
-  const points = portfolioPoints(portfolio);
-  const recent = [...(portfolio ?? [])].sort((a, b) => b.happenedOn.localeCompare(a.happenedOn)).slice(0, 3);
-
-  // Заполненность: только поля, которые реально влияют на подборку и поиск команды.
-  const checks: { id: keyof (typeof t)['fill']; ok: boolean; href: string }[] = isParent
-    ? [{ id: 'photo', ok: Boolean(photo), href: '/profile/edit#photo' }]
-    : [
-        { id: 'photo', ok: Boolean(photo), href: '/profile/edit#photo' },
-        ...(isStudent ? [{ id: 'grade' as const, ok: Boolean(profile.grade), href: '/profile/edit#basics' }] : []),
-        { id: 'interests', ok: (profile.interests ?? []).length > 0, href: '/profile/edit#interests' },
-        { id: 'bio', ok: Boolean(profile.bio), href: '/profile/edit#basics' },
-        ...(isStudent ? [{ id: 'level' as const, ok: Boolean(profile.knowledge_level), href: '/profile/edit#basics' }] : []),
-        { id: 'socials', ok: socials.length > 0, href: '/profile/edit#contacts' },
-      ];
-  const done = checks.filter((item) => item.ok).length;
-  const percent = Math.round((done / checks.length) * 100);
-  const missing = checks.filter((item) => !item.ok);
-
-  // Ближайший срок среди сохранённых, по которым ещё можно подать заявку.
-  const upcoming = saved.filter((event) => {
-    const status = eventStatus(event);
-    return (status === 'open' || status === 'closing-soon') && statusOf(event) === 'saved';
-  });
-  const nearest = [...upcoming].sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline))[0] ?? null;
-  const nearestDays = nearest ? Math.max(0, daysLeftUntil(nearest.registrationDeadline)) : 0;
-  const goal = profile.target_label || profile.goal_custom || null;
-
-  function downloadCalendar() {
-    const ics = deadlinesIcs(upcoming, (id) => `${window.location.origin}/${lang === 'kk' ? 'kz' : lang}/events/${id}`);
-    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'altynjol-deadlines.ics';
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function share() {
-    const url = `${window.location.origin}/u/${profile!.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      window.open(url, '_blank', 'noopener');
-    }
-  }
-
-  const stats: { label: string; value: string; icon: IconName; tone: string; href?: string }[] = isParent
-    ? []
-    : [
-        ...STEPS.map((step) => ({
-          label: t.steps[step.id],
-          value: events === null ? '–' : String(counts[step.id]),
-          icon: step.icon,
-          tone: step.tone,
-        })),
-        ...(isStudent
-          ? [
-              {
-                label: `${t.achievements} · ${points} ${t.points}`,
-                value: portfolio === null ? '–' : String(approved.length),
-                icon: 'medal' as IconName,
-                tone: 'text-ink-900',
-                href: '/city',
-              },
-            ]
-          : []),
-      ];
-
-  const chip = 'rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm';
+  const percent = total ? Math.round(((total - gaps.length) / total) * 100) : 100;
+  const anchors: Record<Gap, string> = { photo: 'photo', grade: 'basics', bio: 'basics', level: 'basics', interests: 'interests', socials: 'contacts' };
 
   return (
-    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-10">
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        {/* --- Карточка-визитка на фоне города --- */}
-        <section className="relative isolate overflow-hidden rounded-[28px] p-6 text-white sm:p-8">
-            <CityBackdrop />
-          <div className="flex items-start gap-4">
-            <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={88} />
-            <div className="ml-auto flex gap-2">
-              {!isParent && (
-                <button
-                  type="button"
-                  onClick={() => void share()}
-                  aria-label={t.share}
-                  className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white/15 px-3 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/25"
-                >
-                  <Icon name={copied ? 'check' : 'link'} size={15} />
-                  <span className="hidden sm:inline">{copied ? t.copied : t.share}</span>
-                </button>
-              )}
-              <Link
-                href="/profile/edit"
-                className="t-lift inline-flex h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-bold text-[#0b2733]"
-              >
-                <Icon name="pencil" size={15} />
-                {t.edit}
-              </Link>
-            </div>
-          </div>
-          <h1 className="mt-5 break-words text-[34px] leading-none sm:text-[46px]">{profile.name}</h1>
-          <p className="mt-2 text-[15px] font-medium text-white/85">{subtitle}</p>
-          {(level || interests.length > 0 || goal) && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {goal && (
-                <span className={chip}>
-                  {t.goal}: {goal}
-                </span>
-              )}
-              {level && <span className={chip}>{level.title}</span>}
-              {interests.slice(0, 4).map((title) => (
-                <span key={title} className={chip}>
-                  {title}
-                </span>
-              ))}
-              {interests.length > 4 && <span className="px-1 py-1 text-xs font-semibold text-white/80">+{interests.length - 4}</span>}
-            </div>
+    <ProfileHero
+      id={profile.id}
+      name={profile.name}
+      colorId={profile.avatar_color}
+      photo={photo}
+      subtitle={[ROLE_LABELS[profile.role]?.[lang], ...details].filter(Boolean).join(' · ')}
+      overAvatar={
+        <Link
+          href="/profile/edit#photo"
+          aria-label={t.photo}
+          data-tip={t.photo}
+          data-tip-align="start"
+          data-press
+          className="group absolute inset-0 rounded-full outline-none [--press:.95] focus-visible:ring-4 focus-visible:ring-white"
+        >
+          <span className="absolute -bottom-0.5 -right-0.5 grid h-8 w-8 place-items-center rounded-full bg-white text-[#0b2733] shadow-[0_2px_8px_rgb(3_24_38/.3)]">
+            <Icon name="camera" size={17} />
+          </span>
+        </Link>
+      }
+      corner={
+        <span className="flex gap-2">
+          {isStudent && <CornerLink href={`/u/${profile.id}`} icon="eye" label={t.preview} />}
+          <CornerLink href="/settings" icon="settings" label={t.settings} />
+        </span>
+      }
+      actions={
+        <>
+          <ButtonLink href="/profile/edit" size="lg" className={`${HERO_SOLID} max-sm:flex-1 max-sm:px-4`}>
+            <Icon name="pencil" size={19} />
+            {t.edit}
+          </ButtonLink>
+          {code && (
+            <Button size="lg" className={`${HERO_GLASS} max-sm:flex-1 max-sm:px-4`} onClick={() => setInviting(true)}>
+              <Icon name="qr" size={20} />
+              {t.share}
+            </Button>
           )}
-
-          {/* Заполненность — прямо в визитке, а не отдельной карточкой */}
-          <div className="mt-5">
-            <div className="h-2 overflow-hidden rounded-full bg-white/25">
-              <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${percent}%` }} />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-white/85">
-              <span className="font-semibold tabular-nums">
-                {t.completeness} · {percent}%
-              </span>
-              {missing.map((item) => (
-                <Link key={item.id} href={item.href} className="inline-flex items-center gap-1 font-semibold text-white underline-offset-2 hover:underline">
-                  <Icon name="plus" size={12} />
-                  {t.fill[item.id]}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* --- Отсчёт до ближайшего своего срока --- */}
-        {!isParent && (
-          <section className={`rounded-[28px] bg-surface flex flex-col p-6 sm:p-8`}>
-            <p className="text-[15px] font-bold text-ink-2">{t.nearest}</p>
-            {events === null ? (
-              <Skeleton className="mt-4 h-24 w-full" />
-            ) : nearest ? (
-              <>
-                <p className="mt-2 flex items-baseline gap-2">
-                  <span
-                    className={`text-[88px] font-extrabold leading-none tracking-[-0.05em] ${
-                      nearestDays <= 3 ? 'text-hot' : nearestDays <= 7 ? 'text-gold' : 'text-ink-900'
-                    }`}
-                  >
-                    {nearestDays}
-                  </span>
-                  <span className="text-[20px] font-extrabold text-ink">{t.days(nearestDays)}</span>
-                </p>
-                <Link href={`/events/${nearest.id}`} className="mt-3 line-clamp-2 text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink-900 hover:underline">
-                  {nearest.title}
-                </Link>
-                <p className="mt-1 text-sm text-ink-3">{t.until(formatEventDate(nearest.registrationDeadline, lang))}</p>
-                <button
-                  type="button"
-                  onClick={downloadCalendar}
-                  className="t-lift mt-auto inline-flex h-10 items-center justify-center gap-2 self-start rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-bold text-ink-900 hover:bg-line-2 max-lg:mt-4"
-                >
-                  <Icon name="calendar" size={15} />
-                  {t.calendarAll}
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="mt-3 text-sm leading-relaxed text-ink-2">{t.nearestNone}</p>
-                <Link
-                  href="/events"
-                  className="t-lift mt-auto inline-flex h-10 items-center gap-2 self-start rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker max-lg:mt-4"
-                >
-                  {t.openAfisha}
-                  <Icon name="arrow-right" size={15} />
-                </Link>
-              </>
-            )}
-          </section>
-        )}
-      </div>
-
-      {stats.length > 0 && (
-        <div className={`mt-4 grid gap-4 ${stats.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
-          {stats.map((item) => {
-            const inner = (
-              <>
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
-                  <Icon name={item.icon} size={14} />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <span className={`mt-2 block text-[44px] font-extrabold leading-none tracking-[-0.03em] ${item.tone}`}>{item.value}</span>
-              </>
-            );
-            return item.href ? (
-              <Link key={item.label} href={item.href} prefetch={false} className={`${box} aj-card block p-5`}>
-                {inner}
-              </Link>
-            ) : (
-              <div key={item.label} className={`${box} p-5`}>
-                {inner}
-              </div>
-            );
-          })}
+        </>
+      }
+    >
+      {tags.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <HeroTag key={tag}>{tag}</HeroTag>
+          ))}
         </div>
       )}
-
-      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
-        <div className="min-w-0 space-y-8">
-          {/* События — прямо на холсте: карточки событий сами ступень поверхности. */}
-          {!isParent && (
-            <section className="pt-2">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
-                <h2 className="text-[24px] font-extrabold tracking-[-0.02em] text-ink">{t.myEvents}</h2>
-                <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink-900">
-                  {t.myPath}
-                  <Icon name="arrow-right" size={14} />
-                </Link>
-              </div>
-              {saved.length > 0 && (
-                <div role="tablist" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                  {(['all', ...STEPS.map((step) => step.id)] as const).map((id) => {
-                    const on = filter === id;
-                    const n = id === 'all' ? saved.length : counts[id];
-                    return (
-                      <button
-                        key={id}
-                        role="tab"
-                        aria-selected={on}
-                        type="button"
-                        onClick={() => setFilter(id)}
-                        className={`relative isolate inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors ${
-                          on ? 'text-on-marker' : 'bg-surface text-ink-2 hover:text-ink-900'
-                        }`}
-                      >
-                        {on && <NavPill id="profile-filter" className="rounded-full" />}
-                        {id === 'all' ? t.all : t.steps[id]}
-                        <span className={`tabular-nums ${on ? 'opacity-60' : 'text-ink-3'}`}>{n}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {events === null ? (
-                <Skeleton className="h-32 w-full" />
-              ) : saved.length === 0 ? (
-                <div className="rounded-[var(--radius-card)] bg-surface px-4 py-5 text-sm text-ink-2">
-                  {t.emptyEvents}{' '}
-                  <Link href="/events" className="font-semibold text-ink-900 underline underline-offset-2">
-                    {t.openAfisha}
-                  </Link>
-                </div>
-              ) : shown.length === 0 ? (
-                <p className="rounded-[var(--radius-card)] bg-surface px-4 py-5 text-sm text-ink-3">{t.emptyGroup}</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {shown.map((event) => (
-                    <EventCard
-                      key={event.id}
-                      event={event}
-                      lang={lang}
-                      variant="row"
-                      saved={savedIds ? savedIds.has(event.id) : null}
-                      onToggleSave={() => void toggle(event.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
-          {isStudent && (
-            <section className={`${box} p-5 sm:p-6`}>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">{t.portfolio}</h2>
-                <Link
-                  href="/city/submit"
-                  prefetch={false}
-                  className="t-lift inline-flex h-9 items-center gap-1 rounded-[var(--radius-control)] bg-surface-2 px-3 text-[13px] font-bold text-ink-900 hover:bg-line-2"
-                >
-                  <Icon name="plus" size={14} />
-                  {t.addAchievement}
-                </Link>
-              </div>
-              {portfolio === null ? (
-                <Skeleton className="h-20 w-full" />
-              ) : recent.length === 0 ? (
-                <p className="rounded-[var(--radius-control)] bg-surface-2 px-4 py-5 text-sm text-ink-2">{t.emptyPortfolio}</p>
-              ) : (
-                <ul className="-mx-2">
-                  {recent.map((item) => (
-                    <li key={item.id}>
-                      <Link href={`/city/submit#entry-${item.id}`} prefetch={false} className="flex items-center gap-3 rounded-[var(--radius-control)] p-2 hover:bg-surface-2">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-gold-soft text-gold-ink">
-                          <Icon name="medal" size={18} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-bold text-ink-900">{item.title}</span>
-                          <span className="block truncate text-xs text-ink-3">
-                            {LEVEL_TITLES[item.level][lang]} · {PLACE_TITLES[item.place][lang]}
-                            {item.status === 'pending' ? ` · ${t.pending}` : ''}
-                            {item.status === 'rejected' ? ` · ${t.rejected}` : ''}
-                          </span>
-                        </span>
-                        {item.status === 'approved' && (
-                          <span className="shrink-0 text-xs font-bold tabular-nums text-ok">+{item.points}</span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {isParent && (
-            <Link href="/family" className={`${box} t-lift flex items-center gap-3 p-4 hover:bg-surface-2`}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-surface-2 text-ink-900">
-                <Icon name="users" size={20} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold text-ink-900">{t.children}</span>
-                <span className="block text-sm text-ink-3">{t.childrenHint}</span>
-              </span>
-              <Icon name="chevron-right" size={18} className="text-ink-3" />
-            </Link>
-          )}
-        </div>
-
-        <aside className="mt-3 space-y-3 lg:mt-0">
-          {profile.bio && !isParent && (
-            <section className={`${box} p-4`}>
-              <h2 className="text-[13px] font-semibold text-ink-3">{t.about}</h2>
-              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-900 [overflow-wrap:anywhere]">{profile.bio}</p>
-            </section>
-          )}
-
-          {!isParent && (
-            <section className={`${box} p-4`}>
-              <div className="flex items-center justify-between">
-                <h2 className="text-[13px] font-semibold text-ink-3">{t.whereFind}</h2>
-                <Link href="/profile/edit#contacts" className="text-sm font-semibold text-ink-2 hover:text-ink-900">
-                  {t.change}
-                </Link>
-              </div>
-              {socials.length === 0 ? (
-                <p className="mt-1.5 text-sm text-ink-2">{t.noSocials}</p>
-              ) : (
-                <ul className="mt-2 space-y-0.5">
-                  {socials.map((link) => {
-                    const meta = platformMeta(link.platform);
-                    return (
-                      <li key={link.platform}>
-                        <a
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer nofollow"
-                          className="-mx-1.5 flex items-center gap-2.5 rounded-[var(--radius-control)] p-1.5 hover:bg-surface-2"
-                        >
-                          <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[14px] text-white"
-                            style={{ background: meta.color }}
-                          >
-                            <Icon name={meta.icon} size={16} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-bold text-ink-900">{meta.title}</span>
-                            <span className="block truncate text-xs text-ink-3">{shortenUrl(link.url)}</span>
-                          </span>
-                          <Icon name="external" size={14} className="shrink-0 text-ink-3" />
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {isStudent && <ParentLinkCard compact />}
-
-          <nav aria-label={t.quick} className={`${box} p-1.5`}>
-            {[
-              ...(isStudent ? [{ href: `/u/${profile.id}`, icon: 'eye' as IconName, label: t.publicProfile }] : []),
-              ...(!isParent ? [{ href: '/friends', icon: 'users' as IconName, label: t.friends }] : []),
-              { href: '/settings/notifications', icon: 'bell' as IconName, label: t.notifications },
-              { href: '/settings', icon: 'settings' as IconName, label: t.settings, hint: t.settingsHint },
-            ].map((item) => (
+      {gaps.length > 0 && (
+        <div className="mt-6">
+          <p className="text-sm font-semibold text-white">{t.filled(percent)}</p>
+          <div aria-hidden className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-white/25">
+            <span className="block h-full rounded-full bg-gold transition-[width] duration-700 ease-(--ease-out-expo)" style={{ width: `${percent}%` }} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {gaps.slice(0, 3).map((gap) => (
               <Link
-                key={item.href}
-                href={item.href}
-                className="flex items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-2.5 text-sm hover:bg-surface-2"
+                key={gap}
+                href={`/profile/edit#${anchors[gap]}`}
+                data-press
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/18 pl-3 pr-4 text-[15px] font-semibold text-white outline-none backdrop-blur-md hover:bg-white/28 focus-visible:ring-2 focus-visible:ring-white"
               >
-                <Icon name={item.icon} size={17} className="shrink-0 text-ink-3" />
-                <span className="flex-1 font-semibold text-ink-900">{item.label}</span>
-                {'hint' in item && item.hint && <span className="hidden truncate text-xs text-ink-3 xl:inline">{item.hint}</span>}
-                <Icon name="chevron-right" size={15} className="shrink-0 text-ink-3" />
+                <Icon name="plus" size={18} />
+                {t.gaps[gap]}
               </Link>
             ))}
-          </nav>
-        </aside>
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+      {code && <InviteSheet code={code} name={profile.name} open={inviting} onClose={() => setInviting(false)} />}
+    </ProfileHero>
   );
 }
 
-export default function ProfilePage() {
+function CornerLink({ href, icon, label }: { href: string; icon: IconName; label: string }) {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-[1360px] space-y-4 px-4 py-6 sm:px-6">
-          <Skeleton className="h-32 w-full" />
-        </div>
-      }
+    <Link
+      href={href}
+      aria-label={label}
+      data-tip={label}
+      data-tip-align="end"
+      data-press
+      className={`grid h-11 w-11 place-items-center rounded-full outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-white ${HERO_GLASS}`}
     >
-      <ProfileView />
-    </Suspense>
+      <Icon name={icon} size={20} />
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Ученик, учитель, модератор                                         */
+/* ------------------------------------------------------------------ */
+
+function OwnProfile({ profile }: { profile: SchoolProfile }) {
+  const { state } = useStore();
+  const lang = state.language;
+  const t = TEXT[lang];
+  const isStudent = profile.role === 'student';
+  const { school } = useMySchool();
+  const events = usePublishedEvents();
+  const { ids: savedIds, statuses, toggle } = useSavedEvents();
+
+  const socials = parseSocialLinks(profile.social_links);
+  const interests = profile.interests ?? [];
+  const saved = (events ?? []).flatMap((event) => (savedIds?.has(event.id) ? [{ event, status: statuses?.get(event.id) ?? ('saved' as const) }] : []));
+  const loadingEvents = events === null || savedIds === null;
+  const upcoming = saved
+    .filter(({ event, status }) => status === 'saved' && ['open', 'closing-soon'].includes(eventStatus(event)))
+    .map(({ event }) => event)
+    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
+
+  // Только поля, от которых зависят подборка событий и поиск команды.
+  const fields: [Gap, boolean][] = [
+    ['photo', Boolean(state.profile?.avatarPhotoUrl || profile.avatar_photo_path)],
+    ...(isStudent ? ([['grade', Boolean(profile.grade)]] as [Gap, boolean][]) : []),
+    ['interests', interests.length > 0],
+    ['bio', Boolean(profile.bio)],
+    ...(isStudent ? ([['level', Boolean(profile.knowledge_level)]] as [Gap, boolean][]) : []),
+    ['socials', socials.length > 0],
+  ];
+  const goal = isStudent ? profile.target_label || profile.goal_custom : null;
+  const level = isStudent ? knowledgeLevelText(profile.knowledge_level, lang) : null;
+  const edit = (anchor: string) => (
+    <MoreLink href={`/profile/edit#${anchor}`} className="-my-2">
+      {t.change}
+    </MoreLink>
+  );
+
+  return (
+    <Shell>
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <OwnHero
+          profile={profile}
+          details={[isStudent && profile.grade ? t.grade(profile.grade) : null, school?.name ?? null]}
+          gaps={fields.flatMap(([gap, ok]) => (ok ? [] : [gap]))}
+          total={fields.length}
+          tags={[goal && `${t.goal}: ${goal}`, level && t.level(level.title)].filter((tag): tag is string => Boolean(tag))}
+        />
+        <NearestCard loading={loadingEvents} upcoming={upcoming} />
+      </div>
+
+      <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+        <div className="min-w-0 space-y-8">
+          <section>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{t.events}</h2>
+              <MoreLink href="/dashboard">{t.path}</MoreLink>
+            </div>
+            {loadingEvents ? (
+              <Skeleton className="h-32 rounded-[var(--radius-card)]" />
+            ) : saved.length === 0 ? (
+              <EmptyState icon="bookmark" title={t.eventsEmpty} description={t.eventsEmptyText} action={<ButtonLink href="/events">{t.toEvents}</ButtonLink>} />
+            ) : (
+              <EventsByStatus items={saved} mySaved={savedIds} onToggle={(id) => void toggle(id)} />
+            )}
+          </section>
+          {isStudent && <PortfolioCard studentId={profile.id} />}
+        </div>
+
+        <aside className="mt-8 space-y-4 lg:mt-0">
+          {profile.bio ? (
+            <AboutCard title={t.about} bio={profile.bio} aside={edit('basics')} />
+          ) : (
+            <ProfileCard title={t.about} aside={edit('basics')}>
+              <p className="mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.aboutEmpty}</p>
+            </ProfileCard>
+          )}
+          {interests.length > 0 && <InterestsCard ids={interests} aside={edit('interests')} />}
+          <SocialsCard links={socials} aside={edit('contacts')} empty={t.socialsEmpty} />
+          {isStudent && <ParentLinkCard compact />}
+        </aside>
+      </div>
+    </Shell>
+  );
+}
+
+/** Отсчёт до своего ближайшего срока: самое важное после имени. */
+function NearestCard({ loading, upcoming }: { loading: boolean; upcoming: SchoolEvent[] }) {
+  const lang = useStore().state.language;
+  const locale = useLocale();
+  const t = TEXT[lang];
+  const event = upcoming[0];
+  const days = event ? Math.max(0, daysLeftUntil(event.registrationDeadline)) : 0;
+  const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink';
+
+  function toCalendar() {
+    const ics = deadlinesIcs(upcoming, (id) => `${window.location.origin}/${locale}/events/${id}`, lang);
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'altynjol.ics';
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(t.calendarDone, { icon: 'calendar' });
+  }
+
+  return (
+    <section className="flex flex-col rounded-[28px] bg-surface p-5 sm:p-8">
+      <h2 className="text-[17px] font-extrabold tracking-[-0.01em] text-ink">{t.nearest}</h2>
+      {loading ? (
+        <Skeleton className="mt-4 h-32 rounded-[18px]" />
+      ) : event ? (
+        <>
+          <p className={`mt-3 flex items-baseline gap-2.5 font-extrabold ${tone}`}>
+            <span className={`leading-[.9] tracking-[-0.05em] ${days === 0 ? 'text-[56px]' : 'text-[88px]'}`}>{days === 0 ? t.today : days}</span>
+            {days > 0 && <span className="text-[22px] tracking-[-0.02em]">{t.days(days)}</span>}
+          </p>
+          <Link
+            href={`/events/${event.id}`}
+            className="tap mt-4 line-clamp-3 self-start text-pretty rounded-lg text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {event.title}
+          </Link>
+          <p className="mt-1.5 text-[15px] text-ink-2">{t.until(formatEventDate(event.registrationDeadline, lang))}</p>
+          {/* На телефоне те же события идут сразу под карточкой, второй раз их не показываем. */}
+          {upcoming.length > 1 && (
+            <ul className="-mx-2 mt-5 hidden lg:block">
+              {upcoming.slice(1, 3).map((next) => {
+                const left = Math.max(0, daysLeftUntil(next.registrationDeadline));
+                return (
+                  <li key={next.id}>
+                    <Link
+                      href={`/events/${next.id}`}
+                      data-press
+                      className="flex min-h-11 items-center gap-3 rounded-[14px] px-2 text-[15px] outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                    >
+                      <span className="w-20 shrink-0 font-extrabold text-ink">{left === 0 ? t.today : `${left} ${t.days(left)}`}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium text-ink-2">{next.title}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="mt-auto pt-5">
+            <Button variant="secondary" className="max-sm:w-full" onClick={toCalendar}>
+              <Icon name="calendar" size={18} />
+              {t.calendar(upcoming.length)}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.nearestNone}</p>
+          <div className="mt-auto pt-5">
+            <ButtonLink href="/events" variant="soft" className="max-sm:w-full">
+              <Icon name="calendar" size={18} />
+              {t.toEvents}
+            </ButtonLink>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+const AWARD_LOOK: Record<PortfolioAchievement['status'], { icon: IconName; tile: string }> = {
+  approved: { icon: 'medal', tile: 'bg-gold-soft text-gold-ink' },
+  pending: { icon: 'clock', tile: 'bg-surface-2 text-ink-2' },
+  rejected: { icon: 'alert', tile: 'bg-hot-soft text-hot' },
+};
+
+function PortfolioCard({ studentId }: { studentId: string }) {
+  const lang = useStore().state.language;
+  const t = TEXT[lang];
+  const { items, failed, retry } = usePortfolioState(studentId);
+  const points = portfolioPoints(items);
+  // Сначала то, что просит внимания, потом свежие.
+  const recent = [...(items ?? [])]
+    .sort((a, b) => Number(b.status === 'rejected') - Number(a.status === 'rejected') || b.happenedOn.localeCompare(a.happenedOn))
+    .slice(0, 4);
+  const add = (
+    <ButtonLink href="/city/submit" variant="soft">
+      <Icon name="plus" size={18} />
+      {t.addAward}
+    </ButtonLink>
+  );
+
+  if (failed) return <LoadFailed onRetry={retry} />;
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">
+          {t.portfolio}
+          {points > 0 && <span className="ml-2.5 text-[17px] font-bold tracking-normal text-gold-ink">{t.points(points)}</span>}
+        </h2>
+        <MoreLink href="/city">{t.city}</MoreLink>
+      </div>
+      {items === null ? (
+        <Skeleton className="h-40 rounded-[var(--radius-card)]" />
+      ) : recent.length === 0 ? (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[var(--radius-card)] bg-surface p-5">
+          <p className="min-w-0 flex-1 basis-64 text-pretty text-[15px] leading-snug text-ink-2">{t.portfolioEmpty}</p>
+          {add}
+        </div>
+      ) : (
+        <div className="rounded-[var(--radius-card)] bg-surface p-3">
+          <ul>
+            {recent.map((item) => {
+              const look = AWARD_LOOK[item.status];
+              const state = item.status === 'pending' ? t.pending : item.status === 'rejected' ? t.rejected : null;
+              return (
+                <li key={item.id}>
+                  <Link
+                    href={`/city/submit?view=history#entry-${item.id}`}
+                    prefetch={false}
+                    data-press
+                    className="flex items-center gap-3.5 rounded-[18px] p-2 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+                  >
+                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-[16px] ${look.tile}`}>
+                      <Icon name={look.icon} size={22} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ink">{item.title}</span>
+                      <span className="mt-0.5 block truncate text-[13.5px] text-ink-3">
+                        {[state, LEVEL_TITLES[item.level][lang], PLACE_TITLES[item.place][lang]].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                    {item.status === 'approved' && <span className="shrink-0 pr-1 text-[17px] font-extrabold text-gold-ink">+{item.points}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="p-2 pt-3">{add}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Родитель                                                           */
+/* ------------------------------------------------------------------ */
+
+function ParentProfile({ profile }: { profile: SchoolProfile }) {
+  const t = TEXT[useStore().state.language];
+  const { members } = useFamily();
+  const row = 'flex min-h-15 items-center gap-3.5 rounded-[18px] p-2 pr-3 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand';
+  const links: { href: string; icon: IconName; label: string }[] = [
+    { href: '/settings/notifications', icon: 'bell', label: t.notifications },
+    { href: '/settings', icon: 'settings', label: t.settings },
+  ];
+  return (
+    <Shell>
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <OwnHero profile={profile} details={[]} />
+        <div className="space-y-4">
+          <ProfileCard title={t.children}>
+            {members === null ? (
+              <Skeleton className="mt-3 h-16 rounded-[18px]" />
+            ) : members.length === 0 ? (
+              <>
+                <p className="mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.childrenEmpty}</p>
+                <ButtonLink href="/family#add" variant="soft" className="mt-4">
+                  <Icon name="key" size={18} />
+                  {t.children}
+                </ButtonLink>
+              </>
+            ) : (
+              <ul className="-mx-2 -mb-2 mt-2">
+                {members.map((child) => (
+                  <li key={child.id}>
+                    <Link href="/family" data-press className={row}>
+                      <Avatar name={child.name} colorId={child.avatarColor} size={48} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-bold text-ink">{child.name}</span>
+                        {child.grade && <span className="block text-[13.5px] text-ink-3">{t.grade(child.grade)}</span>}
+                      </span>
+                      <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ProfileCard>
+          <nav aria-label={t.settings} className="rounded-[var(--radius-card)] bg-surface p-3">
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} data-press className={row}>
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-surface-2 text-ink">
+                  <Icon name={link.icon} size={20} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{link.label}</span>
+                <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3" />
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </div>
+    </Shell>
   );
 }

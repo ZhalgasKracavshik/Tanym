@@ -179,7 +179,6 @@ export const NAV_TEXT: Dict<{
   },
 };
 
-/** Адрес настроек. Отдельной страницы пока нет — это вкладка профиля. */
 export const SETTINGS_HREF = '/settings';
 
 function visible(items: NavLink[]): NavLink[] {
@@ -249,7 +248,8 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
 
 /** Четыре вкладки нижней панели (пятая — «Ещё»). */
 export function tabLinks(role: SchoolRole | null | undefined, lang: Language): NavLink[] {
-  const t = NAV_TEXT[lang];
+  // Под значком помещается одно слово: «Менің жолым» заняло бы две строки.
+  const t = lang === 'kk' ? { ...NAV_TEXT.kk, dashboard: 'Жолым', city: 'Қала' } : NAV_TEXT[lang];
   const first: NavLink = isStaff(role)
     ? { href: '/admin/moderation', label: t.admin, icon: 'shieldCheck', match: ['/admin'], queue: true }
     : role === 'parent'
@@ -317,7 +317,6 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
 export function isActive(link: NavLink, pathname: string): boolean {
   const hit = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   if (hit(link.href)) return true;
-  // «/admin» — сводка, она относится к пункту модерации, но не все /admin/* — только сама сводка.
   // «/admin» — только сама сводка; остальные дополнительные адреса — с вложенными (/u/<id>).
   return (link.match ?? []).some((href) => (href === '/admin' ? pathname === href : hit(href)));
 }

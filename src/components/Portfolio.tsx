@@ -69,47 +69,45 @@ function rowToAchievement(row: Row): PortfolioAchievement {
   };
 }
 
-export function usePortfolio(studentId: string | null, refreshKey = 0) {
+/** Достижения ученика; failed — нет связи, retry спрашивает ещё раз. */
+export function usePortfolioState(studentId: string | null, refreshKey = 0) {
   /*
-    Достижения хранятся вместе с тем, чьи они.
-
-    Раньше в начале эффекта стоял setItems([]) на случай неизвестного
-    ученика. Это давало две беды сразу: лишний синхронный setState внутри
-    эффекта и — что хуже — «пусто» вместо «грузится». Пока профиль
-    подтягивается, studentId равен null, и владельцу полного портфолио
-    успевал мигнуть экран «здесь появятся ваши олимпиады». Несовпадение
-    идентификаторов само означает «ещё грузится», и подставить чужие
-    достижения в этой схеме невозможно.
+    Достижения хранятся вместе с тем, чьи они: пока профиль подтягивается,
+    studentId равен null, и это «ещё грузится», а не «здесь пусто».
   */
-  const [loaded, setLoaded] = useState<{ studentId: string; items: PortfolioAchievement[] } | null>(
-    null,
-  );
+  const [loaded, setLoaded] = useState<{ studentId: string; items: PortfolioAchievement[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!studentId) return;
-
-    const supabase = createClient();
     let cancelled = false;
-
-    supabase
+    createClient()
       .from('portfolio_achievements')
       .select('*')
       .eq('student_id', studentId)
       .order('happened_on', { ascending: false })
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
-        setLoaded({
-          studentId,
-          items: ((data as Row[] | null) ?? []).map(rowToAchievement),
-        });
+        if (error) console.error('portfolio_achievements:', error.message);
+        else setLoaded({ studentId, items: ((data as Row[] | null) ?? []).map(rowToAchievement) });
+        setFailed(Boolean(error));
       });
-
     return () => {
       cancelled = true;
     };
-  }, [studentId, refreshKey]);
+  }, [studentId, refreshKey, attempt]);
 
-  return loaded !== null && loaded.studentId === studentId ? loaded.items : null;
+  const items = loaded !== null && loaded.studentId === studentId ? loaded.items : null;
+  const retry = () => {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  };
+  return { items, failed: failed && !items, retry };
+}
+
+export function usePortfolio(studentId: string | null, refreshKey = 0) {
+  return usePortfolioState(studentId, refreshKey).items;
 }
 
 /**

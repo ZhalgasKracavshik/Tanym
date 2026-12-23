@@ -103,7 +103,7 @@ export function DaysChip({ days, lang, className = '' }: { days: number; lang: L
   const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-3';
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold leading-none tabular-nums ${tone} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold leading-none ${tone} ${className}`}
     >
       <Icon name="clock" size={13} strokeWidth={2.4} />
       {days === 0 ? t.lastDay : t.days(days)}
@@ -128,7 +128,7 @@ export function DaysBadge({
   if (days < 0) return null;
   const tone = days <= 3 ? 'bg-[#c93222] text-white' : days <= 7 ? 'bg-gold text-[#3a2500]' : 'bg-glass text-ink backdrop-blur-md';
   return (
-    <span className={`h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold tabular-nums ${show} ${tone} ${className}`}>
+    <span className={`h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold ${show} ${tone} ${className}`}>
       <Icon name="clock" size={14} strokeWidth={2.4} />
       {days === 0 ? t.lastDay : t.days(days)}
     </span>

@@ -17,15 +17,17 @@ import Link from '@/lib/navigation';
 /*  Кнопка                                                             */
 /* ------------------------------------------------------------------ */
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
   Кнопка: прямоугольник со скруглением 14, как у полей.
 
-  Основное действие одно на экран, бирюзовое в обеих темах.
-  Второстепенное — заливка на ступень светлее фона, без обводки: кольцо
-  вокруг кнопки читается как шаблон. Нажатие, наведение и движение значка —
+  Основное действие одно на экран, бирюзовое в обеих темах. Если такое же
+  действие повторяется в каждой строке списка («Добавить»), оно soft: ряд
+  из десяти залитых кнопок спорил бы с основной. Второстепенное — заливка
+  на ступень светлее фона, без обводки: кольцо вокруг кнопки читается как
+  шаблон. Нажатие, наведение и движение значка —
   общие для всех кнопок сайта (styles/motion.css).
 */
 const BUTTON_BASE =
@@ -33,6 +35,7 @@ const BUTTON_BASE =
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-marker text-on-marker hover:bg-brand-strong',
+  soft: 'bg-brand-soft text-brand-ink hover:bg-[color-mix(in_oklab,var(--brand-soft),var(--brand)_14%)]',
   secondary: 'bg-surface-2 text-ink hover:bg-line',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
   danger: 'bg-hot text-on-hot hover:bg-hot-strong',
@@ -41,6 +44,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 /** Цвет кольца и галочки поверх кнопки: сама подпись в этот момент прозрачна. */
 const BUTTON_INK: Record<ButtonVariant, string> = {
   primary: 'text-on-marker',
+  soft: 'text-brand-ink',
   secondary: 'text-ink',
   ghost: 'text-ink',
   danger: 'text-on-hot',
@@ -330,19 +334,22 @@ export function EmptyState({
   title,
   description,
   action,
+  as: Heading = 'h2',
 }: {
   icon?: IconName;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  /** h1 — когда на странице, кроме этого, ничего нет. */
+  as?: 'h1' | 'h2';
 }) {
   return (
     <div className="flex flex-col items-center rounded-[28px] bg-surface px-6 py-12 text-center sm:py-14">
       <span className="aj-pop grid h-16 w-16 place-items-center rounded-[22px] bg-brand-soft text-brand-ink">
         <Icon name={icon} size={30} />
       </span>
-      <h2 className="mt-5 text-balance text-xl font-extrabold text-ink">{title}</h2>
-      <p className="mt-2 max-w-sm text-pretty text-[15px] leading-relaxed text-ink-2">{description}</p>
+      <Heading className="mt-5 text-balance text-xl font-extrabold text-ink">{title}</Heading>
+      {description && <p className="mt-2 max-w-sm text-pretty text-[15px] leading-relaxed text-ink-2">{description}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>
   );

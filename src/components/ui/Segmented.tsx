@@ -108,7 +108,7 @@ export function Segmented<T extends string>({
             {option.icon && <Icon name={option.icon} size={17} />}
             {option.label}
             {option.count !== undefined && (
-              <span className={`text-[13px] font-semibold tabular-nums ${active && tone === 'brand' ? 'text-on-marker/85' : 'text-ink-3'}`}>{option.count}</span>
+              <span className={`text-[13px] font-semibold ${active && tone === 'brand' ? 'text-on-marker/85' : 'text-ink-3'}`}>{option.count}</span>
             )}
           </button>
         );

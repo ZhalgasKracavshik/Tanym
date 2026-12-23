@@ -8,7 +8,7 @@
  * если почту нужно подтвердить, выбор и код ждут в метаданных пользователя.
  */
 
-import { Suspense, useEffect, useId, useState } from 'react';
+import { startTransition, Suspense, useEffect, useId, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -29,6 +29,7 @@ import { checkPersonName } from '@/lib/personName';
 import { checkNewPassword, PASSWORD_TEXT } from '@/lib/security/password';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
+import { formatParentCode } from '@/lib/supabase/family';
 import { describeRoleError, normalizeParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
 import { SITE_NAME } from '@/lib/site';
 import Link from '@/lib/navigation';
@@ -40,6 +41,7 @@ const TEXT: Dict<{
   features: { deadlines: string; reminder: string; student: string; parent: string };
   title: string;
   subtitle: string;
+  subtitleParent: string;
   name: string;
   namePlaceholder: string;
   nameHint: string;
@@ -89,6 +91,7 @@ const TEXT: Dict<{
     },
     title: 'Создать аккаунт',
     subtitle: 'Это займёт минуту. Дальше останется выбрать класс и интересы.',
+    subtitleParent: 'Это займёт минуту. Сразу после входа вы увидите события и сроки ребёнка.',
     name: 'Имя и фамилия',
     namePlaceholder: 'Айсултан Жакыпов',
     nameHint: 'Настоящие имя и фамилия: по ним вас узнают друзья и учителя.',
@@ -137,6 +140,7 @@ const TEXT: Dict<{
     },
     title: 'Аккаунт құру',
     subtitle: 'Бір минут кетеді. Содан кейін сыныбыңыз бен қызығушылықтарыңызды таңдайсыз.',
+    subtitleParent: 'Бір минут кетеді. Кірген соң балаңыздың іс-шаралары мен мерзімдерін бірден көресіз.',
     name: 'Аты-жөні',
     namePlaceholder: 'Айсұлтан Жақыпов',
     nameHint: 'Нақты аты-жөні: достарыңыз бен мұғалімдер сізді осылай таниды.',
@@ -185,6 +189,7 @@ const TEXT: Dict<{
     },
     title: 'Create an account',
     subtitle: 'It takes a minute. After that you choose your grade and interests.',
+    subtitleParent: 'It takes a minute. Once you sign in, you see the events and deadlines of your child.',
     name: 'Full name',
     namePlaceholder: 'Aisultan Zhakypov',
     nameHint: 'Your real name: friends and teachers will know you by it.',
@@ -244,6 +249,15 @@ function RegisterForm() {
   const [role, setRole] = useState<'student' | 'parent'>(searchParams.get('role') === 'parent' ? 'parent' : 'student');
   const [parentCode, setParentCode] = useState('');
   const [parentCodeError, setParentCodeError] = useState<string | undefined>();
+  // Ссылка от ребёнка приносит код после «#»: он не уходит ни на сервер, ни в журналы.
+  useEffect(() => {
+    const code = normalizeParentCode(new URLSearchParams(window.location.hash.slice(1)).get('code') ?? '');
+    if (!/^[A-Z0-9]{8}$/.test(code)) return;
+    startTransition(() => {
+      setRole('parent');
+      setParentCode(formatParentCode(code));
+    });
+  }, []);
   const isParent = role === 'parent';
   const heroFeatures: { icon: IconName; text: string }[] = [
     { icon: 'calendar', text: t.features.deadlines },
@@ -467,7 +481,7 @@ function RegisterForm() {
       heroTitle={t.heroTitle}
       heroFeatures={heroFeatures}
       title={t.title}
-      subtitle={t.subtitle}
+      subtitle={role === 'parent' ? t.subtitleParent : t.subtitle}
       footer={
         <>
           {t.haveAccount} <AuthLink href={loginHref}>{t.login}</AuthLink>

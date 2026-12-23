@@ -163,12 +163,13 @@ function ToastCard({ item, depth, fromTop, closeLabel }: { item: ToastItem; dept
       }}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
-      className="relative flex min-h-[58px] w-fit max-w-full touch-none items-center gap-3 overflow-hidden rounded-[20px] bg-raised py-2.5 pl-3 pr-2.5 text-ink shadow-[var(--shadow-2),0_0_0_1px_var(--line)]"
+      // Прежние уведомления выглядывают из-под нового только краем: одна ширина, без текста.
+      className={`relative flex min-h-[58px] w-full touch-none items-center gap-3 overflow-hidden rounded-[20px] bg-raised py-2.5 pl-3 pr-2.5 text-ink shadow-[var(--shadow-2),0_0_0_1px_var(--line)] md:w-fit md:min-w-[340px] [&>*]:transition-opacity ${depth > 0 ? 'max-h-[58px] [&>*]:opacity-0' : ''}`}
     >
       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${TONE_CLASS[item.tone]}`}>
         <Icon name={item.icon ?? TONE_ICON[item.tone]} size={18} strokeWidth={2.2} className={item.icon ? '' : 'aj-draw'} />
       </span>
-      <span className="min-w-0 py-1 text-[15px] font-semibold leading-snug">{item.text}</span>
+      <span className="min-w-0 flex-1 py-1 text-[15px] font-semibold leading-snug">{item.text}</span>
       {item.action ? (
         <button
           type="button"

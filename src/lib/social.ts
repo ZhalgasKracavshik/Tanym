@@ -124,6 +124,18 @@ export function shortenUrl(url: string): string {
 }
 
 /**
+ * Как человека зовут в этой сети: «@aisha», номер WhatsApp. Имя узнают
+ * быстрее, чем адрес; у сайта и необычных ссылок остаётся адрес.
+ */
+export function socialHandle({ platform, url }: SocialLink): string {
+  const short = shortenUrl(url);
+  const name = decodeURIComponent(short.split('/').slice(1).join('/'));
+  if (platform === 'website' || !name || name.includes('/')) return short;
+  if (platform === 'whatsapp') return /^\+?\d{10,15}$/.test(name) ? `+${name.replace(/\D/g, '')}` : short;
+  return name.startsWith('@') ? name : `@${name}`;
+}
+
+/**
  * Разбирает то, что пришло из базы.
  *
  * Колонка jsonb хранит что угодно, а прочитанное сразу уходит в разметку,

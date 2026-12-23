@@ -40,6 +40,7 @@ export function useFamily() {
   const userId = profile?.id ?? null;
   const isParent = profile?.role === 'parent';
   const [members, setMembers] = useState<FamilyMember[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saves, setSaves] = useState<Map<string, ChildSave[]>>(new Map());
   const [version, setVersion] = useState(0);
 
@@ -49,27 +50,37 @@ export function useFamily() {
     let cancelled = false;
 
     async function load() {
-      const { data: bonds } = await supabase.from('family_bonds').select('parent_id, child_id, created_at');
+      const { data: bonds, error } = await supabase.from('family_bonds').select('parent_id, child_id, created_at');
+      if (cancelled) return;
+      if (error) {
+        console.error('family_bonds:', error.message);
+        setFailed(true);
+        return;
+      }
+      setFailed(false);
       const rows = (bonds ?? []) as BondRow[];
       const otherIds = rows.map((row) => (isParent ? row.child_id : row.parent_id));
       if (otherIds.length === 0) {
-        if (!cancelled) {
-          setMembers([]);
-          setSaves(new Map());
-        }
+        setMembers([]);
+        setSaves(new Map());
         return;
       }
 
-      const [{ data: people }, savesResult] = await Promise.all([
+      const [{ data: people, error: peopleError }, savesResult] = await Promise.all([
         supabase.from('profiles').select('id, name, grade, avatar_color').in('id', otherIds),
         isParent
           ? supabase
               .from('event_saves')
               .select('user_id, status, event:published_events(*)')
               .in('user_id', otherIds)
-          : Promise.resolve({ data: [] }),
+          : Promise.resolve({ data: [], error: null }),
       ]);
       if (cancelled) return;
+      if (peopleError || savesResult.error) {
+        console.error('family:', (peopleError ?? savesResult.error)?.message);
+        setFailed(true);
+        return;
+      }
 
       const byId = new Map(
         ((people ?? []) as { id: string; name: string; grade: number | null; avatar_color: string | null }[]).map(
@@ -113,7 +124,10 @@ export function useFamily() {
     };
   }, [userId, isParent, version]);
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setFailed(false);
+    setVersion((value) => value + 1);
+  }, []);
 
   /** Разорвать связь. Может любая из сторон. */
   const unlink = useCallback(
@@ -130,7 +144,9 @@ export function useFamily() {
     [userId, isParent, reload],
   );
 
-  return { members: userId ? members : null, saves, reload, unlink };
+  const list = userId ? members : null;
+  // Сбой обновления не прячет уже показанный список.
+  return { members: list, failed: failed && !list, saves, reload, unlink };
 }
 
 /** Новый код для родителя. Прежний неиспользованный код при этом гаснет. */

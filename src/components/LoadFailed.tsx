@@ -19,7 +19,7 @@ const TEXT: Dict<{ title: string; text: string; retry: string }> = {
   en: { title: 'It did not load', text: 'The connection seems to be lost. Check your internet and try again.', retry: 'Try again' },
 };
 
-export function LoadFailed({ title, text, onRetry }: { title?: string; text?: string; onRetry?: () => void }) {
+export function LoadFailed({ title, text, onRetry, as }: { title?: string; text?: string; onRetry?: () => void; as?: 'h1' | 'h2' }) {
   const { state } = useStore();
   const t = TEXT[state.language];
   const router = useRouter();
@@ -27,6 +27,7 @@ export function LoadFailed({ title, text, onRetry }: { title?: string; text?: st
   return (
     <div role="alert">
       <EmptyState
+        as={as}
         icon="alert"
         title={title ?? t.title}
         description={text ?? t.text}

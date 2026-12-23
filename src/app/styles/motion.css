@@ -411,10 +411,16 @@ a.group:is(:hover, :focus-visible) .t-ul {
 /*  Подсказка у кнопок без подписи (только мышь и клавиатура)            */
 /* ------------------------------------------------------------------ */
 
-@media (hover: hover) {
-  [data-tip] {
-    position: relative;
+/* В слое base: у кнопки с absolute или fixed своё место остаётся своим. */
+@layer base {
+  @media (hover: hover) {
+    [data-tip] {
+      position: relative;
+    }
   }
+}
+
+@media (hover: hover) {
   [data-tip]::after {
     content: attr(data-tip);
     position: absolute;
