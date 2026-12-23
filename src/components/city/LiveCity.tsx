@@ -51,6 +51,7 @@ export function LiveCity({
     if (!node || !(always || canRunLive())) return;
     let gone = false;
     let started = false;
+    let visible = false;
     const start = async () => {
       if (gone || started) return;
       started = true;
@@ -62,22 +63,27 @@ export function LiveCity({
           scene.current = null;
           if (!gone) setReady(false);
         };
-        const city = createScene(node, () => {}, [], stop, () => {}, {
+        const city = await createScene(node, () => {}, [], stop, () => {}, {
           ambient: true,
           fps: 30,
           view: initial.current.view,
+          tiers: initial.current.tiers,
         });
+        // Пока модели грузились, страницу могли закрыть или сменить тему.
+        if (gone) return city.dispose();
         city.night(initial.current.night, true);
         city.update(initial.current.tiers);
+        city.run(visible);
         scene.current = city;
         window.setTimeout(() => !gone && setReady(true), 120);
       } catch {
-        // Нет WebGL 2: остаётся картинка.
+        // Нет WebGL 2 или сети: остаётся картинка.
       }
     };
     // Рисуем только видимый город.
     const watcher = new IntersectionObserver(([entry]) => {
       if (!entry) return;
+      visible = entry.isIntersecting;
       if (entry.isIntersecting && !started) {
         // В Safari requestIdleCallback нет.
         if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => void start(), { timeout: 2500 });

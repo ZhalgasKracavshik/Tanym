@@ -20,11 +20,12 @@ export interface CityScene {
   dispose(): void;
 }
 
+/** Грузит модели и запускает город; отказ промиса — нет сети или WebGL 2. */
 export function createScene(
   canvas: HTMLCanvasElement,
   onSelect: (index: number) => void,
   pins: (HTMLButtonElement | null)[],
   onFailure: () => void,
   onStop: () => void,
-  options?: { ambient?: boolean; fps?: number; view?: CityView; onHover?: (index: number) => void },
-): CityScene;
+  options?: { ambient?: boolean; fps?: number; view?: CityView; onHover?: (index: number) => void; tiers?: number[] },
+): Promise<CityScene>;

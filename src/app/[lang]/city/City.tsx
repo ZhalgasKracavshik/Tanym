@@ -102,12 +102,17 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
       setStep(null);
     }
     import('./scene')
-      .then(({ createScene }) => {
-        if (gone) return;
-        scene.current = createScene(node, select, pins.current, failed, () => setSpin(false), {
-          onHover: setHover,
-        });
-        scene.current.update(initialTiers.current);
+      .then(({ createScene }) =>
+        gone
+          ? null
+          : createScene(node, select, pins.current, failed, () => setSpin(false), {
+              onHover: setHover,
+              tiers: initialTiers.current,
+            }),
+      )
+      .then((city) => {
+        if (gone) return city?.dispose();
+        scene.current = city;
         setStatus('ready');
       })
       .catch(failed);
@@ -257,7 +262,8 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
                   onChange={(e) => setStep(e.target.valueAsNumber)}
                 />
                 <span>
-                  {latest && format(latest)} · {step} / {history.length}
+                  {latest && `${format(latest)} · `}
+                  {step} / {history.length}
                 </span>
               </div>
             ) : (

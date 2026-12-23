@@ -39,6 +39,12 @@ const nextConfig: NextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         ],
       },
+      {
+        // 3D-модели города: адрес меняется вместе с содержимым (VERSION в
+        // city/models.js), поэтому браузер может держать их год.
+        source: '/city/m/(.*)',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
     ];
   },
 };

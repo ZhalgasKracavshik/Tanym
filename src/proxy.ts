@@ -233,11 +233,12 @@ export const config = {
   matcher: [
     /*
       Мимо прокси — только настоящие файлы из public: в корне (og.png,
-      robots.txt, sitemap.xml…), в /sounds и картинки города
-      /city/<имя>.webp (сама страница /city проверяется). Раньше исключение срабатывало
+      robots.txt, sitemap.xml…), в /sounds, картинки города /city/<имя>.webp
+      и его 3D-модели /city/m/<имя>.bin (сама страница /city проверяется).
+      Раньше исключение срабатывало
       на любой глубине, и «/archive/x.png» открывался гостю без входа и без
       CSP. Страницы приложения теперь всегда проходят проверку.
     */
-    '/((?!_next/static|_next/image|favicon.ico|sounds/|city/[a-z0-9-]+\\.webp$|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|wav|mp3|ogg|m4a|woff|woff2|ttf|otf|webmanifest|txt|xml)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sounds/|city/[a-z0-9-]+\\.webp$|city/m/[a-z0-9]+\\.bin$|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|wav|mp3|ogg|m4a|woff|woff2|ttf|otf|webmanifest|txt|xml)$).*)',
   ],
 };

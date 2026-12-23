@@ -1,5 +1,8 @@
 // Личный город строится только из записей ученика, актуальных на выбранный день.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { assemble, loadModel, loadProps, ORDER } from '../src/app/[lang]/city/models.js';
+import { sites } from './city3d/models.mjs';
 import { CITY_CATEGORIES, cityHistory, cityProgress, districtFor } from '../src/lib/city.ts';
 
 const today = '2026-12-20';
@@ -81,4 +84,22 @@ for (const [count, tier] of [
   assert.equal(progress.points, count * 10);
 }
 
-console.log('✓ Районы, история, баллы и уровни города проверены.');
+// 3D-модели: все файлы на месте, распаковываются, порядок участков и предметов совпадает.
+globalThis.fetch = async (url) => new Response(await readFile(new URL('../public' + url.split('?')[0], import.meta.url)));
+const source = await readFile(new URL('./city3d/props.py', import.meta.url), 'utf8');
+const names = [...source.slice(source.indexOf('PROPS = {')).matchAll(/^    '(\w+)':/gm)].map((m) => m[1]);
+assert.deepEqual([...names, 'wheel'], ORDER);
+const scene = await readFile(new URL('../src/app/[lang]/city/scene.js', import.meta.url), 'utf8');
+assert.deepEqual(
+  [...scene.matchAll(/\{ x: (\S+), z: (\S+), y: (\S+) \},/g)].map((m) => m.slice(1).map(Number)),
+  sites.map(({ x, z, y }) => [x, z, y]),
+);
+const props = await loadProps();
+for (const name of ['ground', ...sites.flatMap((_, i) => [0, 1, 2, 3].map((level) => `s${i}${level}`))]) {
+  const model = await loadModel(name);
+  const { index, data, map } = assemble(model, props);
+  assert.ok(index.length > 500 && index.every((v) => v < data.byteLength / 16), name);
+  assert.ok(map.data.length === map.w * map.h * 4, name);
+}
+
+console.log('✓ Районы, история, баллы, уровни и 3D-модели города проверены.');
