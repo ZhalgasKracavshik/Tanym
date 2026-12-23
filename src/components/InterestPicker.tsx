@@ -3,18 +3,17 @@
 /**
  * Выбор интересов: готовые направления плюс свои.
  *
- * Готовые — чипами, по ним подбираются события. Свои добавляются полем
- * прямо в ряду чипов («+ Свой интерес» → ввод → Enter), без отдельной
- * формы: так же добавляют теги в Linear и Notion. Ограничения по
- * количеству для человека нет (в базе потолок 40 — столько никто не
- * наберёт), проверка строки — та же, что на сервере.
- *
- * Галочка у выбранного чипа выезжает, а не появляется скачком: ширина
- * анимируется через grid-template-columns 0fr → 1fr, без JS-замеров.
+ * Готовые лежат теми же чипами, что и фильтры, по ним подбираются события.
+ * Свой добавляется полем прямо в ряду чипов: «+ Свой интерес», ввод, Enter.
+ * Так же добавляют теги в Linear и Notion, отдельная форма не нужна.
+ * Проверка строки та же, что на сервере.
  */
 
 import { useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
+import { Chip } from '@/components/ui/Segmented';
+import type { Dict } from '@/lib/i18n';
+import { haptic } from '@/lib/haptics';
 import {
   CUSTOM_INTEREST_MAX,
   INTERESTS,
@@ -25,33 +24,33 @@ import {
 } from '@/lib/profileFields';
 import type { Language } from '@/lib/types';
 
-const TEXT: Record<Language, { add: string; placeholder: string; bad: string; dup: string; full: string; remove: (name: string) => string; yours: string }> = {
+const TEXT: Dict<{ add: string; placeholder: string; confirm: string; bad: string; dup: string; full: string; remove: (name: string) => string }> = {
   ru: {
     add: 'Свой интерес',
     placeholder: 'Например: шахматы',
+    confirm: 'Добавить интерес',
     bad: 'Только буквы, цифры и простые знаки, от 2 до 32 символов.',
     dup: 'Такой интерес уже есть.',
     full: 'Это максимум интересов в профиле.',
     remove: (name) => `Убрать «${name}»`,
-    yours: 'Ваши',
   },
   kk: {
     add: 'Өз қызығушылығым',
     placeholder: 'Мысалы: шахмат',
+    confirm: 'Қызығушылық қосу',
     bad: 'Тек әріп, цифр және қарапайым белгілер, 2-ден 32 таңбаға дейін.',
     dup: 'Мұндай қызығушылық бар.',
     full: 'Профильдегі қызығушылықтардың шегі осы.',
     remove: (name) => `«${name}» алып тастау`,
-    yours: 'Өзіңіздікі',
   },
   en: {
     add: 'Add your own',
     placeholder: 'For example: chess',
+    confirm: 'Add interest',
     bad: 'Letters, digits and simple symbols only, 2 to 32 characters.',
     dup: 'You already have this one.',
     full: 'That is the most a profile can hold.',
     remove: (name) => `Remove “${name}”`,
-    yours: 'Yours',
   },
 };
 
@@ -59,12 +58,13 @@ export function InterestPicker({
   value,
   onChange,
   lang,
-  size = 'md',
+  onSurface = true,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   lang: Language;
-  size?: 'md' | 'lg';
+  /** Чипы лежат на карточке, а не на фоне страницы. */
+  onSurface?: boolean;
 }) {
   const t = TEXT[lang];
   const [adding, setAdding] = useState(false);
@@ -73,9 +73,9 @@ export function InterestPicker({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const custom = value.filter((id) => !isKnownInterest(id));
-  const chipH = size === 'lg' ? 'h-11 px-4 text-[15px]' : 'h-9 px-3.5 text-[13px]';
 
   function toggle(id: string) {
+    haptic();
     onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
   }
 
@@ -91,9 +91,7 @@ export function InterestPicker({
       return;
     }
     if (value.some((item) => item.toLowerCase() === id.toLowerCase())) {
-      // Готовое направление, введённое руками, просто включаем.
-      if (isKnownInterest(id) && !value.includes(id)) onChange([...value, id]);
-      else setError(t.dup);
+      setError(t.dup);
       setDraft('');
       return;
     }
@@ -110,60 +108,39 @@ export function InterestPicker({
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        {INTERESTS.map((item) => {
-          const on = value.includes(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={on}
-              data-option
-              onClick={() => toggle(item.id)}
-              className={`inline-flex items-center rounded-full font-semibold transition-colors duration-150 ${chipH} ${
-                on ? 'bg-marker text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line hover:text-ink'
-              }`}
-            >
-              {interestTitle(item.id, lang)}
-              <span
-                aria-hidden
-                className={`grid transition-[grid-template-columns,margin] duration-200 ease-out ${
-                  on ? 'ml-1.5 grid-cols-[1fr]' : 'ml-0 grid-cols-[0fr]'
-                }`}
-              >
-                <span className="overflow-hidden">
-                  <Icon name="check" size={size === 'lg' ? 15 : 13} />
-                </span>
-              </span>
-            </button>
-          );
-        })}
+        {INTERESTS.map((item) => (
+          <Chip key={item.id} selected={value.includes(item.id)} onSurface={onSurface} onClick={() => toggle(item.id)}>
+            {interestTitle(item.id, lang)}
+          </Chip>
+        ))}
 
         {custom.map((id) => (
-          <span
+          <button
             key={id}
-            className={`inline-flex items-center gap-1 rounded-full bg-accent font-semibold text-on-brand ${chipH} pr-1.5`}
+            type="button"
+            aria-label={t.remove(id)}
+            onClick={() => toggle(id)}
+            className="aj-pop inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-full bg-marker pl-4 pr-3 text-[14.5px] font-semibold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface pointer-coarse:min-h-11"
           >
-            {id}
-            <button
-              type="button"
-              onClick={() => onChange(value.filter((item) => item !== id))}
-              aria-label={t.remove(id)}
-              className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-black/20"
-            >
-              <Icon name="close" size={12} />
-            </button>
-          </span>
+            <span className="truncate">{id}</span>
+            <Icon name="close" size={15} strokeWidth={2.4} />
+          </button>
         ))}
 
         {adding ? (
-          <span className={`inline-flex items-center rounded-full bg-surface-2 ring-2 ring-accent ${chipH} pr-1`}>
+          <span className={`inline-flex min-h-10 items-center rounded-full pl-4 pr-1 ring-2 ring-brand pointer-coarse:min-h-11 ${onSurface ? 'bg-surface-2' : 'bg-surface'}`}>
             <input
               ref={inputRef}
               autoFocus
+              // Поле открылось у нижнего края: поднимаем его из-под панели «Сохранить».
+              onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest' })}
               value={draft}
               maxLength={CUSTOM_INTEREST_MAX}
               placeholder={t.placeholder}
               aria-label={t.add}
+              aria-invalid={error ? true : undefined}
+              enterKeyHint="done"
+              autoComplete="off"
               onChange={(event) => {
                 setDraft(event.target.value);
                 setError(null);
@@ -182,38 +159,40 @@ export function InterestPicker({
                 }
               }}
               onBlur={() => commit(false)}
-              className="w-40 bg-transparent font-semibold text-ink outline-none placeholder:font-medium placeholder:text-ink-3"
+              className="w-44 bg-transparent text-base font-semibold text-ink outline-none placeholder:font-medium placeholder:text-ink-3"
             />
             <button
               type="button"
-              // mousedown, а не click: иначе blur поля закроет его раньше.
-              onMouseDown={(event) => {
-                event.preventDefault();
+              aria-label={t.confirm}
+              // Поле не теряет фокус: иначе оно закроется раньше, чем нажатие дойдёт.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
                 commit(true);
                 inputRef.current?.focus();
               }}
-              aria-label={t.add}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-on-brand"
+              className="grid h-9 w-9 place-items-center rounded-full bg-marker text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
-              <Icon name="plus" size={14} />
+              <Icon name="plus" size={18} strokeWidth={2.4} />
             </button>
           </span>
         ) : (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className={`inline-flex items-center gap-1.5 rounded-full font-semibold text-accent transition-colors hover:bg-accent/10 ${chipH}`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-soft pl-3 pr-4 text-[14.5px] font-bold text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:min-h-11"
           >
-            <Icon name="plus" size={size === 'lg' ? 16 : 14} />
+            <Icon name="plus" size={18} strokeWidth={2.2} />
             {t.add}
           </button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-xs font-semibold text-hot">
-          {error}
-        </p>
-      )}
+      <div className="aj-note" data-show={!!error}>
+        <div>
+          <p role={error ? 'alert' : undefined} className="pt-2.5 text-sm font-semibold leading-snug text-hot">
+            {error}
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

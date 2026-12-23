@@ -17,7 +17,7 @@
 export const KNOWLEDGE_LEVELS = [
   { id: 'beginner', title: 'Начинаю', hint: 'Только знакомлюсь с темой' },
   { id: 'growing', title: 'Разбираюсь', hint: 'Понимаю основы, нужна практика' },
-  { id: 'confident', title: 'Уверенно', hint: 'Решаю большинство задач сам' },
+  { id: 'confident', title: 'Уверенно', hint: 'Решаю большинство задач без подсказок' },
   { id: 'advanced', title: 'Углублённо', hint: 'Готовлюсь к олимпиадам' },
 ] as const;
 

@@ -69,4 +69,35 @@ for (const minutes of REMINDER_LEADS) {
   assert.ok(reminderLabel(minutes).length > 0, `подпись для ${minutes} не должна быть пустой`);
 }
 
-console.log('✓ поля профиля: телефон, справочники, подписи напоминаний');
+/* --- 6. Соцсети: имя, номер или ссылка --- */
+
+const { socialUrl, parseSocialLinks, socialHandle } = await import(pathToFileURL(join(root, 'src/lib/social.ts')).href);
+
+assert.equal(socialUrl('instagram', '@aisha.kz'), 'https://instagram.com/aisha.kz', 'имени достаточно');
+assert.equal(socialUrl('telegram', 'aisha_n'), 'https://t.me/aisha_n');
+assert.equal(socialUrl('tiktok', '@aisha'), 'https://tiktok.com/@aisha');
+assert.equal(socialUrl('whatsapp', '8 (700) 123-45-67'), 'https://wa.me/77001234567', 'восьмёрка заменяется кодом страны');
+assert.equal(socialUrl('instagram', 'www.instagram.com/aisha?igsh=1'), 'https://www.instagram.com/aisha?igsh=1', 'ссылка без https принимается');
+assert.equal(socialUrl('instagram', 'https://evil.example/aisha'), null, 'чужой домен под значком Instagram не проходит');
+assert.equal(socialUrl('instagram', 'https://instagram.com.evil.example/aisha'), null, 'похожий домен тоже не проходит');
+assert.equal(socialUrl('instagram', 'instagram.com'), null, 'главная сети не страница человека');
+assert.equal(socialUrl('website', 'example.kz'), 'https://example.kz/');
+assert.equal(socialUrl('website', 'javascript:alert(1)'), null, 'схема javascript не проходит');
+
+assert.deepEqual(
+  parseSocialLinks([
+    { platform: 'instagram', url: 'https://evil.example/aisha' },
+    { platform: 'telegram', url: 'https://t.me/aisha' },
+    { platform: 'telegram', url: 'https://t.me/second' },
+    { platform: 'website', url: 'javascript:alert(1)' },
+    { platform: 'unknown', url: 'https://t.me/x' },
+  ]),
+  [
+    { platform: 'website', url: 'https://evil.example/aisha' },
+    { platform: 'telegram', url: 'https://t.me/aisha' },
+  ],
+  'чужой адрес показывается сайтом, вторая ссылка той же сети и опасные схемы отбрасываются',
+);
+assert.equal(socialHandle({ platform: 'telegram', url: 'https://t.me/%E0%A4%A' }), '@%E0%A4%A', 'битое кодирование не роняет страницу');
+
+console.log('✓ поля профиля: телефон, справочники, подписи напоминаний, соцсети');

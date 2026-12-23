@@ -144,9 +144,11 @@ type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & {
   inputClassName?: string;
   /** Справа от подписи: «Забыли пароль?». */
   aside?: ReactNode;
+  /** Поле на фоне страницы (белое), а не на карточке. */
+  plain?: boolean;
 };
 
-export function Field({ label, hint, error, id, inputClassName = '', aside, ...props }: FieldProps) {
+export function Field({ label, hint, error, id, inputClassName = '', aside, plain = true, ...props }: FieldProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   return (
@@ -156,7 +158,7 @@ export function Field({ label, hint, error, id, inputClassName = '', aside, ...p
         id={fieldId}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}
-        className={`aj-field aj-field-plain ${inputClassName}`}
+        className={`aj-field ${plain ? 'aj-field-plain' : ''} ${inputClassName}`}
       />
     </FieldShell>
   );
@@ -170,6 +172,7 @@ export function PasswordField({
   id,
   inputClassName = '',
   aside,
+  plain = true,
   rules = false,
   value,
   ...props
@@ -188,7 +191,7 @@ export function PasswordField({
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${fieldId}-error` : rules ? `${fieldId}-rules` : hint ? `${fieldId}-hint` : undefined}
-          className={`aj-field aj-field-plain pr-14 ${inputClassName}`}
+          className={`aj-field ${plain ? 'aj-field-plain' : ''} pr-14 ${inputClassName}`}
         />
         <IconButton
           icon={visible ? 'eyeOff' : 'eye'}

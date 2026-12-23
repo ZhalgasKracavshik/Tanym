@@ -9,6 +9,8 @@
  * должен быть модулем без 'use client'.
  */
 
+import type { Language } from './types';
+
 /**
  * Палитра фонов.
  *
@@ -16,20 +18,20 @@
  * настроек превращается в палитру художника. Все достаточно тёмные,
  * чтобы белый инициал читался на любом.
  */
-export const AVATAR_COLORS: { id: string; value: string; title: string }[] = [
+export const AVATAR_COLORS: { id: string; value: string; title: Record<Language, string> }[] = [
   /*
     Плоские цвета, а не градиенты: градиент-«леденец» на аватаре — первый
     признак шаблонного интерфейса. Плоский тон с инициалами читается как
     у живых продуктов (Codeforces, Linear, Telegram).
   */
-  { id: 'brand', value: '#04707f', title: 'Бирюза' },
-  { id: 'amber', value: '#a8620a', title: 'Янтарь' },
-  { id: 'forest', value: '#2f7d62', title: 'Хвоя' },
-  { id: 'ocean', value: '#1f5fa8', title: 'Море' },
-  { id: 'violet', value: '#6b4fa8', title: 'Ирис' },
-  { id: 'rose', value: '#b8405a', title: 'Шиповник' },
-  { id: 'slate', value: '#3d5870', title: 'Графит' },
-  { id: 'gold', value: '#8c6a17', title: 'Золото' },
+  { id: 'brand', value: '#04707f', title: { ru: 'Бирюза', kk: 'Көгілдір', en: 'Teal' } },
+  { id: 'amber', value: '#a8620a', title: { ru: 'Янтарь', kk: 'Янтарь', en: 'Amber' } },
+  { id: 'forest', value: '#2f7d62', title: { ru: 'Хвоя', kk: 'Қылқан', en: 'Pine' } },
+  { id: 'ocean', value: '#1f5fa8', title: { ru: 'Море', kk: 'Теңіз', en: 'Sea' } },
+  { id: 'violet', value: '#6b4fa8', title: { ru: 'Ирис', kk: 'Күлгін', en: 'Iris' } },
+  { id: 'rose', value: '#b8405a', title: { ru: 'Шиповник', kk: 'Итмұрын', en: 'Rose' } },
+  { id: 'slate', value: '#3d5870', title: { ru: 'Графит', kk: 'Графит', en: 'Slate' } },
+  { id: 'gold', value: '#8c6a17', title: { ru: 'Золото', kk: 'Алтын', en: 'Gold' } },
 ];
 
 /**

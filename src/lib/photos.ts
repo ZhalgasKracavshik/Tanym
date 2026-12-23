@@ -40,8 +40,11 @@ function decode(file: File): Promise<HTMLImageElement> {
     .finally(() => URL.revokeObjectURL(url));
 }
 
-/** Уменьшает и пересохраняет в JPEG. Возвращает готовый файл или причину отказа. */
-export async function preparePhoto(file: File): Promise<File | PhotoProblem> {
+/**
+ * Уменьшает и пересохраняет в JPEG. Возвращает готовый файл или причину
+ * отказа. longSide: лицу в кружке хватает и восьмисот точек.
+ */
+export async function preparePhoto(file: File, longSide = LONG_SIDE): Promise<File | PhotoProblem> {
   if (!PHOTO_TYPES.includes(file.type)) return 'type';
   let image: HTMLImageElement;
   try {
@@ -52,7 +55,7 @@ export async function preparePhoto(file: File): Promise<File | PhotoProblem> {
   const { naturalWidth: width, naturalHeight: height } = image;
   if (!width || !height) return 'broken';
 
-  const scale = Math.min(1, LONG_SIDE / Math.max(width, height));
+  const scale = Math.min(1, longSide / Math.max(width, height));
   // Небольшой PNG или WebP не трогаем: там схемы и афиши с мелким текстом.
   if (file.type !== 'image/jpeg' && scale === 1 && file.size < 1.5 * 1024 * 1024) return file;
 

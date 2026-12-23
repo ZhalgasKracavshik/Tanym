@@ -432,17 +432,20 @@ export function SwitchRow({
   className?: string;
 }) {
   return (
-    <label className={`flex min-h-[60px] cursor-pointer items-center gap-4 py-3 ${disabled ? 'cursor-not-allowed' : ''} ${className}`}>
+    <label className={`flex cursor-pointer items-start gap-4 py-3 ${disabled ? 'cursor-not-allowed' : ''} ${className}`}>
       {icon && (
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] transition-colors duration-200 ${checked ? 'bg-brand-soft text-brand-ink' : 'bg-surface-2 text-ink-3'}`}>
           <Icon name={icon} size={19} />
         </span>
       )}
-      <span className="min-w-0 flex-1">
+      {/* Одна строка встаёт вровень со значком, длинное пояснение растёт вниз. */}
+      <span className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
         <span className="block text-[15px] font-bold leading-snug text-ink">{label}</span>
-        {hint && <span className="mt-0.5 block text-sm leading-snug text-ink-3">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-pretty text-sm leading-snug text-ink-3">{hint}</span>}
       </span>
-      <Switch checked={checked} onChange={onChange} disabled={disabled} />
+      <span className="flex h-10 shrink-0 items-center">
+        <Switch checked={checked} onChange={onChange} disabled={disabled} />
+      </span>
     </label>
   );
 }

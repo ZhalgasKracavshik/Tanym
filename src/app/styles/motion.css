@@ -407,6 +407,25 @@ a.group:is(:hover, :focus-visible) .t-ul {
   }
 }
 
+/* Пришли по ссылке прямо к этому месту: рамка вспыхивает и гаснет. */
+.aj-flash {
+  animation: aj-flash 1.5s var(--ease-out-expo) 260ms;
+}
+@keyframes aj-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  22% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 45%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-flash {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /*  Подсказка у кнопок без подписи (только мышь и клавиатура)            */
 /* ------------------------------------------------------------------ */

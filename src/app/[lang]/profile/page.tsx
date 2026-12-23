@@ -35,7 +35,7 @@ import { useFamily } from '@/lib/supabase/family';
 import { useMySchool } from '@/lib/supabase/schools';
 import { useSchoolAuth, type SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 
-type Gap = 'photo' | 'bio' | 'interests' | 'socials' | 'grade' | 'level';
+type Gap = 'photo' | 'bio' | 'interests' | 'socials' | 'grade';
 
 const TEXT: Dict<{
   title: string;
@@ -88,7 +88,7 @@ const TEXT: Dict<{
     level: (title) => `Уровень: ${title.toLowerCase()}`,
     share: 'Поделиться',
     filled: (percent) => `Профиль заполнен на ${percent}%`,
-    gaps: { photo: 'Фото', bio: 'О себе', interests: 'Интересы', socials: 'Соцсети', grade: 'Класс', level: 'Уровень' },
+    gaps: { photo: 'Фото', bio: 'О себе', interests: 'Интересы', socials: 'Соцсети', grade: 'Класс' },
     nearest: 'Ближайший срок',
     nearestNone: 'Сохранённое событие появится здесь с отсчётом до конца регистрации.',
     days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
@@ -127,7 +127,7 @@ const TEXT: Dict<{
     level: (title) => `Деңгей: ${title.toLowerCase()}`,
     share: 'Бөлісу',
     filled: (percent) => `Профиль ${percent}% толтырылған`,
-    gaps: { photo: 'Фото', bio: 'Өзім туралы', interests: 'Қызығушылықтар', socials: 'Әлеуметтік желілер', grade: 'Сынып', level: 'Деңгей' },
+    gaps: { photo: 'Фото', bio: 'Өзім туралы', interests: 'Қызығушылықтар', socials: 'Әлеуметтік желілер', grade: 'Сынып' },
     nearest: 'Ең жақын мерзім',
     nearestNone: 'Сақталған іс-шара тіркеу аяқталғанша кері санақпен осында шығады.',
     days: () => 'күн',
@@ -166,7 +166,7 @@ const TEXT: Dict<{
     level: (title) => `Level: ${title.toLowerCase()}`,
     share: 'Share',
     filled: (percent) => `Your profile is ${percent}% complete`,
-    gaps: { photo: 'Photo', bio: 'About', interests: 'Interests', socials: 'Social links', grade: 'Grade', level: 'Level' },
+    gaps: { photo: 'Photo', bio: 'About', interests: 'Interests', socials: 'Social links', grade: 'Grade' },
     nearest: 'Nearest deadline',
     nearestNone: 'A saved event shows up here with a countdown to the end of registration.',
     days: (n) => pluralEn(n, 'day', 'days'),
@@ -247,7 +247,7 @@ function OwnHero({ profile, details, gaps = [], total = 0, tags = [] }: { profil
   const code = isStudent ? profile.friend_code : null;
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
   const percent = total ? Math.round(((total - gaps.length) / total) * 100) : 100;
-  const anchors: Record<Gap, string> = { photo: 'photo', grade: 'basics', bio: 'basics', level: 'basics', interests: 'interests', socials: 'contacts' };
+  const anchors: Record<Gap, string> = { photo: 'photo', grade: 'basics', bio: 'basics', interests: 'interests', socials: 'contacts' };
 
   return (
     <ProfileHero
@@ -367,7 +367,6 @@ function OwnProfile({ profile }: { profile: SchoolProfile }) {
     ...(isStudent ? ([['grade', Boolean(profile.grade)]] as [Gap, boolean][]) : []),
     ['interests', interests.length > 0],
     ['bio', Boolean(profile.bio)],
-    ...(isStudent ? ([['level', Boolean(profile.knowledge_level)]] as [Gap, boolean][]) : []),
     ['socials', socials.length > 0],
   ];
   const goal = isStudent ? profile.target_label || profile.goal_custom : null;

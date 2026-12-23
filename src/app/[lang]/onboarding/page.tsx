@@ -801,7 +801,7 @@ export default function OnboardingPage() {
           {step === 'interests' && (
             <>
               <p className="mb-3 text-[13px] font-semibold text-ink-3">{t.picked(interests.length)}</p>
-              <InterestPicker value={interests} onChange={setInterests} lang={lang} size="lg" />
+              <InterestPicker value={interests} onChange={setInterests} lang={lang} />
             </>
           )}
 

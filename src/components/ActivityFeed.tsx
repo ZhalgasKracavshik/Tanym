@@ -278,7 +278,6 @@ export function ActivityFeedItem({ item, footer }: { item: FeedItem; footer?: Re
             <Icon name="sparkles" size={13} className="text-brand-500" />
             Аудиозапись
           </p>
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- ученическая запись без стенограммы */}
           <audio controls preload="none" src={audioUrl} className="w-full" />
         </div>
       )}
