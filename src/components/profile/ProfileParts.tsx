@@ -17,7 +17,7 @@ import { useStore } from '@/components/StoreProvider';
 import { Button } from '@/components/ui';
 import { Segmented } from '@/components/ui/Segmented';
 import { dateFormat } from '@/lib/dateFormat';
-import { byUrgency, type SchoolEvent } from '@/lib/events';
+import { byKeyDate, keyDate, type SchoolEvent } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { interestLabel } from '@/lib/profileFields';
 import { platformMeta, socialHandle, type SocialLink } from '@/lib/social';
@@ -276,7 +276,7 @@ export function EventsByStatus({
   // Пустые статусы не показываем: фильтр, за которым ничего нет, только путает.
   const present = ORDER.filter((status) => items.some((item) => item.status === status));
   const active = filter !== 'all' && present.includes(filter) ? filter : 'all';
-  const shown = items.filter((item) => active === 'all' || item.status === active).sort((a, b) => byUrgency(a.event, b.event));
+  const shown = items.filter((item) => active === 'all' || item.status === active).sort((a, b) => byKeyDate(keyDate(a.event, a.status !== 'saved'), keyDate(b.event, b.status !== 'saved')));
 
   return (
     <>
@@ -297,9 +297,9 @@ export function EventsByStatus({
         />
       )}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {(everything ? shown : shown.slice(0, FIRST)).map(({ event }, index) => (
+        {(everything ? shown : shown.slice(0, FIRST)).map(({ event, status }, index) => (
           <li key={`${active}-${event.id}`} className="aj-rise min-w-0" style={{ '--i': Math.min(index, 6) } as React.CSSProperties}>
-            <EventCard event={event} lang={lang} variant="row" saved={mySaved ? mySaved.has(event.id) : null} onToggleSave={() => onToggle(event.id)} />
+            <EventCard event={event} lang={lang} variant="row" progress={status} saved={mySaved ? mySaved.has(event.id) : null} onToggleSave={() => onToggle(event.id)} />
           </li>
         ))}
       </ul>

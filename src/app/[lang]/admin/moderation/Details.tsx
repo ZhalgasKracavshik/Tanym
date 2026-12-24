@@ -14,6 +14,7 @@ import { copy } from '@/app/[lang]/city/copy';
 import { Booklet } from '@/components/archive/Booklet';
 import { CityArt } from '@/components/city/CityArt';
 import { EventCover } from '@/components/EventCover';
+import { EventMini } from '@/components/EventMini';
 import { Icon } from '@/components/Icon';
 import { LinkifiedText } from '@/components/LinkifiedText';
 import { ListingCover, listingPlace } from '@/components/ListingCard';
@@ -22,16 +23,16 @@ import { Button, ButtonLink, MoreLink } from '@/components/ui';
 import { CheckRow, SwitchRow } from '@/components/ui/fields';
 import { toast } from '@/components/ui/Toast';
 import { ARCHIVE_CATEGORIES } from '@/lib/archive';
-import { districtFor } from '@/lib/city';
+import { awardFor, districtFor } from '@/lib/city';
 import { buildingShot } from '@/lib/cityShot';
 import { dateFormat } from '@/lib/dateFormat';
-import { EVENT_KIND, daysLeftUntil, eventSubjectTitle, gradesLabel } from '@/lib/events';
+import { EVENT_KIND, daysLeftUntil, eventSubjectTitle, formatEventDate, gradesLabel } from '@/lib/events';
 import type { Language } from '@/lib/i18n';
 import { LISTING_TYPES, authorRoleText, priceText } from '@/lib/listings';
 import { LEVEL_TITLES, PLACE_TITLES, achievementPoints } from '@/lib/portfolio';
 import { ROLE_LABELS, type SchoolRole } from '@/lib/roles';
 import { normalizeSocialUrl, shortenUrl } from '@/lib/social';
-import { rowToEvent } from '@/lib/supabase/events';
+import { rowToEvent, usePublishedEvents } from '@/lib/supabase/events';
 import { rowToListing } from '@/lib/supabase/listings';
 import { extractTasks, useExtracting } from '@/lib/taskExtraction';
 import { proofUrl, type AchievementRow, type Author, type EventRow, type Item, type MaterialRow } from './queue';
@@ -449,6 +450,8 @@ export function AchievementDetails({ row, student, lang }: { row: AchievementRow
   const t = TEXT[lang];
   const site = districtFor(row.category, row.title);
   const url = proofUrl(row.proof_url);
+  const listed = usePublishedEvents()?.find((event) => awardFor(event, [row]));
+  const source = proofUrl(listed?.sourceUrl ?? listed?.registrationUrl ?? null);
   return (
     <>
       <Top lang={lang} cover={<CityArt shot={buildingShot(site)} className={COVER} />} title={row.title} meta={[copy[lang].topics[site], row.organizer]}>
@@ -465,6 +468,24 @@ export function AchievementDetails({ row, student, lang }: { row: AchievementRow
         <div className="mt-2.5 rounded-[22px] bg-surface-2 p-4 sm:p-5">
           <Description text={row.description} lang={lang} />
         </div>
+      )}
+      {listed && (
+        <section className="aj-rise mt-2.5 rounded-[22px] bg-surface-2 p-4 sm:p-5">
+          <h3 className="text-[16px] font-bold leading-snug text-ink">{t.listed}</h3>
+          <p className={`mt-0.5 text-[15px] leading-snug ${listed.startsAt === row.happened_on ? 'text-ink-2' : 'font-semibold text-gold-ink'}`}>
+            {listed.startsAt === row.happened_on ? t.listedSame : t.listedOther(formatEventDate(listed.startsAt, lang))}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="min-w-0 max-w-full">
+              <EventMini event={listed} lang={lang} status="participated" />
+            </div>
+            {source && (
+              <span className="text-[15px] font-bold">
+                <Outside href={source.href}>{t.listedSource}</Outside>
+              </span>
+            )}
+          </div>
+        </section>
       )}
       <section className={`mt-2.5 rounded-[22px] p-4 sm:p-5 ${row.proof_path || url ? 'bg-surface-2' : 'bg-hot-soft'}`}>
         <h3 className="text-[16px] font-bold leading-snug text-ink">{t.proof}</h3>

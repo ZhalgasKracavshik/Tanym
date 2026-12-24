@@ -35,7 +35,14 @@ import { Tool } from './Tool';
 import { Shore } from './Shore';
 import s from './city.module.css';
 
-type Props = { owner: string; language: Language; history: CityEntry[]; pending: number };
+type Props = {
+  owner: string;
+  language: Language;
+  history: CityEntry[];
+  pending: number;
+  /** Участок, с которого город открывается; -1 — весь город. */
+  start: number;
+};
 
 const FUTURE = Array<number>(8).fill(3);
 /** Подсказка про жесты показывается один раз на устройстве. */
@@ -73,7 +80,7 @@ export default function City({ owner, ...props }: Props) {
   return current ? <Island {...props} /> : <Shore />;
 }
 
-function Island({ language, history, pending }: Omit<Props, 'owner'>) {
+function Island({ language, history, pending, start }: Omit<Props, 'owner'>) {
   const t = copy[language];
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -162,6 +169,7 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
         scene.current = city;
         setStatus('ready');
         setHint(!hintSeen());
+        if (start >= 0) select(start);
       })
       .catch(failed);
     return () => {
@@ -170,7 +178,7 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
       scene.current = null;
       box.close();
     };
-  }, [select]);
+  }, [select, start]);
 
   useEffect(() => {
     const view = scene.current;

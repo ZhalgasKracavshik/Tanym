@@ -20,7 +20,7 @@ import { Button, ButtonLink } from '@/components/ui';
 import { confirmAction } from '@/components/ui/Confirm';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
-import { byUrgency, daysLeftUntil, formatEventDate, isRunning, type SchoolEvent } from '@/lib/events';
+import { byKeyDate, formatEventDate, isRunning, keyDate, type SchoolEvent } from '@/lib/events';
 import { useLang, type Language } from '@/lib/i18n';
 import Link, { useLocale } from '@/lib/navigation';
 import { SITE_URL } from '@/lib/site';
@@ -34,7 +34,7 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 export const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
 /** Как выглядит статус заявки. Срочность красит только то, что ещё не подано. */
-export function StatusLine({ status, days, className = '' }: { status: SaveStatus; days: number; className?: string }) {
+export function StatusLine({ status, days, label, className = '' }: { status: SaveStatus; days: number; /** Вместо названия статуса. */ label?: string; className?: string }) {
   const t = FAMILY_TEXT[useLang()];
   const look: Record<SaveStatus, [IconName, string]> = {
     saved: ['clock', days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-2'],
@@ -45,7 +45,7 @@ export function StatusLine({ status, days, className = '' }: { status: SaveStatu
   return (
     <span className={`inline-flex items-center gap-1.5 font-semibold ${tone} ${className}`}>
       <Icon name={icon} size={16} strokeWidth={2.4} className="shrink-0" />
-      {t.steps[status]}
+      {label ?? t.steps[status]}
     </span>
   );
 }
@@ -69,7 +69,12 @@ export function ChildCard({
   const t = FAMILY_TEXT[lang];
   const locale = useLocale();
   const name = firstName(child.name);
-  const open = saves.filter((save) => isRunning(save.event));
+  // Сначала срок, который ещё можно успеть. Заявки поданы — ближайшее из самих событий.
+  const open = saves
+    .map((save) => ({ save, key: keyDate(save.event, save.status !== 'saved') }))
+    .filter(({ save, key }) => key.ahead || isRunning(save.event))
+    .sort((a, b) => byKeyDate(a.key, b.key))
+    .map(({ save }) => save);
   const focus = open.find((save) => save.status === 'saved') ?? open[0] ?? null;
 
   return (
@@ -115,10 +120,10 @@ export function ChildCard({
   );
 }
 
-/** Ближайший срок крупно: число дней, картинка, название, статус. */
+/** Ближайший срок крупно: число дней, картинка, название, статус. Заявка подана — дни до самого события. */
 function Focus({ save: { event, status }, lang }: { save: ChildSave; lang: Language }) {
   const t = FAMILY_TEXT[lang];
-  const days = daysLeftUntil(event.registrationDeadline);
+  const { kind, date, days } = keyDate(event, status !== 'saved');
   const hot = days <= 3 && status === 'saved';
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_112px] gap-x-4 @lg:grid-cols-[minmax(0,1fr)_42%] @lg:gap-x-6">
@@ -126,7 +131,7 @@ function Focus({ save: { event, status }, lang }: { save: ChildSave; lang: Langu
         {days === 0 ? (
           <p>
             <span className={`block text-[34px] font-extrabold leading-none tracking-[-0.03em] ${hot ? 'text-hot' : 'text-ink'}`}>{t.today}</span>
-            <span className="mt-1.5 block text-[15px] leading-snug text-ink-2">{t.lastDay}</span>
+            <span className="mt-1.5 block text-[15px] leading-snug text-ink-2">{kind === 'start' ? t.eventDay : t.lastDay}</span>
           </p>
         ) : (
           <p>
@@ -134,7 +139,7 @@ function Focus({ save: { event, status }, lang }: { save: ChildSave; lang: Langu
               <span className={`text-[64px] font-extrabold leading-[0.8] tracking-[-0.05em] @lg:text-[84px] ${hot ? 'text-hot' : 'text-ink'}`}>{days}</span>
               <span className="text-lg font-extrabold leading-none text-ink @lg:text-xl">{t.days(days)}</span>
             </span>
-            <span className="mt-2.5 block text-[15px] leading-tight text-ink-2">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
+            <span className="mt-2.5 block text-[15px] leading-tight text-ink-2">{(kind === 'start' ? t.heldOn : t.until)(formatEventDate(date, lang))}</span>
           </p>
         )}
       </div>
@@ -228,8 +233,8 @@ export function ChildSheet({
           {ORDER.map((status) => {
             const list = saves
               .filter((save) => save.status === status)
-              // Куда ещё можно успеть — выше, закрытое — ниже, свежее первым.
-              .sort((a, b) => byUrgency(a.event, b.event));
+              // Чего ещё ждать — выше, прошедшее — ниже, последнее первым.
+              .sort((a, b) => byKeyDate(keyDate(a.event, status !== 'saved'), keyDate(b.event, status !== 'saved')));
             if (list.length === 0) return null;
             return (
               <section key={status}>
@@ -240,7 +245,7 @@ export function ChildSheet({
                 <ul className="-mx-2 mt-1">
                   {list.map((save) => (
                     <li key={save.event.id}>
-                      <EventMini event={save.event} lang={lang} flat />
+                      <EventMini event={save.event} lang={lang} status={save.status} flat />
                     </li>
                   ))}
                 </ul>

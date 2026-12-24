@@ -33,6 +33,9 @@ import { SubmissionForm } from './SubmissionForm';
 export type Category = (typeof CITY_CATEGORIES)[number];
 export type View = 'form' | 'history';
 
+/** Что уже известно о достижении, если пришли со страницы события. */
+export type FromEvent = { id: string; title: string; category: Category; date: string; organizer: string };
+
 export type Submission = {
   id: string;
   title: string;
@@ -60,6 +63,8 @@ export default function Submissions({
   language,
   rows,
   today,
+  from,
+  fix,
   district,
   start,
 }: {
@@ -67,6 +72,9 @@ export default function Submissions({
   language: Language;
   rows: Submission[];
   today: string;
+  from?: FromEvent;
+  /** Отклонённая заявка, которую пришли исправить. */
+  fix?: Submission;
   district?: Category;
   start: View;
 }) {
@@ -74,9 +82,11 @@ export default function Submissions({
   const { profile, loading } = useSchoolAuth();
   const router = useRouter();
   const [view, setView] = useState<View>(start);
-  const [fixing, setFixing] = useState<Submission | null>(null);
+  const [fixing, setFixing] = useState<Submission | null>(fix ?? null);
   const [sent, setSent] = useState<number | null>(null);
   const [round, setRound] = useState(0);
+  // Событие подставляется один раз: следующее достижение уже про другое.
+  const [source, setSource] = useState(from);
   const top = useRef<HTMLDivElement>(null);
 
   // Вышли из аккаунта в другой вкладке: сервер решит, куда вести.
@@ -104,8 +114,18 @@ export default function Submissions({
     if (next === 'history') setFixing(null);
     setSent(null);
     const url = new URL(window.location.href);
+    url.searchParams.delete('fix');
     if (next === 'history') url.searchParams.set('view', 'history');
     else url.searchParams.delete('view');
+    window.history.replaceState(null, '', url);
+  }
+
+  /** Отправлено: адрес больше не ведёт к событию и к заявке, которую исправляли. */
+  function forgetSource() {
+    setSource(undefined);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('event');
+    url.searchParams.delete('fix');
     window.history.replaceState(null, '', url);
   }
 
@@ -122,7 +142,7 @@ export default function Submissions({
   return (
     <div ref={top} className="mx-auto max-w-[1180px] scroll-mt-20 px-4 pb-5 pt-2 sm:px-6 lg:pb-8 lg:pt-5">
       <BackLink href="/city">{copy[language].title}</BackLink>
-      <PageHeader title={fixing ? t.resubmit : t.heading} text={fixing ? t.resubmitText : view === 'history' ? t.historyIntro : t.intro} className="aj-rise mt-3" />
+      <PageHeader title={fixing ? t.resubmit : t.heading} text={fixing ? t.resubmitText : view === 'history' ? t.historyIntro : source ? t.fromEvent : t.intro} className="aj-rise mt-3" />
 
       <Segmented
         tabs
@@ -149,12 +169,14 @@ export default function Submissions({
             language={language}
             today={today}
             district={district}
+            from={source}
             fixing={fixing}
             onHistory={() => open('history')}
             onCancel={() => open('history')}
             onSent={(site) => {
               setFixing(null);
               setSent(site);
+              forgetSource();
               router.refresh();
               window.scrollTo({ top: 0, behavior: smooth() });
             }}

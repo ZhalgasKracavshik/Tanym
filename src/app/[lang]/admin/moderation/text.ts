@@ -82,6 +82,11 @@ interface Text {
   noStudent: string;
   result: string;
   happened: string;
+  /** Достижение за событие из афиши: сверить день и источник можно, не открывая файл. */
+  listed: string;
+  listedSame: string;
+  listedOther: (date: string) => string;
+  listedSource: string;
   proof: string;
   proofHint: string;
   noProof: string;
@@ -193,6 +198,10 @@ export const TEXT: Dict<Text> = {
     noStudent: 'Имя недоступно',
     result: 'Результат',
     happened: 'Дата',
+    listed: 'Событие есть в афише',
+    listedSame: 'День совпадает.',
+    listedOther: (date) => `День не совпадает: в афише ${date}.`,
+    listedSource: 'Сайт организатора',
     proof: 'Подтверждение',
     proofHint: 'Сверьте имя, дату, уровень и место.',
     noProof: 'Нет ни файла, ни рабочей ссылки. Одобрить нельзя: попросите приложить подтверждение.',
@@ -307,6 +316,10 @@ export const TEXT: Dict<Text> = {
     noStudent: 'Аты қолжетімсіз',
     result: 'Нәтиже',
     happened: 'Күні',
+    listed: 'Іс-шара афишада бар',
+    listedSame: 'Күні сәйкес келеді.',
+    listedOther: (date) => `Күні сәйкес емес: афишада ${date}.`,
+    listedSource: 'Ұйымдастырушы сайты',
     proof: 'Растама',
     proofHint: 'Атын, күнін, деңгейі мен орнын салыстырыңыз.',
     noProof: 'Файл да, жұмыс істейтін сілтеме де жоқ. Мақұлдауға болмайды: растама қосуын сұраңыз.',
@@ -421,6 +434,10 @@ export const TEXT: Dict<Text> = {
     noStudent: 'Name unavailable',
     result: 'Result',
     happened: 'Date',
+    listed: 'The event is on the site',
+    listedSame: 'The day matches.',
+    listedOther: (date) => `The day does not match: the event page says ${date}.`,
+    listedSource: 'Organiser’s site',
     proof: 'Proof',
     proofHint: 'Compare the name, date, level and place.',
     noProof: 'There is no file and no working link. It cannot be approved: ask for proof.',

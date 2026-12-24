@@ -493,12 +493,14 @@ function Nearest({ event, caption, fits, classes, lang, t, onRecommend }: { even
       <div className="flex min-w-0 flex-col p-5 sm:p-8">
         <DaysCaption deadline={event.registrationDeadline}>{caption}</DaysCaption>
         <BigDays deadline={event.registrationDeadline} lang={lang} />
-        <Link
-          href={`/events/${event.id}`}
-          className="mt-6 block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]"
-        >
-          {glue(event.title)}
-        </Link>
+        <h2 className="mt-6">
+          <Link
+            href={`/events/${event.id}`}
+            className="block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]"
+          >
+            {glue(event.title)}
+          </Link>
+        </h2>
         <p className="mt-1.5 text-[15px] leading-snug text-ink-2">{meta}</p>
         <p className="mt-3 flex items-start gap-2 text-[15px] leading-snug text-ink-2">
           <Icon name="users" size={19} className="mt-px shrink-0 text-brand-ink" />

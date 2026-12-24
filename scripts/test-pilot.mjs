@@ -12,7 +12,7 @@ const load = (path) => import(pathToFileURL(join(root, path)).href);
 
 const { isDisabledPath, isAiLive } = await load('src/lib/pilot.ts');
 const { buildCsp, generateNonce } = await load('src/lib/security/csp.ts');
-const { pickNearestDeadline, deadlineIcs, parseGrades } = await load('src/lib/events.ts');
+const { pickNearestDeadline, deadlineIcs, startIcs, keyDate, byKeyDate, formatShortDate, parseGrades } = await load('src/lib/events.ts');
 const { reminderKindFor, addDaysIso, buildReminderEmail } = await load('src/lib/notifications/deadlineReminder.ts');
 const { pickDigest, buildDigestEmail, buildTelegramDigest, weekStartIso } = await load('src/lib/notifications/digest.ts');
 const { safeNextPath } = await load('src/lib/security/redirect.ts');
@@ -153,6 +153,33 @@ expect(ics.includes('TRIGGER:-P6DT15H') && ics.includes('TRIGGER:-PT15H'), 'ics:
 const icsSoon = deadlineIcs({ id: 'e2', title: 'Скоро', registrationDeadline: '2020-01-01' }, 'https://tanym.kz/events/e2');
 expect(!icsSoon.includes('-P6DT15H') && icsSoon.includes('TRIGGER:-PT15H'), 'ics: меньше недели до срока, сигнала за неделю нет');
 expect(ics.includes('Олимпиада\\; этап\\, 1'), 'ics: ; и , экранированы');
+const icsStart = startIcs({ id: 'e1', title: 'Турнир', startsAt: '2099-01-19' }, 'https://tanym.kz/events/e1');
+expect(icsStart.includes('DTSTART;VALUE=DATE:20990119') && icsStart.includes('SUMMARY:Турнир') && icsStart.includes('UID:start-e1@'), 'ics: день самого события отдельной записью');
+
+/* О какой дате говорить: до заявки срок, после неё и после события день самого события. */
+const tour = { startsAt: '2026-12-19', registrationDeadline: '2026-10-08' };
+const essay = { startsAt: '2026-12-31', registrationDeadline: '2026-12-31' };
+const when = (event, applied, today) => {
+  const { kind, days, ahead } = keyDate(event, applied, today);
+  return `${kind} ${days} ${ahead}`;
+};
+expect(when(tour, false, '2026-10-01') === 'deadline 7 true', 'дата: без заявки считаем до срока');
+expect(when(tour, true, '2026-10-01') === 'start 79 true', 'дата: заявка подана, считаем до события');
+expect(when(tour, false, '2026-11-01') === 'deadline -24 false', 'дата: регистрация закрыта, ждать нечего');
+expect(when(tour, true, '2026-12-19') === 'start 0 true', 'дата: день события');
+expect(when(tour, false, '2026-12-24') === 'start -5 false', 'дата: прошедшее событие называем по его дню, а не по сроку');
+expect(when(essay, true, '2026-12-24') === 'deadline 7 false', 'дата: конкурс работ, после заявки отсчёта нет');
+const later = { startsAt: '2027-02-18', registrationDeadline: '2027-02-11' };
+const longAgo = { startsAt: '2026-11-14', registrationDeadline: '2026-11-01' };
+const inOrder = [longAgo, later, tour, essay].map((event) => keyDate(event, event === later, '2026-12-24')).sort(byKeyDate);
+expect(inOrder.map((key) => key.date).join() === '2026-12-31,2027-02-18,2026-12-19,2026-11-14', 'дата: ближайшее сверху, прошедшее ниже, последнее первым');
+
+const months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+expect(
+  months.map((month) => formatShortDate(`2027-${month}-05`, 'ru')).join() === '5 янв,5 фев,5 мар,5 апр,5 мая,5 июн,5 июл,5 авг,5 сен,5 окт,5 ноя,5 дек',
+  'короткая дата: месяц всегда в три буквы',
+);
+expect(formatShortDate('2027-02-18', 'ru', true) === 'чт, 18 фев' && formatShortDate('2027-02-18', 'kk', true) === 'бс, 18 ақп' && formatShortDate('2027-09-02', 'en') === '2 Sep', 'короткая дата: день недели и три языка');
 
 /* Дайджест: закрывающееся важнее нового, прошедшее не попадает, класс фильтрует. */
 const dToday = '2026-10-12';

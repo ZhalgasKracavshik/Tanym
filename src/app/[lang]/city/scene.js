@@ -240,9 +240,11 @@ layout(location=3) in vec4 normal;
 uniform vec3 off,sz,mid,paint;
 uniform vec2 rot,spin;
 uniform float size,isShade;
-out vec3 wc,nw,light;
+out vec3 wc,nw,light;out float tall;
 flat out vec3 tint;flat out float mat;
 void main(){
+ // Высота точки у здания в полный рост: пока оно растёт, крыши не земля.
+ tall=vertex.y*size+mid.y+off.y;
  vec3 p=(vertex*size+mid)*sz,n=normal.xyz/max(sz,.05);
  mat2 roll=mat2(spin.x,spin.y,-spin.y,spin.x),yaw=mat2(rot.x,-rot.y,rot.y,rot.x);
  p.xy=roll*p.xy;n.xy=roll*n.xy;
@@ -264,7 +266,7 @@ void main(){
     vs,
     common +
       `
-in vec3 wc,nw,light; flat in vec3 tint; flat in float mat;out vec4 pixel;
+in vec3 wc,nw,light;in float tall;flat in vec3 tint;flat in float mat;out vec4 pixel;
 uniform highp sampler2DShadow shades;
 uniform sampler2D chart;
 float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
@@ -361,7 +363,7 @@ void main(){
  vec2 at=(p.xz+vec2(17.,15.))/vec2(34.,30.);
  bool inside=all(greaterThan(at,vec2(0.)))&&all(lessThan(at,vec2(1.)));
  vec3 map=inside?texture(chart,at).rgb:vec3(1.,0.,0.),B=light;
- bool plain=inside&&N.y>.9&&p.y<.42&&p.y>-.06;
+ bool plain=inside&&N.y>.9&&max(p.y,tall)<.42&&p.y>-.06;
  if(plain)B=map;
  // Свет фонарей собран в круги: степень чуть больше настоящей.
  float glow=pow(B.z,2.5)*3.1;
@@ -657,10 +659,14 @@ void main(){
   // Районы. Новый уровень докачивается и встаёт на место, когда готов.
   const models = new Map();
   let wanted = first;
+  /** Ракурс, в котором камера держит в окне целое здание. */
+  let framed = null;
   function settle(i, level) {
     sites[i].model = models.get(i + ':' + level);
     sites[i].tier = level;
     needShadow = true;
+    // На пустом участке выросло высокое здание: камера отходит, чтобы оно поместилось.
+    if (framed?.site === i) look(framed);
   }
   /** Высота того, что построено на участке. Колесо обозрения крутится отдельной моделью. */
   const roof = (i) => (i === 6 && sites[i].tier > 0 ? 5.1 : sites[i].model.top);
@@ -679,11 +685,13 @@ void main(){
       const model = await loadModel(`s${i}${level}`);
       if (stopped) return;
       if (!models.has(id)) models.set(id, upload(assemble(model, props)));
-      // Пока файл шёл, ползунок времени мог уехать дальше.
-      if (wanted[i] !== level) return;
     }
+    // Очереди участок ждёт таким, каким был: сплющенное здание на нём выглядело чёрной ямой.
+    if (order > 0 && !motion.matches) await new Promise((next) => setTimeout(next, order * 140));
+    // Пока файл шёл, ползунок времени мог уехать дальше.
+    if (stopped || wanted[i] !== level) return;
     settle(i, level);
-    if (order >= 0) raise(i, { after: order * 0.14 });
+    if (order >= 0) raise(i);
   }
   /** animate — участок или несколько участков, которые вырастут на глазах по очереди. */
   function update(tiers, animate = -1) {
@@ -1131,6 +1139,7 @@ void main(){
     if (next.angle !== undefined) angleTo = instant ? next.angle : angle + Math.atan2(sin(next.angle - angle), cos(next.angle - angle));
     if (next.incline !== undefined) incTo = next.incline;
     const box = next.site === undefined ? null : lot(next.site);
+    if (next.site !== undefined || next.aim) framed = box && next.fit ? next : null;
     if (box && next.fit) grain = min(next.fit[0] / box.w, next.fit[1] / box.h);
     else if (next.zoom !== undefined || next.unit !== undefined) grain = next.unit ?? null;
     if (grain) zTo = (grain * 2 * reach()) / width;

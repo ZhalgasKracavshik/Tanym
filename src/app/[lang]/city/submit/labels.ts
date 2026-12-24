@@ -6,6 +6,8 @@ export type SubmitError = 'invalid' | 'too_large' | 'invalid_file' | 'duplicate'
 interface SubmitText {
   heading: string;
   intro: string;
+  /** Пришли со страницы события: часть формы уже заполнена. */
+  fromEvent: string;
   historyIntro: string;
   add: string;
   form: string;
@@ -69,6 +71,7 @@ export const labels: Dict<SubmitText> = {
   ru: {
     heading: 'Достижения',
     intro: 'Расскажи о результате и приложи подтверждение. Когда администратор его проверит, в городе вырастет здание.',
+    fromEvent: 'Название, день и организатора взяли из афиши. Осталось выбрать уровень и результат и приложить подтверждение.',
     historyIntro: 'Сюда приходят ответы администратора. Подтверждённые достижения уже стоят в городе.',
     add: 'Добавить достижение',
     form: 'Новая заявка',
@@ -138,6 +141,7 @@ export const labels: Dict<SubmitText> = {
   kk: {
     heading: 'Жетістіктер',
     intro: 'Нәтижең туралы жазып, растайтын материал қос. Әкімші тексергеннен кейін қалада ғимарат өседі.',
+    fromEvent: 'Атауын, күнін және ұйымдастырушыны афишадан алдық. Деңгей мен нәтижені таңдап, растайтын материалды қосу қалды.',
     historyIntro: 'Әкімшінің жауаптары осында келеді. Расталған жетістіктер қалада тұр.',
     add: 'Жетістік қосу',
     form: 'Жаңа өтінім',
@@ -207,6 +211,7 @@ export const labels: Dict<SubmitText> = {
   en: {
     heading: 'Achievements',
     intro: 'Tell us about the result and attach proof. Once an administrator checks it, a building grows in your city.',
+    fromEvent: 'The title, the day and the organiser come from the event. Just pick the level and the result and attach a proof.',
     historyIntro: 'The administrator’s answers arrive here. Confirmed achievements already stand in your city.',
     add: 'Add an achievement',
     form: 'New submission',

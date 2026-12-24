@@ -115,6 +115,40 @@ export function isRunning(event: SchoolEvent): boolean {
   return status === 'open' || status === 'closing-soon';
 }
 
+/**
+ * О какой дате говорить про событие.
+ *
+ * Пока заявки нет, важен срок регистрации. Когда заявка подана или всё уже
+ * прошло, важен день самого события: «Уже прошло 8 октября» про турнир
+ * 19 декабря звучало как ошибка. У конкурсов работ день события совпадает со
+ * сроком, и ждать после заявки там нечего.
+ */
+export interface KeyDate {
+  kind: 'deadline' | 'start';
+  date: string;
+  days: number;
+  /** Есть чего ждать: срок неподанной заявки или день события. */
+  ahead: boolean;
+}
+
+export function keyDate(
+  event: Pick<SchoolEvent, 'startsAt' | 'registrationDeadline'>,
+  applied = false,
+  today: string = almatyDateIso(),
+): KeyDate {
+  const held = daysBetween(today, event.startsAt) < 0;
+  const start = held || (applied && event.startsAt > event.registrationDeadline);
+  const date = start ? event.startsAt : event.registrationDeadline;
+  const days = daysBetween(today, date);
+  return { kind: start ? 'start' : 'deadline', date, days, ahead: days >= 0 && (start || !applied) };
+}
+
+/** Порядок своих событий: сначала то, чего ещё ждём, ближайшее сверху. Прошедшее ниже, последнее сверху. */
+export function byKeyDate(a: KeyDate, b: KeyDate): number {
+  if (a.ahead !== b.ahead) return a.ahead ? -1 : 1;
+  return a.ahead ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+}
+
 /** Порядок списка: куда ещё можно успеть — по сроку, остальное ниже, свежее сверху. */
 export function byUrgency(a: SchoolEvent, b: SchoolEvent): number {
   const [first, second] = [isRunning(a), isRunning(b)];
@@ -172,11 +206,11 @@ export function kkUntil(dateText: string): string {
   return `${dateText} дейін`;
 }
 
-/** Короткая дата для строк: «1 дек». */
-export function formatShortDate(dateIso: string, language: Language): string {
-  return dateFormat(language, { day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' })
+/** Короткая дата для строк: «18 фев» или с днём недели «чт, 18 фев». Месяц в три буквы: у Intl он то «дек.», то «февр.». */
+export function formatShortDate(dateIso: string, language: Language, weekday = false): string {
+  return dateFormat(language, { ...(weekday && { weekday: 'short' }), day: 'numeric', month: 'short', timeZone: 'Asia/Almaty' })
     .format(new Date(`${dateIso}T12:00:00+05:00`))
-    .replace(/\.$/, '');
+    .replace(/(\p{L}{3})\p{L}*\.?$/u, '$1');
 }
 
 /** «5–9 кл», «11 кл» или пусто, если классы не указаны (значит — для всех). */
@@ -209,7 +243,8 @@ export function pickNearestDeadline(
 }
 
 /**
- * Файл календаря (.ics) с последним днём регистрации — для кнопки «В календарь».
+ * Файл календаря (.ics) для кнопки «В календарь»: последний день регистрации
+ * или, когда заявка подана, день самого события.
  *
  * Напоминание в телефоне ученика срабатывает без нашей почты и без
  * интернета: событие на весь день плюс сигналы за неделю и за день, как и
@@ -217,23 +252,37 @@ export function pickNearestDeadline(
  * от начала дня, поэтому время до него записано часами.
  * Строки экранируются по RFC 5545 (запятая, точка с запятой, перенос).
  */
-const ICS_TEXT: Dict<{ title: string; week: string; tomorrow: string }> = {
-  ru: { title: 'Последний день регистрации', week: 'Через неделю последний день регистрации', tomorrow: 'Завтра последний день регистрации' },
-  kk: { title: 'Тіркелудің соңғы күні', week: 'Бір аптадан кейін тіркелудің соңғы күні', tomorrow: 'Ертең тіркелудің соңғы күні' },
-  en: { title: 'Last day to register', week: 'One week left to register', tomorrow: 'Tomorrow is the last day to register' },
+const ICS_TEXT: Dict<Record<KeyDate['kind'], { title?: string; week: string; tomorrow: string }>> = {
+  ru: {
+    deadline: { title: 'Последний день регистрации', week: 'Через неделю последний день регистрации', tomorrow: 'Завтра последний день регистрации' },
+    start: { week: 'Через неделю', tomorrow: 'Завтра' },
+  },
+  kk: {
+    deadline: { title: 'Тіркелудің соңғы күні', week: 'Бір аптадан кейін тіркелудің соңғы күні', tomorrow: 'Ертең тіркелудің соңғы күні' },
+    start: { week: 'Бір аптадан кейін', tomorrow: 'Ертең' },
+  },
+  en: {
+    deadline: { title: 'Last day to register', week: 'One week left to register', tomorrow: 'Tomorrow is the last day to register' },
+    start: { week: 'In a week', tomorrow: 'Tomorrow' },
+  },
 };
 const ICS_HEAD = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AltynJol//RU'];
 
-export function deadlineIcs(
-  event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>,
-  url: string,
-  language: Language = 'ru',
-): string {
-  const t = ICS_TEXT[language];
+export function deadlineIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>, url: string, language: Language = 'ru'): string {
+  return dayIcs('deadline', event, event.registrationDeadline, url, language);
+}
+
+/** Тот же файл про день события: его берут, когда заявка уже подана. */
+export function startIcs(event: Pick<SchoolEvent, 'id' | 'title' | 'startsAt'>, url: string, language: Language = 'ru'): string {
+  return dayIcs('start', event, event.startsAt, url, language);
+}
+
+function dayIcs(kind: KeyDate['kind'], event: Pick<SchoolEvent, 'id' | 'title'>, date: string, url: string, language: Language): string {
+  const t = ICS_TEXT[language][kind];
   const escape = (value: string) =>
     value.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-  const day = event.registrationDeadline.replace(/-/g, '');
-  const next = new Date(`${event.registrationDeadline}T12:00:00Z`);
+  const day = date.replace(/-/g, '');
+  const next = new Date(`${date}T12:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   const dayAfter = next.toISOString().slice(0, 10).replace(/-/g, '');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -248,15 +297,15 @@ export function deadlineIcs(
   return [
     ...ICS_HEAD,
     'BEGIN:VEVENT',
-    `UID:deadline-${event.id}@tanym`,
+    `UID:${kind}-${event.id}@tanym`,
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${day}`,
     `DTEND;VALUE=DATE:${dayAfter}`,
-    `SUMMARY:${escape(`${t.title}: ${event.title}`)}`,
+    `SUMMARY:${escape(t.title ? `${t.title}: ${event.title}` : event.title)}`,
     `DESCRIPTION:${escape(url)}`,
     `URL:${url}`,
-    // До срока меньше недели: сигнал за неделю уже прошёл бы.
-    ...(daysLeftUntil(event.registrationDeadline) >= 7 ? alarm('-P6DT15H', t.week) : []),
+    // Осталось меньше недели: сигнал за неделю уже прошёл бы.
+    ...(daysLeftUntil(date) >= 7 ? alarm('-P6DT15H', t.week) : []),
     ...alarm('-PT15H', t.tomorrow),
     'END:VEVENT',
     'END:VCALENDAR',
