@@ -40,6 +40,7 @@ import {
 } from '@/lib/events';
 import type { EventStatus, SchoolEvent } from '@/lib/events';
 import type { Dict } from '@/lib/i18n';
+import { smooth } from '@/lib/scroll';
 import type { Language } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -934,8 +935,7 @@ function Gallery({ images, t }: { images: string[]; t: PageText }) {
   function go(next: number) {
     const node = track.current;
     if (!node) return;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    node.scrollTo({ left: ((next + images.length) % images.length) * node.clientWidth, behavior: calm ? 'instant' : 'smooth' });
+    node.scrollTo({ left: ((next + images.length) % images.length) * node.clientWidth, behavior: smooth() });
   }
 
   const arrow = (side: 'left' | 'right', label: string, step: number): ReactNode => (

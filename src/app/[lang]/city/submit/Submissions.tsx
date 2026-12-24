@@ -22,6 +22,7 @@ import { buildingShot } from '@/lib/cityShot';
 import { dateFormat } from '@/lib/dateFormat';
 import { useRouter } from '@/lib/navigation';
 import { LEVEL_TITLES, PLACE_TITLES, type AchievementLevel, type AchievementPlace, type AchievementStatus } from '@/lib/portfolio';
+import { smooth } from '@/lib/scroll';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Language } from '@/lib/types';
 import { useHashTarget } from '@/lib/useHashTarget';
@@ -113,7 +114,7 @@ export default function Submissions({
     setFixing(row);
     setRound(round + 1);
     open('form');
-    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    top.current?.scrollIntoView({ block: 'start', behavior: smooth() });
   }
 
   if (gone) return null;
@@ -155,7 +156,7 @@ export default function Submissions({
               setFixing(null);
               setSent(site);
               router.refresh();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: smooth() });
             }}
           />
         )}

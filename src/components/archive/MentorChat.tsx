@@ -17,6 +17,7 @@ import { archiveTaskKind } from '@/lib/archive';
 import { haptic } from '@/lib/haptics';
 import type { Dict } from '@/lib/i18n';
 import { usePathname } from '@/lib/navigation';
+import { smooth } from '@/lib/scroll';
 import type { ChatMessage } from '@/lib/types';
 import { AiAnswer, AiTextScaleControl, useAiTextScale } from '../AiAnswer';
 import { AiBadge } from '../AiBadge';
@@ -312,13 +313,13 @@ export function MentorChat({
     // У задания с вариантами после ответа снова нужны варианты.
     const node = own ? tailRef.current : (optionsRef.current ?? lastRef.current);
     const tall = !own && (node?.offsetHeight ?? 0) > window.innerHeight * 0.5;
-    node?.scrollIntoView({ behavior: 'smooth', block: tall ? 'start' : 'end' });
+    node?.scrollIntoView({ behavior: smooth(), block: tall ? 'start' : 'end' });
   }, [messages, solved]);
 
   // Разбор открыли только что: показываем его, а не то место, где стояла кнопка.
   const wasRevealed = useRef(revealed);
   useEffect(() => {
-    if (revealed && !wasRevealed.current) solutionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (revealed && !wasRevealed.current) solutionRef.current?.scrollIntoView({ behavior: smooth(), block: 'start' });
     wasRevealed.current = revealed;
   }, [revealed]);
 
@@ -338,7 +339,7 @@ export function MentorChat({
 
   async function reveal() {
     if (revealed) {
-      solutionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      solutionRef.current?.scrollIntoView({ behavior: smooth(), block: 'start' });
       return;
     }
     if (await confirmAction({ title: t.revealTitle, text: t.revealText, confirm: t.revealYes, cancel: t.revealNo, tone: 'primary', icon: 'book' })) onReveal();
@@ -405,7 +406,7 @@ export function MentorChat({
         <div className="aj-composer aj-actionbar lg:mt-auto lg:pt-6">
           <div className="aj-composer-tools" data-hidden={draft.trim() !== ''}>
             <div>
-              <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-2.5 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+              <div className="-mx-3 flex gap-2 aj-rail overflow-x-auto px-3 pb-2.5 lg:mx-0 lg:px-0">
                 <ToolChip icon="bulb" onClick={() => onSend(t.hintMessage)}>
                   {t.hint}
                 </ToolChip>

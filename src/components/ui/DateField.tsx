@@ -19,6 +19,7 @@ import { almatyDateIso } from '@/lib/date';
 import { dateFormat } from '@/lib/dateFormat';
 import { haptic } from '@/lib/haptics';
 import type { Dict } from '@/lib/i18n';
+import { smooth } from '@/lib/scroll';
 import type { Language } from '@/lib/types';
 import { PHONE, useMedia } from '@/lib/useMedia';
 import { IconButton } from './index';
@@ -26,6 +27,9 @@ import { FieldShell } from './fields';
 import { Sheet } from './Sheet';
 
 const DAY = 86_400_000;
+/** Высота календаря с отступом и высота шапки сайта на компьютере. */
+const HEIGHT = 490;
+const TOPBAR = 68;
 
 const TEXT: Dict<{
   choose: string;
@@ -135,6 +139,7 @@ export function DateField({
   const [above, setAbove] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   // Нажали мимо или ушли клавишей Tab: календарь под полем закрывается.
   useEffect(() => {
@@ -150,13 +155,19 @@ export function DateField({
     };
   }, [open, phone]);
 
+  // Вверх календарь раскрывается, только если помещается под шапкой сайта.
   function toggle() {
     if (!open) {
       const box = triggerRef.current!.getBoundingClientRect();
-      setAbove(window.innerHeight - box.bottom < 430 && box.top > 430);
+      setAbove(window.innerHeight - box.bottom < HEIGHT && box.top - TOPBAR > HEIGHT);
     }
     setOpen(!open);
   }
+
+  // Не поместился ни вверх, ни вниз: страница подъезжает, чтобы был виден весь месяц.
+  useEffect(() => {
+    if (open && !phone) popoverRef.current?.scrollIntoView({ block: 'nearest', behavior: smooth() });
+  }, [open, phone]);
 
   function pick(iso: string) {
     haptic();
@@ -194,6 +205,7 @@ export function DateField({
         )}
         {open && !phone && (
           <div
+            ref={popoverRef}
             role="dialog"
             aria-label={label}
             onKeyDown={(event) => {
@@ -203,7 +215,7 @@ export function DateField({
               setOpen(false);
               triggerRef.current?.focus();
             }}
-            className={`aj-popover absolute left-0 z-40 w-[344px] rounded-[24px] bg-raised p-4 ${above ? 'bottom-[calc(100%+8px)] origin-bottom-left' : 'top-[calc(100%+8px)] origin-top-left'}`}
+            className={`aj-popover absolute left-0 z-40 w-[344px] scroll-mb-4 scroll-mt-[84px] rounded-[24px] bg-raised p-4 ${above ? 'bottom-[calc(100%+8px)] origin-bottom-left' : 'top-[calc(100%+8px)] origin-top-left'}`}
           >
             {calendar}
           </div>

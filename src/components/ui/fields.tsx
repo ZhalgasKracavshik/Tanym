@@ -24,6 +24,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { haptic } from '@/lib/haptics';
 import type { Dict } from '@/lib/i18n';
 import { SCHOOL_GRADES } from '@/lib/schools';
+import { smooth } from '@/lib/scroll';
 import { IconButton } from './index';
 
 const TEXT: Dict<{ optional: string; clear: string; remove: string; choose: string; drop: string; kb: string; mb: string; all: string; grades: string; grade: (n: number) => string }> = {
@@ -631,7 +632,7 @@ export function revealFirstError(root: ParentNode = document) {
     requestAnimationFrame(() => {
       const fields = [...root.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]')];
       if (!fields.length) return;
-      fields[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      fields[0].scrollIntoView({ block: 'center', behavior: smooth() });
       fields[0].focus({ preventScroll: true });
       for (const field of fields) {
         // Вторая ошибка подряд на том же поле тоже должна быть заметна.

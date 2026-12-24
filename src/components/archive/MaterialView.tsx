@@ -14,6 +14,7 @@ import type { ArchiveCategory, ArchiveTaskKind } from '@/lib/archive';
 import { celebrate } from '@/lib/celebrate';
 import type { Dict } from '@/lib/i18n';
 import { useSearchParams } from '@/lib/navigation';
+import { smooth } from '@/lib/scroll';
 import { useSolvedTasks } from '@/lib/solvedTasks';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Difficulty } from '@/lib/types';
@@ -186,7 +187,7 @@ export function MaterialView({
     const was = before.current;
     before.current = { key: task.key, solved: dialogue.solved };
     if (!dialogue.solved || was.solved || was.key !== task.key || dialogue.turn === 0) return;
-    finaleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    finaleRef.current?.scrollIntoView({ behavior: smooth(), block: 'center' });
     void celebrate(finaleRef.current);
   }, [dialogue.solved, dialogue.turn, task.key]);
 
@@ -205,7 +206,7 @@ export function MaterialView({
     setScratchOpen(false);
     // Номер задания в адресе: вернулся или обновил страницу — задание то же.
     window.history.replaceState(null, '', `${window.location.pathname}${next ? `?task=${next + 1}` : ''}`);
-    topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    topRef.current?.scrollIntoView({ behavior: smooth(), block: 'start' });
   };
 
   const done = (key: string) => solved.has(key);
@@ -284,7 +285,7 @@ export function MaterialView({
               type="button"
               aria-label={t.toTask}
               data-show={pinned}
-              onClick={() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => topRef.current?.scrollIntoView({ behavior: smooth(), block: 'start' })}
               className="aj-pinned absolute -inset-x-4 top-0 flex min-h-12 items-center gap-3 rounded-b-[20px] bg-surface px-5 pb-2.5 pt-1.5 text-left shadow-[0_14px_22px_-18px_rgb(0_20_40/0.45)] outline-none [--press:1] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:-inset-x-6"
             >
               <span className="shrink-0 text-[14px] font-extrabold text-brand-ink">{tasks.length > 1 ? index + 1 : <Icon name="file" size={17} />}</span>
@@ -303,7 +304,7 @@ export function MaterialView({
             scratchOpen={scratchOpen}
             onScratch={() => {
               setScratchOpen((value) => !value);
-              if (!scratchOpen) window.setTimeout(() => scratchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+              if (!scratchOpen) window.setTimeout(() => scratchRef.current?.scrollIntoView({ behavior: smooth(), block: 'nearest' }), 60);
             }}
             finale={
               <div ref={finaleRef} className="aj-pop mt-4 rounded-[28px] bg-ok-soft p-5 sm:p-6">

@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getSubject } from '@/data';
 import type { ChatRequest, ChatResponse } from '@/lib/ai/contracts';
 import type { Dict } from '@/lib/i18n';
+import { smooth } from '@/lib/scroll';
 import { useStore } from '@/components/StoreProvider';
 import { useEffectiveProfile } from '@/lib/useEffectiveProfile';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -208,7 +209,7 @@ export default function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView({ behavior: smooth() });
   }, [messages.length, loading]);
 
   /*

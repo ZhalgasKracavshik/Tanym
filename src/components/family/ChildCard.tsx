@@ -142,7 +142,7 @@ function Focus({ save: { event, status }, lang }: { save: ChildSave; lang: Langu
         <EventCover event={event} className="h-[92px] rounded-[18px] @lg:h-full @lg:min-h-[180px] @lg:rounded-[22px]" />
       </Link>
       <div className="col-span-2 mt-4 @lg:col-span-1 @lg:mt-5">
-        <Link href={`/events/${event.id}`} className="line-clamp-2 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-ink outline-none hover:text-brand-ink focus-visible:underline @lg:text-[20px] @lg:font-extrabold">
+        <Link href={`/events/${event.id}`} className="line-clamp-2 text-[17px] font-bold leading-[1.28] tracking-[-0.01em] text-ink outline-none hover:text-brand-ink rounded-[8px] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface @lg:text-[20px] @lg:font-extrabold">
           {event.title}
         </Link>
         <StatusLine status={status} days={days} className="mt-1.5 text-[15px]" />

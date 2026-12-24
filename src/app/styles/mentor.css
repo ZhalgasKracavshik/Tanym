@@ -103,6 +103,8 @@
 /* Быстрые действия над полем прячутся, когда печатают: на телефоне место дорого. */
 .aj-composer-tools {
   display: grid;
+  /* Без нуля колонка растёт по кнопкам, и ряд обрезается вместо того, чтобы листаться. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   transition:
     grid-template-rows 300ms var(--ease-out-expo),

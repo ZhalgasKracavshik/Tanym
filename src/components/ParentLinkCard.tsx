@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { dateFormat } from '@/lib/dateFormat';
 import { haptic } from '@/lib/haptics';
 import type { Dict } from '@/lib/i18n';
+import { smooth } from '@/lib/scroll';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/site';
 import { createParentInvite, formatParentCode, useFamily, type FamilyMember } from '@/lib/supabase/family';
@@ -145,7 +146,7 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
 
   // Код появляется внизу карточки: показываем его целиком, а не под панелью вкладок.
   useEffect(() => {
-    if (invite) codeRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (invite) codeRef.current?.scrollIntoView({ block: 'nearest', behavior: smooth() });
   }, [invite]);
 
   async function create() {

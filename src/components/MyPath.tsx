@@ -662,7 +662,7 @@ function DeadlineHero({
                     </span>
                   </div>
                 )}
-                <Link href={`/events/${event.id}`} className="mt-6 block text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:underline sm:text-[22px]">
+                <Link href={`/events/${event.id}`} className="mt-6 block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
                   {event.title}
                 </Link>
                 {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}

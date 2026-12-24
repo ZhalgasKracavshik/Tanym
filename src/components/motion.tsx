@@ -10,7 +10,8 @@
  */
 
 import { MotionConfig, motion } from 'framer-motion';
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { smooth } from '@/lib/scroll';
 import { Icon } from './Icon';
 import { RingSpinner } from './Loaders';
 
@@ -52,9 +53,25 @@ export function SuccessCheck({ size = 20 }: { size?: number }) {
 export { motion };
 
 /**
+ * Клавиша Tab дошла до кнопки в листающемся ряду: ряд подъезжает и
+ * показывает её целиком. Сам браузер оставляет такую кнопку за краем.
+ */
+function useRailFocus() {
+  useEffect(() => {
+    const show = ({ target }: FocusEvent) => {
+      if (!(target instanceof HTMLElement) || !target.matches(':focus-visible') || !target.closest('.aj-rail')) return;
+      target.scrollIntoView({ inline: 'center', block: 'nearest', behavior: smooth() });
+    };
+    document.addEventListener('focusin', show);
+    return () => document.removeEventListener('focusin', show);
+  }, []);
+}
+
+/**
  * Общая настройка framer-motion: при системной настройке «уменьшить
  * движение» сдвиги и масштаб отключаются сами, остаётся прозрачность.
  */
 export function MotionRoot({ children }: { children: ReactNode }) {
+  useRailFocus();
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }

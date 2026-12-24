@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 're
 import { Icon, type IconName } from '@/components/Icon';
 import { NavPill } from '@/components/NavPill';
 import { haptic } from '@/lib/haptics';
+import { smooth } from '@/lib/scroll';
 import { FieldShell } from './fields';
 
 export interface SegmentedOption<T extends string> {
@@ -74,7 +75,7 @@ export function Segmented<T extends string>({
     const track = trackRef.current;
     const active = track?.querySelector<HTMLElement>('[data-active="true"]');
     if (!track || !active || track.scrollWidth <= track.clientWidth) return;
-    track.scrollTo({ left: active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+    track.scrollTo({ left: active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2, behavior: smooth() });
   }, [value]);
 
   return (

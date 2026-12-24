@@ -22,6 +22,7 @@ import { useLang, type Dict } from '@/lib/i18n';
 import Link from '@/lib/navigation';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { className as schoolClass, describeSchoolError, isSchoolCode, normalizeSchoolCode, writePendingSchoolCode } from '@/lib/schools';
+import { smooth } from '@/lib/scroll';
 import { fetchSchoolPreview, joinSchool, useMySchool, type SchoolPreview } from '@/lib/supabase/schools';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
@@ -384,7 +385,7 @@ function Done({ title, text, children }: { title: string; text: string; children
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    heading.current?.scrollIntoView({ block: 'center', behavior: smooth() });
     void celebrate(mark.current);
   }, []);
   return (

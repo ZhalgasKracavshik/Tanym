@@ -28,6 +28,7 @@ import type { Dict, Language } from '@/lib/i18n';
 import { useSearchParams } from '@/lib/navigation';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { ASSIGNABLE_ROLES, ROLE_LABELS, isStaff, type SchoolRole } from '@/lib/roles';
+import { smooth } from '@/lib/scroll';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -444,7 +445,7 @@ function PersonSheet({
   // Подпись над кнопкой забирает высоту у списка: выбранная роль остаётся на виду.
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (changed) body.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (changed) body.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', behavior: smooth() });
   }, [changed, role]);
 
   const joined = dateFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Almaty' }).format(new Date(person.created_at));
