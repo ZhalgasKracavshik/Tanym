@@ -8,6 +8,7 @@
 
 import { daysBetween } from '../date';
 import { buildPlan, planActive, type EventPlan, type PlanEvent, type StepKind } from '../eventPlan';
+import { keyDate } from '../events';
 import type { Dict } from '../i18n';
 
 export interface PushCandidate extends PlanEvent {
@@ -79,7 +80,7 @@ export function pickPush(list: PushCandidate[], today: string, lang: 'ru' | 'kk'
   });
   const active = list
     .filter((item) => planActive(item, item.applied, today))
-    .sort((a, b) => a.registrationDeadline.localeCompare(b.registrationDeadline));
+    .sort((a, b) => keyDate(a, a.applied, today).date.localeCompare(keyDate(b, b.applied, today).date));
 
   const closing = active.find((item) => !item.applied && daysBetween(today, item.registrationDeadline) <= 1);
   if (closing) return message(closing, closing.registrationDeadline === today ? t.today : t.tomorrow);

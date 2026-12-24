@@ -59,8 +59,9 @@ const missed = nextStep(buildPlan(plan([2, 4, 6], '2027-01-04'), usual, false), 
 equal([missed.id, missed.due], ['read', true], 'пропущенный шаг ждёт сегодня');
 equal(planActive(usual, false, '2027-01-21'), false, 'срок прошёл без заявки');
 equal(planActive(usual, true, '2027-01-21'), true, 'с заявкой план продолжается');
-const at = (name, due, date, deadline) => ({ name, step: { due, date }, event: event(deadline, '2027-03-01') });
+const at = (name, due, date, deadline, applied = false) => ({ name, applied, step: { due, date }, event: event(deadline, '2027-03-01') });
 equal(pickNext([at('позже', false, '2027-01-06', '2027-01-07'), at('дальний', true, '2027-01-04', '2027-01-30'), at('ближний', true, '2027-01-04', '2027-01-10')])?.name, 'ближний', 'сначала сегодняшнее с ближним сроком');
+equal(pickNext([at('подана', true, '2027-01-04', '2027-01-03', true), at('не подана', true, '2027-01-04', '2027-01-10')])?.name, 'не подана', 'у поданной заявки важен день события, а не прошедший срок');
 equal(pickNext([]), null, 'планов нет');
 equal(rowToPlan({ event_id: 'e', days: [1], done: ['read', 'hack'], started_on: '2027-01-04' }).done, ['read'], 'чужой код шага');
 

@@ -10,6 +10,7 @@
  */
 
 import { addDaysIso, daysBetween } from './date';
+import { keyDate } from './events';
 
 export const PRACTICE_MAX = 4;
 export type StepId = 'read' | 'collect' | 'apply' | 'practice1' | 'practice2' | 'practice3' | 'practice4' | 'ready';
@@ -113,14 +114,14 @@ export function nextStep(steps: PlanStep[], today: string): NextStep | null {
   return step ? { ...step, due: daysBetween(today, step.date) <= 0 } : null;
 }
 
-/** Один шаг на все планы: сначала то, что пора сегодня, среди них — где ближе срок. */
-export function pickNext<T extends { step: NextStep; event: PlanEvent }>(list: T[]): T | null {
+/** Один шаг на все планы: сначала то, что пора сегодня, среди них — где ближе главная дата. */
+export function pickNext<T extends { step: NextStep; event: PlanEvent; applied: boolean }>(list: T[]): T | null {
   return (
     [...list].sort(
       (a, b) =>
         Number(b.step.due) - Number(a.step.due) ||
         (a.step.due ? 0 : a.step.date.localeCompare(b.step.date)) ||
-        a.event.registrationDeadline.localeCompare(b.event.registrationDeadline),
+        keyDate(a.event, a.applied).date.localeCompare(keyDate(b.event, b.applied).date),
     )[0] ?? null
   );
 }

@@ -413,8 +413,9 @@ export function TodayStep({
   const active = saved.filter((event) => statusOf(event) !== 'participated' && planActive(event, statusOf(event) === 'applied', today));
   const planned = active.flatMap((event) => {
     const plan = plans.plans?.get(event.id);
-    const step = plan && nextStep(buildPlan(plan, event, statusOf(event) === 'applied'), today);
-    return step ? [{ event, step }] : [];
+    const applied = statusOf(event) === 'applied';
+    const step = plan && nextStep(buildPlan(plan, event, applied), today);
+    return step ? [{ event, step, applied }] : [];
   });
   const now = pickNext(planned);
 
