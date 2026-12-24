@@ -273,7 +273,14 @@ export function SchoolHub() {
   const { profile, refresh } = useSchoolAuth();
   const { school, failed, reload } = useMySchool();
 
-  if (failed) return <LoadFailed as="h1" onRetry={() => void reload()} />;
+  if (failed) {
+    return (
+      <>
+        <PageHeader title={t.title} className="mb-6" />
+        <LoadFailed onRetry={() => void reload()} />
+      </>
+    );
+  }
   if (school === undefined || !profile) return <Loading />;
   if (profile.role === 'parent' || profile.role === 'center') {
     return (

@@ -33,7 +33,7 @@ import { pluralRu } from '@/lib/plural';
 import { fitsGrade, rankEvents } from '@/lib/matching';
 import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
-import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose } from '@/lib/roles';
 import { DeadlineCalendar } from './DeadlineCalendar';
@@ -42,6 +42,7 @@ import { EventCover } from './EventCover';
 import { EventMini } from './EventMini';
 import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
+import { LoadFailed } from './LoadFailed';
 import { MyCityCard } from './MyCityCard';
 import { Reveal, SuccessCheck } from './motion';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -304,8 +305,8 @@ export function MyPath() {
   const { profile } = useSchoolAuth();
   const student = profile?.role === 'student';
   const t: T = !profile || student ? TEXT[lang] : { ...TEXT[lang], ...ADULT[lang] };
-  const events = usePublishedEvents();
-  const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
+  const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
+  const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
   const today = almatyDateIso();
 
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
@@ -364,7 +365,17 @@ export function MyPath() {
       <SchoolPrompt />
       <ConsentPrompt />
 
-      {events === null ? (
+      {eventsFailed || savesFailed ? (
+        // Пустой список при сбое сети выглядел бы как «ничего не сохранено».
+        <div className="mt-6">
+          <LoadFailed
+            onRetry={() => {
+              if (eventsFailed) retryEvents();
+              if (savesFailed) retrySaves();
+            }}
+          />
+        </div>
+      ) : events === null || savedIds === null ? (
         <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
           <Skeleton className="h-80 w-full !rounded-[28px]" />
           <Skeleton className="h-80 w-full !rounded-[28px]" />

@@ -31,6 +31,7 @@ import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
 import { useStore } from '@/components/StoreProvider';
 import { Icon, type IconName } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import { Button, ButtonLink, EmptyState, IconButton, Skeleton } from '@/components/ui';
 import { CheckRow, FieldShell, SearchField, SelectBox, SwitchRow } from '@/components/ui/fields';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -93,8 +94,6 @@ const TEXT: Dict<{
   emptyText: string;
   emptyFilteredText: string;
   failTitle: string;
-  failText: string;
-  retry: string;
   view: string;
   remove: (label: string) => string;
 }> = {
@@ -141,8 +140,6 @@ const TEXT: Dict<{
     emptyText: 'Как только организаторы откроют регистрацию, событие появится здесь со сроком заявки.',
     emptyFilteredText: 'Попробуй другое слово или сними часть фильтров.',
     failTitle: 'Афиша не загрузилась',
-    failText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
-    retry: 'Загрузить ещё раз',
     view: 'Вид списка',
     remove: (label) => `Убрать фильтр: ${label}`,
   },
@@ -188,8 +185,6 @@ const TEXT: Dict<{
     emptyText: 'Ұйымдастырушылар тіркеуді ашқанда, іс-шара өтінім мерзімімен осында шығады.',
     emptyFilteredText: 'Басқа сөзбен іздеп көр немесе сүзгілердің бірін алып таста.',
     failTitle: 'Афиша жүктелмеді',
-    failText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
-    retry: 'Қайта жүктеу',
     view: 'Тізім көрінісі',
     remove: (label) => `Сүзгіні алып тастау: ${label}`,
   },
@@ -235,8 +230,6 @@ const TEXT: Dict<{
     emptyText: 'As soon as organisers open registration, the event will appear here with its deadline.',
     emptyFilteredText: 'Try another word or remove some of the filters.',
     failTitle: 'Events did not load',
-    failText: 'The connection seems to be down. Check your internet and try again.',
-    retry: 'Load again',
     view: 'List view',
     remove: (label) => `Remove filter: ${label}`,
   },
@@ -456,17 +449,7 @@ function Events() {
     return (
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
         <PageHeader title={t.title} className="mb-6" />
-        <EmptyState
-          icon="alert"
-          title={t.failTitle}
-          description={t.failText}
-          action={
-            <Button onClick={retry}>
-              <Icon name="undo" size={18} />
-              {t.retry}
-            </Button>
-          }
-        />
+        <LoadFailed title={t.failTitle} onRetry={retry} guestCasual />
       </div>
     );
   }

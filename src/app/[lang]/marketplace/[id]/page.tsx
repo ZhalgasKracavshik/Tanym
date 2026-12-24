@@ -16,6 +16,7 @@
 import { use, useEffect, useState } from 'react';
 import { BarNote, DETAIL_COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fact, Facts, Host, LongText, StatusNote } from '@/components/DetailParts';
 import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import { ListingCover, listingPlace, spotsText } from '@/components/ListingCard';
 import { ListingForm, listingDraft } from '@/components/ListingForm';
 import { OwnerActions } from '@/components/OwnerActions';
@@ -51,8 +52,6 @@ interface PageText {
   notFoundTitle: string;
   notFoundText: string;
   failTitle: string;
-  failText: string;
-  retry: string;
   back: string;
   ad: string;
   about: string;
@@ -98,8 +97,6 @@ const TEXT: Dict<PageText> = {
     notFoundTitle: 'Объявление не найдено',
     notFoundText: 'Его могли снять с публикации. Всё актуальное есть в «Возможностях».',
     failTitle: 'Объявление не загрузилось',
-    failText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
-    retry: 'Загрузить снова',
     back: 'Все возможности',
     ad: 'Реклама',
     about: 'О предложении',
@@ -143,8 +140,6 @@ const TEXT: Dict<PageText> = {
     notFoundTitle: 'Хабарландыру табылмады',
     notFoundText: 'Ол жарияланымнан алынған болуы мүмкін. Өзектінің бәрі «Мүмкіндіктерде».',
     failTitle: 'Хабарландыру жүктелмеді',
-    failText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
-    retry: 'Қайта жүктеу',
     back: 'Барлық мүмкіндіктер',
     ad: 'Жарнама',
     about: 'Ұсыныс туралы',
@@ -188,8 +183,6 @@ const TEXT: Dict<PageText> = {
     notFoundTitle: 'Offer not found',
     notFoundText: 'It may have been taken down. Everything current is in Opportunities.',
     failTitle: 'The offer did not load',
-    failText: 'The connection seems to be down. Check your internet and try again.',
-    retry: 'Load again',
     back: 'All opportunities',
     ad: 'Ad',
     about: 'About the offer',
@@ -284,26 +277,19 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
     return (
       <div className={PAGE}>
         <DetailBar back={back} />
-        <EmptyState
-          icon={loadFailed ? 'alert' : 'backpack'}
-          title={loadFailed ? t.failTitle : t.notFoundTitle}
-          description={loadFailed ? t.failText : t.notFoundText}
-          action={
-            loadFailed ? (
-              <Button
-                onClick={() => {
-                  setRow(undefined);
-                  refresh();
-                }}
-              >
-                <Icon name="undo" size={18} />
-                {t.retry}
-              </Button>
-            ) : (
-              <ButtonLink href="/marketplace">{t.back}</ButtonLink>
-            )
-          }
-        />
+        {loadFailed ? (
+          <LoadFailed
+            as="h1"
+            title={t.failTitle}
+            guestCasual
+            onRetry={() => {
+              setRow(undefined);
+              refresh();
+            }}
+          />
+        ) : (
+          <EmptyState as="h1" icon="backpack" title={t.notFoundTitle} description={t.notFoundText} action={<ButtonLink href="/marketplace">{t.back}</ButtonLink>} />
+        )}
       </div>
     );
   }

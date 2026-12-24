@@ -12,6 +12,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MaterialCard } from '@/components/archive/MaterialCard';
 import { Icon } from '@/components/Icon';
+import { useLoadFailedText } from '@/components/LoadFailed';
 import { useStore } from '@/components/StoreProvider';
 import { Button, EmptyState, Skeleton } from '@/components/ui';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -43,7 +44,6 @@ const TEXT: Dict<{
   nothingText: string;
   reset: string;
   failed: string;
-  retry: string;
   note: string;
 }> = {
   ru: {
@@ -62,7 +62,6 @@ const TEXT: Dict<{
     nothingText: 'Попробуй другое слово или убери фильтры.',
     reset: 'Сбросить фильтры',
     failed: 'Материалы учителей не загрузились.',
-    retry: 'Загрузить снова',
     note: 'Задания составлены по образцу настоящих экзаменов. Это учебные аналоги, а не копии официальных вариантов.',
   },
   kk: {
@@ -81,7 +80,6 @@ const TEXT: Dict<{
     nothingText: 'Басқа сөзбен іздеп көр немесе сүзгілерді алып таста.',
     reset: 'Сүзгілерді тазарту',
     failed: 'Мұғалімдердің материалдары жүктелмеді.',
-    retry: 'Қайта жүктеу',
     note: 'Тапсырмалар нағыз емтихан үлгісімен құрастырылған. Бұл ресми нұсқалардың көшірмесі емес, оқу баламасы.',
   },
   en: {
@@ -100,7 +98,6 @@ const TEXT: Dict<{
     nothingText: 'Try another word or remove the filters.',
     reset: 'Reset filters',
     failed: 'Materials from teachers did not load.',
-    retry: 'Load again',
     note: 'The tasks are modelled on real exams. They are study analogues, not copies of official papers.',
   },
 };
@@ -153,6 +150,7 @@ function Archive() {
   const { state } = useStore();
   const lang = state.language;
   const t = TEXT[lang];
+  const { retry: again } = useLoadFailedText();
   const { profile } = useSchoolAuth();
   const { entries, loading, error, retry } = useArchive();
   const { solved } = useSolvedTasks(profile?.id);
@@ -253,8 +251,7 @@ function Archive() {
         <div role="status" className="aj-rise mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-card)] bg-surface py-3 pl-5 pr-3 text-[15px] text-ink-2">
           <span className="min-w-0 flex-1 basis-56">{t.failed}</span>
           <Button variant="secondary" onClick={retry}>
-            <Icon name="undo" size={18} />
-            {t.retry}
+            {again}
           </Button>
         </div>
       )}

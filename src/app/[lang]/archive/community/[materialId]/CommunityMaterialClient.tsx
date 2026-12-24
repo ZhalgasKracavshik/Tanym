@@ -12,10 +12,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MATERIAL_PAGE, MATERIAL_TEXT, MaterialHeader, MaterialView, type ViewMaterial } from '@/components/archive/MaterialView';
 import { DetailBar, LongText, StatusNote } from '@/components/DetailParts';
 import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import { OwnerActions } from '@/components/OwnerActions';
 import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
-import { BackLink, Button, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
+import { BackLink, Button, ButtonLink, Skeleton } from '@/components/ui';
 import { ActionBar } from '@/components/ui/ActionBar';
 import { confirmAction } from '@/components/ui/Confirm';
 import { toast } from '@/components/ui/Toast';
@@ -41,8 +42,6 @@ const TEXT: Dict<{
   refresh: string;
   fromTeacher: (name: string) => string;
   failTitle: string;
-  failText: string;
-  retry: string;
   pending: string;
   pendingStaff: string;
   rejected: string;
@@ -64,8 +63,6 @@ const TEXT: Dict<{
     refresh: 'Проверить ещё раз',
     fromTeacher: (name) => (name ? `От учителя: ${name}` : 'От учителя'),
     failTitle: 'Материал не загрузился',
-    failText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
-    retry: 'Загрузить снова',
     pending: 'На проверке. Материал увидят все, когда его одобрит модератор.',
     pendingStaff: 'Ждёт проверки. Пока его видят только автор и модераторы.',
     rejected: 'Модератор не опубликовал этот материал. Его видишь только ты.',
@@ -87,8 +84,6 @@ const TEXT: Dict<{
     refresh: 'Қайта тексеру',
     fromTeacher: (name) => (name ? `Мұғалімнен: ${name}` : 'Мұғалімнен'),
     failTitle: 'Материал жүктелмеді',
-    failText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
-    retry: 'Қайта жүктеу',
     pending: 'Тексеруде. Модератор мақұлдағанда материалды бәрі көреді.',
     pendingStaff: 'Тексеруді күтіп тұр. Әзірге оны автор мен модераторлар ғана көреді.',
     rejected: 'Модератор бұл материалды жарияламады. Оны тек сен көресің.',
@@ -110,8 +105,6 @@ const TEXT: Dict<{
     refresh: 'Check again',
     fromTeacher: (name) => (name ? `From a teacher: ${name}` : 'From a teacher'),
     failTitle: 'The material did not load',
-    failText: 'The connection seems to be down. Check your internet and try again.',
-    retry: 'Load again',
     pending: 'Under review. Everyone will see the material once a moderator approves it.',
     pendingStaff: 'Waiting for review. For now only the author and moderators see it.',
     rejected: 'A moderator did not publish this material. Only you can see it.',
@@ -229,21 +222,14 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
     return (
       <div className={MATERIAL_PAGE}>
         <DetailBar back={back} />
-        <EmptyState
-          icon="alert"
+        <LoadFailed
+          as="h1"
           title={t.failTitle}
-          description={t.failText}
-          action={
-            <Button
-              onClick={() => {
-                setRow(undefined);
-                refresh();
-              }}
-            >
-              <Icon name="undo" size={18} />
-              {t.retry}
-            </Button>
-          }
+          guestCasual
+          onRetry={() => {
+            setRow(undefined);
+            refresh();
+          }}
         />
       </div>
     );

@@ -55,6 +55,7 @@ import { BarNote, DETAIL_COVER as COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fac
 import { RecommendToClass } from '@/components/school/RecommendToClass';
 import { OwnerActions } from '@/components/OwnerActions';
 import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import type { IconName } from '@/components/Icon';
 import { BackLink, Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from '@/components/ui';
 import { ActionBar } from '@/components/ui/ActionBar';
@@ -67,8 +68,6 @@ interface PageText {
   notFoundText: string;
   back: string;
   loadErrorTitle: string;
-  loadErrorText: string;
-  retry: string;
   edit: string;
   editTitle: string;
   editDone: string;
@@ -134,8 +133,6 @@ const TEXT: Dict<PageText> = {
     notFoundText: 'Публикацию могли удалить, или ссылка устарела. В афише всё, что идёт сейчас.',
     back: 'Открыть афишу',
     loadErrorTitle: 'Событие не загрузилось',
-    loadErrorText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
-    retry: 'Загрузить ещё раз',
     edit: 'Редактировать',
     editTitle: 'Правка события',
     editDone: 'Изменения сохранены',
@@ -198,8 +195,6 @@ const TEXT: Dict<PageText> = {
     notFoundText: 'Жарияланым жойылған болуы мүмкін немесе сілтеме ескірген. Афишада қазір жүріп жатқанның бәрі бар.',
     back: 'Афишаны ашу',
     loadErrorTitle: 'Іс-шара жүктелмеді',
-    loadErrorText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
-    retry: 'Қайта жүктеу',
     edit: 'Өңдеу',
     editTitle: 'Іс-шараны өңдеу',
     editDone: 'Өзгерістер сақталды',
@@ -262,8 +257,6 @@ const TEXT: Dict<PageText> = {
     notFoundText: 'The post may have been removed, or the link is out of date. The events page has everything running now.',
     back: 'Open events',
     loadErrorTitle: 'The event did not load',
-    loadErrorText: 'The connection seems to be down. Check your internet and try again.',
-    retry: 'Load again',
     edit: 'Edit',
     editTitle: 'Edit event',
     editDone: 'Changes saved',
@@ -408,25 +401,19 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
       <div className="mx-auto max-w-[1360px] px-4 pb-5 pt-2 sm:px-6 lg:pb-8 lg:pt-5">
         <BackLink href="/events">{t.crumbs}</BackLink>
         <div className="mt-4">
-          <EmptyState
-            icon={loadFailed ? 'alert' : 'calendar'}
-            title={loadFailed ? t.loadErrorTitle : t.notFoundTitle}
-            description={loadFailed ? t.loadErrorText : t.notFoundText}
-            action={
-              loadFailed ? (
-                <Button
-                  onClick={() => {
-                    setRow(undefined);
-                    setRefreshKey((key) => key + 1);
-                  }}
-                >
-                  {t.retry}
-                </Button>
-              ) : (
-                <ButtonLink href="/events">{t.back}</ButtonLink>
-              )
-            }
-          />
+          {loadFailed ? (
+            <LoadFailed
+              as="h1"
+              title={t.loadErrorTitle}
+              guestCasual
+              onRetry={() => {
+                setRow(undefined);
+                setRefreshKey((key) => key + 1);
+              }}
+            />
+          ) : (
+            <EmptyState as="h1" icon="calendar" title={t.notFoundTitle} description={t.notFoundText} action={<ButtonLink href="/events">{t.back}</ButtonLink>} />
+          )}
         </div>
       </div>
     );

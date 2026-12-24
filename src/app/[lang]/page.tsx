@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@/lib/navigation';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
 import { Icon } from '@/components/Icon';
+import { useLoadFailedText } from '@/components/LoadFailed';
 import { Logo } from '@/components/Logo';
 import { EventCard } from '@/components/EventCard';
 import { Reveal } from '@/components/motion';
@@ -28,8 +29,7 @@ import { EventCover } from '@/components/EventCover';
 import { Button, ButtonLink, MoreLink, Skeleton } from '@/components/ui';
 import { Segmented } from '@/components/ui/Segmented';
 import { useLang, type Dict, type Language } from '@/lib/i18n';
-import { usePublishedEvents } from '@/lib/supabase/events';
-import { useSavedEvents } from '@/lib/supabase/events';
+import { usePublishedEventsState, useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { EVENT_SUBJECTS, eventStatus, formatEventDate, gradesLabel, kkUntil, type SchoolEvent } from '@/lib/events';
 import { almatyDateIso, daysBetween } from '@/lib/date';
@@ -55,6 +55,7 @@ type Copy = {
   remind: string;
   reminded: string;
   emptyTitle: string;
+  failTitle: string;
   emptyText: string;
   emptyGrade: string;
   suggest: string;
@@ -112,6 +113,7 @@ const TEXT: Dict<Copy> = {
     remind: 'Напомнить',
     reminded: 'Напомним',
     emptyTitle: 'Открытых событий пока нет',
+    failTitle: 'Афиша не загрузилась',
     emptyText: 'Модераторы добавляют олимпиады по мере того, как организаторы открывают регистрацию. Знаешь событие, которого нет? Добавь его.',
     emptyGrade: 'Для этого класса открытых событий нет. Выбери другой класс или открой всю афишу.',
     suggest: 'Предложить событие',
@@ -179,6 +181,7 @@ const TEXT: Dict<Copy> = {
     remind: 'Еске салу',
     reminded: 'Еске саламыз',
     emptyTitle: 'Әзірге ашық іс-шаралар жоқ',
+    failTitle: 'Афиша жүктелмеді',
     emptyText: 'Модераторлар олимпиадаларды ұйымдастырушылар тіркеуді ашқан сайын қосады. Афишада жоқ іс-шараны білесің бе? Қос.',
     emptyGrade: 'Бұл сыныпқа ашық іс-шаралар жоқ. Басқа сыныпты таңда немесе бүкіл афишаны аш.',
     suggest: 'Іс-шара ұсыну',
@@ -246,6 +249,7 @@ const TEXT: Dict<Copy> = {
     remind: 'Remind me',
     reminded: 'Reminder set',
     emptyTitle: 'No open events yet',
+    failTitle: 'Events did not load',
     emptyText: 'Moderators add olympiads as organisers open registration. Know an event that is missing? Add it.',
     emptyGrade: 'No open events for this grade. Pick another grade or open the full list.',
     suggest: 'Suggest an event',
@@ -326,7 +330,7 @@ const HERO_VIEW = { angle: 0.39, incline: 0.6, zoom: 0.95, aim: [-7.2, 2.4, 3] a
 export default function HomePage() {
   const lang = useLang();
   const t = TEXT[lang];
-  const events = usePublishedEvents();
+  const { events, error: eventsFailed, retry } = usePublishedEventsState();
   const { profile } = useSchoolAuth();
   const { ids: savedIds, toggle } = useSavedEvents();
   const signedIn = Boolean(profile);
@@ -392,6 +396,8 @@ export default function HomePage() {
             events={upcoming}
             event={nearest}
             loaded={events !== null}
+            failed={eventsFailed}
+            onRetry={retry}
             grade={activeGrade}
             onGrade={setGrade}
             saved={signedIn && nearest && savedIds ? savedIds.has(nearest.id) : null}
@@ -568,6 +574,8 @@ function NearestCard({
   events,
   event,
   loaded,
+  failed,
+  onRetry,
   grade,
   onGrade,
   saved,
@@ -578,6 +586,8 @@ function NearestCard({
   events: SchoolEvent[];
   event: SchoolEvent | null;
   loaded: boolean;
+  failed: boolean;
+  onRetry: () => void;
   grade: number | null;
   onGrade: (grade: number | null) => void;
   /** null: гость, напоминание поставить некому. */
@@ -587,6 +597,7 @@ function NearestCard({
   lang: Language;
 }) {
   const now = useNow();
+  const problem = useLoadFailedText(true);
 
   return (
     <div className="rounded-[32px] bg-surface p-3 shadow-[var(--shadow-2)] sm:p-4">
@@ -618,6 +629,17 @@ function NearestCard({
         ) : event ? (
           <div key={event.id} className="aj-rise">
             <EventCountdown event={event} now={now} saved={saved} onToggle={onToggle} t={t} lang={lang} />
+          </div>
+        ) : failed ? (
+          <div role="alert" className="grid items-center gap-5 md:grid-cols-[300px_1fr]">
+            <CityArt shot="grow0" className="aspect-[3/2] rounded-[24px]" />
+            <div className="px-2 pb-3 sm:px-3">
+              <p className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink">{t.failTitle}</p>
+              <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{problem.text}</p>
+              <Button className="mt-5" onClick={onRetry}>
+                {problem.retry}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="grid items-center gap-5 md:grid-cols-[300px_1fr]">

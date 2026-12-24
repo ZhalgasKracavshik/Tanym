@@ -12,6 +12,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import { ListingCard } from '@/components/ListingCard';
 import { useStore } from '@/components/StoreProvider';
 import { Button, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
@@ -42,8 +43,6 @@ const TEXT: Dict<{
   nothingText: string;
   reset: string;
   failTitle: string;
-  failText: string;
-  retry: string;
   safety: string;
 }> = {
   ru: {
@@ -62,8 +61,6 @@ const TEXT: Dict<{
     nothingText: 'Попробуй другое слово или убери фильтры.',
     reset: 'Сбросить фильтры',
     failTitle: 'Объявления не загрузились',
-    failText: 'Похоже, пропала связь. Проверь интернет и попробуй ещё раз.',
-    retry: 'Загрузить снова',
     safety: 'Не переводи деньги вперёд незнакомым людям и не встречайся с ними один. Сначала расскажи родителям.',
   },
   kk: {
@@ -82,8 +79,6 @@ const TEXT: Dict<{
     nothingText: 'Басқа сөзбен іздеп көр немесе сүзгілерді алып таста.',
     reset: 'Сүзгілерді тазарту',
     failTitle: 'Хабарландырулар жүктелмеді',
-    failText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көр.',
-    retry: 'Қайта жүктеу',
     safety: 'Бейтаныс адамдарға ақшаны алдын ала аударма және олармен жалғыз кездеспе. Алдымен ата-анаңа айт.',
   },
   en: {
@@ -102,8 +97,6 @@ const TEXT: Dict<{
     nothingText: 'Try another word or remove the filters.',
     reset: 'Reset filters',
     failTitle: 'Offers did not load',
-    failText: 'The connection seems to be down. Check your internet and try again.',
-    retry: 'Load again',
     safety: 'Never send money upfront to people you do not know, and do not meet them alone. Tell your parents first.',
   },
 };
@@ -212,17 +205,7 @@ function Marketplace() {
       <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
         {header}
         <div className="mt-6">
-          <EmptyState
-            icon="alert"
-            title={t.failTitle}
-            description={t.failText}
-            action={
-              <Button onClick={retry}>
-                <Icon name="undo" size={18} />
-                {t.retry}
-              </Button>
-            }
-          />
+          <LoadFailed title={t.failTitle} onRetry={retry} guestCasual />
         </div>
       </div>
     );

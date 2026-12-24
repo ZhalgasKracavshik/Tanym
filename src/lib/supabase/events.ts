@@ -154,8 +154,18 @@ export function usePublishedEventsState(refreshKey = 0, enabled = true) {
     setError(false);
     setAttempt((value) => value + 1);
   }, []);
+  useRetryOnline(error, retry);
 
   return { events, error, retry };
+}
+
+/** Связь вернулась: повторяем сами, «Попробовать снова» нажимать не нужно. */
+function useRetryOnline(failed: boolean, retry: () => void) {
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [failed, retry]);
 }
 
 /**
@@ -170,7 +180,8 @@ export function usePublishedEventsState(refreshKey = 0, enabled = true) {
  * больше нет, политика просто не вставит — и это правильно.
  *
  * ids === null — ещё грузим (или гость): кнопку сохранения не показываем,
- * чем показать её не в том состоянии.
+ * чем показать её не в том состоянии. Список не пришёл — то же самое, и
+ * error говорит странице, что пустоту нельзя выдавать за «ничего нет».
  */
 /**
  * Статус сохранённого события: сохранил → подал заявку → участвовал.
@@ -210,6 +221,8 @@ function useSavedEventsState() {
     statuses: Map<string, SaveStatus>;
   } | null>(null);
   const migrated = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Локальные отметки читаются один раз — для переноса, а не как состояние.
   const legacyIds = useRef(state.eventRegistrations);
@@ -243,22 +256,32 @@ function useSavedEventsState() {
         Только свои: родителю политика отдаёт ещё и сохранения детей
         (страница /family), и без фильтра они стали бы его «Моими событиями».
       */
-      const { data } = await supabase.from('event_saves').select('*').eq('user_id', userId!);
-      if (!cancelled) {
-        const rows = (data ?? []) as { event_id: string; status?: SaveStatus }[];
-        setLoaded({
-          userId: userId!,
-          ids: new Set(rows.map((row) => row.event_id)),
-          statuses: new Map(rows.map((row) => [row.event_id, row.status ?? 'saved'])),
-        });
+      const { data, error } = await supabase.from('event_saves').select('*').eq('user_id', userId!);
+      if (cancelled) return;
+      setFailed(Boolean(error));
+      if (error) {
+        console.error('event_saves:', error.message);
+        return;
       }
+      const rows = data as { event_id: string; status?: SaveStatus }[];
+      setLoaded({
+        userId: userId!,
+        ids: new Set(rows.map((row) => row.event_id)),
+        statuses: new Map(rows.map((row) => [row.event_id, row.status ?? 'saved'])),
+      });
     }
 
     load();
     return () => {
       cancelled = true;
     };
-  }, [userId, clearEventRegistrations]);
+  }, [userId, attempt, clearEventRegistrations]);
+
+  const retry = useCallback(() => {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  }, []);
+  useRetryOnline(failed, retry);
 
   const ids = loaded && loaded.userId === userId ? loaded.ids : null;
   const statuses = loaded && loaded.userId === userId ? loaded.statuses : null;
@@ -370,7 +393,7 @@ function useSavedEventsState() {
     [userId, ids, statuses, place, text],
   );
 
-  return { ids, statuses, toggle, setStatus };
+  return { ids, statuses, toggle, setStatus, error: failed && ids === null, retry };
 }
 
 type SavedEvents = ReturnType<typeof useSavedEventsState>;

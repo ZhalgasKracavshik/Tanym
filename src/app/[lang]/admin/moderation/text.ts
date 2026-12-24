@@ -123,7 +123,7 @@ export const TEXT: Dict<Text> = {
     refresh: 'Обновить',
     refreshFailed: 'Обновить не получилось. Проверьте связь.',
     fresh: (n) => (n ? `Новых заявок: ${n}` : 'Новых заявок нет'),
-    empty: 'Всё разобрано',
+    empty: 'Всё проверено',
     emptyText: 'Новые заявки появятся здесь и числом в меню.',
     toContent: 'Открыть контент',
 
@@ -236,7 +236,7 @@ export const TEXT: Dict<Text> = {
     refresh: 'Жаңарту',
     refreshFailed: 'Жаңарту мүмкін болмады. Байланысты тексеріңіз.',
     fresh: (n) => (n ? `Жаңа өтінім: ${n}` : 'Жаңа өтінім жоқ'),
-    empty: 'Бәрі қаралды',
+    empty: 'Бәрі тексерілді',
     emptyText: 'Жаңа өтінімдер осында және мәзірдегі санмен көрінеді.',
     toContent: 'Контентті ашу',
 
@@ -349,7 +349,7 @@ export const TEXT: Dict<Text> = {
     refresh: 'Refresh',
     refreshFailed: 'Could not refresh. Check the connection.',
     fresh: (n) => (n ? `New submissions: ${n}` : 'No new submissions'),
-    empty: 'All done',
+    empty: 'All checked',
     emptyText: 'New submissions will appear here and as a number in the menu.',
     toContent: 'Open content',
 

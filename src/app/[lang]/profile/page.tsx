@@ -30,7 +30,7 @@ import { knowledgeLevelText } from '@/lib/profileFields';
 import { ROLE_LABELS } from '@/lib/roles';
 import { parseSocialLinks } from '@/lib/social';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
-import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
+import { usePublishedEventsState, useSavedEvents } from '@/lib/supabase/events';
 import { useFamily } from '@/lib/supabase/family';
 import { useMySchool } from '@/lib/supabase/schools';
 import { useSchoolAuth, type SchoolProfile } from '@/lib/supabase/useSchoolAuth';
@@ -60,6 +60,8 @@ const TEXT: Dict<{
   events: string;
   path: string;
   eventsEmpty: string;
+  eventsFail: string;
+  portfolioFail: string;
   eventsEmptyText: string;
   toEvents: string;
   portfolio: string;
@@ -99,6 +101,8 @@ const TEXT: Dict<{
     events: 'Мои события',
     path: 'Мой путь',
     eventsEmpty: 'Пока ничего не сохранено',
+    eventsFail: 'Мои события не загрузились',
+    portfolioFail: 'Достижения не загрузились',
     eventsEmptyText: 'Нажми на закладку у олимпиады или конкурса, и событие появится здесь вместе со сроком.',
     toEvents: 'Открыть афишу',
     portfolio: 'Портфолио',
@@ -138,6 +142,8 @@ const TEXT: Dict<{
     events: 'Іс-шараларым',
     path: 'Менің жолым',
     eventsEmpty: 'Әзірге ештеңе сақталмаған',
+    eventsFail: 'Іс-шараларым жүктелмеді',
+    portfolioFail: 'Жетістіктер жүктелмеді',
     eventsEmptyText: 'Олимпиаданың не байқаудың жанындағы бетбелгіні бас, сонда ол мерзімімен бірге осында шығады.',
     toEvents: 'Афишаны ашу',
     portfolio: 'Портфолио',
@@ -177,6 +183,8 @@ const TEXT: Dict<{
     events: 'My events',
     path: 'My path',
     eventsEmpty: 'Nothing saved yet',
+    eventsFail: 'My events did not load',
+    portfolioFail: 'Achievements did not load',
     eventsEmptyText: 'Tap the bookmark on an olympiad or a contest and it appears here with its deadline.',
     toEvents: 'Open events',
     portfolio: 'Portfolio',
@@ -349,8 +357,9 @@ function OwnProfile({ profile }: { profile: SchoolProfile }) {
   const t = TEXT[lang];
   const isStudent = profile.role === 'student';
   const { school } = useMySchool();
-  const events = usePublishedEvents();
-  const { ids: savedIds, statuses, toggle } = useSavedEvents();
+  const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
+  const { ids: savedIds, statuses, toggle, error: savesFailed, retry: retrySaves } = useSavedEvents();
+  const failed = eventsFailed || savesFailed;
 
   const socials = parseSocialLinks(profile.social_links);
   const interests = profile.interests ?? [];
@@ -387,24 +396,37 @@ function OwnProfile({ profile }: { profile: SchoolProfile }) {
           total={fields.length}
           tags={[goal && `${t.goal}: ${goal}`, level && t.level(level.title)].filter((tag): tag is string => Boolean(tag))}
         />
-        <NearestCard loading={loadingEvents} upcoming={upcoming} />
+        {failed ? (
+          <LoadFailed
+            title={t.eventsFail}
+            onRetry={() => {
+              if (eventsFailed) retryEvents();
+              if (savesFailed) retrySaves();
+            }}
+          />
+        ) : (
+          <NearestCard loading={loadingEvents} upcoming={upcoming} />
+        )}
       </div>
 
       <div className="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
         <div className="min-w-0 space-y-8">
-          <section>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{t.events}</h2>
-              <MoreLink href="/dashboard">{t.path}</MoreLink>
-            </div>
-            {loadingEvents ? (
-              <Skeleton className="h-32 rounded-[var(--radius-card)]" />
-            ) : saved.length === 0 ? (
-              <EmptyState icon="bookmark" title={t.eventsEmpty} description={t.eventsEmptyText} action={<ButtonLink href="/events">{t.toEvents}</ButtonLink>} />
-            ) : (
-              <EventsByStatus items={saved} mySaved={savedIds} onToggle={(id) => void toggle(id)} />
-            )}
-          </section>
+          {/* Не загрузилось: об этом уже сказано вверху, второй раз не повторяем. */}
+          {!failed && (
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{t.events}</h2>
+                <MoreLink href="/dashboard">{t.path}</MoreLink>
+              </div>
+              {loadingEvents ? (
+                <Skeleton className="h-32 rounded-[var(--radius-card)]" />
+              ) : saved.length === 0 ? (
+                <EmptyState icon="bookmark" title={t.eventsEmpty} description={t.eventsEmptyText} action={<ButtonLink href="/events">{t.toEvents}</ButtonLink>} />
+              ) : (
+                <EventsByStatus items={saved} mySaved={savedIds} onToggle={(id) => void toggle(id)} />
+              )}
+            </section>
+          )}
           {isStudent && <PortfolioCard studentId={profile.id} />}
         </div>
 
@@ -527,7 +549,7 @@ function PortfolioCard({ studentId }: { studentId: string }) {
     </ButtonLink>
   );
 
-  if (failed) return <LoadFailed onRetry={retry} />;
+  if (failed) return <LoadFailed title={t.portfolioFail} onRetry={retry} />;
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-3">

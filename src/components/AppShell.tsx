@@ -17,13 +17,28 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
 import type { Dict } from '@/lib/i18n';
-import { Alert, Button } from './ui';
+import { CityArt } from './city/CityArt';
+import { Button } from './ui';
 import { CodeField } from './ui/CodeField';
 import { revealFirstError } from './ui/fields';
 import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 
-const TEXT: Dict<{ title: string; text: string; label: string; short: string; submit: string; student: string; signOut: string; retry: string }> = {
+const TEXT: Dict<{
+  title: string;
+  text: string;
+  label: string;
+  short: string;
+  submit: string;
+  student: string;
+  signOut: string;
+  retry: string;
+  /** Профиль есть, но база не ответила. */
+  offTitle: string;
+  offText: string;
+  /** Профиль при первом входе не создался. */
+  newTitle: string;
+}> = {
   ru: {
     title: 'Свяжите аккаунт с ребёнком',
     text: 'Ребёнок открывает «Настройки», раздел «Семья», создаёт код и отправляет его вам.',
@@ -32,7 +47,10 @@ const TEXT: Dict<{ title: string; text: string; label: string; short: string; su
     submit: 'Связать аккаунты',
     student: 'Я ученик',
     signOut: 'Выйти',
-    retry: 'Попробовать ещё раз',
+    retry: 'Попробовать снова',
+    offTitle: 'Профиль не загрузился',
+    offText: 'Похоже, пропала связь. Все данные на месте, проверьте интернет и попробуйте ещё раз.',
+    newTitle: 'Профиль пока не создан',
   },
   kk: {
     title: 'Аккаунтты баламен байланыстырыңыз',
@@ -43,6 +61,9 @@ const TEXT: Dict<{ title: string; text: string; label: string; short: string; su
     student: 'Мен оқушымын',
     signOut: 'Шығу',
     retry: 'Қайталап көру',
+    offTitle: 'Профиль жүктелмеді',
+    offText: 'Байланыс үзілген сияқты. Деректердің бәрі орнында, интернетті тексеріп, қайталап көріңіз.',
+    newTitle: 'Профиль әлі жасалған жоқ',
   },
   en: {
     title: 'Link your account with your child',
@@ -53,6 +74,9 @@ const TEXT: Dict<{ title: string; text: string; label: string; short: string; su
     student: 'I am a student',
     signOut: 'Log out',
     retry: 'Try again',
+    offTitle: 'Your profile did not load',
+    offText: 'The connection seems to be lost. Your data is safe, check your internet and try again.',
+    newTitle: 'Your profile is not ready yet',
   },
 };
 
@@ -119,7 +143,7 @@ function needsOnboarding(profile: { role: string; grade: number | null; subject_
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, isSignedIn, profile } = useSchoolAuth();
+  const { loading, isSignedIn, profile, profileFailed } = useSchoolAuth();
   const { hydrated } = useStore();
   const isLanding = pathname === '/';
 
@@ -129,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     равно упрутся в ту же самую форму выбора роли — сбивает с единственного
     действия, которое нужно сделать прямо сейчас.
   */
-  const pendingRoleChoice = !loading && isSignedIn && !profile;
+  const pendingRoleChoice = !loading && isSignedIn && !profile && !profileFailed;
   const isShellless = SHELLESS_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
@@ -207,12 +231,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     компонент, что решает эту задачу на лендинге, и он написан так, чтобы
     работать сам по себе, без обвязки конкретной страницы.
   */
-  if (pathname === PRIVACY && (pendingRoleChoice || onboardingPending)) {
+  if (pathname === PRIVACY && (pendingRoleChoice || profileFailed || onboardingPending)) {
     return (
       <>
         <AuthBar />
         <main className="flex-1">{children}</main>
       </>
+    );
+  }
+
+  if (profileFailed) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-4 py-16">
+        <ProfileUnavailable />
+      </main>
     );
   }
 
@@ -251,6 +283,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="t-page flex-1">{children}</main>
       </div>
     </>
+  );
+}
+
+/** Вошли, а показать нечего: что случилось, «ещё раз» и выход. */
+function ShellProblem({ title, text, busy, onRetry }: { title: string; text: string; busy?: boolean; onRetry: () => void }) {
+  const { signOut } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
+  return (
+    <section role="alert" className="aj-rise w-full max-w-[440px] overflow-hidden rounded-[28px] bg-surface text-center">
+      <CityArt shot="side" className="aspect-[2/1]" />
+      <div className="px-5 pb-4 pt-6 sm:px-8 sm:pb-5">
+        <h1 className="text-balance text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{title}</h1>
+        <p className="mx-auto mt-2 max-w-[40ch] text-pretty text-[15px] leading-snug text-ink-2">{text}</p>
+        <Button size="lg" className="mt-6 w-full" loading={busy} onClick={onRetry}>
+          {t.retry}
+        </Button>
+        <Button variant="ghost" className="mt-1.5 w-full" onClick={() => void signOut()}>
+          {t.signOut}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Профиль есть, но база не ответила. Связь вернётся, и страница откроется сама. */
+function ProfileUnavailable() {
+  const { refresh } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const again = () => void refresh(true);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [refresh]);
+
+  return (
+    <ShellProblem
+      title={t.offTitle}
+      text={t.offText}
+      busy={busy}
+      onRetry={() => {
+        setBusy(true);
+        void refresh(true).finally(() => setBusy(false));
+      }}
+    />
   );
 }
 
@@ -340,17 +420,7 @@ function AutoStudentProfile() {
   }
 
   if (error) {
-    return (
-      <div className="w-full max-w-sm">
-        <Alert tone="danger">{error}</Alert>
-        <Button size="lg" className="mt-4 w-full" onClick={() => void create('auto', readPendingParentCode())}>
-          {t.retry}
-        </Button>
-        <Button variant="ghost" className="mt-2 w-full" onClick={() => void signOut()}>
-          {t.signOut}
-        </Button>
-      </div>
-    );
+    return <ShellProblem title={t.newTitle} text={error} onRetry={() => void create('auto', readPendingParentCode())} />;
   }
 
   return <PageLoader />;

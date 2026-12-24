@@ -30,7 +30,7 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
     <div className="mx-auto max-w-3xl px-4 pb-5 pt-2 sm:px-6 lg:pt-5">
       <BackLink href="/dashboard">{t.back}</BackLink>
       <PageHeader title={t.title} className="mb-6 mt-3" />
-      <LoadFailed text={t.error} />
+      <LoadFailed title={t.error} />
     </div>
   );
   if (profile.error) return failure;

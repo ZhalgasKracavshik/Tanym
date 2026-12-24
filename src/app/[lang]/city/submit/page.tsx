@@ -42,7 +42,7 @@ export default async function SubmitPage({ params, searchParams }: PageProps<'/[
       <div className="mx-auto max-w-3xl px-4 pb-5 pt-2 sm:px-6 lg:pt-5">
         <BackLink href="/city">{copy[language].title}</BackLink>
         <PageHeader title={t.heading} className="mb-6 mt-3" />
-        <LoadFailed title={t.loadError} text={copy[language].error} />
+        <LoadFailed title={t.loadError} />
       </div>
     );
   }

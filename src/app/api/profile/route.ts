@@ -27,8 +27,8 @@ import { AVATAR_COLOR_RE, ProfileCreateBody, ProfilePatchBody, isOwnStoragePath,
 export async function GET() {
   // Та же функция, что вызывает layout при серверном рендере — иначе две
   // копии логики разошлись бы при первом же изменении схемы профиля.
-  const { profile, email, emailConfirmed, schoolClass } = await getServerProfile();
-  return NextResponse.json({ profile, email, emailConfirmed, class: schoolClass });
+  const { profile, email, emailConfirmed, schoolClass, failed } = await getServerProfile();
+  return NextResponse.json({ profile, email, emailConfirmed, class: schoolClass, failed });
 }
 
 /**

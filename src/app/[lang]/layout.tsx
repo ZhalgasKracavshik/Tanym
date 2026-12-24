@@ -142,7 +142,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
     сервер отдаёт меню гостя, браузер его рисует, и гидратация подменяет
     список пунктов на глазах у пользователя.
   */
-  const { profile, email, emailConfirmed, schoolClass } = await getServerProfile();
+  const { profile, email, emailConfirmed, schoolClass, failed } = await getServerProfile();
   /*
     Тема из cookie, а не скриптом в <head>: строгая CSP с nonce не пустит
     встроенный скрипт без лишней возни, а атрибут, поставленный сервером,
@@ -173,6 +173,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
             initialEmail={email}
             initialEmailConfirmed={emailConfirmed}
             initialSchoolClass={schoolClass}
+            initialFailed={failed}
           >
             {LEARNING_ENABLED && <ProgressSync />}
             <SavedEventsProvider>

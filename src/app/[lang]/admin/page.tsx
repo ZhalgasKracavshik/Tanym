@@ -197,7 +197,7 @@ function Overview({ admin, lang }: { admin: boolean; lang: Language }) {
   const [waiting, setWaiting] = useState<Waiting[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [numbers, setNumbers] = useState<Numbers | null>(null);
-  const { events } = usePublishedEventsState();
+  const { events, error: eventsFailed, retry } = usePublishedEventsState();
 
   const load = useCallback(() => {
     loadWaiting(admin).then(
@@ -222,18 +222,28 @@ function Overview({ admin, lang }: { admin: boolean; lang: Language }) {
     return () => document.removeEventListener('visibilitychange', back);
   }, [load]);
 
-  const running = events?.filter(isRunning) ?? null;
+  // Афиша не пришла: числа и списка сроков нет, а не «0».
+  const running = eventsFailed ? [] : (events?.filter(isRunning) ?? null);
 
   return (
     <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_380px]">
-      {failed && waiting === null ? <LoadFailed onRetry={load} /> : <Queue waiting={waiting} t={t} lang={lang} />}
+      {failed && waiting === null ? (
+        <LoadFailed
+          onRetry={() => {
+            load();
+            if (eventsFailed) retry();
+          }}
+        />
+      ) : (
+        <Queue waiting={waiting} t={t} lang={lang} />
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:row-span-2">
         <section aria-labelledby="on-site" className="rounded-[28px] bg-surface p-2.5">
           <h2 id="on-site" className="px-3 pb-1.5 pt-3 text-[18px] font-extrabold leading-snug tracking-[-0.015em] text-ink">
             {t.onSite}
           </h2>
-          <SiteRow icon="calendar" label={t.open} value={running?.length} href="/events" />
+          <SiteRow icon="calendar" label={t.open} value={eventsFailed ? null : running?.length} href="/events" />
           <SiteRow icon="backpack" label={t.listings} value={numbers?.listings} href="/admin/content?type=listing" />
           <SiteRow icon="folder" label={t.materials} value={numbers?.materials} href="/admin/content?type=material" />
           {admin && <SiteRow icon="users" label={t.students} value={numbers?.students} href="/admin/users?role=student" note={numbers?.fresh ? t.week(numbers.fresh) : undefined} />}
@@ -337,13 +347,20 @@ function Newcomers({ people, t, lang }: { people: Person[]; t: Text; lang: Langu
       </div>
       <ul>
         {people.map((person) => (
-          <li key={person.id} className="flex items-center gap-3.5 p-2 pr-3">
-            <Avatar name={person.name} colorId={person.avatar_color} photoUrl={avatarPhotoUrl(person.avatar_photo_path)} size={44} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15.5px] font-bold leading-snug text-ink">{person.name}</span>
-              <span className="block truncate text-[14px] leading-snug text-ink-3">{personLine(person.role, person.grade, lang)}</span>
-            </span>
-            <span className="shrink-0 text-[14px] text-ink-3">{agoText(person.created_at, lang)}</span>
+          <li key={person.id}>
+            <Link
+              href={`/admin/users?q=${encodeURIComponent(person.name)}`}
+              prefetch={false}
+              data-press
+              className="flex items-center gap-3.5 rounded-[20px] p-2 pr-3 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+            >
+              <Avatar name={person.name} colorId={person.avatar_color} photoUrl={avatarPhotoUrl(person.avatar_photo_path)} size={44} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15.5px] font-bold leading-snug text-ink">{person.name}</span>
+                <span className="block truncate text-[14px] leading-snug text-ink-3">{personLine(person.role, person.grade, lang)}</span>
+              </span>
+              <span className="shrink-0 text-[14px] text-ink-3">{agoText(person.created_at, lang)}</span>
+            </Link>
           </li>
         ))}
       </ul>

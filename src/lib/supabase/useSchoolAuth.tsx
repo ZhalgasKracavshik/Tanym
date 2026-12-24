@@ -92,6 +92,8 @@ interface SchoolAuthValue {
   email: string | null;
   emailConfirmed: boolean;
   profile: SchoolProfile | null;
+  /** Человек вошёл, но база не ответила: профиля нет на экране, а не вообще. */
+  profileFailed: boolean;
   schoolClass: SchoolClass | null;
   isSignedIn: boolean;
   /**
@@ -158,12 +160,14 @@ export function SchoolAuthProvider({
   initialEmail = null,
   initialEmailConfirmed = false,
   initialSchoolClass = null,
+  initialFailed = false,
 }: {
   children: ReactNode;
   initialProfile?: SchoolProfile | null;
   initialEmail?: string | null;
   initialEmailConfirmed?: boolean;
   initialSchoolClass?: SchoolClass | null;
+  initialFailed?: boolean;
 }) {
   /*
     loading стартует с false: профиль уже пришёл с сервера, ждать нечего.
@@ -175,6 +179,7 @@ export function SchoolAuthProvider({
   const [emailConfirmed, setEmailConfirmed] = useState(initialEmailConfirmed ?? false);
   const [profile, setProfile] = useState<SchoolProfile | null>(initialProfile);
   const [schoolClass, setSchoolClass] = useState<SchoolClass | null>(initialSchoolClass);
+  const [failed, setFailed] = useState(initialFailed);
   const router = useRouter();
 
   /*
@@ -201,6 +206,12 @@ export function SchoolAuthProvider({
       const data = await res.json();
       setEmail(data.email ?? null);
       setEmailConfirmed(Boolean(data.emailConfirmed));
+      setFailed(Boolean(data.failed));
+      // База не ответила: свой уже показанный профиль оставляем, чужой не показываем.
+      if (data.failed) {
+        setProfile((current) => (current?.id === knownUserId.current ? current : null));
+        return;
+      }
       /*
         Та же защита, что и на сервере: профиль без идентификатора — это
         отсутствие профиля. Иначе объект из одних null проходит проверку
@@ -432,6 +443,7 @@ export function SchoolAuthProvider({
       email,
       emailConfirmed,
       profile,
+      profileFailed: failed && !profile,
       schoolClass,
       isSignedIn: email !== null,
       refresh,
@@ -447,7 +459,7 @@ export function SchoolAuthProvider({
       signOutElsewhere,
       chooseRole,
     };
-  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, patchProfile, router]);
+  }, [loading, email, emailConfirmed, profile, failed, schoolClass, refresh, patchProfile, router]);
 
   return <SchoolAuthContext.Provider value={value}>{children}</SchoolAuthContext.Provider>;
 }
