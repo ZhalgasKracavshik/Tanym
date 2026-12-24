@@ -21,8 +21,9 @@ import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
-import { AuthShell, Field, FormMessage, SubmitButton } from '@/components/auth-ui';
+import { AuthShell, FormMessage, SubmitButton } from '@/components/auth-ui';
 import { Button, Skeleton } from '@/components/ui';
+import { CodeField } from '@/components/ui/CodeField';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { revealFirstError } from '@/components/ui/fields';
 import { SITE_NAME } from '@/lib/site';
@@ -44,6 +45,7 @@ const TEXT: Dict<{
   submit: string;
   wrongCode: string;
   loadError: string;
+  retry: string;
   lostPhone: string;
   signOut: string;
 }> = {
@@ -61,15 +63,16 @@ const TEXT: Dict<{
     codeHint: 'Код меняется каждые 30 секунд.',
     submit: 'Подтвердить',
     wrongCode: 'Код не подошёл. Проверьте, что время на телефоне выставлено автоматически, и введите новый код.',
-    loadError: 'Не удалось связаться с сервером. Обновите страницу.',
-    lostPhone: 'Потеряли телефон? Напишите владельцу платформы — он сбросит второй фактор, и приложение можно будет подключить заново.',
+    loadError: 'Не получилось связаться с сервером. Проверьте интернет.',
+    retry: 'Попробовать ещё раз',
+    lostPhone: 'Потеряли телефон? Напишите владельцу платформы: второй фактор сбросят, и приложение можно будет подключить заново.',
     signOut: 'Выйти',
   },
   kk: {
     heroTitle: 'Әкімші бөлімі екі кілтпен',
-    heroText: 'Құпия сөз жылыстауы мүмкін, ал телефондағы код — жоқ.',
+    heroText: `Құпия сөз жылыстауы мүмкін, ал телефондағы код жылыстамайды. Онсыз ешкім ${SITE_NAME} атынан іс-шара жарияламайды және оқушылардың поштасын көрмейді.`,
     enrollTitle: 'Аутентификатор қосымшасын қосыңыз',
-    enrollSubtitle: 'Бір рет қана — кейін тек код керек болады.',
+    enrollSubtitle: 'Мұны бір рет қана жасайсыз. Кейін әкімші бөліміне кіргенде тек код керек болады.',
     verifyTitle: 'Қосымшадағы код',
     verifySubtitle: `Аутентификаторды ашып, ${SITE_NAME} үшін алты санды енгізіңіз.`,
     step1: '1. Google Authenticator, Microsoft Authenticator немесе 2FAS ашып, QR-кодты сканерлеңіз.',
@@ -79,15 +82,16 @@ const TEXT: Dict<{
     codeHint: 'Код әр 30 секунд сайын өзгереді.',
     submit: 'Растау',
     wrongCode: 'Код сәйкес келмеді. Телефондағы уақыт автоматты екенін тексеріп, жаңа кодты енгізіңіз.',
-    loadError: 'Сервермен байланыс жоқ. Бетті жаңартыңыз.',
-    lostPhone: 'Телефон жоғалды ма? Платформа иесіне жазыңыз — ол екінші факторды өшіреді, содан кейін қосымшаны қайта қосуға болады.',
+    loadError: 'Сервермен байланыс жоқ. Интернетті тексеріңіз.',
+    retry: 'Қайталап көру',
+    lostPhone: 'Телефон жоғалды ма? Платформа иесіне жазыңыз: екінші фактор өшіріледі, содан кейін қосымшаны қайта қосуға болады.',
     signOut: 'Шығу',
   },
   en: {
     heroTitle: 'Admin under two keys',
-    heroText: 'A password can leak; the code on your phone cannot.',
+    heroText: `A password can leak, the code on your phone cannot. Without it nobody can publish an event as ${SITE_NAME} or see student emails.`,
     enrollTitle: 'Connect an authenticator app',
-    enrollSubtitle: 'Once — after that, only a code is needed to open the admin panel.',
+    enrollSubtitle: 'You do this once. After that only a code is needed to open the admin panel.',
     verifyTitle: 'Code from your app',
     verifySubtitle: `Open your authenticator app and enter the six digits for ${SITE_NAME}.`,
     step1: '1. Open Google Authenticator, Microsoft Authenticator or 2FAS and scan the QR code.',
@@ -97,7 +101,8 @@ const TEXT: Dict<{
     codeHint: 'The code changes every 30 seconds.',
     submit: 'Confirm',
     wrongCode: "The code didn't match. Make sure your phone's time is set automatically and try a fresh code.",
-    loadError: 'Could not reach the server. Reload the page.',
+    loadError: 'Could not reach the server. Check your internet.',
+    retry: 'Try again',
     lostPhone: 'Lost your phone? Contact the platform owner: they will reset the second factor so you can connect the app again.',
     signOut: 'Log out',
   },
@@ -165,10 +170,10 @@ function MfaForm() {
     };
   }, [next, router]);
 
-  async function submit() {
-    if (!factorId) return;
+  /** Код берём из аргумента: сразу после последней цифры состояние ещё прежнее. */
+  async function submit(clean = code) {
+    if (!factorId || busy || done) return;
     setError(null);
-    const clean = code.replace(/\D/g, '');
     if (clean.length !== 6) {
       setError(t.wrongCode);
       revealFirstError();
@@ -210,7 +215,14 @@ function MfaForm() {
       }
     >
       {mode === 'loading' && <Skeleton className="h-40" />}
-      {mode === 'error' && <FormMessage tone="error">{t.loadError}</FormMessage>}
+      {mode === 'error' && (
+        <>
+          <FormMessage tone="error">{t.loadError}</FormMessage>
+          <Button size="lg" className="mt-4 w-full" onClick={() => window.location.reload()}>
+            {t.retry}
+          </Button>
+        </>
+      )}
 
       {(mode === 'enroll' || mode === 'verify') && (
         <form
@@ -237,19 +249,23 @@ function MfaForm() {
             </div>
           )}
 
-          <Field
+          <CodeField
+            plain
+            numeric
+            length={6}
+            group={3}
             label={t.code}
             hint={t.codeHint}
-            inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="[0-9 ]*"
-            maxLength={7}
             value={code}
-            onChange={(event) => {
-              setCode(event.target.value);
-              if (error) setError(null);
+            onChange={(next) => {
+              setCode(next);
+              setError(null);
             }}
-            error={error ?? undefined}
+            onComplete={(next) => void submit(next)}
+            error={error}
+            done={done}
+            readOnly={busy || done}
             autoFocus
           />
           <SubmitButton loading={busy} success={done}>

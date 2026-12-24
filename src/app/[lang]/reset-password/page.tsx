@@ -11,7 +11,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/lib/navigation';
-import { AuthLink, AuthShell, FormMessage, PasswordField, SubmitButton } from '@/components/auth-ui';
+import { AuthShell, FormMessage, PasswordField, SubmitButton } from '@/components/auth-ui';
+import { ButtonLink } from '@/components/ui';
 import { revealFirstError } from '@/components/ui/fields';
 import { checkNewPassword } from '@/lib/security/password';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -22,7 +23,6 @@ const TEXT: Dict<{
   heroText: string;
   title: string;
   subtitle: string;
-  linkBroken: string;
   requestNew: string;
   expiredNotice: string;
   checking: string;
@@ -41,18 +41,17 @@ const TEXT: Dict<{
     heroText: 'Новый пароль, и можно возвращаться к своим событиям.',
     title: 'Новый пароль',
     subtitle: 'Придумайте пароль, который не используете больше нигде.',
-    linkBroken: 'Ссылка не работает?',
-    requestNew: 'Запросить новую',
+    requestNew: 'Прислать новое письмо',
     expiredNotice: 'Похоже, ссылка устарела или открыта не из письма. Запросите новое письмо для сброса.',
     checking: 'Проверяем ссылку…',
-    linkUsed: 'Ссылка уже использована или устарела. Код из письма одноразовый и сгорает при первом переходе — иногда его успевает открыть почтовый сканер. Запросите новое письмо.',
+    linkUsed: 'Ссылка уже открыта или устарела. Она одноразовая, и иногда её раньше вас открывает проверка почты. Запросите новое письмо.',
     notFromEmail: 'Эта страница открывается только по ссылке из письма. Запросите письмо для сброса пароля.',
     newPassword: 'Новый пароль',
     repeatPassword: 'Ещё раз',
     mismatch: 'Пароли не совпадают.',
     linkExpired: 'Ссылка устарела. Запросите новое письмо.',
     genericError: 'Не удалось сменить пароль. Попробуйте ещё раз.',
-    success: 'Пароль обновлён. Открываем кабинет…',
+    success: 'Пароль обновлён. Открываем AltynJol…',
     submit: 'Сохранить пароль',
   },
   kk: {
@@ -60,18 +59,17 @@ const TEXT: Dict<{
     heroText: 'Жаңа құпия сөз, содан кейін іс-шараларыңызға оралуға болады.',
     title: 'Жаңа құпия сөз',
     subtitle: 'Басқа жерде қолданбайтын құпия сөз ойлап табыңыз.',
-    linkBroken: 'Сілтеме жұмыс істемей тұр ма?',
-    requestNew: 'Жаңасын сұрау',
+    requestNew: 'Жаңа хат жіберу',
     expiredNotice: 'Сілтеменің мерзімі өтіп кеткен сияқты немесе ол хаттан ашылмаған. Қалпына келтіру үшін жаңа хат сұраңыз.',
     checking: 'Сілтемені тексеріп жатырмыз…',
-    linkUsed: 'Сілтеме бұрын пайдаланылған немесе мерзімі өткен. Хаттағы код бір реттік және алғаш ашылғанда жойылады — кейде оны пошта сканері ашып үлгереді. Жаңа хат сұраңыз.',
+    linkUsed: 'Сілтеме ашылып қойған немесе мерзімі өткен. Ол бір реттік, кейде оны сізден бұрын пошта тексеруі ашып қояды. Жаңа хат сұраңыз.',
     notFromEmail: 'Бұл бет тек хаттағы сілтеме арқылы ашылады. Құпия сөзді қалпына келтіру үшін хат сұраңыз.',
     newPassword: 'Жаңа құпия сөз',
     repeatPassword: 'Тағы бір рет',
     mismatch: 'Құпия сөздер сәйкес келмейді.',
     linkExpired: 'Сілтеменің мерзімі өтті. Жаңа хат сұраңыз.',
     genericError: 'Құпия сөзді ауыстыру мүмкін болмады.',
-    success: 'Құпия сөз жаңартылды. Кабинетті ашып жатырмыз…',
+    success: 'Құпия сөз жаңартылды. AltynJol ашылып жатыр…',
     submit: 'Құпия сөзді сақтау',
   },
   en: {
@@ -79,18 +77,17 @@ const TEXT: Dict<{
     heroText: 'A new password, and you can get back to your events.',
     title: 'New password',
     subtitle: "Pick a password you don't use anywhere else.",
-    linkBroken: "Link not working?",
-    requestNew: 'Request a new one',
+    requestNew: 'Send a new email',
     expiredNotice: "This link looks expired or wasn't opened from the email. Request a new reset email.",
     checking: 'Checking the link…',
-    linkUsed: 'This link has already been used or has expired. The code in the email is single-use and burns on the first visit — sometimes a mail scanner opens it first. Request a new email.',
+    linkUsed: 'This link has already been opened or has expired. It works once, and sometimes a mail scanner opens it before you do. Request a new email.',
     notFromEmail: 'This page only opens from the link in the email. Request a password reset email.',
     newPassword: 'New password',
     repeatPassword: 'Repeat it',
     mismatch: "Passwords don't match.",
     linkExpired: 'The link has expired. Request a new email.',
     genericError: 'Could not change the password.',
-    success: 'Password updated. Opening your dashboard…',
+    success: 'Password updated. Opening AltynJol…',
     submit: 'Save password',
   },
 };
@@ -189,23 +186,17 @@ function ResetPasswordForm() {
       heroTitle={t.heroTitle}
       heroText={t.heroText}
       title={t.title}
-      subtitle={t.subtitle}
-      footer={
-        <>
-          {t.linkBroken} <AuthLink href="/forgot-password">{t.requestNew}</AuthLink>
-        </>
-      }
+      subtitle={blocker ?? t.subtitle}
     >
       {/*
-        Сообщение подбирается по тому, что реально произошло, а не одно на
-        все случаи. Раньше здесь была единственная фраза «устарела или
-        открыта не из письма», и она показывалась в том числе на совершенно
-        рабочей ссылке — просто потому, что сессия к первому кадру ещё не
-        успела появиться. Человек читал, что ссылка сломана, и шёл
-        запрашивать новую, которая ломалась точно так же.
+        Причина стоит подзаголовком и подбирается по тому, что реально
+        произошло: сгоревшая ссылка чинится новым письмом, а рабочую нельзя
+        называть сломанной только потому, что сессия ещё не появилась.
       */}
       {blocker ? (
-        <FormMessage tone="error">{blocker}</FormMessage>
+        <ButtonLink href="/forgot-password" size="lg" className="w-full">
+          {t.requestNew}
+        </ButtonLink>
       ) : checking ? (
         <FormMessage tone="info">{t.checking}</FormMessage>
       ) : (

@@ -603,7 +603,7 @@ function ParentProfile({ profile }: { profile: SchoolProfile }) {
             ) : members.length === 0 ? (
               <>
                 <p className="mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.childrenEmpty}</p>
-                <ButtonLink href="/family#add" variant="soft" className="mt-4">
+                <ButtonLink href="/family?add=1" variant="soft" className="mt-4">
                   <Icon name="key" size={18} />
                   {t.children}
                 </ButtonLink>

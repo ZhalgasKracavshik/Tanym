@@ -140,6 +140,8 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
       lang={htmlLang(lang)}
       className={`${onest.variable} h-full`}
       data-theme={theme === 'system' ? undefined : theme}
+      // Плавная прокрутка нужна только якорям: новая страница открывается сразу сверху.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">

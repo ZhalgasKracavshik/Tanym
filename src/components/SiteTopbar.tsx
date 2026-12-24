@@ -33,7 +33,7 @@ import { openSearch } from './CommandPalette';
 import { useIncomingRequests } from '@/lib/supabase/friends';
 import { usePendingPath } from '@/lib/navPending';
 import { CountBadge } from './ui/CountBadge';
-import { NAV_TEXT, isActive, sidebarGroups, useModerationQueue, type NavLink } from './nav';
+import { NAV_TEXT, homeHref, isActive, sidebarGroups, useModerationQueue, type NavLink } from './nav';
 
 const TEXT: Dict<{
   nav: string;
@@ -211,7 +211,7 @@ export function SiteTopbar() {
 
   const role = profile?.role;
   const [main, extra] = sidebarGroups(role, lang);
-  const home = role === 'parent' ? '/family' : isStaff(role) ? '/admin' : '/dashboard';
+  const home = homeHref(role);
   const target = pendingPath ?? pathname;
   const subLabel = role
     ? role === 'student' && profile?.grade

@@ -181,6 +181,13 @@ export const NAV_TEXT: Dict<{
 
 export const SETTINGS_HREF = '/settings';
 
+/** Главная для роли: сюда ведут логотип, вход и чужой для роли адрес. */
+export function homeHref(role: SchoolRole | null | undefined): string {
+  if (role === 'parent') return '/family';
+  if (role === 'center') return '/marketplace';
+  return isStaff(role) ? '/admin' : '/dashboard';
+}
+
 function visible(items: NavLink[]): NavLink[] {
   return items.filter((item) => !isDisabledPath(item.href));
 }
@@ -302,7 +309,7 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
   } else if (role === 'moderator') {
     tiles = [content, school, market, publish, settings];
   } else if (role === 'parent') {
-    tiles = [market, { href: '/family#add', label: t.addChild, icon: 'key', hint: t.hint.addChild }, settings];
+    tiles = [market, { href: '/family?add=1', label: t.addChild, icon: 'userPlus', hint: t.hint.addChild }, settings];
   } else if (role === 'center') {
     tiles = [settings];
   } else {

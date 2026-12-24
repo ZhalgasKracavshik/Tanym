@@ -128,7 +128,7 @@ export function Sheet({
               <h2 id={titleId} className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
                 {title}
               </h2>
-              {description && <p className="mt-1.5 text-[15px] leading-snug text-ink-3">{description}</p>}
+              {description && <p className="mt-1.5 text-pretty text-[15px] leading-snug text-ink-3">{description}</p>}
             </div>
             <button
               type="button"

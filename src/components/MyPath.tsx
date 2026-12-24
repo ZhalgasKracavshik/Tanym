@@ -21,11 +21,9 @@ import Link from '@/lib/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
-  EVENT_KIND,
   daysLeftUntil,
   eventStatus,
   formatEventDate,
-  formatShortDate,
   gradesLabel,
   kkUntil,
   type SchoolEvent,
@@ -37,8 +35,10 @@ import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose } from '@/lib/roles';
-import { DaysChip, EventCard } from './EventCard';
+import { DeadlineCalendar } from './DeadlineCalendar';
+import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
+import { EventMini } from './EventMini';
 import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
 import { MyCityCard } from './MyCityCard';
@@ -47,7 +47,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ENTER } from '@/lib/motion-config';
 import { celebrate } from '@/lib/celebrate';
 import { useStore } from './StoreProvider';
-import { Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from './ui';
+import { Button, ButtonLink, EmptyState, MoreLink, Skeleton } from './ui';
 import { Segmented } from './ui/Segmented';
 
 const TEXT: Dict<{
@@ -89,15 +89,9 @@ const TEXT: Dict<{
   forYouEmpty: string;
   fresh: string;
   freshSub: (n: number) => string;
-  calendar: string;
-  timeline: string;
-  timelineEmpty: string;
   quick: { events: string; archive: string; propose: string; parent: string };
   reminders: string;
   setup: string;
-  prev: string;
-  nextMonth: string;
-  weekdays: string[];
 }> = {
   ru: {
     hello: (name) => `Сәлем, ${name}`,
@@ -141,15 +135,9 @@ const TEXT: Dict<{
     forYouEmpty: 'Всё подходящее уже у тебя в списке.',
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
-    calendar: 'Календарь сроков',
-    timeline: 'По порядку',
-    timelineEmpty: 'Сохранённых сроков пока нет.',
     quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
     reminders: 'Напоминания на почту — за 7 дней и за 1 день до конца регистрации.',
     setup: 'Настроить',
-    prev: 'Предыдущий месяц',
-    nextMonth: 'Следующий месяц',
-    weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
   },
   kk: {
     hello: (name) => `Сәлем, ${name}`,
@@ -193,15 +181,9 @@ const TEXT: Dict<{
     forYouEmpty: 'Саған сайдың бәрі тізімде.',
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
-    calendar: 'Мерзімдер күнтізбесі',
-    timeline: 'Ретімен',
-    timelineEmpty: 'Сақталған мерзімдер әзірге жоқ.',
     quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
     reminders: 'Поштаға еске салу — тіркеу аяқталуына 7 күн және 1 күн қалғанда.',
     setup: 'Баптау',
-    prev: 'Алдыңғы ай',
-    nextMonth: 'Келесі ай',
-    weekdays: ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн', 'Жс'],
   },
   en: {
     hello: (name) => `Hi, ${name}`,
@@ -245,15 +227,9 @@ const TEXT: Dict<{
     forYouEmpty: 'Everything that fits is already on your list.',
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
-    calendar: 'Deadline calendar',
-    timeline: 'In order',
-    timelineEmpty: 'No saved deadlines yet.',
     quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
     reminders: 'Email reminders — 7 days and 1 day before registration closes.',
     setup: 'Settings',
-    prev: 'Previous month',
-    nextMonth: 'Next month',
-    weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
   },
 };
 
@@ -416,7 +392,7 @@ export function MyPath() {
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {fresh.slice(0, 4).map((event, index) => (
                       <Reveal key={event.id} index={index % 2}>
-                        <MiniRow event={event} lang={lang} />
+                        <EventMini event={event} lang={lang} />
                       </Reveal>
                     ))}
                   </div>
@@ -427,7 +403,7 @@ export function MyPath() {
             <aside className="space-y-4 lg:sticky lg:top-[92px]">
               <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
               <div className="hidden lg:block">
-                <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
+                <DeadlineCalendar events={mineRunning} />
               </div>
               <QuickActions t={t} role={profile?.role} />
               <p className="flex gap-2.5 px-2 text-[13px] leading-relaxed text-ink-3">
@@ -784,7 +760,7 @@ function MyEvents({
               <ul className="space-y-1">
                 {column.list.map((event) => (
                   <motion.li key={event.id} layout="position" transition={ENTER}>
-                    <MiniRow event={event} lang={lang} flat />
+                    <EventMini event={event} lang={lang} flat />
                   </motion.li>
                 ))}
               </ul>
@@ -796,133 +772,6 @@ function MyEvents({
         <Icon name="info" size={17} className="mt-px shrink-0" />
         {t.hint}
       </p>
-    </section>
-  );
-}
-
-function MiniRow({ event, lang, flat = false }: { event: SchoolEvent; lang: Language; flat?: boolean }) {
-  const status = eventStatus(event);
-  const isRunning = status === 'open' || status === 'closing-soon';
-  return (
-    <Link
-      href={`/events/${event.id}`}
-      data-press
-      className={`group flex items-center gap-3 rounded-[18px] p-2 outline-none focus-visible:ring-2 focus-visible:ring-brand ${flat ? 'hover:bg-surface-2' : 'bg-surface pr-3 hover:bg-brand-soft'}`}
-    >
-      <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
-        <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
-          <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
-          {lang === 'kk'
-            ? kkUntil(formatShortDate(event.registrationDeadline, lang))
-            : `${lang === 'en' ? 'by' : 'до'} ${formatShortDate(event.registrationDeadline, lang)}`}
-          {isRunning && <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />}
-        </span>
-      </span>
-    </Link>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Календарь месяца и лента сроков (ПК)                               */
-/* ------------------------------------------------------------------ */
-
-function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang: Language; t: T; today: string }) {
-  const [offset, setOffset] = useState(0);
-  const [turn, setTurn] = useState(0);
-  // Нажали на день со сроком — лента ниже показывает только его.
-  const [picked, setPicked] = useState<string | null>(null);
-  const base = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
-  base.setUTCMonth(base.getUTCMonth() + offset);
-  const year = base.getUTCFullYear();
-  const month = base.getUTCMonth();
-  const title = dateFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base);
-  const lead = (base.getUTCDay() + 6) % 7; // понедельник — первый
-  const cells = Array.from({ length: 42 }, (_, i) => new Date(Date.UTC(year, month, 1 - lead + i)).toISOString().slice(0, 10));
-  const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
-  const byDay = new Map<string, SchoolEvent[]>();
-  for (const event of events) byDay.set(event.registrationDeadline, [...(byDay.get(event.registrationDeadline) ?? []), event]);
-  const listed = picked ? (byDay.get(picked) ?? []) : events.slice(0, 5);
-  const fmtLong = dateFormat(lang, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const go = (step: number) => {
-    setOffset((value) => value + step);
-    setTurn(step);
-    setPicked(null);
-  };
-
-  return (
-    <section className="rounded-[var(--radius-card)] bg-surface p-5">
-      <div className="-mr-2 flex items-center justify-between">
-        <h2 className="text-[17px] font-bold text-ink first-letter:uppercase">{title}</h2>
-        <div className="flex">
-          <IconButton icon="chevron-left" label={t.prev} size={40} onClick={() => go(-1)} />
-          <IconButton icon="chevron-right" label={t.nextMonth} size={40} data-tip-align="end" onClick={() => go(1)} />
-        </div>
-      </div>
-      <div className="mt-2 grid grid-cols-7 text-center text-[12px] font-semibold text-ink-3">
-        {t.weekdays.map((day) => (
-          <span key={day} className="pb-1">
-            {day}
-          </span>
-        ))}
-      </div>
-      <div key={offset} className={`grid grid-cols-7 gap-y-1 text-center text-[14px] ${turn ? 'aj-slide' : ''}`} style={{ ['--from' as string]: turn > 0 ? '24px' : '-24px' }}>
-        {rows.map((day) => {
-          const inMonth = Number(day.slice(5, 7)) === month + 1;
-          const list = byDay.get(day) ?? [];
-          const number = Number(day.slice(8));
-          if (!list.length) {
-            return (
-              <span
-                key={day}
-                className={`mx-auto grid h-9 w-9 place-items-center rounded-full tabular-nums ${
-                  day === today ? 'bg-brand-soft font-bold text-brand-ink' : inMonth ? 'text-ink-2' : 'text-ink-3/50'
-                }`}
-              >
-                {number}
-              </span>
-            );
-          }
-          const hot = daysLeftUntil(day, today) <= 3;
-          return (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={picked === day}
-              aria-label={`${fmtLong.format(new Date(`${day}T00:00:00Z`))}: ${list.map((event) => event.title).join(', ')}`}
-              onClick={() => setPicked(picked === day ? null : day)}
-              className={`mx-auto grid h-9 w-9 place-items-center rounded-full font-bold tabular-nums outline-none [--press:.86] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
-                hot ? 'bg-hot text-on-hot' : 'bg-gold text-[#3a2500]'
-              } ${picked && picked !== day ? 'opacity-45' : ''}`}
-            >
-              {number}
-            </button>
-          );
-        })}
-      </div>
-
-      <h3 className="mt-5 text-[15px] font-bold text-ink">{picked ? fmtLong.format(new Date(`${picked}T00:00:00Z`)) : t.timeline}</h3>
-      {listed.length === 0 ? (
-        <p className="mt-1.5 text-[14px] text-ink-3">{t.timelineEmpty}</p>
-      ) : (
-        <ol key={picked ?? 'all'} className="-mx-2 mt-1">
-          {listed.map((event, index) => {
-            const days = daysLeftUntil(event.registrationDeadline, today);
-            return (
-              <li key={event.id} className="aj-rise" style={{ ['--i' as string]: index }}>
-                <Link href={`/events/${event.id}`} data-press className="flex items-start gap-2.5 rounded-[14px] px-2 py-2 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand">
-                  <span aria-hidden className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${days <= 3 ? 'bg-hot' : days <= 14 ? 'bg-gold' : 'bg-line-2'}`} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold text-ink">{event.title}</span>
-                    {!picked && <span className="block text-[13px] text-ink-3">{fmtLong.format(new Date(`${event.registrationDeadline}T00:00:00Z`))}</span>}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
     </section>
   );
 }

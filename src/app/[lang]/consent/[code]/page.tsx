@@ -325,13 +325,8 @@ function ConsentForm({ code, onDone }: { code: string; onDone: () => void }) {
         autoComplete="name"
         autoCapitalize="words"
       />
-      <CheckRow checked={agree} onChange={setAgree} error={checked && !agree} className="mt-3">
+      <CheckRow checked={agree} onChange={setAgree} error={checked && !agree ? t.agreeError : null} className="mt-3">
         {t.agree}
-        {checked && !agree && (
-          <span role="alert" className="aj-rise mt-1 block text-sm font-semibold text-hot">
-            {t.agreeError}
-          </span>
-        )}
       </CheckRow>
       {error && (
         <Alert tone="danger" className="mt-3">

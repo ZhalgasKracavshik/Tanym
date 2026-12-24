@@ -43,6 +43,7 @@ const TEXT: Dict<{
   samePassword: string;
   session: string;
   failed: string;
+  devices: Pair & { submit: string; done: string; failed: string };
   toEmail: (email: string) => string;
   deadlines: Pair;
   digest: Pair;
@@ -78,6 +79,13 @@ const TEXT: Dict<{
     samePassword: 'Это нынешний пароль, нужен другой.',
     session: 'Вход устарел. Войдите заново и повторите.',
     failed: 'Пароль не изменился. Проверьте связь и попробуйте ещё раз.',
+    devices: {
+      title: 'Другие устройства',
+      hint: 'Остался открытым вход на школьном компьютере или чужом телефоне? Его можно завершить отсюда. На этом устройстве ничего не изменится.',
+      submit: 'Выйти на других устройствах',
+      done: 'На других устройствах вход завершён',
+      failed: 'Не получилось завершить вход. Проверьте связь и попробуйте ещё раз.',
+    },
     toEmail: (email) => `Письма приходят на ${email}`,
     deadlines: { title: 'Сроки сохранённых событий', hint: 'За 7 дней и за 1 день до конца регистрации, пока заявка не отмечена поданной.' },
     digest: { title: 'Подборка по понедельникам', hint: 'В 09:00 по Астане: что скоро закроется и что нового для твоего класса.' },
@@ -113,6 +121,13 @@ const TEXT: Dict<{
     samePassword: 'Бұл қазіргі құпия сөз, басқасы керек.',
     session: 'Кіру мерзімі өтті. Қайта кіріп, қайталап көріңіз.',
     failed: 'Құпия сөз өзгермеді. Байланысты тексеріп, қайталап көріңіз.',
+    devices: {
+      title: 'Басқа құрылғылар',
+      hint: 'Мектеп компьютерінде немесе бөтен телефонда аккаунт ашық қалды ма? Оны осы жерден жабуға болады. Бұл құрылғыда ештеңе өзгермейді.',
+      submit: 'Басқа құрылғылардан шығу',
+      done: 'Басқа құрылғылардан шықтыңыз',
+      failed: 'Шығу мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
+    },
     toEmail: (email) => `Хаттар ${email} поштасына келеді`,
     deadlines: { title: 'Сақталған іс-шаралардың мерзімі', hint: 'Тіркелу аяқталуына 7 күн және 1 күн қалғанда, өтінім берілді деп белгіленгенше.' },
     digest: { title: 'Дүйсенбілік топтама', hint: 'Астана уақытымен 09:00-де: жақында не жабылады және сенің сыныбыңа не жаңалық бар.' },
@@ -148,6 +163,13 @@ const TEXT: Dict<{
     samePassword: 'This is the current password, choose another one.',
     session: 'Your session has expired. Sign in again and repeat.',
     failed: 'The password was not changed. Check your connection and try again.',
+    devices: {
+      title: 'Other devices',
+      hint: 'Left your account open on a school computer or someone else’s phone? Sign out there from here. Nothing changes on this device.',
+      submit: 'Sign out on other devices',
+      done: 'Signed out on other devices',
+      failed: 'Could not sign out. Check your connection and try again.',
+    },
     toEmail: (email) => `Emails are sent to ${email}`,
     deadlines: { title: 'Deadlines of saved events', hint: '7 days and 1 day before registration closes, until you mark the application as sent.' },
     digest: { title: 'Monday digest', hint: 'At 09:00 Astana time: what closes soon and what is new for your grade.' },
@@ -185,7 +207,12 @@ export function SectionBody({ id }: { id: SettingsSection }) {
       <p className="mt-1.5 break-words text-[15px] leading-snug text-ink-2">{lead}</p>
       <div className="mt-5 space-y-4">
         {section === 'account' && <AccountSection />}
-        {section === 'security' && <SecuritySection />}
+        {section === 'security' && (
+          <>
+            <PasswordCard />
+            <DevicesCard />
+          </>
+        )}
         {section === 'notifications' && <NotificationsSection />}
         {section === 'look' && <LookSection />}
         {section === 'family' && <FamilySection />}
@@ -281,7 +308,7 @@ function AccountSection() {
   );
 }
 
-function SecuritySection() {
+function PasswordCard() {
   const lang = useStore().state.language;
   const t = TEXT[lang];
   const { email, updatePassword } = useSchoolAuth();
@@ -349,6 +376,36 @@ function SecuritySection() {
         {t.submit}
       </Button>
     </form>
+  );
+}
+
+/** Выход на школьном компьютере или чужом телефоне, не вставая с места. */
+function DevicesCard() {
+  const t = TEXT[useStore().state.language].devices;
+  const { signOutElsewhere } = useSchoolAuth();
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+
+  useEffect(() => {
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus('idle'), 2400);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function leave() {
+    setStatus('loading');
+    const { ok } = await signOutElsewhere();
+    setStatus(ok ? 'done' : 'idle');
+    if (ok) toast(t.done);
+    else toast.error(t.failed);
+  }
+
+  return (
+    <section className="rounded-[var(--radius-card)] bg-surface px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
+      <Row icon="monitor" title={t.title} hint={t.hint} />
+      <Button variant="secondary" loading={status === 'loading'} done={status === 'done'} onClick={() => void leave()} className="mt-1 w-full sm:ml-14 sm:w-auto">
+        {t.submit}
+      </Button>
+    </section>
   );
 }
 

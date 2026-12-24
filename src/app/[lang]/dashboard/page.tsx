@@ -14,6 +14,7 @@ import { getSubject, getTopic } from '@/data';
 import { daysUntil, rankTopics, summarize, weakestSkills } from '@/lib/personalization';
 import { almatyDateIso, almatyYesterdayIso } from '@/lib/date';
 import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
+import { homeHref } from '@/components/nav';
 import { NearestDeadline } from '@/components/NearestDeadline';
 import { MyPath } from '@/components/MyPath';
 import { LEARNING_ENABLED } from '@/lib/pilot';
@@ -214,12 +215,13 @@ function Metric({
 export default function DashboardPage() {
   const { profile } = useSchoolAuth();
   const router = useRouter();
-  // У родителя своих событий нет: его «главная» — страница детей.
-  const isParent = profile?.role === 'parent';
+  // У родителя главная — страница детей, у модератора и админа — панель.
+  const home = homeHref(profile?.role);
+  const elsewhere = home !== '/dashboard';
   useEffect(() => {
-    if (isParent) router.replace('/family');
-  }, [isParent, router]);
-  if (isParent) return null;
+    if (elsewhere) router.replace(home);
+  }, [elsewhere, home, router]);
+  if (elsewhere) return null;
   return LEARNING_ENABLED ? <LearningDashboard /> : <MyPath />;
 }
 

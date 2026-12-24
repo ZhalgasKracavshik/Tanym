@@ -15,9 +15,13 @@ import {
   AuthShell,
   Field,
   FormMessage,
+  MailSent,
   PasswordField,
   ProviderButtons,
+  SignedInScreen,
   SubmitButton,
+  isRateLimit,
+  useSignedInAtStart,
 } from '@/components/auth-ui';
 import { revealFirstError } from '@/components/ui/fields';
 import { safeNextPath } from '@/lib/security/redirect';
@@ -35,7 +39,6 @@ const TEXT: Dict<{
   passwordRequired: string;
   invalidCredentials: string;
   linkFailed: string;
-  emailNotConfirmed: string;
   rateLimit: string;
   genericError: string;
   forgotPassword: string;
@@ -43,6 +46,11 @@ const TEXT: Dict<{
   or: string;
   noAccount: string;
   register: string;
+  other: string;
+  confirmTitle: string;
+  /** До и после адреса: сам адрес выделен. */
+  confirmText: [string, string];
+  back: string;
 }> = {
   ru: {
     heroTitle: 'С возвращением',
@@ -55,7 +63,6 @@ const TEXT: Dict<{
     passwordRequired: 'Введите пароль.',
     invalidCredentials: 'Неверная почта или пароль.',
     linkFailed: 'Ссылка из письма устарела или уже открыта. Войдите паролем.',
-    emailNotConfirmed: 'Почта не подтверждена. Откройте ссылку из письма.',
     rateLimit: 'Слишком много попыток. Подождите минуту.',
     genericError: 'Не удалось войти. Проверьте интернет и попробуйте ещё раз.',
     forgotPassword: 'Забыли пароль?',
@@ -63,6 +70,10 @@ const TEXT: Dict<{
     or: 'или',
     noAccount: 'Ещё нет аккаунта?',
     register: 'Зарегистрироваться',
+    other: 'Войти в другой аккаунт',
+    confirmTitle: 'Подтвердите почту',
+    confirmText: ['Мы отправляли письмо на ', '. Откройте ссылку из него, и вход заработает.'],
+    back: 'Вернуться ко входу',
   },
   kk: {
     heroTitle: 'Қайта қош келдіңіз',
@@ -75,7 +86,6 @@ const TEXT: Dict<{
     passwordRequired: 'Құпия сөзді енгізіңіз.',
     invalidCredentials: 'Пошта немесе құпия сөз қате.',
     linkFailed: 'Хаттағы сілтеме ескірген немесе ашылып қойған. Құпия сөзбен кіріңіз.',
-    emailNotConfirmed: 'Пошта расталмаған. Хаттағы сілтемені ашыңыз.',
     rateLimit: 'Тым көп әрекет. Бір минуттан кейін қайталаңыз.',
     genericError: 'Кіру мүмкін болмады. Интернетті тексеріп, қайталап көріңіз.',
     forgotPassword: 'Құпия сөзді ұмыттыңыз ба?',
@@ -83,6 +93,10 @@ const TEXT: Dict<{
     or: 'немесе',
     noAccount: 'Аккаунтыңыз жоқ па?',
     register: 'Тіркелу',
+    other: 'Басқа аккаунтқа кіру',
+    confirmTitle: 'Поштаңызды растаңыз',
+    confirmText: ['Мына мекенжайға хат жібергенбіз: ', '. Хаттағы сілтемені ашыңыз, содан кейін кіре аласыз.'],
+    back: 'Кіру бетіне оралу',
   },
   en: {
     heroTitle: 'Welcome back',
@@ -95,7 +109,6 @@ const TEXT: Dict<{
     passwordRequired: 'Enter your password.',
     invalidCredentials: 'Incorrect email or password.',
     linkFailed: 'The email link has expired or was already used. Log in with your password.',
-    emailNotConfirmed: 'Email not confirmed. Open the link in the message we sent.',
     rateLimit: 'Too many attempts. Wait a minute.',
     genericError: 'Could not log in. Check your internet and try again.',
     forgotPassword: 'Forgot password?',
@@ -103,6 +116,10 @@ const TEXT: Dict<{
     or: 'or',
     noAccount: "Don't have an account?",
     register: 'Sign up',
+    other: 'Log in to another account',
+    confirmTitle: 'Confirm your email',
+    confirmText: ['We sent a message to ', '. Open the link in it and you will be able to log in.'],
+    back: 'Back to log in',
   },
 };
 
@@ -121,7 +138,8 @@ export default function LoginPage() {
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const { signInWithPassword, signInWithProvider } = useSchoolAuth();
+  const { signInWithPassword, signInWithProvider, resendConfirmation } = useSchoolAuth();
+  const { signedIn, leave } = useSignedInAtStart();
   const lang = useLang();
   const t = TEXT[lang];
 
@@ -132,6 +150,8 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
+  // Пароль верный, но ссылку из письма ещё не открыли.
+  const [unconfirmed, setUnconfirmed] = useState(false);
   // Пришли из /auth/callback с ошибкой — говорим об этом, а не показываем пустую форму.
   // Прокси переносит исходный адрес в next — ошибка может прийти и внутри него.
   const linkFailed = Boolean(searchParams.get('authError') || nextParam?.includes('authError='));
@@ -141,8 +161,7 @@ function LoginForm() {
 
   function translateError(message: string): string {
     if (/invalid login credentials/i.test(message)) return t.invalidCredentials;
-    if (/email not confirmed/i.test(message)) return t.emailNotConfirmed;
-    if (/rate limit|too many/i.test(message)) return t.rateLimit;
+    if (isRateLimit(message)) return t.rateLimit;
     // Незнакомый текст сервера человеку не показываем: он на английском и ничего не объясняет.
     console.error('sign in failed:', message);
     return t.genericError;
@@ -161,6 +180,10 @@ function LoginForm() {
     const result = await signInWithPassword(email.trim(), password);
     if (!result.ok) {
       setStatus('idle');
+      if (/email not confirmed/i.test(result.error ?? '')) {
+        setUnconfirmed(true);
+        return;
+      }
       /*
         «Неверная почта или пароль» не говорит, какое поле виновато: Supabase
         намеренно не уточняет это, иначе форма проверяла бы, зарегистрирована
@@ -185,6 +208,34 @@ function LoginForm() {
       со свежими куками, и прокси с серверными гейтами видят сессию сразу.
     */
     window.location.replace(nextPath);
+  }
+
+  if (signedIn) {
+    return <SignedInScreen heroTitle={t.heroTitle} heroText={t.heroText} next={nextParam ? nextPath : undefined} other={t.other} onLeave={leave} />;
+  }
+
+  if (unconfirmed) {
+    return (
+      <AuthShell
+        heroTitle={t.heroTitle}
+        heroText={t.heroText}
+        title={t.confirmTitle}
+        subtitle={
+          <>
+            {t.confirmText[0]}
+            <b className="break-words font-bold text-ink">{email.trim()}</b>
+            {t.confirmText[1]}
+          </>
+        }
+      >
+        <MailSent
+          wait={0}
+          otherLabel={t.back}
+          onOther={() => setUnconfirmed(false)}
+          onResend={() => resendConfirmation(email.trim())}
+        />
+      </AuthShell>
+    );
   }
 
   return (

@@ -1,503 +1,268 @@
 'use client';
 
 /**
- * «Дети» — главный экран родителя: куда собираются дети и когда закрывается регистрация.
+ * «Дети» — главный экран родителя: куда собираются дети и что с заявками.
  *
- * Сверху — один вывод на ребёнка: «на этой неделе 3 дедлайна, по одному
- * заявка ещё не подана» и кнопка «Напомнить» (WhatsApp с готовым текстом —
- * своих сообщений у нас нет). Если ребёнок ничего не сохранил — подборка
- * для его класса, которую можно отправить ему же. Ниже общий список сроков
- * по порядку с фильтром по ребёнку. Справа — дети, добавление по коду и
- * что именно родитель видит.
+ * Сверху вывод на неделю одной строкой и карточка на каждого ребёнка с
+ * ближайшим сроком и кнопкой «Напомнить». Ниже все сроки по порядку с
+ * выбором ребёнка, справа календарь месяца. Подробности о ребёнке, друзья и
+ * «отвязать» — в окне по его имени (components/family/ChildCard).
  *
- * Родитель ничего не меняет за ребёнка: статусы ставит сам ученик.
+ * Родитель ничего не меняет за ребёнка: статусы отмечает сам ученик.
  */
 
-import Link, { useRouter } from '@/lib/navigation';
-import { useEffect, useMemo, useState } from 'react';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { formatParentCode, redeemParentInvite, useFamily, type ChildSave, type FamilyMember } from '@/lib/supabase/family';
-import { describeRoleError, normalizeParentCode } from '@/lib/supabase/roleErrors';
-import { usePublishedEvents, type SaveStatus } from '@/lib/supabase/events';
-import { EVENT_KIND, daysLeftUntil, eventStatus, formatEventDate, type SchoolEvent } from '@/lib/events';
-import { almatyDateIso } from '@/lib/date';
-import { pluralRu } from '@/lib/plural';
-import { SITE_URL } from '@/lib/site';
-import { useStore } from '@/components/StoreProvider';
+import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/Avatar';
-import { Icon } from '@/components/Icon';
-import { EventCover } from '@/components/EventCover';
+import { DeadlineCalendar } from '@/components/DeadlineCalendar';
 import { DaysChip } from '@/components/EventCard';
-import { childFriends } from '@/lib/supabase/friends';
+import { ChildCard, ChildSheet, StatusLine, firstName } from '@/components/family/ChildCard';
+import { AddChildSheet, AddFirstChild, useAddChildLink } from '@/components/family/AddChild';
+import { FAMILY_TEXT } from '@/components/family/text';
+import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
 import { ButtonLink, EmptyState, Skeleton } from '@/components/ui';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { Segmented } from '@/components/ui/Segmented';
+import { almatyDateIso } from '@/lib/date';
+import { dateFormat } from '@/lib/dateFormat';
+import { daysLeftUntil, isRunning, type SchoolEvent } from '@/lib/events';
+import { useLang } from '@/lib/i18n';
+import Link, { useRouter } from '@/lib/navigation';
+import { addDaysIso } from '@/lib/notifications/deadlineReminder';
+import { usePublishedEvents } from '@/lib/supabase/events';
+import { useFamily, type ChildSave, type FamilyMember } from '@/lib/supabase/family';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
-const STATUS_CHIP: Record<SaveStatus, { label: string; cls: string }> = {
-  saved: { label: 'Заявки нет', cls: 'bg-brand-soft text-brand-ink' },
-  applied: { label: 'Подана', cls: 'bg-ok-soft text-ok' },
-  participated: { label: 'Участие', cls: 'bg-gold-soft text-gold-ink' },
-};
-
-function shiftIso(iso: string, days: number): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+interface Row {
+  child: FamilyMember;
+  save: ChildSave;
 }
 
-const firstName = (name: string) => name.split(' ')[0] || name;
-const running = (event: SchoolEvent) => ['open', 'closing-soon'].includes(eventStatus(event));
-const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
-
 export default function FamilyPage() {
-  const { state } = useStore();
-  const lang = state.language;
   const { profile, loading } = useSchoolAuth();
-  const { members, saves, reload, unlink } = useFamily();
-  const events = usePublishedEvents();
   const router = useRouter();
-  const [filter, setFilter] = useState<string | 'all'>('all');
-  const today = almatyDateIso();
-
+  const t = FAMILY_TEXT[useLang()];
   // Ученику его сторона связи — в настройках: там код для родителя.
   const isStudent = profile?.role === 'student';
   useEffect(() => {
     if (isStudent) router.replace('/settings/family');
   }, [isStudent, router]);
 
-  const rows = useMemo(() => {
-    const list: { child: FamilyMember; save: ChildSave }[] = [];
-    for (const child of members ?? []) for (const save of saves.get(child.id) ?? []) list.push({ child, save });
-    return list
-      .filter(({ save }) => running(save.event))
-      .sort((a, b) => a.save.event.registrationDeadline.localeCompare(b.save.event.registrationDeadline));
-  }, [members, saves]);
-
   if (loading || isStudent) return null;
-
   if (profile?.role !== 'parent') {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <EmptyState
-          icon="users"
-          title="Куда собираются дети"
-          description="Эта страница для аккаунта родителя."
-          action={<ButtonLink href="/events">Открыть афишу</ButtonLink>}
-        />
+        <EmptyState as="h1" icon="users" title={t.notParent} description={t.notParentText} action={<ButtonLink href="/events">{t.toEvents}</ButtonLink>} />
       </div>
     );
   }
+  return <Family />;
+}
 
-  const dateLine = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(
-    new Date(),
-  );
-  const weekEnd = shiftIso(today, 6);
-  const nextWeekEnd = shiftIso(today, 13);
-  const shown = filter === 'all' ? rows : rows.filter(({ child }) => child.id === filter);
-  const buckets = [
-    { title: 'Эта неделя', list: shown.filter(({ save }) => save.event.registrationDeadline <= weekEnd) },
-    {
-      title: 'Следующая неделя',
-      list: shown.filter(({ save }) => save.event.registrationDeadline > weekEnd && save.event.registrationDeadline <= nextWeekEnd),
-    },
-    { title: 'Позже', list: shown.filter(({ save }) => save.event.registrationDeadline > nextWeekEnd) },
-  ];
+function Family() {
+  const lang = useLang();
+  const t = FAMILY_TEXT[lang];
+  const { members, failed, saves, reload, unlink } = useFamily();
+  const events = usePublishedEvents() ?? [];
+  // null — окно закрыто, строка — открыто (с кодом из ссылки ребёнка).
+  const [adding, setAdding] = useState<string | null>(null);
+  const [details, setDetails] = useState<{ id: string; open: boolean } | null>(null);
+  useAddChildLink(setAdding);
+
+  const today = almatyDateIso();
+  const rows: Row[] = (members ?? [])
+    .flatMap((child) => (saves.get(child.id) ?? []).map((save) => ({ child, save })))
+    .filter(({ save }) => isRunning(save.event))
+    .sort((a, b) => a.save.event.registrationDeadline.localeCompare(b.save.event.registrationDeadline));
+  const week = rows.filter(({ save }) => save.event.registrationDeadline <= addDaysIso(today, 6));
+  const urgent = rows.find(({ save }) => save.status === 'saved')?.child.id;
+
+  const date = dateFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(new Date());
+  const summary = rows.length === 0 ? '' : week.length === 0 ? t.weekFree : t.week(week.length, week.filter(({ save }) => save.status === 'saved').length);
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">Куда собираются дети</h1>
-          <p className="mt-2 text-[15px] text-ink-3 first-letter:uppercase">{dateLine}</p>
-        </div>
-        <a
-          href="#add"
-          className="hidden h-10 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 text-sm font-semibold text-ink hover:bg-surface-2 sm:inline-flex"
-        >
-          <Icon name="plus" size={16} />
-          Добавить ребёнка
-        </a>
-      </header>
+      <PageHeader
+        title={t.title}
+        text={
+          <>
+            <span className="inline-block first-letter:uppercase">{date}</span>
+            {summary && `. ${summary}`}
+          </>
+        }
+        action={members?.length ? { label: t.add, icon: 'userPlus', onClick: () => setAdding('') } : undefined}
+      />
 
-      {members === null ? (
-        <div className="mt-5 space-y-3">
-          <Skeleton className="h-48" />
-          <Skeleton className="h-64" />
-        </div>
-      ) : members.length === 0 ? (
-        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <EmptyState
-            icon="users"
-            title="Пока нет связанных детей"
-            description="Попросите ребёнка открыть «Профиль → Родителям» и создать код. Код действует сутки."
-          />
-          <AddChildForm onAdded={reload} />
-        </div>
-      ) : (
-        <>
-          {/* Телефон: чипы детей */}
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {members.map((child) => {
-              const count = rows.filter((row) => row.child.id === child.id && row.save.event.registrationDeadline <= weekEnd).length;
-              return (
-                <button
-                  key={child.id}
-                  type="button"
-                  onClick={() => setFilter(filter === child.id ? 'all' : child.id)}
-                  className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-1 pr-3 text-sm font-semibold ${
-                    filter === child.id ? 'bg-marker text-on-marker' : 'bg-surface text-ink-900'
-                  }`}
-                >
-                  <Avatar name={child.name} colorId={child.avatarColor} size={30} />
-                  {firstName(child.name)}
-                  {count > 0 && <span className="rounded-full bg-gold px-1.5 text-[12px] text-[#3a2500]">{count}</span>}
-                </button>
-              );
-            })}
-            <a href="#add" aria-label="Добавить ребёнка" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
-              <Icon name="plus" size={16} />
-            </a>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {members.slice(0, 2).map((child) => (
-              <ChildSummary
-                key={child.id}
-                child={child}
-                rows={rows.filter((row) => row.child.id === child.id)}
-                allEvents={events ?? []}
-                weekEnd={weekEnd}
-                lang={lang}
-              />
-            ))}
-          </div>
-
-          <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-5">
-            <section className="min-w-0">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold text-ink-900">Дедлайны по порядку</h2>
-                {members.length > 1 && (
-                  <div className="hidden rounded-[14px] bg-surface-2 p-0.5 lg:flex">
-                    {[{ id: 'all', name: 'Все дети' }, ...members.map((child) => ({ id: child.id, name: firstName(child.name) }))].map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setFilter(item.id)}
-                        className={`h-8 rounded-[8px] px-3 text-xs font-semibold ${
-                          filter === item.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3'
-                        }`}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
+      <div className="mt-6">
+        {members === null ? (
+          failed ? (
+            <LoadFailed as="h2" title={t.failed} onRetry={reload} />
+          ) : (
+            <Loading />
+          )
+        ) : members.length === 0 ? (
+          <AddFirstChild key={adding ?? ''} title={t.first} code={adding ?? ''} onAdded={reload} />
+        ) : (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+            <div className="min-w-0 space-y-10">
+              <div className={`grid grid-cols-1 gap-4 ${members.length > 1 ? 'md:grid-cols-2' : ''}`}>
+                {members.map((child, index) => (
+                  <div key={child.id} className="aj-rise grid min-w-0" style={{ '--i': Math.min(index, 4) } as React.CSSProperties}>
+                    <ChildCard
+                      child={child}
+                      saves={saves.get(child.id) ?? []}
+                      events={events}
+                      urgent={urgent === child.id}
+                      onOpen={() => setDetails({ id: child.id, open: true })}
+                    />
                   </div>
-                )}
+                ))}
               </div>
-              {shown.length === 0 ? (
-                <p className="rounded-[var(--radius-card)] bg-surface p-5 text-sm text-ink-3">
-                  Открытых сроков у детей сейчас нет. Новые появятся, когда они сохранят события из афиши.
-                </p>
-              ) : (
-                <div className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
-                  {buckets
-                    .filter((bucket) => bucket.list.length > 0)
-                    .map((bucket) => (
-                      <div key={bucket.title}>
-                        <p className="bg-surface-2 px-4 py-1.5 text-[13px] font-semibold text-ink-3">
-                          {bucket.title}
-                        </p>
-                        <ul className="divide-y divide-line">
-                          {bucket.list.map(({ child, save }) => (
-                            <DeadlineRow key={`${child.id}-${save.event.id}`} child={child} save={save} lang={lang} />
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                </div>
-              )}
-            </section>
-
-            <aside className="mt-6 space-y-4 lg:mt-0">
-              <section className="rounded-[var(--radius-card)] bg-surface p-4">
-                <h2 className="text-[15px] font-semibold text-ink-900">Дети</h2>
-                <ul className="mt-2 space-y-2.5">
-                  {members.map((child) => {
-                    const list = saves.get(child.id) ?? [];
-                    const planned = list.filter((save) => save.status === 'saved').length;
-                    const applied = list.filter((save) => save.status === 'applied').length;
-                    return (
-                      <li key={child.id}>
-                        <div className="flex items-center gap-2.5">
-                        <Avatar name={child.name} colorId={child.avatarColor} size={34} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-ink-900">{child.name}</span>
-                          <span className="block text-xs text-ink-3">
-                            {[child.grade ? `${child.grade} класс` : null, list.length ? `${planned} в планах · ${applied} подано` : 'пока ничего']
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Отвязать ${child.name}? Вы перестанете видеть события ребёнка; связаться снова можно новым кодом.`))
-                              void unlink(child.id);
-                          }}
-                          className="rounded-lg px-2 py-1 text-xs font-semibold text-ink-3 hover:bg-surface-2 hover:text-hot"
-                        >
-                          Отвязать
-                        </button>
-                        </div>
-                        <ChildFriends childId={child.id} />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-              <AddChildForm onAdded={reload} />
-              <ul className="space-y-1.5 rounded-[var(--radius-card)] bg-surface p-4 text-xs text-ink-3">
-                <li className="flex gap-1.5">
-                  <Icon name="check" size={13} className="mt-px shrink-0 text-ok" />
-                  Видите сохранённые события, статусы и сроки
-                </li>
-                <li className="flex gap-1.5">
-                  <Icon name="close" size={13} className="mt-px shrink-0" />
-                  Не видите ответы в архиве и переписку
-                </li>
-              </ul>
-            </aside>
+              {rows.length > 0 && <Deadlines members={members} rows={rows} />}
+            </div>
+            <Aside rows={rows} many={members.length > 1} />
           </div>
-        </>
+        )}
+      </div>
+
+      {members && members.length > 0 && (
+        <AddChildSheet
+          open={adding !== null}
+          code={adding ?? ''}
+          onClose={() => setAdding(null)}
+          onAdded={() => {
+            setAdding(null);
+            reload();
+          }}
+        />
       )}
+      <ChildSheet
+        child={members?.find((member) => member.id === details?.id) ?? null}
+        saves={saves.get(details?.id ?? '') ?? []}
+        open={details?.open ?? false}
+        onClose={() => setDetails((now) => now && { ...now, open: false })}
+        onUnlink={unlink}
+      />
     </div>
   );
 }
 
-function ChildSummary({
-  child,
-  rows,
-  allEvents,
-  weekEnd,
-  lang,
-}: {
-  child: FamilyMember;
-  rows: { child: FamilyMember; save: ChildSave }[];
-  allEvents: SchoolEvent[];
-  weekEnd: string;
-  lang: 'ru' | 'kk' | 'en';
-}) {
-  const name = firstName(child.name);
-  const head = (
-    <p className="flex items-center gap-2 text-xs font-semibold">
-      <Avatar name={child.name} colorId={child.avatarColor} size={22} />
-      {name}
-      {child.grade && ` · ${child.grade} класс`}
-    </p>
+function Loading() {
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]" aria-busy>
+      <div className="space-y-4">
+        <Skeleton className="h-72 !rounded-[28px]" />
+        <Skeleton className="h-52 !rounded-[var(--radius-card)]" />
+      </div>
+      <Skeleton className="hidden h-80 !rounded-[var(--radius-card)] lg:block" />
+    </div>
   );
+}
 
-  if (rows.length === 0) {
-    const forGrade = allEvents.filter(
-      (event) => running(event) && (!child.grade || event.grades.length === 0 || event.grades.includes(child.grade as SchoolEvent['grades'][number])),
-    );
-    const pick = forGrade[0];
-    const text = `${name}, посмотри — олимпиады и конкурсы со сроками регистрации: ${SITE_URL}/events`;
-    return (
-      <section className="rounded-[var(--radius-card)] bg-surface p-5 text-ink-900">
-        <div className="text-ink-2">{head}</div>
-        <h3 className="mt-3 text-lg font-semibold">Пока ничего не сохранено</h3>
-        <p className="mt-1 text-sm text-ink-3">
-          {child.grade ? `Для ${child.grade} класса сейчас открыто ${forGrade.length} ${pluralRu(forGrade.length, 'событие', 'события', 'событий')}. ` : ''}
-          Отправьте подборку — ребёнок сохранит то, что интересно.
-        </p>
-        {pick && (
-          <Link href={`/events/${pick.id}`} className="mt-3 flex items-center gap-2.5 rounded-xl p-2 bg-surface-2 hover:bg-line">
-            <EventCover event={pick} className="h-11 w-14 shrink-0 rounded-xl" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">{pick.title}</span>
-              <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
-                до {formatEventDate(pick.registrationDeadline, lang)}
-                <DaysChip days={daysLeftUntil(pick.registrationDeadline)} lang={lang} className="!py-0 !text-[12px]" />
-              </span>
-            </span>
-          </Link>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <a
-            href={whatsapp(text)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-brand px-4 text-sm font-semibold text-on-brand"
-          >
-            <Icon name="whatsapp" size={16} />
-            Отправить подборку
-          </a>
-          <Link href="/events" className="text-sm font-semibold text-brand-ink hover:underline">
-            Открыть афишу
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  const week = rows.filter(({ save }) => save.event.registrationDeadline <= weekEnd);
-  const noApplication = week.filter(({ save }) => save.status === 'saved');
-  const focus = (noApplication[0] ?? week[0] ?? rows[0]).save;
-  const days = daysLeftUntil(focus.event.registrationDeadline);
-  const remind = `${name}, напоминаю: «${focus.event.title}» — регистрация до ${formatEventDate(
-    focus.event.registrationDeadline,
-    lang,
-  )}. Заявка уже подана? ${SITE_URL}/events/${focus.event.id}`;
+/** Все сроки детей по порядку: эта неделя, следующая, позже. */
+function Deadlines({ members, rows }: { members: FamilyMember[]; rows: Row[] }) {
+  const t = FAMILY_TEXT[useLang()];
+  const [whose, setWhose] = useState('all');
+  // Ребёнка отвязали или его сроки прошли, пока был выбран он: показываем всех.
+  const active = rows.some(({ child }) => child.id === whose) ? whose : 'all';
+  const today = almatyDateIso();
+  const [week, next] = [addDaysIso(today, 6), addDaysIso(today, 13)];
+  const shown = rows.filter(({ child }) => active === 'all' || child.id === active);
+  // В переключателе только те, у кого есть что показать.
+  const withRows = members.filter((member) => rows.some(({ child }) => child.id === member.id));
+  const bucket = ({ save }: Row) => (save.event.registrationDeadline <= week ? 0 : save.event.registrationDeadline <= next ? 1 : 2);
+  let index = 0;
 
   return (
-    <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink">
-      <div className="text-hero-ink-2">{head}</div>
-      <h3 className="mt-3 text-xl font-semibold leading-snug">
-        {week.length > 0 ? (
-          <>
-            На этой неделе — <span className="text-gold">{week.length} {pluralRu(week.length, 'дедлайн', 'дедлайна', 'дедлайнов')}</span>
-            {noApplication.length > 0 &&
-              (noApplication.length === 1 ? ', по одному заявка ещё не подана' : `, по ${noApplication.length} заявки ещё не поданы`)}
-          </>
-        ) : (
-          <>
-            Ближайший срок — через {days} {pluralRu(days, 'день', 'дня', 'дней')}
-          </>
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">{t.order}</h2>
+        {withRows.length > 1 && (
+          <Segmented
+            size="sm"
+            label={t.whose}
+            value={active}
+            onChange={setWhose}
+            options={[{ value: 'all', label: t.everyone }, ...withRows.map((child) => ({ value: child.id, label: firstName(child.name) }))]}
+          />
         )}
-      </h3>
-      <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.07] p-2.5">
-        <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-gold text-[#3a2500]">
-          <span className="font-display text-lg font-bold leading-none">{days}</span>
-          <span className="text-[9px] font-semibold">{pluralRu(days, 'день', 'дня', 'дней')}</span>
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{focus.event.title}</span>
-          <span className="block text-[12px] text-hero-ink-2">
-            до {formatEventDate(focus.event.registrationDeadline, lang)} · {STATUS_CHIP[focus.status].label.toLowerCase()}
-          </span>
-        </span>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <a
-          href={whatsapp(remind)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
-        >
-          <Icon name="bell" size={15} />
-          Напомнить: {name}
-        </a>
-        <Link
-          href={`/events/${focus.event.id}`}
-          className="inline-flex h-10 items-center rounded-[var(--radius-control)] border border-white/20 px-4 text-sm font-semibold hover:bg-white/10"
-        >
-          Открыть событие
-        </Link>
+      <div key={active} className="rounded-[var(--radius-card)] bg-surface px-2 py-3 sm:px-3">
+        {t.buckets.map((title, at) => {
+          const list = shown.filter((row) => bucket(row) === at);
+          if (list.length === 0) return null;
+          return (
+            <section key={title} className="mt-5 first:mt-0">
+              <h3 className="px-3 pb-1 pt-1 text-[14.5px] font-bold text-ink-2">{title}</h3>
+              <ul>
+                {list.map((row) => (
+                  <li key={`${row.child.id}-${row.save.event.id}`} className="aj-rise" style={{ '--i': Math.min(index++, 6) } as React.CSSProperties}>
+                    <DeadlineRow {...row} many={members.length > 1} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-function DeadlineRow({ child, save, lang }: { child: FamilyMember; save: ChildSave; lang: 'ru' | 'kk' | 'en' }) {
-  const event = save.event;
-  const date = new Date(`${event.registrationDeadline}T00:00:00Z`);
-  const chip = STATUS_CHIP[save.status];
+function DeadlineRow({ child, save: { event, status }, many }: Row & { many: boolean }) {
+  const lang = useLang();
+  const day = new Date(`${event.registrationDeadline}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) => dateFormat(lang, { ...options, timeZone: 'UTC' }).format(day).replace('.', '');
+  const days = daysLeftUntil(event.registrationDeadline);
   return (
-    <li>
-      <Link href={`/events/${event.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60">
-        <span className="w-16 shrink-0">
-          <span className="block text-sm font-semibold tabular-nums text-ink-900">
-            {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date).replace('.', '')}
-          </span>
-          <span className="block text-[12px] text-ink-3">{new Intl.DateTimeFormat('ru-RU', { weekday: 'long', timeZone: 'UTC' }).format(date)}</span>
+    <Link href={`/events/${event.id}`} data-press className="flex items-center gap-3.5 rounded-[18px] px-3 py-2.5 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand">
+      <span className="w-[52px] shrink-0 text-center">
+        <span className="block text-[24px] font-extrabold leading-none tracking-[-0.03em] text-ink">{Number(event.registrationDeadline.slice(8))}</span>
+        <span className="mt-1 block text-[12.5px] leading-tight text-ink-3">
+          {part({ month: 'short' }).slice(0, 3)}, {part({ weekday: 'short' })}
         </span>
-        <Avatar name={child.name} colorId={child.avatarColor} size={26} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-ink-900">{event.title}</span>
-          <span className="block truncate text-xs text-ink-3">
-            {EVENT_KIND[event.type][lang]} · {event.online ? 'онлайн' : event.location}
-          </span>
-        </span>
-        <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold sm:inline ${chip.cls}`}>{chip.label}</span>
-        <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />
-      </Link>
-    </li>
-  );
-}
-
-function AddChildForm({ onAdded }: { onAdded: () => void }) {
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-  const clean = normalizeParentCode(code);
-
-  return (
-    <section id="add" className="scroll-mt-6 rounded-[var(--radius-card)] bg-surface p-4">
-      <h2 className="text-[15px] font-semibold text-ink-900">Добавить ребёнка</h2>
-      <p className="mt-1 text-xs text-ink-3">Ребёнок создаёт код в своём профиле: «Профиль → Родителям». Код действует сутки.</p>
-      <form
-        className="mt-3 flex gap-2"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          setBusy(true);
-          setMessage(null);
-          const result = await redeemParentInvite(clean);
-          setBusy(false);
-          if (result.ok) {
-            setCode('');
-            setMessage({ tone: 'success', text: `Готово: ${result.childName} теперь в вашем списке.` });
-            onAdded();
-          } else {
-            setMessage({ tone: 'error', text: describeRoleError(result.error, 'ru') });
-          }
-        }}
-      >
-        <input
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value);
-            setMessage(null);
-          }}
-          placeholder={formatParentCode('XXXXXXXX')}
-          aria-label="Код от ребёнка"
-          autoComplete="off"
-          className="h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 font-mono text-sm uppercase tracking-widest text-ink-900 outline-none focus:border-brand"
-        />
-        <button
-          type="submit"
-          disabled={busy || clean.length !== 8}
-          className="h-10 shrink-0 rounded-[var(--radius-control)] bg-brand px-4 text-sm font-semibold text-on-brand disabled:opacity-50"
-        >
-          {busy ? '…' : 'Связать'}
-        </button>
-      </form>
-      {message && <p className={`mt-2 text-xs ${message.tone === 'error' ? 'text-hot' : 'text-ok'}`}>{message.text}</p>}
-    </section>
-  );
-}
-
-/**
- * Друзья ребёнка — имена и классы, без профилей. Если ребёнок скрыл друзей
- * от родителей (или их нет), база ничего не отдаёт, и строка не появляется.
- */
-function ChildFriends({ childId }: { childId: string }) {
-  const [friends, setFriends] = useState<Awaited<ReturnType<typeof childFriends>> | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    childFriends(childId).then((rows) => {
-      if (!cancelled) setFriends(rows);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [childId]);
-  if (!friends || friends.length === 0) return null;
-  return (
-    <p className="ml-[44px] mt-1 flex items-center gap-1.5 text-xs text-ink-3">
-      <span className="flex -space-x-1.5">
-        {friends.slice(0, 3).map((friend) => (
-          <Avatar key={friend.id} name={friend.name} colorId={friend.avatar_color} size={18} className="ring-2 ring-[var(--surface)]" />
-        ))}
       </span>
-      Друзья: {friends.slice(0, 3).map((friend) => friend.name.split(' ')[0]).join(', ')}
-      {friends.length > 3 && ` и ещё ${friends.length - 3}`}
-    </p>
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-[15px] font-bold leading-[1.3] text-ink">{event.title}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13.5px]">
+          {many && (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink-2">
+              <Avatar name={child.name} colorId={child.avatarColor} size={20} />
+              {firstName(child.name)}
+            </span>
+          )}
+          <StatusLine status={status} days={days} />
+        </span>
+      </span>
+      <DaysChip days={days} lang={lang} className="self-start pt-1" />
+    </Link>
+  );
+}
+
+function Aside({ rows, many }: { rows: Row[]; many: boolean }) {
+  const t = FAMILY_TEXT[useLang()];
+  const byId = new Map<string, SchoolEvent>(rows.map(({ save }) => [save.event.id, save.event]));
+  const names = (event: SchoolEvent) =>
+    rows
+      .filter(({ save }) => save.event.id === event.id)
+      .map(({ child }) => firstName(child.name))
+      .join(', ');
+  return (
+    <aside className="space-y-5 lg:sticky lg:top-[92px]">
+      {rows.length > 0 && <DeadlineCalendar events={[...byId.values()]} timeline={false} note={many ? names : undefined} />}
+      <section className="px-2">
+        <h2 className="text-[15px] font-bold text-ink">{t.see}</h2>
+        <ul className="mt-2 space-y-2 text-[14.5px] leading-snug text-ink-2">
+          <li className="flex gap-2.5">
+            <Icon name="check" size={18} strokeWidth={2.4} className="mt-px shrink-0 text-ok" />
+            {t.seeYes}
+          </li>
+          <li className="flex gap-2.5">
+            <Icon name="eyeOff" size={18} className="mt-px shrink-0 text-ink-3" />
+            {t.seeNo}
+          </li>
+        </ul>
+      </section>
+    </aside>
   );
 }

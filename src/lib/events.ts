@@ -109,6 +109,20 @@ export function eventStatus(event: SchoolEvent, today: string = almatyDateIso())
   return 'open';
 }
 
+/** Регистрация ещё идёт. */
+export function isRunning(event: SchoolEvent): boolean {
+  const status = eventStatus(event);
+  return status === 'open' || status === 'closing-soon';
+}
+
+/** Порядок списка: куда ещё можно успеть — по сроку, остальное ниже, свежее сверху. */
+export function byUrgency(a: SchoolEvent, b: SchoolEvent): number {
+  const [first, second] = [isRunning(a), isRunning(b)];
+  if (first !== second) return first ? -1 : 1;
+  const order = a.registrationDeadline.localeCompare(b.registrationDeadline);
+  return first ? order : -order;
+}
+
 /** Сколько дней осталось до даты. Отрицательное — дата уже прошла. */
 export function daysLeftUntil(dateIso: string, today: string = almatyDateIso()): number {
   return daysBetween(today, dateIso);

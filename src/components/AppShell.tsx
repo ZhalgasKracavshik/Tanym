@@ -17,36 +17,37 @@ import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
 import type { Dict } from '@/lib/i18n';
 import { Alert, Button } from './ui';
-import { TextField } from './ui/fields';
+import { CodeField } from './ui/CodeField';
+import { revealFirstError } from './ui/fields';
 import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
 
-const TEXT: Dict<{ title: string; text: string; label: string; example: string; submit: string; student: string; signOut: string; retry: string }> = {
+const TEXT: Dict<{ title: string; text: string; label: string; short: string; submit: string; student: string; signOut: string; retry: string }> = {
   ru: {
-    title: 'Код от ребёнка',
-    text: 'Ребёнок создаёт его в своём профиле, в разделе «Родителям».',
-    label: 'Код',
-    example: 'Например, 7FAF FC61',
+    title: 'Свяжите аккаунт с ребёнком',
+    text: 'Ребёнок открывает «Настройки», раздел «Семья», создаёт код и отправляет его вам.',
+    label: 'Код от ребёнка',
+    short: 'В коде восемь знаков, например 7FAF FC61.',
     submit: 'Связать аккаунты',
     student: 'Я ученик',
     signOut: 'Выйти',
     retry: 'Попробовать ещё раз',
   },
   kk: {
-    title: 'Бала берген код',
-    text: 'Балаңыз оны өз профиліндегі «Ата-анаға» бөлімінде жасайды.',
-    label: 'Код',
-    example: 'Мысалы, 7FAF FC61',
+    title: 'Аккаунтты баламен байланыстырыңыз',
+    text: 'Бала «Баптаулар» ішіндегі «Отбасы» бөлімін ашып, код жасайды да, сізге жібереді.',
+    label: 'Баладан алған код',
+    short: 'Кодта сегіз таңба болады, мысалы 7FAF FC61.',
     submit: 'Аккаунттарды байланыстыру',
     student: 'Мен оқушымын',
     signOut: 'Шығу',
     retry: 'Қайталап көру',
   },
   en: {
-    title: 'Code from your child',
-    text: 'Your child creates it in their profile, in the section for parents.',
-    label: 'Code',
-    example: 'For example, 7FAF FC61',
+    title: 'Link your account with your child',
+    text: 'Your child opens Settings, section Family, creates a code and sends it to you.',
+    label: 'Code from your child',
+    short: 'The code has eight characters, for example 7FAF FC61.',
     submit: 'Link accounts',
     student: 'I am a student',
     signOut: 'Log out',
@@ -276,27 +277,37 @@ function AutoStudentProfile() {
   }, []);
 
   if (parentRetry) {
+    const link = (value: string) => {
+      if (value.length === 8) void create('parent', value);
+      else {
+        setError(t.short);
+        revealFirstError();
+      }
+    };
     return (
       <form
-        className="aj-rise w-full max-w-sm rounded-[var(--radius-card)] bg-surface p-6"
+        noValidate
+        className="aj-rise w-full max-w-[480px] rounded-[28px] bg-surface p-5 sm:p-8"
         onSubmit={(event) => {
           event.preventDefault();
-          void create('parent', normalizeParentCode(code));
+          link(code);
         }}
       >
-        <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink">{t.title}</h1>
-        <p className="mt-1.5 text-[15px] leading-snug text-ink-3">{t.text}</p>
-        <TextField
-          className="mt-5"
+        <h1 className="text-balance text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{t.title}</h1>
+        <p className="mb-6 mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.text}</p>
+        <CodeField
           label={t.label}
           value={code}
-          onChange={setCode}
-          placeholder={t.example}
-          autoComplete="off"
-          autoCapitalize="characters"
+          clean={normalizeParentCode}
+          onChange={(next) => {
+            setCode(next);
+            setError(null);
+          }}
+          onComplete={link}
+          readOnly={busy}
           error={error}
         />
-        <Button type="submit" size="lg" className="mt-4 w-full" loading={busy} disabled={normalizeParentCode(code).length !== 8}>
+        <Button type="submit" size="lg" className="mt-5 w-full" loading={busy}>
           {t.submit}
         </Button>
         <div className="mt-2 flex items-center justify-between">

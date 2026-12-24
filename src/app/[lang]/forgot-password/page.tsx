@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react';
-import { AuthLink, AuthShell, Field, FormMessage, SubmitButton } from '@/components/auth-ui';
+import { AuthLink, AuthShell, Field, FormMessage, MailSent, SubmitButton, isRateLimit } from '@/components/auth-ui';
 import { revealFirstError } from '@/components/ui/fields';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useLang, type Dict } from '@/lib/i18n';
@@ -23,7 +23,9 @@ const TEXT: Dict<{
   emailRequired: string;
   rateLimit: string;
   genericError: string;
-  sent: string;
+  sentTitle: string;
+  /** До и после адреса: сам адрес выделен. */
+  sentText: [string, string];
   rememberedPassword: string;
   login: string;
   submit: string;
@@ -37,35 +39,38 @@ const TEXT: Dict<{
     emailRequired: 'Введите адрес почты.',
     rateLimit: 'Слишком много запросов. Подождите минуту.',
     genericError: 'Не удалось отправить письмо. Попробуйте через несколько минут или войдите через Google.',
-    sent: 'Если такая почта зарегистрирована, письмо уже в пути. Проверьте входящие и папку «Спам».',
+    sentTitle: 'Проверьте почту',
+    sentText: ['Если адрес ', ' зарегистрирован, письмо со ссылкой уже в пути.'],
     rememberedPassword: 'Вспомнили пароль?',
     login: 'Войти',
     submit: 'Отправить ссылку',
   },
   kk: {
     heroTitle: 'Бола береді',
-    heroText: 'Поштаңызды көрсетіңіз — бір минутта жаңа құпия сөзге сілтеме жібереміз.',
+    heroText: 'Поштаңызды көрсетіңіз, жаңа құпия сөзге арналған сілтеме бір минутта келеді.',
     title: 'Құпия сөзді ұмыттыңыз ба?',
     subtitle: 'Құпия сөзді ауыстыруға сілтемені поштаңызға жібереміз.',
     email: 'Электрондық пошта',
     emailRequired: 'Пошта мекенжайын енгізіңіз.',
     rateLimit: 'Тым көп сұрау. Бір минуттан кейін қайталаңыз.',
     genericError: 'Хатты жіберу мүмкін болмады. Бірнеше минуттан кейін қайталаңыз немесе Google арқылы кіріңіз.',
-    sent: 'Егер бұл пошта тіркелген болса, хат жолда. «Кіріс» және «Спам» қалталарын тексеріңіз.',
+    sentTitle: 'Поштаңызды тексеріңіз',
+    sentText: ['Егер ', ' мекенжайы тіркелген болса, сілтемесі бар хат жолда.'],
     rememberedPassword: 'Құпия сөзді есіңізге түсірдіңіз бе?',
     login: 'Кіру',
     submit: 'Сілтемені жіберу',
   },
   en: {
     heroTitle: 'It happens',
-    heroText: "Enter your email — we'll send a reset link within a minute.",
+    heroText: 'Enter your email and a link for a new password arrives within a minute.',
     title: 'Forgot your password?',
     subtitle: "We'll send a password reset link to your email.",
     email: 'Email',
     emailRequired: 'Enter your email address.',
     rateLimit: 'Too many requests. Wait a minute.',
     genericError: 'Could not send the email. Try again in a few minutes or sign in with Google.',
-    sent: "If this email is registered, the message is on its way. Check your inbox and spam folder.",
+    sentTitle: 'Check your email',
+    sentText: ['If ', ' is registered, a message with the link is on its way.'],
     rememberedPassword: 'Remembered your password?',
     login: 'Log in',
     submit: 'Send link',
@@ -98,27 +103,39 @@ export default function ForgotPasswordPage() {
       setStatus('idle');
       // Текст ошибки Supabase (например «Error sending recovery email» при сбое SMTP) наружу не отдаём.
       console.error('password reset failed:', result.error);
-      setFormError(/rate limit|too many/i.test(result.error ?? '') ? t.rateLimit : t.genericError);
+      setFormError(isRateLimit(result.error) ? t.rateLimit : t.genericError);
       return;
     }
 
     setStatus('sent');
   }
 
+  const sent = status === 'sent';
   return (
     <AuthShell
+      key={sent ? 'sent' : 'form'}
       heroTitle={t.heroTitle}
       heroText={t.heroText}
-      title={t.title}
-      subtitle={t.subtitle}
+      title={sent ? t.sentTitle : t.title}
+      subtitle={
+        sent ? (
+          <>
+            {t.sentText[0]}
+            <b className="break-words font-bold text-ink">{email.trim()}</b>
+            {t.sentText[1]}
+          </>
+        ) : (
+          t.subtitle
+        )
+      }
       footer={
         <>
           {t.rememberedPassword} <AuthLink href="/login">{t.login}</AuthLink>
         </>
       }
     >
-      {status === 'sent' ? (
-        <FormMessage tone="success">{t.sent}</FormMessage>
+      {sent ? (
+        <MailSent onResend={() => sendPasswordReset(email.trim())} onOther={() => setStatus('idle')} />
       ) : (
         <form
           className="space-y-4"

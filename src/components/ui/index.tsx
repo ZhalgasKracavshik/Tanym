@@ -110,12 +110,15 @@ export function ButtonLink({
   className = '',
   children,
   external = false,
+  label,
 }: {
   href: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;
   children: ReactNode;
+  /** Имя для программ чтения с экрана, когда подписи на кнопке мало. */
+  label?: string;
   /**
    * true — обычный `<a target="_blank">`, а не next/link.
    *
@@ -130,14 +133,14 @@ export function ButtonLink({
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" data-press className={cls}>
+      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} data-press className={cls}>
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} data-press className={cls}>
+    <Link href={href} aria-label={label} data-press className={cls}>
       {children}
     </Link>
   );

@@ -69,7 +69,6 @@ export function FieldShell({
   children: ReactNode;
 }) {
   const { state } = useStore();
-  const shown = useSticky(error);
   const caption = (
     <>
       {label}
@@ -92,19 +91,27 @@ export function FieldShell({
         {aside}
       </div>
       {children}
-      <div className="aj-note" data-show={!!error}>
-        <div>
-          <p id={`${id}-error`} role={error ? 'alert' : undefined} className="flex items-start gap-1.5 pt-2 text-sm font-semibold leading-snug text-hot">
-            {shown && <Icon name="alert" size={16} className="mt-px" />}
-            {shown}
-          </p>
-        </div>
-      </div>
+      <ErrorNote id={`${id}-error`} error={error} />
       {hint && !error && (
         <p id={`${id}-hint`} className="pt-2 text-sm leading-snug text-ink-3">
           {hint}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Ошибка под полем: раздвигает место плавно и так же плавно уходит. */
+function ErrorNote({ id, error, className = '' }: { id: string; error?: string | null; className?: string }) {
+  const shown = useSticky(error);
+  return (
+    <div className="aj-note" data-show={!!error}>
+      <div>
+        <p id={id} role={error ? 'alert' : undefined} className={`flex items-start gap-1.5 pt-2 text-sm font-semibold leading-snug text-hot ${className}`}>
+          {shown && <Icon name="alert" size={16} className="mt-px shrink-0" />}
+          {shown}
+        </p>
+      </div>
     </div>
   );
 }
@@ -365,28 +372,33 @@ export function CheckRow({
   onChange: (checked: boolean) => void;
   children: ReactNode;
   hint?: ReactNode;
-  error?: boolean;
+  error?: string | null;
   disabled?: boolean;
   className?: string;
 }) {
+  const id = useId();
   return (
-    <label className={`flex min-h-11 cursor-pointer items-start gap-3 py-2.5 ${disabled ? 'cursor-not-allowed opacity-60' : ''} ${className}`}>
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        aria-invalid={error || undefined}
-        onChange={(event) => {
-          haptic();
-          onChange(event.target.checked);
-        }}
-        className="aj-check"
-      />
-      <span className="min-w-0 pt-px text-[15px] leading-snug text-ink">
-        {children}
-        {hint && <span className="mt-0.5 block text-sm text-ink-3">{hint}</span>}
-      </span>
-    </label>
+    <div className={className}>
+      <label className={`flex min-h-11 cursor-pointer items-start gap-3 py-2.5 ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => {
+            haptic();
+            onChange(event.target.checked);
+          }}
+          className="aj-check"
+        />
+        <span className="min-w-0 pt-px text-[15px] leading-snug text-ink">
+          {children}
+          {hint && <span className="mt-0.5 block text-sm text-ink-3">{hint}</span>}
+        </span>
+      </label>
+      <ErrorNote id={`${id}-error`} error={error} className="-mt-1 pl-9" />
+    </div>
   );
 }
 

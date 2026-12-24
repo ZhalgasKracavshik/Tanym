@@ -124,8 +124,13 @@ interface SchoolAuthValue {
     parentCode?: string,
   ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Письмо с подтверждением почты ещё раз. */
+  resendConfirmation: (email: string) => Promise<{ ok: boolean; error?: string }>;
   updatePassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
-  signOut: () => Promise<void>;
+  /** Выйти на этом устройстве. stay: остаться на странице, а не уходить на лендинг. */
+  signOut: (options?: { stay?: boolean }) => Promise<void>;
+  /** Завершить входы на всех остальных устройствах. */
+  signOutElsewhere: () => Promise<{ ok: boolean }>;
   /**
    * Создать профиль после первого входа.
    * - 'student' — сразу;
@@ -350,6 +355,15 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
+    async function resendConfirmation(emailValue: string) {
+      const { error } = await createClient().auth.resend({
+        type: 'signup',
+        email: emailValue,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}` },
+      });
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
+
     async function updatePassword(password: string) {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password });
@@ -360,16 +374,26 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
-    async function signOut() {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+    async function signOut({ stay = false }: { stay?: boolean } = {}) {
+      /*
+        local: выходим только здесь. Без этого Supabase завершает входы на
+        всех устройствах, а без связи не выходит вовсе и молчит об этом:
+        на чужом телефоне аккаунт остался бы открытым.
+      */
+      await createClient().auth.signOut({ scope: 'local' });
       setProfile(null);
       setEmail(null);
       setSchoolClass(null);
-      // ИСПРАВЛЕНИЕ: Сразу редирект на лендинг вместо ожидания пересчёта контекста
-      // Без этого страница остаётся на профиле со всеми меню открытыми
+      if (stay) return;
+      // Сразу на лендинг: иначе страница профиля остаётся открытой со всеми меню.
       router.replace('/');
       router.refresh();
+    }
+
+    async function signOutElsewhere() {
+      const { error } = await createClient().auth.signOut({ scope: 'others' });
+      if (error) console.error('sign out elsewhere failed:', error.message);
+      return { ok: !error };
     }
 
     async function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
@@ -385,10 +409,16 @@ export function SchoolAuthProvider({
         return { ok: false, error: 'network_error' };
       }
       const data = await res.json().catch(() => null);
-      if (res.ok) await refresh();
+      /*
+        Профиль записан, но прочитать его не удалось. Без этой проверки
+        экран создания получал бы «готово», не находил профиль и создавал
+        его снова и снова, пока не упрётся в ограничитель запросов.
+      */
+      const ok = res.ok && Boolean(data?.profile?.id);
+      if (ok) await refresh();
       return {
-        ok: res.ok,
-        error: data?.error as string | undefined,
+        ok,
+        error: (data?.error as string | undefined) ?? (ok ? undefined : 'profile_create_failed'),
         childName: (data?.childName as string | null | undefined) ?? null,
       };
     }
@@ -407,8 +437,10 @@ export function SchoolAuthProvider({
       signInWithPassword,
       signUpWithPassword,
       sendPasswordReset,
+      resendConfirmation,
       updatePassword,
       signOut,
+      signOutElsewhere,
       chooseRole,
     };
   }, [loading, email, emailConfirmed, profile, schoolClass, refresh, patchProfile, router]);

@@ -17,7 +17,7 @@ import { useStore } from '@/components/StoreProvider';
 import { Button } from '@/components/ui';
 import { Segmented } from '@/components/ui/Segmented';
 import { dateFormat } from '@/lib/dateFormat';
-import { eventStatus, type SchoolEvent } from '@/lib/events';
+import { byUrgency, type SchoolEvent } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { interestLabel } from '@/lib/profileFields';
 import { platformMeta, socialHandle, type SocialLink } from '@/lib/social';
@@ -246,15 +246,6 @@ export function SocialsCard({ links, aside, empty }: { links: SocialLink[]; asid
 const ORDER: SaveStatus[] = ['saved', 'applied', 'participated'];
 const FIRST = 6;
 
-/** Куда ещё можно успеть — по сроку, остальное ниже, свежее сверху. */
-function byUrgency(a: { event: SchoolEvent }, b: { event: SchoolEvent }): number {
-  const live = (event: SchoolEvent) => ['open', 'closing-soon'].includes(eventStatus(event));
-  const [first, second] = [live(a.event), live(b.event)];
-  if (first !== second) return first ? -1 : 1;
-  const order = a.event.registrationDeadline.localeCompare(b.event.registrationDeadline);
-  return first ? order : -order;
-}
-
 export function EventsByStatus({
   items,
   mySaved,
@@ -272,7 +263,7 @@ export function EventsByStatus({
   // Пустые статусы не показываем: фильтр, за которым ничего нет, только путает.
   const present = ORDER.filter((status) => items.some((item) => item.status === status));
   const active = filter !== 'all' && present.includes(filter) ? filter : 'all';
-  const shown = items.filter((item) => active === 'all' || item.status === active).sort(byUrgency);
+  const shown = items.filter((item) => active === 'all' || item.status === active).sort((a, b) => byUrgency(a.event, b.event));
 
   return (
     <>

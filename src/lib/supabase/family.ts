@@ -34,6 +34,9 @@ interface BondRow {
   created_at: string;
 }
 
+/** Отлучились дольше — список перечитываем. */
+const STALE_MS = 30_000;
+
 /** Связанные аккаунты: для родителя — дети, для ученика — родители. */
 export function useFamily() {
   const { profile } = useSchoolAuth();
@@ -129,6 +132,17 @@ export function useFamily() {
     setVersion((value) => value + 1);
   }, []);
 
+  // Вернулись на вкладку: за это время ребёнок мог отметить заявку, а родитель ввести код.
+  useEffect(() => {
+    let leftAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') leftAt = Date.now();
+      else if (leftAt && Date.now() - leftAt > STALE_MS) setVersion((value) => value + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   /** Разорвать связь. Может любая из сторон. */
   const unlink = useCallback(
     async (otherId: string) => {
@@ -162,7 +176,8 @@ export async function redeemParentInvite(code: string): Promise<{ ok: true; chil
   const { data, error } = await createClient().rpc('redeem_parent_invite', { p_code: code });
   if (error) {
     const known = ['invite_invalid', 'invite_own', 'parents_only'].find((key) => error.message.includes(key));
-    return { ok: false, error: known ?? 'profile_create_failed' };
+    if (!known) console.error('redeem_parent_invite:', error.message);
+    return { ok: false, error: known ?? 'link_failed' };
   }
   return { ok: true, childName: (data as string | null) ?? '' };
 }

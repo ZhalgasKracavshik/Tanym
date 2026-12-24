@@ -38,7 +38,7 @@ export const SECTION_TEXT: Dict<Record<SettingsSection, { title: string; lead: s
     family: { title: 'Семья', lead: 'Связь аккаунтов родителя и ребёнка.' },
     school: { title: 'Школа', lead: '' },
     account: { title: 'Аккаунт', lead: 'Почта, роль и данные профиля.' },
-    security: { title: 'Безопасность', lead: 'Пароль для входа по почте.' },
+    security: { title: 'Безопасность', lead: 'Пароль и вход на других устройствах.' },
     privacy: { title: 'Приватность', lead: 'Кто и что видит.' },
   },
   kk: {
@@ -47,7 +47,7 @@ export const SECTION_TEXT: Dict<Record<SettingsSection, { title: string; lead: s
     family: { title: 'Отбасы', lead: 'Ата-ана мен баланың аккаунттарын байланыстыру.' },
     school: { title: 'Мектеп', lead: '' },
     account: { title: 'Аккаунт', lead: 'Пошта, рөл және профиль деректері.' },
-    security: { title: 'Қауіпсіздік', lead: 'Пошта арқылы кіруге арналған құпия сөз.' },
+    security: { title: 'Қауіпсіздік', lead: 'Құпия сөз және басқа құрылғылардан шығу.' },
     privacy: { title: 'Құпиялылық', lead: 'Кім нені көреді.' },
   },
   en: {
@@ -56,7 +56,7 @@ export const SECTION_TEXT: Dict<Record<SettingsSection, { title: string; lead: s
     family: { title: 'Family', lead: 'Link a parent account with a student account.' },
     school: { title: 'School', lead: '' },
     account: { title: 'Account', lead: 'Email, role and profile details.' },
-    security: { title: 'Security', lead: 'The password for signing in by email.' },
+    security: { title: 'Security', lead: 'Your password and other devices.' },
     privacy: { title: 'Privacy', lead: 'Who can see what.' },
   },
 };

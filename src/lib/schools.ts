@@ -11,23 +11,21 @@ import type { Language } from './types';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** Русские буквы, неотличимые от латинских: на русской раскладке код набирают ими. */
-const LOOKALIKE: Record<string, string> = { А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X' };
+const LOOKALIKE: Record<string, string> = { А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X' };
+
+/** Знаки любого кода: заглавная латиница и цифры, пробелы и дефисы отброшены. */
+export function latinCode(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[АВЕКМНОРСТУХ]/g, (letter) => LOOKALIKE[letter])
+    .replace(/[^A-Z0-9]/g, '');
+}
 
 /** Вытащить код из того, что вставили: сам код, «ABCD-EFGH» или целая ссылка /s/<код>. */
 export function normalizeSchoolCode(input: string): string {
   const raw = input.trim();
   const fromLink = raw.match(/\/s\/([A-Za-z0-9-]+)/);
-  const source = fromLink ? fromLink[1] : raw;
-  return source
-    .toUpperCase()
-    .replace(/[АВЕКМНРСТУХ]/g, (letter) => LOOKALIKE[letter])
-    .replace(/[^A-Z0-9]/g, '');
-}
-
-/** То же для поля ввода: лишнее отрезано, посередине пробел. */
-export function typedSchoolCode(input: string): string {
-  const code = normalizeSchoolCode(input).slice(0, 8);
-  return code.length > 4 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
+  return latinCode(fromLink ? fromLink[1] : raw);
 }
 
 export function isSchoolCode(code: string): boolean {

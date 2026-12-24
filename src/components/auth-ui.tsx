@@ -12,34 +12,83 @@ import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } 
 import Link from '@/lib/navigation';
 import { useLang, type Dict } from '@/lib/i18n';
 import { PASSWORD_TEXT, passwordRules, type PasswordRule } from '@/lib/security/password';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
+import { homeHref } from './nav';
 import { Logo } from './Logo';
 import { LanguageMenu, LanguageSwitch } from './Switches';
 import { ThemeToggle } from './ThemeToggle';
 import { CityArt } from './city/CityArt';
 import { LiveCity } from './city/LiveCity';
-import { Alert, Button, IconButton } from './ui';
+import { Alert, Button, ButtonLink, IconButton } from './ui';
 import { FieldShell } from './ui/fields';
 import { toast } from './ui/Toast';
 
-const TEXT: Dict<{ showPassword: string; hidePassword: string; google: string; googleFailed: string }> = {
+const TEXT: Dict<{
+  showPassword: string;
+  hidePassword: string;
+  google: string;
+  googleFailed: string;
+  spam: string;
+  resend: string;
+  resendIn: (seconds: number) => string;
+  resent: string;
+  tooOften: string;
+  sendFailed: string;
+  otherEmail: string;
+  signedIn: string;
+  signedInText: string;
+  proceed: string;
+}> = {
   ru: {
     showPassword: 'Показать пароль',
     hidePassword: 'Скрыть пароль',
     google: 'Продолжить с Google',
     googleFailed: 'Страница Google не открылась. Попробуйте ещё раз или войдите по почте.',
+    spam: 'Письма нет пару минут? Проверьте «Спам» и «Промоакции».',
+    resend: 'Отправить письмо ещё раз',
+    resendIn: (n) => `Повторно можно через ${n} с`,
+    resent: 'Письмо отправлено ещё раз',
+    tooOften: 'Письма можно отправлять раз в минуту. Подождите немного.',
+    sendFailed: 'Письмо не отправилось. Попробуйте через несколько минут.',
+    otherEmail: 'Указать другую почту',
+    signedIn: 'Вы уже вошли',
+    signedInText: 'На этом устройстве открыт аккаунт:',
+    proceed: 'Продолжить',
   },
   kk: {
     showPassword: 'Құпия сөзді көрсету',
     hidePassword: 'Құпия сөзді жасыру',
     google: 'Google арқылы жалғастыру',
     googleFailed: 'Google беті ашылмады. Қайталап көріңіз немесе пошта арқылы кіріңіз.',
+    spam: 'Бірнеше минуттан кейін де хат жоқ па? «Спам» мен «Промоакциялар» қалтасын қараңыз.',
+    resend: 'Хатты қайта жіберу',
+    resendIn: (n) => `${n} с кейін қайта жіберуге болады`,
+    resent: 'Хат қайта жіберілді',
+    tooOften: 'Хатты минутына бір рет жіберуге болады. Сәл күтіңіз.',
+    sendFailed: 'Хат жіберілмеді. Бірнеше минуттан кейін қайталап көріңіз.',
+    otherEmail: 'Басқа пошта көрсету',
+    signedIn: 'Сіз кіріп қойғансыз',
+    signedInText: 'Бұл құрылғыда мына аккаунт ашық:',
+    proceed: 'Жалғастыру',
   },
   en: {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     google: 'Continue with Google',
     googleFailed: 'The Google page did not open. Try again or use your email.',
+    spam: 'No email after a couple of minutes? Check Spam and Promotions.',
+    resend: 'Send the email again',
+    resendIn: (n) => `You can resend in ${n}s`,
+    resent: 'Email sent again',
+    tooOften: 'Emails can be sent once a minute. Wait a little.',
+    sendFailed: 'The email was not sent. Try again in a few minutes.',
+    otherEmail: 'Use another email',
+    signedIn: 'You are already logged in',
+    signedInText: 'This account is open on this device:',
+    proceed: 'Continue',
   },
 };
 
@@ -87,8 +136,9 @@ export function AuthShell({
         <div className="px-4 pt-3 sm:px-8 lg:hidden">
           <CityArt shot="wide" className="h-28 w-full rounded-[24px] sm:h-40" priority />
         </div>
-        {/* items-center-safe: длинная форма регистрации доскролливается до заголовка. */}
-        <div className="flex flex-1 items-center-safe justify-center px-4 py-7 sm:px-8 lg:py-10">
+        {/* На телефоне сразу под картинкой, иначе короткая форма висит посреди пустоты.
+            items-center-safe: длинная форма доскролливается до заголовка. */}
+        <div className="flex flex-1 items-start justify-center px-4 py-7 sm:px-8 lg:items-center-safe lg:py-10">
           <div className="aj-rise w-full max-w-[420px]">
             <h1 className="text-[36px] leading-[1.05] text-ink sm:text-[44px]">{title}</h1>
             <p className="mt-2.5 text-pretty text-[16px] leading-relaxed text-ink-2">{subtitle}</p>
@@ -258,6 +308,136 @@ export function FormMessage({ tone, children }: { tone: 'error' | 'success' | 'i
   return <Alert tone={tone === 'error' ? 'danger' : tone}>{children}</Alert>;
 }
 
+/** «Слишком часто»: Supabase говорит это двумя разными фразами. */
+export const isRateLimit = (message?: string) => /rate limit|too many|only request this after/i.test(message ?? '');
+
+/** Пауза между письмами: столько же ждёт сам Supabase. */
+const RESEND_WAIT = 60;
+
+/**
+ * Письмо ушло: что делать, если его нет, повтор с обратным отсчётом и другая
+ * почта. Адрес показывает подзаголовок экрана.
+ */
+export function MailSent({
+  onResend,
+  onOther,
+  otherLabel,
+  wait = RESEND_WAIT,
+}: {
+  onResend: () => Promise<{ ok: boolean; error?: string }>;
+  onOther: () => void;
+  otherLabel?: string;
+  /** Письмо отправлено давно (раньше этого экрана): ждать не нужно. */
+  wait?: number;
+}) {
+  const t = TEXT[useLang()];
+  const [left, setLeft] = useState(wait);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+
+  async function resend() {
+    setBusy(true);
+    const result = await onResend();
+    setBusy(false);
+    if (!result.ok) {
+      console.error('resend failed:', result.error);
+      toast.error(isRateLimit(result.error) ? t.tooOften : t.sendFailed);
+      return;
+    }
+    setLeft(RESEND_WAIT);
+    toast(t.resent, { icon: 'mail' });
+  }
+
+  return (
+    <>
+      <p className="flex items-start gap-3 rounded-[18px] bg-surface p-4 text-pretty text-[15px] leading-snug text-ink-2">
+        <Icon name="mail" size={20} className="mt-px shrink-0 text-brand-ink" />
+        {t.spam}
+      </p>
+      <Button variant="secondary" size="lg" className="mt-4 w-full tabular-nums" loading={busy} disabled={left > 0} onClick={() => void resend()}>
+        {left > 0 ? t.resendIn(left) : t.resend}
+      </Button>
+      <Button variant="ghost" size="lg" className="mt-1 w-full" onClick={onOther}>
+        {otherLabel ?? t.otherEmail}
+      </Button>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Вход уже есть                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Был ли вход, когда открыли страницу. Важен именно этот момент: после
+ * удачного входа с этой же формы сессия появляется раньше, чем страница
+ * успевает смениться, и экран «Вы уже вошли» мигал бы.
+ */
+export function useSignedInAtStart() {
+  const { isSignedIn } = useSchoolAuth();
+  const [atStart, setAtStart] = useState(isSignedIn);
+  return { signedIn: atStart && isSignedIn, leave: () => setAtStart(false) };
+}
+
+/**
+ * Вместо формы входа и регистрации, когда аккаунт уже открыт. Сами никуда не
+ * уводим: если сервер сессию не признаёт, два редиректа гонялись бы по кругу.
+ */
+export function SignedInScreen({
+  heroTitle,
+  heroText,
+  next,
+  other,
+  note,
+  onLeave,
+}: {
+  heroTitle: string;
+  heroText?: string;
+  /** Куда шёл человек. Не шёл никуда — главная его роли. */
+  next?: string;
+  /** «Войти в другой аккаунт» или «Создать другой аккаунт». */
+  other: string;
+  note?: string;
+  onLeave: () => void;
+}) {
+  const t = TEXT[useLang()];
+  const { profile, email, signOut } = useSchoolAuth();
+  const [busy, setBusy] = useState(false);
+  const name = profile?.name || email || '';
+  return (
+    <AuthShell heroTitle={heroTitle} heroText={heroText} title={t.signedIn} subtitle={note ?? t.signedInText}>
+      <div className="flex items-center gap-3.5 rounded-[var(--radius-card)] bg-surface p-4">
+        <Avatar name={name} colorId={profile?.avatar_color} photoUrl={avatarPhotoUrl(profile?.avatar_photo_path)} size={52} />
+        <span className="min-w-0">
+          <span className="block truncate text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{name}</span>
+          {profile?.name && email && <span className="mt-0.5 block truncate text-sm text-ink-3">{email}</span>}
+        </span>
+      </div>
+      <ButtonLink href={next || homeHref(profile?.role)} size="lg" className="mt-5 w-full">
+        {t.proceed}
+      </ButtonLink>
+      <Button
+        variant="ghost"
+        size="lg"
+        className="mt-1 w-full"
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          await signOut({ stay: true });
+          onLeave();
+        }}
+      >
+        {other}
+      </Button>
+    </AuthShell>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Вход через Google                                                  */
 /* ------------------------------------------------------------------ */
@@ -324,11 +504,12 @@ export function ProviderButtons({
   );
 }
 
-export function AuthLink({ href, children }: { href: string; children: ReactNode }) {
+export function AuthLink({ href, onClick, children }: { href: string; onClick?: () => void; children: ReactNode }) {
   return (
     // Отрицательные поля: зона нажатия 44 px, а строка текста не раздвигается.
     <Link
       href={href}
+      onClick={onClick}
       className="-mx-1.5 -my-3 inline-block rounded-xl px-1.5 py-3 font-bold text-brand-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
     >
       {children}

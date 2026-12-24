@@ -220,6 +220,118 @@
   }
 }
 
+/* ------------------------------------------------------------------ */
+/*  Код по клеточкам                                                   */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  .aj-code {
+    position: relative;
+    display: flex;
+    gap: clamp(3px, 1.4vw, 6px);
+  }
+  .aj-code-cell {
+    display: grid;
+    flex: 1 1 0;
+    place-items: center;
+    min-width: 0;
+    height: 54px;
+    border-radius: 14px;
+    background-color: var(--field);
+    color: var(--ink);
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition:
+      background-color var(--dur-micro) ease,
+      color var(--dur-micro) ease,
+      box-shadow var(--dur-micro) ease;
+  }
+  .aj-code-cell[data-gap='true'] {
+    margin-inline-start: clamp(4px, 2vw, 10px);
+  }
+  .aj-code:focus-within:not([data-bad='true'], [data-done='true']) .aj-code-cell[data-active='true'] {
+    background-color: var(--surface);
+    box-shadow:
+      inset 0 0 0 2px var(--brand),
+      0 0 0 4px color-mix(in oklab, var(--brand) 16%, transparent);
+  }
+  .aj-code[data-whole='true']:focus-within .aj-code-cell[data-filled='true'] {
+    background-color: var(--brand-soft);
+    color: var(--brand-ink);
+  }
+  .aj-code[data-bad='true'] .aj-code-cell {
+    background-color: var(--hot-soft);
+    box-shadow: inset 0 0 0 1.5px var(--hot);
+  }
+  .aj-code[data-done='true'] .aj-code-cell {
+    background-color: var(--ok-soft);
+    color: var(--ok);
+    box-shadow: none;
+    transition-delay: calc(var(--i) * 40ms);
+  }
+
+  .aj-code-caret {
+    display: none;
+    width: 2px;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--brand);
+  }
+  .aj-code:focus-within .aj-code-caret {
+    display: block;
+  }
+
+  /* Само поле лежит поверх клеток и невидимо: рисуют они, печатает оно. */
+  .aj-code > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: transparent;
+    font-size: 16px;
+    letter-spacing: -0.6em;
+    outline: none;
+    cursor: text;
+    /* Браузер красит подставленный код в свой цвет: откладываем это навсегда. */
+    transition: background-color 99999s;
+  }
+  .aj-code > input::selection {
+    background: transparent;
+    color: transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aj-code-sign {
+    animation: aj-pop 260ms var(--ease-spring) backwards;
+  }
+  .aj-code-caret {
+    animation: aj-caret 1.1s step-end infinite;
+  }
+  .aj-code[data-done='true'] .aj-code-cell {
+    animation: aj-hop 420ms calc(var(--i) * 40ms) var(--ease-out-expo);
+  }
+  /* Класс получает невидимое поле (revealFirstError), дрожат клетки. */
+  .aj-code:has(> .aj-shake) .aj-code-cell {
+    animation: aj-shake 320ms ease-out;
+  }
+}
+@keyframes aj-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes aj-hop {
+  35% {
+    translate: 0 -5px;
+  }
+}
+
 /* Подпись под полем появляется и уходит, не дёргая форму. */
 .aj-note {
   display: grid;
@@ -280,6 +392,10 @@
   clip-path: none;
   scale: 0;
   transition: scale var(--dur-spring) var(--ease-spring);
+}
+.aj-check[aria-invalid='true'] {
+  background: var(--hot-soft);
+  box-shadow: inset 0 0 0 2px var(--hot);
 }
 .aj-check:checked {
   background: var(--brand);

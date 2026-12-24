@@ -10,13 +10,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Icon } from '@/components/Icon';
 import { Button } from '@/components/ui';
+import { CodeField } from '@/components/ui/CodeField';
 import { TextField, revealFirstError } from '@/components/ui/fields';
 import { toast } from '@/components/ui/Toast';
 import { celebrate } from '@/lib/celebrate';
 import { useLang, type Dict } from '@/lib/i18n';
 import { startNav } from '@/lib/navPending';
 import { useRouter } from '@/lib/navigation';
-import { describeSchoolError, isSchoolCode, normalizeSchoolCode, typedSchoolCode } from '@/lib/schools';
+import { describeSchoolError, isSchoolCode, normalizeSchoolCode } from '@/lib/schools';
 import { createSchool, fetchSchoolPreview } from '@/lib/supabase/schools';
 
 const TEXT: Dict<{
@@ -99,17 +100,16 @@ export function JoinByCode({ teacher, className = '' }: { teacher: boolean; clas
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const who = teacher ? 'teacher' : 'student';
 
-  async function find(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
+  async function find(code: string) {
     const refuse = (message: string) => {
       setBusy(false);
       setError(message);
-      revealFirstError(form);
+      revealFirstError(form.current ?? undefined);
     };
-    const code = normalizeSchoolCode(value);
+    if (busy) return;
     if (!isSchoolCode(code)) return refuse(t.codeShort);
     setBusy(true);
     const preview = await fetchSchoolPreview(code);
@@ -121,22 +121,28 @@ export function JoinByCode({ teacher, className = '' }: { teacher: boolean; clas
   }
 
   return (
-    <form noValidate onSubmit={(event) => void find(event)} className={`rounded-[28px] bg-surface p-5 sm:p-7 ${className}`}>
+    <form
+      ref={form}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void find(value);
+      }}
+      className={`rounded-[28px] bg-surface p-5 sm:p-7 ${className}`}
+    >
       <h2 className={heading}>{t.codeTitle[who]}</h2>
       <p className="mt-2 max-w-[46ch] text-pretty text-[15px] leading-snug text-ink-2">{t.codeText[who]}</p>
-      <TextField
+      <CodeField
         className="mt-5"
         label={t.code}
         value={value}
         onChange={(next) => {
-          setValue(typedSchoolCode(next));
+          setValue(next);
           setError(null);
         }}
+        onComplete={(code) => void find(code)}
+        clean={normalizeSchoolCode}
         error={error}
-        placeholder="ABCD EFGH"
-        autoComplete="off"
-        autoCapitalize="characters"
-        spellCheck={false}
         enterKeyHint="go"
       />
       <Button type="submit" size="lg" variant={teacher ? 'secondary' : 'primary'} loading={busy} className="mt-4 w-full">
