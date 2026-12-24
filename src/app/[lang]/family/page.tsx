@@ -4,9 +4,10 @@
  * «Дети» — главный экран родителя: куда собираются дети и что с заявками.
  *
  * Сверху вывод на неделю одной строкой и карточка на каждого ребёнка с
- * ближайшим сроком и кнопкой «Напомнить». Ниже все сроки по порядку с
- * выбором ребёнка, справа календарь месяца. Подробности о ребёнке, друзья и
- * «отвязать» — в окне по его имени (components/family/ChildCard).
+ * ближайшим сроком и кнопкой «Напомнить». Ниже ближайшие даты с выбором
+ * ребёнка, справа календарь месяца. Пока заявки нет, дата — это срок, после
+ * неё — день самого события. Подробности о ребёнке, друзья и «отвязать» — в
+ * окне по его имени (components/family/ChildCard).
  *
  * Родитель ничего не меняет за ребёнка: статусы отмечает сам ученик.
  */
@@ -25,16 +26,18 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Segmented } from '@/components/ui/Segmented';
 import { addDaysIso, almatyDateIso } from '@/lib/date';
 import { dateFormat } from '@/lib/dateFormat';
-import { daysLeftUntil, isRunning, type SchoolEvent } from '@/lib/events';
+import { byKeyDate, keyDate, type KeyDate, type SchoolEvent } from '@/lib/events';
 import { useLang } from '@/lib/i18n';
 import Link, { useRouter } from '@/lib/navigation';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import { useFamily, type ChildSave, type FamilyMember } from '@/lib/supabase/family';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { glue } from '@/lib/typo';
 
 interface Row {
   child: FamilyMember;
   save: ChildSave;
+  when: KeyDate;
 }
 
 export default function FamilyPage() {
@@ -70,14 +73,15 @@ function Family() {
 
   const today = almatyDateIso();
   const rows: Row[] = (members ?? [])
-    .flatMap((child) => (saves.get(child.id) ?? []).map((save) => ({ child, save })))
-    .filter(({ save }) => isRunning(save.event))
-    .sort((a, b) => a.save.event.registrationDeadline.localeCompare(b.save.event.registrationDeadline));
-  const week = rows.filter(({ save }) => save.event.registrationDeadline <= addDaysIso(today, 6));
+    .flatMap((child) => (saves.get(child.id) ?? []).map((save) => ({ child, save, when: keyDate(save.event, save.status !== 'saved') })))
+    .filter(({ when }) => when.ahead)
+    .sort((a, b) => byKeyDate(a.when, b.when));
+  const week = rows.filter(({ when }) => when.date <= addDaysIso(today, 6));
+  const weekEvents = week.filter(({ when }) => when.kind === 'start').length;
   const urgent = rows.find(({ save }) => save.status === 'saved')?.child.id;
 
   const date = dateFormat(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(new Date());
-  const summary = rows.length === 0 ? '' : week.length === 0 ? t.weekFree : t.week(week.length, week.filter(({ save }) => save.status === 'saved').length);
+  const summary = rows.length === 0 ? '' : week.length === 0 ? t.weekFree : t.week(week.length - weekEvents, weekEvents);
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
@@ -117,7 +121,7 @@ function Family() {
                   </div>
                 ))}
               </div>
-              {rows.length > 0 && <Deadlines members={members} rows={rows} />}
+              {rows.length > 0 && <Dates members={members} rows={rows} />}
             </div>
             <Aside rows={rows} many={members.length > 1} />
           </div>
@@ -158,18 +162,18 @@ function Loading() {
   );
 }
 
-/** Все сроки детей по порядку: эта неделя, следующая, позже. */
-function Deadlines({ members, rows }: { members: FamilyMember[]; rows: Row[] }) {
+/** Сроки и события детей по порядку: эта неделя, следующая, позже. */
+function Dates({ members, rows }: { members: FamilyMember[]; rows: Row[] }) {
   const t = FAMILY_TEXT[useLang()];
   const [whose, setWhose] = useState('all');
-  // Ребёнка отвязали или его сроки прошли, пока был выбран он: показываем всех.
+  // Ребёнка отвязали или его даты прошли, пока был выбран он: показываем всех.
   const active = rows.some(({ child }) => child.id === whose) ? whose : 'all';
   const today = almatyDateIso();
   const [week, next] = [addDaysIso(today, 6), addDaysIso(today, 13)];
   const shown = rows.filter(({ child }) => active === 'all' || child.id === active);
   // В переключателе только те, у кого есть что показать.
   const withRows = members.filter((member) => rows.some(({ child }) => child.id === member.id));
-  const bucket = ({ save }: Row) => (save.event.registrationDeadline <= week ? 0 : save.event.registrationDeadline <= next ? 1 : 2);
+  const bucket = ({ when }: Row) => (when.date <= week ? 0 : when.date <= next ? 1 : 2);
   let index = 0;
 
   return (
@@ -196,7 +200,7 @@ function Deadlines({ members, rows }: { members: FamilyMember[]; rows: Row[] }) 
               <ul>
                 {list.map((row) => (
                   <li key={`${row.child.id}-${row.save.event.id}`} className="aj-rise" style={{ '--i': Math.min(index++, 6) } as React.CSSProperties}>
-                    <DeadlineRow {...row} many={members.length > 1} />
+                    <DateRow {...row} many={members.length > 1} />
                   </li>
                 ))}
               </ul>
@@ -208,39 +212,43 @@ function Deadlines({ members, rows }: { members: FamilyMember[]; rows: Row[] }) 
   );
 }
 
-function DeadlineRow({ child, save: { event, status }, many }: Row & { many: boolean }) {
+function DateRow({ child, save: { event, status }, when: { kind, date, days }, many }: Row & { many: boolean }) {
   const lang = useLang();
-  const day = new Date(`${event.registrationDeadline}T00:00:00Z`);
-  const part = (options: Intl.DateTimeFormatOptions) => dateFormat(lang, { ...options, timeZone: 'UTC' }).format(day).replace('.', '');
-  const days = daysLeftUntil(event.registrationDeadline);
+  const t = FAMILY_TEXT[lang];
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    dateFormat(lang, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)).replace('.', '');
   return (
-    <Link href={`/events/${event.id}`} data-press className="flex items-center gap-3.5 rounded-[18px] px-3 py-2.5 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand">
-      <span className="w-[52px] shrink-0 text-center">
-        <span className="block text-[24px] font-extrabold leading-none tracking-[-0.03em] text-ink">{Number(event.registrationDeadline.slice(8))}</span>
+    <Link
+      href={`/events/${event.id}`}
+      data-press
+      className="grid grid-cols-[52px_minmax(0,1fr)_auto] gap-x-3.5 rounded-[18px] px-3 py-2.5 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand"
+    >
+      <span className="row-span-2 self-center text-center">
+        <span className="block text-[24px] font-extrabold leading-none tracking-[-0.03em] text-ink">{Number(date.slice(8))}</span>
         <span className="mt-1 block text-[12.5px] leading-tight text-ink-3">
           {part({ month: 'short' }).slice(0, 3)}, {part({ weekday: 'short' })}
         </span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[15px] font-bold leading-[1.3] text-ink">{event.title}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13.5px]">
-          {many && (
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink-2">
-              <Avatar name={child.name} colorId={child.avatarColor} size={20} />
-              {firstName(child.name)}
-            </span>
-          )}
-          <StatusLine status={status} days={days} />
-        </span>
+      <span className="line-clamp-2 self-end text-[15px] font-bold leading-[1.3] text-ink">{glue(event.title)}</span>
+      <DaysChip days={days} lang={lang} calm={kind === 'start'} className="self-start pt-1" />
+      <span className="col-span-2 mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 self-start text-[13.5px]">
+        {many && (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink-2">
+            <Avatar name={child.name} colorId={child.avatarColor} size={20} />
+            {firstName(child.name)}
+          </span>
+        )}
+        <StatusLine status={status} days={days} label={kind === 'start' && status === 'applied' ? t.appliedDay : undefined} />
       </span>
-      <DaysChip days={days} lang={lang} className="self-start pt-1" />
     </Link>
   );
 }
 
 function Aside({ rows, many }: { rows: Row[]; many: boolean }) {
   const t = FAMILY_TEXT[useLang()];
-  const byId = new Map<string, SchoolEvent>(rows.map(({ save }) => [save.event.id, save.event]));
+  // Одно событие у двоих детей: в календаре ближайшая из его дат.
+  const byId = new Map<string, Row>();
+  for (const row of rows) if (!byId.has(row.save.event.id)) byId.set(row.save.event.id, row);
   const names = (event: SchoolEvent) =>
     rows
       .filter(({ save }) => save.event.id === event.id)
@@ -248,7 +256,7 @@ function Aside({ rows, many }: { rows: Row[]; many: boolean }) {
       .join(', ');
   return (
     <aside className="space-y-5 lg:sticky lg:top-[92px]">
-      {rows.length > 0 && <DeadlineCalendar events={[...byId.values()]} timeline={false} note={many ? names : undefined} />}
+      {rows.length > 0 && <DeadlineCalendar events={[...byId.values()].map(({ save }) => save.event)} dateOf={(event) => byId.get(event.id)?.when ?? keyDate(event)} timeline={false} note={many ? names : undefined} />}
       <section className="px-2">
         <h2 className="text-[15px] font-bold text-ink">{t.see}</h2>
         <ul className="mt-2 space-y-2 text-[14.5px] leading-snug text-ink-2">

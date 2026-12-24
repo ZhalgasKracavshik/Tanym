@@ -210,10 +210,8 @@ const byState = (a: SchoolEvent, b: SchoolEvent) => (isRunning(a) || isRunning(b
 async function loadContent(): Promise<Content> {
   const db = createClient();
   const [events, listings, materials] = await Promise.all([
-    db
-      .from(TABLE.event)
-      .select('id, type, title, organizer, starts_at, registration_deadline, subject_id, cover_path, cover_paths, status, created_at')
-      .order('starts_at', { ascending: false }),
+    // Строка целиком: поиск смотрит и на классы, и на место, и на описание.
+    db.from(TABLE.event).select('*').order('starts_at', { ascending: false }),
     db
       .from(TABLE.listing)
       .select('id, type, title, author_name, category, price, price_note, cover_path, created_at')

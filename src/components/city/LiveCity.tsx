@@ -25,6 +25,8 @@ const KEEP_MS = 12_000;
 let weak = false;
 /** Приветствие: здания подпрыгивают по кругу, башня последней. */
 const ROUND = [1, 2, 3, 4, 5, 6, 0, 7];
+/** С какой стороны здание на участке видно лучше всего, радианы. */
+export const FACE = [0.72, 0.6, 0.5, 0.2, 0.32, 0.32, 0.72, 0.39];
 
 function canRunLive(phone: boolean, turn: boolean): boolean {
   const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };

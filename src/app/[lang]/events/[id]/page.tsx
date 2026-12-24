@@ -36,16 +36,19 @@ import {
   formatEventDate,
   formatShortDate,
   gradesLabel,
+  keyDate,
   kkUntil,
 } from '@/lib/events';
 import type { EventStatus, SchoolEvent } from '@/lib/events';
 import type { Dict } from '@/lib/i18n';
+import type { AchievementStatus } from '@/lib/portfolio';
 import { smooth } from '@/lib/scroll';
 import type { Language } from '@/lib/types';
 import { isUuid } from '@/lib/uuid';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { eventsChanged, rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
+import { useEventResults } from '@/lib/supabase/results';
 import { glue } from '@/lib/typo';
 import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
@@ -111,6 +114,18 @@ interface PageText {
   verifyDone: string;
   myStatus: string;
   statusHint: string;
+  /** Подсказка под шагами: что делать дальше, зависит от шага и от того, прошло ли событие. */
+  hints: { closed: string; applied: string; held: string; result: string; took: string };
+  toStart: (n: number) => string;
+  startToday: string;
+  appliedTitle: string;
+  site: string;
+  siteShort: string;
+  tookPart: string;
+  addResult: string;
+  result: Record<AchievementStatus, string>;
+  /** Короткая подпись нижней полосы: «Регистрация закрыта» в неё не помещалась. */
+  closedBar: [string, string];
   /** Учителю без школы: рекомендовать пока некому. */
   connect: string;
   steps: Record<SaveStatus, string>;
@@ -180,6 +195,22 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Отметили: сроки сверены сегодня',
     myStatus: 'Мой статус',
     statusHint: 'Отметь «Заявка», когда отправишь её на сайте организатора: напоминания по событию прекратятся.',
+    hints: {
+      closed: 'Заявка уже подана? Отметь это, и здесь появится отсчёт до события.',
+      applied: 'Напоминания о сроке выключены. После события спросим, было ли участие.',
+      held: 'Отметь «Участие», и событие войдёт в историю твоего города.',
+      result: 'Есть диплом или сертификат? Добавь результат: после проверки в городе вырастет здание.',
+      took: 'Когда событие пройдёт, здесь можно будет добавить результат.',
+    },
+    toStart: (n) => `${pluralRu(n, 'день', 'дня', 'дней')} до начала`,
+    startToday: 'Сегодня',
+    appliedTitle: 'Заявка подана',
+    site: 'Сайт организатора',
+    siteShort: 'Открыть сайт',
+    tookPart: 'Отметить участие',
+    addResult: 'Добавить результат',
+    result: { pending: 'Результат на проверке', approved: 'Результат подтверждён', rejected: 'Исправить результат' },
+    closedBar: ['Регистрация', 'Закрыта'],
     connect: 'Подключите школу, чтобы рекомендовать классу',
     steps: { saved: 'Сохранено', applied: 'Заявка', participated: 'Участие' },
     save: 'Сохранить',
@@ -245,6 +276,22 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Белгіленді: мерзімдер бүгін тексерілді',
     myStatus: 'Менің мәртебем',
     statusHint: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгіле: еске салғыштар тоқтайды.',
+    hints: {
+      closed: 'Өтінім бердің бе? Белгіле, сонда іс-шараға дейінгі күндер осында шығады.',
+      applied: 'Мерзім туралы еске салғыштар өшірілді. Іс-шарадан кейін қатысқаныңды сұраймыз.',
+      held: '«Қатысу» деп белгіле, сонда іс-шара қалаңның тарихына енеді.',
+      result: 'Диплом не сертификат бар ма? Нәтижені қос: тексерілген соң қалада ғимарат өседі.',
+      took: 'Іс-шара өткен соң нәтижені осында қосуға болады.',
+    },
+    toStart: () => 'күн қалды',
+    startToday: 'Бүгін',
+    appliedTitle: 'Өтінім берілді',
+    site: 'Ұйымдастырушы сайты',
+    siteShort: 'Сайтты ашу',
+    tookPart: 'Қатысуды белгілеу',
+    addResult: 'Нәтиже қосу',
+    result: { pending: 'Нәтиже тексерілуде', approved: 'Нәтиже расталды', rejected: 'Нәтижені түзету' },
+    closedBar: ['Тіркелу', 'Жабық'],
     connect: 'Сыныпқа ұсыну үшін мектепті қосыңыз',
     steps: { saved: 'Сақталды', applied: 'Өтінім', participated: 'Қатысу' },
     save: 'Сақтау',
@@ -310,6 +357,22 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Marked: dates checked today',
     myStatus: 'My status',
     statusHint: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
+    hints: {
+      closed: 'Already applied? Mark it and the countdown to the event will appear here.',
+      applied: 'Deadline reminders are off. After the event we’ll ask if you took part.',
+      held: 'Mark “Took part” and the event joins the history of your city.',
+      result: 'Got a diploma or a certificate? Add your result: once confirmed, a building rises in your city.',
+      took: 'Once the event is over, you can add your result here.',
+    },
+    toStart: (n) => `${n === 1 ? 'day' : 'days'} to go`,
+    startToday: 'Today',
+    appliedTitle: 'You’ve applied',
+    site: 'Organiser’s site',
+    siteShort: 'Open the site',
+    tookPart: 'I took part',
+    addResult: 'Add my result',
+    result: { pending: 'Result under review', approved: 'Result confirmed', rejected: 'Fix my result' },
+    closedBar: ['Sign-up', 'Closed'],
     connect: 'Connect a school to recommend to a class',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     save: 'Save',
@@ -552,6 +615,15 @@ function EventBody({
   const status = eventStatus(event);
   const days = daysLeftUntil(event.registrationDeadline);
   const runs = status === 'open' || status === 'closing-soon';
+  const held = status === 'past';
+  // Заявка подана: важен уже не срок, а день события, и регистрация больше не главная кнопка.
+  const applied = student && step >= 1;
+  const key = keyDate(event, applied);
+  const starts = key.kind === 'start';
+  // Событие прошло, участие отмечено: следующий шаг ведёт к достижению и зданию в городе.
+  const finished = student && held && step === 2;
+  const resultOf = useEventResults(finished);
+  const award = resultOf?.(event) ?? null;
   /*
     Учитель приходит сюда не подавать заявку, а рассказать классу: у него
     главная кнопка «Рекомендовать», а сайт организатора рядом. Модератор со
@@ -583,8 +655,23 @@ function EventBody({
   const deadline = formatEventDate(event.registrationDeadline, language);
   const shortDeadline = formatShortDate(event.registrationDeadline, language);
   const shareText = t.shareText(event.title, deadline);
-  const weekday = dateFormat(language, { weekday: 'long', timeZone: 'Asia/Almaty' }).format(new Date(`${event.registrationDeadline}T12:00:00+05:00`));
+  const weekday = dateFormat(language, { weekday: 'long', timeZone: 'Asia/Almaty' }).format(new Date(`${key.date}T12:00:00+05:00`));
   const urgent = days <= 3;
+  const caption = held ? t.status.past : starts ? t.factStart : runs ? (days === 0 ? t.lastDayText : t.deadlineDate) : t.status[status];
+  const hint =
+    runs && step <= 0
+      ? `${step === 0 ? `${t.remind}. ` : ''}${t.statusHint}`
+      : step === 2
+        ? held
+          ? award
+            ? ''
+            : t.hints.result
+          : t.hints.took
+        : held
+          ? t.hints.held
+          : step === 1
+            ? t.hints.applied
+            : t.hints.closed;
 
   // «Проверь себя» помогает решиться, поэтому стоит, пока ещё можно подать заявку или готовиться.
   const canCheck = approved && status !== 'past' && hasQuickCheck(event.subjectId);
@@ -620,23 +707,53 @@ function EventBody({
     void setStatus(row.id, target);
   }
 
+  const resultButton = (className: string) => {
+    if (!finished) return null;
+    if (!resultOf) return <Skeleton className={`h-12 !rounded-[var(--radius-control)] ${className}`} />;
+    return award ? (
+      <ButtonLink size="lg" variant="secondary" href={`/city/submit?view=history#entry-${award.id}`} className={className}>
+        {t.result[award.status]}
+      </ButtonLink>
+    ) : (
+      <ButtonLink size="lg" href={`/city/submit?event=${row.id}`} className={className}>
+        <Icon name="trophy" size={19} />
+        {t.addResult}
+      </ButtonLink>
+    );
+  };
+  const tookPartButton = (className: string) => (
+    <Button size="lg" onClick={(click) => pickStep(2, click.currentTarget)} className={className}>
+      <Icon name="trophy" size={19} />
+      {t.tookPart}
+    </Button>
+  );
+
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
     <div className="rounded-[28px] bg-surface p-5 sm:p-6 lg:max-h-[calc(100dvh-108px)] lg:overflow-y-auto lg:shadow-[var(--shadow-2)]">
-      {runs && (
-        <p className={`flex items-end gap-3 ${urgent ? 'text-hot' : 'text-ink'}`}>
-          {days === 0 ? (
-            <span className="text-[44px] font-extrabold leading-[0.9] tracking-[-0.04em]">{t.lastDay}</span>
+      {key.ahead && (
+        <p className={`flex items-end gap-3 ${urgent && !starts ? 'text-hot' : 'text-ink'}`}>
+          {key.days === 0 ? (
+            <span className="text-[44px] font-extrabold leading-[0.9] tracking-[-0.04em]">{starts ? t.startToday : t.lastDay}</span>
           ) : (
             <>
-              <span className="text-[80px] font-extrabold leading-[0.8] tracking-[-0.05em]">{days}</span>
-              <span className="pb-0.5 text-[20px] font-extrabold text-ink">{t.daysWord(days)}</span>
+              <span className="text-[80px] font-extrabold leading-[0.8] tracking-[-0.05em]">{key.days}</span>
+              <span className="pb-0.5 text-[20px] font-extrabold leading-[1.15] text-ink">{starts ? t.toStart(key.days) : t.daysWord(key.days)}</span>
             </>
           )}
         </p>
       )}
-      <p className={`text-[15px] text-ink-2 ${runs ? 'mt-4' : ''}`}>
-        {runs ? (days === 0 ? t.lastDayText : t.deadlineDate) : t.status[status]} <b className="font-bold text-ink">{deadline}</b>
+      {/* Конкурс работ: день события совпал со сроком, и после заявки ждать нечего. */}
+      {applied && !held && !key.ahead && (
+        <p className="flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok-soft text-ok">
+            <SuccessCheck size={22} />
+          </span>
+          {t.appliedTitle}
+        </p>
+      )}
+      <p className={`text-[15px] text-ink-2 ${key.ahead || (applied && !held) ? 'mt-4' : ''}`}>
+        {caption} <b className="font-bold text-ink">{formatEventDate(key.date, language)}</b>
         <span className="block text-[14px] text-ink-3">
           {weekday}, {t.astana}
         </span>
@@ -658,20 +775,20 @@ function EventBody({
         </div>
       )}
 
-      {runs &&
+      {(runs || (applied && !held)) &&
         (registerUrl ? (
           <ButtonLink
             href={registerUrl}
             external
             onClick={() => leave(event)}
             size="lg"
-            variant={teaching ? 'secondary' : 'primary'}
-            className={`w-full ${teaching ? 'mt-4' : 'mt-5 min-h-14 max-lg:hidden'}`}
+            variant={teaching || applied ? 'secondary' : 'primary'}
+            className={`w-full ${teaching ? 'mt-4' : `mt-5 max-lg:hidden ${applied ? '' : 'min-h-14'}`}`}
           >
-            {t.register}
+            {applied ? t.site : t.register}
             <Icon name="external" size={18} />
           </ButtonLink>
-        ) : (
+        ) : applied ? null : (
           <p className="mt-4 flex items-start gap-2.5 text-[14px] leading-snug text-ink-2">
             <Icon name="info" size={18} className="mt-px text-ink-3" />
             {event.description ? `${t.noLink} ${t.seeDescription}` : t.noLink}
@@ -696,10 +813,7 @@ function EventBody({
           ) : (
             <>
               <StatusPath t={t} step={step} onPick={pickStep} />
-              <p className="mt-3 text-[14px] leading-snug text-ink-3">
-                {step === 0 && runs && `${t.remind}. `}
-                {t.statusHint}
-              </p>
+              {hint && <p className="mt-3 text-[14px] leading-snug text-ink-3">{hint}</p>}
               {canPlan && (
                 <Button
                   variant="soft"
@@ -710,6 +824,8 @@ function EventBody({
                   {planned ? t.planOpen : t.plan}
                 </Button>
               )}
+              {held && step === 1 && tookPartButton('mt-4 w-full max-lg:hidden')}
+              {resultButton('mt-4 w-full max-lg:hidden')}
             </>
           )}
         </div>
@@ -724,9 +840,9 @@ function EventBody({
       )}
 
       <div className={`flex gap-2 ${canSave && !student ? 'mt-5 lg:mt-2' : 'mt-5'}`}>
-        {runs && (
+        {key.ahead && (
           <a
-            href={`/api/events/${event.id}/calendar?lang=${locale}`}
+            href={`/api/events/${event.id}/calendar?lang=${locale}${starts ? '&day=start' : ''}`}
             data-press
             className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-surface-2 px-3 text-[15px] font-bold text-ink outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-brand"
           >
@@ -825,7 +941,11 @@ function EventBody({
               {meta && <Icon name={meta.icon} size={18} />}
               {EVENT_KIND[event.type][language]}
             </span>
-            <span className={runs ? (urgent ? 'text-hot' : 'text-ok') : 'text-ink-3'}>{t.status[status]}</span>
+            {applied && !held ? (
+              <span className="text-ok">{t.appliedTitle}</span>
+            ) : (
+              <span className={runs ? (urgent ? 'text-hot' : 'text-ok') : 'text-ink-3'}>{t.status[status]}</span>
+            )}
           </p>
 
           <h1 className={`mt-3 ${DETAIL_TITLE}`}>{glue(event.title)}</h1>
@@ -960,12 +1080,12 @@ function EventBody({
               {t.edit}
             </Button>
           </>
-        ) : runs ? (
+        ) : runs || (applied && !held) ? (
           <>
             <BarNote
-              top={language === 'kk' ? kkUntil(shortDeadline) : `${t.until} ${shortDeadline}`}
-              main={days === 0 ? t.lastDay : `${days} ${t.daysWord(days)}`}
-              hot={urgent}
+              top={starts ? formatShortDate(key.date, language) : language === 'kk' ? kkUntil(shortDeadline) : `${t.until} ${shortDeadline}`}
+              main={!key.ahead ? t.appliedTitle : key.days === 0 ? (starts ? t.startToday : t.lastDay) : `${key.days} ${t.daysWord(key.days)}`}
+              hot={urgent && key.ahead && !starts}
             />
             {teaching ? (
               <Button size="lg" onClick={recommend.ask} className="min-h-12 min-w-0 flex-1 !px-3">
@@ -973,9 +1093,13 @@ function EventBody({
                 {recommend.short}
               </Button>
             ) : registerUrl ? (
-              <ButtonLink href={registerUrl} external onClick={() => leave(event)} size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
-                {t.registerShort}
+              <ButtonLink href={registerUrl} external onClick={() => leave(event)} size="lg" variant={applied ? 'secondary' : 'primary'} className="min-h-12 min-w-0 flex-1 !px-3">
+                {applied ? t.siteShort : t.registerShort}
                 <Icon name="external" size={17} className="max-[339px]:hidden" />
+              </ButtonLink>
+            ) : applied ? (
+              <ButtonLink href="/events" size="lg" variant="secondary" className="min-h-12 flex-1 !px-3">
+                {t.allEvents}
               </ButtonLink>
             ) : canSave ? (
               <Button size="lg" variant={registered ? 'secondary' : 'primary'} aria-pressed={registered} onClick={() => void toggle(row.id)} className="min-h-12 flex-1 !px-3">
@@ -985,13 +1109,18 @@ function EventBody({
             ) : (
               <RemindButton event={event} className="min-h-12 flex-1 !px-3" />
             )}
-            {(registerUrl || teaching) && (canSave || guest) && (
+            {(registerUrl || teaching) && (canSave || guest) && !applied && (
               <SaveSquare saved={guest ? null : registered} onToggle={() => void toggle(row.id)} event={event} t={t} />
             )}
           </>
+        ) : held && applied ? (
+          <>
+            <BarNote top={formatShortDate(event.startsAt, language)} main={t.status.past} />
+            {step === 1 ? tookPartButton('min-h-12 min-w-0 flex-1 !px-3') : resultButton('min-h-12 min-w-0 flex-1 !px-3')}
+          </>
         ) : (
           <>
-            <BarNote top={deadline} main={t.status[status]} />
+            <BarNote top={held ? formatEventDate(event.startsAt, language) : t.closedBar[0]} main={held ? t.status.past : t.closedBar[1]} />
             <ButtonLink href="/events" size="lg" variant="secondary" className="min-h-12 flex-1 !px-3">
               {t.allEvents}
             </ButtonLink>

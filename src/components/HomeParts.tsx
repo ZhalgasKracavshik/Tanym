@@ -5,9 +5,11 @@
  */
 
 import type { ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { dateFormat } from '@/lib/dateFormat';
 import { daysLeftUntil, formatEventDate, kkUntil } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
+import { ENTER } from '@/lib/motion-config';
 import Link from '@/lib/navigation';
 import { pluralRu } from '@/lib/plural';
 import { Icon, type IconName } from './Icon';
@@ -42,6 +44,53 @@ const DAYS: Dict<{ today: string; lastDay: string; days: (n: number) => string; 
   kk: { today: 'Бүгін', lastDay: 'тіркеудің соңғы күні', days: () => 'күн', until: (date) => kkUntil(date) },
   en: { today: 'Today', lastDay: 'the last day to register', days: (n) => (n === 1 ? 'day' : 'days'), until: (date) => `by ${date}` },
 };
+
+/**
+ * Вопрос или просьба рядом с главной карточкой: картинка, о чём речь и две кнопки.
+ * Меняется вопрос — карточка меняется с движением, ответили — уходит.
+ */
+export function AskCard({
+  id,
+  picture,
+  title,
+  about,
+  text,
+  children,
+  className = '',
+}: {
+  /** О чём спрашиваем; null — карточки нет. */
+  id: string | null;
+  picture: ReactNode;
+  title: string;
+  about: ReactNode;
+  text: ReactNode;
+  /** Кнопки. На телефоне стоят в ряд под текстом. */
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <AnimatePresence initial={false} mode="wait">
+      {id && (
+        <motion.section
+          key={id}
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10, transition: { duration: 0.16 } }}
+          transition={ENTER}
+          className={`grid grid-cols-[76px_minmax(0,1fr)] items-center gap-4 rounded-[28px] bg-surface p-4 sm:grid-cols-[112px_minmax(0,1fr)_auto] sm:gap-6 sm:p-5 ${className}`}
+        >
+          <div className="self-start sm:self-center">{picture}</div>
+          <div className="min-w-0" aria-live="polite">
+            <h2 className="text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{title}</h2>
+            <div className="mt-1 text-[15px] font-bold leading-snug text-ink">{about}</div>
+            <div className="mt-1 text-pretty text-[14px] leading-snug text-ink-2">{text}</div>
+          </div>
+          <div className="col-span-2 flex gap-2 max-sm:*:flex-1 sm:col-span-1">{children}</div>
+        </motion.section>
+      )}
+    </AnimatePresence>
+  );
+}
 
 /** Подпись над числом дней. Точка краснеет, когда осталось до трёх. */
 export function DaysCaption({ deadline, children }: { deadline: string; children: string }) {

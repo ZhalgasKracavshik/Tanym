@@ -27,7 +27,7 @@ import type { Language } from '@/lib/types';
 import { useDraft } from '@/lib/useDraft';
 import { copy } from '../copy';
 import { labels, type SubmitError } from './labels';
-import type { Category, Submission } from './Submissions';
+import type { Category, FromEvent, Submission } from './Submissions';
 
 interface Draft {
   title: string;
@@ -63,6 +63,7 @@ export function SubmissionForm({
   language,
   today,
   district,
+  from,
   fixing,
   onSent,
   onHistory,
@@ -73,6 +74,8 @@ export function SubmissionForm({
   today: string;
   /** Район, из которого пришли: направление уже выбрано. */
   district?: Category;
+  /** Событие, за которое добавляют результат: остаётся выбрать место и приложить подтверждение. */
+  from?: FromEvent;
   /** Отклонённая заявка, которую исправляют. */
   fixing: Submission | null;
   onSent: (site: number) => void;
@@ -86,14 +89,15 @@ export function SubmissionForm({
   const [sending, setSending] = useState(false);
   const [fileError, setFileError] = useState('');
   const { draft, patch, restored, reset, finish } = useDraft<Draft>(
-    fixing ? null : `city:${owner}`,
+    // У каждого события свой черновик: незаконченная заявка о другом не пропадёт.
+    fixing ? null : from ? `city:${owner}:${from.id}` : `city:${owner}`,
     {
-      title: fixing?.title ?? '',
-      category: CITY_CATEGORIES.find((item) => item === fixing?.category) ?? district ?? '',
-      date: fixing?.happened_on ?? '',
+      title: fixing?.title ?? from?.title ?? '',
+      category: CITY_CATEGORIES.find((item) => item === fixing?.category) ?? from?.category ?? district ?? '',
+      date: fixing?.happened_on ?? from?.date ?? '',
       level: fixing?.level ?? '',
       place: fixing?.place ?? '',
-      organizer: fixing?.organizer ?? '',
+      organizer: fixing?.organizer ?? from?.organizer ?? '',
       description: fixing?.description ?? '',
       link: fixing?.proof_url ?? '',
       file: null,

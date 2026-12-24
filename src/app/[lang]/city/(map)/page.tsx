@@ -12,7 +12,7 @@ import { copy } from '../copy';
 
 export const generateMetadata = sectionMetadata('city');
 
-export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
+export default async function CityPage({ params, searchParams }: PageProps<'/[lang]/city'>) {
   const { lang } = await params;
   if (!isUrlLocale(lang)) notFound();
   const language = languageFromLocale(lang);
@@ -66,5 +66,8 @@ export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
     saves.data.flatMap((row) => row.event ?? []),
     today,
   );
-  return <City key={user.id} owner={user.id} language={language} history={history} pending={queue.count ?? 0} />;
+  // Пришли посмотреть на одно здание: из карточки «Результат подтверждён».
+  const { site } = await searchParams;
+  const start = typeof site === 'string' && /^[0-7]$/.test(site) ? Number(site) : -1;
+  return <City key={user.id} owner={user.id} language={language} history={history} pending={queue.count ?? 0} start={start} />;
 }

@@ -21,20 +21,27 @@ import Link from '@/lib/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
+  byKeyDate,
   daysLeftUntil,
   gradesLabel,
   isRunning,
+  keyDate,
+  type KeyDate,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
+import type { AchievementStatus } from '@/lib/portfolio';
 import { fitsGrade, rankEvents } from '@/lib/matching';
 import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { useMyCity } from '@/lib/supabase/myCity';
 import { usePlans } from '@/lib/supabase/plans';
+import { useEventResults } from '@/lib/supabase/results';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useLeaveToApply } from './AskApplied';
+import { AskTookPart } from './AskTookPart';
 import { DeadlineCalendar } from './DeadlineCalendar';
 import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
@@ -45,6 +52,7 @@ import { TodayStep } from './EventPlan';
 import { Icon, type IconName } from './Icon';
 import { LoadFailed } from './LoadFailed';
 import { MyCityCard } from './MyCityCard';
+import { ResultReturned } from './ResultReturned';
 import { Reveal, SuccessCheck } from './motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ENTER } from '@/lib/motion-config';
@@ -75,6 +83,9 @@ const TEXT: Dict<{
   openEvent: string;
   weekTitle: string;
   week: (n: number) => string;
+  /** Среди дат недели есть день самого события, а не только сроки. */
+  weekDates: (n: number) => string;
+  eventDay: string;
   weekEmpty: string;
   weekLater: (n: number) => string;
   myEvents: string;
@@ -85,7 +96,10 @@ const TEXT: Dict<{
   emptyColumn: Record<SaveStatus, string>;
   myEmptyTitle: string;
   myEmpty: string;
-  hint: string;
+  /** Строка под списком: что будет дальше с событиями этой вкладки. */
+  hints: Record<SaveStatus, string>;
+  addResult: string;
+  result: { pending: string; rejected: string };
   forYou: string;
   forYouSub: (grade: number | null, interests: string) => string;
   more: (n: number) => string;
@@ -117,6 +131,8 @@ const TEXT: Dict<{
     openEvent: 'Открыть событие',
     weekTitle: 'Эта неделя',
     week: (n) => `${pluralRu(n, 'регистрация закрывается', 'регистрации закрываются', 'регистраций закрываются')} на этой неделе`,
+    weekDates: (n) => `${pluralRu(n, 'дата', 'даты', 'дат')} на этой неделе`,
+    eventDay: 'день события',
     weekEmpty: 'Сроков нет, можно спокойно готовиться.',
     weekLater: (n) => `Ещё ${n} позже`,
     myEvents: 'Мои события',
@@ -130,7 +146,13 @@ const TEXT: Dict<{
     },
     myEmptyTitle: 'Здесь будут твои сроки',
     myEmpty: 'Сохрани олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
-    hint: 'Заявка подана? Отметь это, и напоминания по событию прекратятся.',
+    hints: {
+      saved: 'Заявка подана? Отметь это, и напоминания по событию прекратятся.',
+      applied: 'На следующий день после события спросим, было ли участие.',
+      participated: 'Подтверждённый результат становится зданием в твоём городе.',
+    },
+    addResult: 'Добавить результат',
+    result: { pending: 'Результат на проверке', rejected: 'Исправить результат' },
     forYou: 'Для тебя',
     forYouSub: (grade, interests) => [grade ? `${grade} класс` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Ещё ${n}`,
@@ -162,6 +184,8 @@ const TEXT: Dict<{
     openEvent: 'Іс-шараны ашу',
     weekTitle: 'Осы апта',
     week: () => 'тіркеу осы аптада жабылады',
+    weekDates: () => 'маңызды күн осы аптада',
+    eventDay: 'іс-шара күні',
     weekEmpty: 'Мерзім жоқ, асықпай дайындалуға болады.',
     weekLater: (n) => `Тағы ${n} кейінірек`,
     myEvents: 'Менің іс-шараларым',
@@ -175,7 +199,13 @@ const TEXT: Dict<{
     },
     myEmptyTitle: 'Мерзімдерің осында болады',
     myEmpty: 'Афишадан олимпиада не байқауды сақта, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
-    hint: 'Өтінім бердің бе? Белгіле, сонда еске салғыштар тоқтайды.',
+    hints: {
+      saved: 'Өтінім бердің бе? Белгіле, сонда еске салғыштар тоқтайды.',
+      applied: 'Іс-шарадан кейінгі күні қатысқаныңды сұраймыз.',
+      participated: 'Расталған нәтиже қалаңда ғимаратқа айналады.',
+    },
+    addResult: 'Нәтиже қосу',
+    result: { pending: 'Нәтиже тексерілуде', rejected: 'Нәтижені түзету' },
     forYou: 'Саған',
     forYouSub: (grade, interests) => [grade ? `${grade}-сынып` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Тағы ${n}`,
@@ -207,6 +237,8 @@ const TEXT: Dict<{
     openEvent: 'Open the event',
     weekTitle: 'This week',
     week: (n) => `${n === 1 ? 'registration closes' : 'registrations close'} this week`,
+    weekDates: (n) => `${n === 1 ? 'date' : 'dates'} this week`,
+    eventDay: 'event day',
     weekEmpty: 'No deadlines, so there is time to prepare.',
     weekLater: (n) => `${n} more later`,
     myEvents: 'My events',
@@ -220,7 +252,13 @@ const TEXT: Dict<{
     },
     myEmptyTitle: 'Your deadlines will live here',
     myEmpty: 'Save an olympiad or a contest and we will remind you about the application a week and a day before.',
-    hint: 'Applied? Mark it and reminders for that event stop.',
+    hints: {
+      saved: 'Applied? Mark it and reminders for that event stop.',
+      applied: 'The day after the event we’ll ask if you took part.',
+      participated: 'A confirmed result becomes a building in your city.',
+    },
+    addResult: 'Add my result',
+    result: { pending: 'Result under review', rejected: 'Fix my result' },
     forYou: 'For you',
     forYouSub: (grade, interests) => [grade ? `Grade ${grade}` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `${n} more`,
@@ -252,6 +290,7 @@ export function MyPath() {
   const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
   const plans = usePlans();
   const picks = useTeacherPicks(events);
+  const { city, returned, settled: cityKnown, markSeen } = useMyCity();
   const today = almatyDateIso();
 
   /*
@@ -260,16 +299,15 @@ export function MyPath() {
     пальца. Дольше полутора секунд их не ждём.
   */
   const [schoolKnown, setSchoolKnown] = useState(false);
-  const [consentKnown, setConsentKnown] = useState(false);
+  const [consentNeeded, setConsentNeeded] = useState<boolean | null>(null);
   const [waited, setWaited] = useState(false);
   const knowSchool = useCallback(() => setSchoolKnown(true), []);
-  const knowConsent = useCallback(() => setConsentKnown(true), []);
   useEffect(() => {
     const timer = window.setTimeout(() => setWaited(true), 1500);
     return () => window.clearTimeout(timer);
   }, []);
   const failed = eventsFailed || savesFailed;
-  const ready = events !== null && savedIds !== null && ((schoolKnown && consentKnown && picks !== null) || waited);
+  const ready = events !== null && savedIds !== null && ((schoolKnown && consentNeeded !== null && picks !== null && cityKnown) || waited);
 
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
   const grade = profile?.role === 'student' ? profile.grade : null;
@@ -289,6 +327,7 @@ export function MyPath() {
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const saved = all.filter((event) => savedIds?.has(event.id));
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
+  const dateOf = (event: SchoolEvent) => keyDate(event, statusOf(event) !== 'saved');
 
   // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — среди советов учителя; иначе — в афише.
   const pending = saved.filter((event) => isRunning(event) && statusOf(event) === 'saved').sort(byDeadline);
@@ -300,10 +339,13 @@ export function MyPath() {
   const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
   const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
-  // Неделя: сохранённые сроки на 7 дней вперёд.
+  // Чего ждать: сроки неподанных заявок и дни событий, на которые заявка уже подана.
   const weekEnd = shiftIso(today, 6);
-  const mineRunning = saved.filter(isRunning).sort(byDeadline);
-  const thisWeek = mineRunning.filter((event) => event.registrationDeadline <= weekEnd);
+  const dates: OwnDate[] = saved
+    .map((event) => ({ event, key: dateOf(event) }))
+    .filter(({ key }) => key.ahead)
+    .sort((a, b) => byKeyDate(a.key, b.key));
+  const thisWeek = dates.filter(({ key }) => key.date <= weekEnd);
 
   // Сначала по интересам, потом общие, потом остальные: на первом входе обещали именно это.
   const forYou = rankEvents(all, grade, profile?.interests ?? []).filter(
@@ -314,13 +356,27 @@ export function MyPath() {
     .filter((event) => (event.createdAt ?? '').slice(0, 10) >= weekAgo)
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 
+  /*
+    Над главной карточкой стоит не больше одной просьбы: согласие родителя, потом
+    результат, который вернули, потом «Участие было?». Остальное ждёт под ней.
+    Выросшее здание — новость, а не просьба: на телефоне оно встаёт первым.
+  */
+  const grown = Boolean(city?.grown.length);
+  const ask = (
+    <>
+      <ResultReturned result={returned} onSeen={markSeen} className="mt-5" />
+      {!returned && <AskTookPart events={saved} statusOf={statusOf} onYes={(id) => void setStatus(id, 'participated')} className="mt-5" />}
+    </>
+  );
+  const askBelow = Boolean(consentNeeded) || grown;
+
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
       <HomeHeader title={t.hello(firstName)} lang={lang} />
 
       <div hidden={!ready && !failed}>
         <SchoolPrompt onSettled={knowSchool} />
-        <ConsentPrompt onSettled={knowConsent} />
+        <ConsentPrompt onSettled={setConsentNeeded} />
       </div>
 
       {failed ? (
@@ -340,6 +396,7 @@ export function MyPath() {
         </div>
       ) : (
         <>
+          {!askBelow && ask}
           <div className={`mt-6 grid grid-cols-1 gap-4 sm:gap-5 ${student ? 'lg:grid-cols-[1.55fr_1fr]' : ''}`}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -376,8 +433,9 @@ export function MyPath() {
               lang={lang}
               className="max-lg:mb-5 max-lg:mt-6 lg:order-last lg:col-span-2 lg:mt-5"
             />
-            {student && <MyCityCard lang={lang} />}
+            {student && <MyCityCard lang={lang} city={city} settled={cityKnown} onSeen={markSeen} className={grown ? 'max-lg:order-first' : ''} />}
           </div>
+          {askBelow && ask}
 
           {student && (
             <div className="mt-4 empty:hidden sm:mt-5">
@@ -447,9 +505,9 @@ export function MyPath() {
             </div>
 
             <aside className="space-y-4 lg:sticky lg:top-[92px]">
-              <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
+              <WeekCard dates={thisWeek} later={dates.length - thisWeek.length} lang={lang} t={t} today={today} />
               <div className="hidden lg:block">
-                <DeadlineCalendar events={mineRunning} />
+                <DeadlineCalendar events={dates.map(({ event }) => event)} dateOf={dateOf} />
               </div>
               <QuickTiles
                 items={[
@@ -474,6 +532,12 @@ export function MyPath() {
       )}
     </div>
   );
+}
+
+/** Дата, которую ученику важно помнить: срок заявки или день события. */
+interface OwnDate {
+  event: SchoolEvent;
+  key: KeyDate;
 }
 
 function byDeadline(a: SchoolEvent, b: SchoolEvent) {
@@ -613,9 +677,11 @@ function DeadlineHero({
               <>
                 <DaysCaption deadline={event.registrationDeadline}>{saved || pick ? t.nearest : t.nearestOpen}</DaysCaption>
                 <BigDays deadline={event.registrationDeadline} lang={lang} />
-                <Link href={`/events/${event.id}`} className="mt-6 block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
-                  {glue(event.title)}
-                </Link>
+                <h2 className="mt-6">
+                  <Link href={`/events/${event.id}`} className="block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
+                    {glue(event.title)}
+                  </Link>
+                </h2>
                 {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
                 {pick && <TeacherNote pick={pick} lang={lang} className="mt-3 text-[15px]" />}
 
@@ -652,30 +718,16 @@ function DeadlineHero({
 /*  Неделя                                                             */
 /* ------------------------------------------------------------------ */
 
-function WeekCard({
-  events,
-  later,
-  lang,
-  t,
-  today,
-  statusOf,
-}: {
-  events: SchoolEvent[];
-  later: number;
-  lang: Language;
-  t: T;
-  today: string;
-  statusOf: (event: SchoolEvent) => SaveStatus;
-}) {
+function WeekCard({ dates, later, lang, t, today }: { dates: OwnDate[]; later: number; lang: Language; t: T; today: string }) {
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
   const fmtDay = dateFormat(lang, { weekday: 'short', timeZone: 'UTC' });
   const weekday = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`)).replace('.', '');
   return (
     <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-5">
-      {events.length > 0 ? (
+      {dates.length > 0 ? (
         <div className="flex items-center gap-3">
-          <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{events.length}</span>
-          <h2 className="text-[15px] font-semibold leading-snug text-ink-2">{t.week(events.length)}</h2>
+          <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{dates.length}</span>
+          <h2 className="text-[15px] font-semibold leading-snug text-ink-2">{(dates.some(({ key }) => key.kind === 'start') ? t.weekDates : t.week)(dates.length)}</h2>
         </div>
       ) : (
         <div>
@@ -684,11 +736,13 @@ function WeekCard({
         </div>
       )}
 
-      {/* Полоска из 7 дней: цвет дня — срочность, сегодня обведено. */}
+      {/* Полоска из 7 дней: цвет дня — срочность срока, бирюзовый — день события, сегодня обведено. */}
       <div className="mt-4 grid grid-cols-7 gap-1">
         {days.map((day, index) => {
-          const has = events.filter((event) => event.registrationDeadline === day).length;
-          const tone = has ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : index === 0 ? 'bg-surface-2 text-ink' : 'text-ink-3';
+          const own = dates.filter(({ key }) => key.date === day);
+          const has = own.length > 0;
+          const due = own.some(({ key }) => key.kind === 'deadline');
+          const tone = due ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : has ? 'bg-brand-soft text-brand-ink' : index === 0 ? 'bg-surface-2 text-ink' : 'text-ink-3';
           return (
             <div key={day} className={`flex flex-col items-center rounded-[14px] pb-1.5 pt-2 ${tone}`}>
               <span className="text-[12px] capitalize">{weekday(day)}</span>
@@ -699,20 +753,22 @@ function WeekCard({
         })}
       </div>
 
-      {events.length > 0 && (
+      {dates.length > 0 && (
         <ul className="-mx-2 mt-3">
-          {events.slice(0, 4).map((event) => (
+          {dates.slice(0, 4).map(({ event, key: { kind, date } }) => (
             <li key={event.id}>
               <Link
                 href={`/events/${event.id}`}
                 data-press
                 className="flex min-h-11 items-center gap-2.5 rounded-[14px] px-2 text-[15px] outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <span className={`w-12 shrink-0 text-[14px] font-bold capitalize ${days.indexOf(event.registrationDeadline) <= 3 ? 'text-hot' : 'text-gold-ink'}`}>
-                  {weekday(event.registrationDeadline)}, {Number(event.registrationDeadline.slice(8))}
+                <span className={`w-12 shrink-0 text-[14px] font-bold capitalize ${kind === 'start' ? 'text-brand-ink' : days.indexOf(date) <= 3 ? 'text-hot' : 'text-gold-ink'}`}>
+                  {weekday(date)}, {Number(date.slice(8))}
                 </span>
-                <span className="min-w-0 flex-1 truncate font-medium text-ink">{event.title}</span>
-                {statusOf(event) === 'applied' && <Icon name="check" size={18} strokeWidth={2.4} className="shrink-0 text-ok" aria-label={t.steps.applied} />}
+                <span className="min-w-0 flex-1 py-1.5">
+                  <span className="block truncate font-medium leading-snug text-ink">{event.title}</span>
+                  {kind === 'start' && <span className="block text-[13px] leading-snug text-ink-3">{t.eventDay}</span>}
+                </span>
               </Link>
             </li>
           ))}
@@ -747,8 +803,10 @@ function MyEvents({
   const [tab, setTab] = useState<SaveStatus>('saved');
   const columns = STEPS.map((step) => ({
     ...step,
-    list: saved.filter((event) => statusOf(event) === step.id).sort(byDeadline),
+    list: saved.filter((event) => statusOf(event) === step.id).sort((a, b) => byKeyDate(keyDate(a, step.id !== 'saved'), keyDate(b, step.id !== 'saved'))),
   }));
+  const finished = (event: SchoolEvent) => statusOf(event) === 'participated' && keyDate(event, true).days < 0;
+  const resultOf = useEventResults(saved.some(finished));
 
   if (saved.length === 0) {
     return (
@@ -796,7 +854,8 @@ function MyEvents({
               <ul className="grid grid-cols-1 gap-1 @min-[560px]:grid-cols-2 @min-[820px]:grid-cols-1">
                 {column.list.map((event) => (
                   <motion.li key={event.id} layout="position" transition={ENTER} className="min-w-0">
-                    <EventMini event={event} lang={lang} flat />
+                    <EventMini event={event} lang={lang} status={column.id} flat />
+                    {resultOf && finished(event) && <ResultLink event={event} result={resultOf(event)} t={t} />}
                   </motion.li>
                 ))}
               </ul>
@@ -804,10 +863,31 @@ function MyEvents({
           </div>
         ))}
       </div>
-      <p className="mt-3 flex gap-2 text-[14px] leading-snug text-ink-3">
-        <Icon name="info" size={17} className="mt-px shrink-0" />
-        {t.hint}
-      </p>
+      {/* На телефоне подсказка про открытую вкладку, в три колонки хватает первой. Под пустым списком свой текст. */}
+      {columns.map(({ id, list }) => (
+        <p
+          key={id}
+          className={`mt-3 gap-2 text-[14px] leading-snug text-ink-3 ${tab === id && list.length > 0 ? 'flex' : 'hidden'} ${id === 'saved' && list.length > 0 ? '@min-[820px]:flex' : '@min-[820px]:hidden'}`}
+        >
+          <Icon name="info" size={17} className="mt-px shrink-0" />
+          {t.hints[id]}
+        </p>
+      ))}
     </section>
+  );
+}
+
+/** Следующий шаг после участия. Подтверждённый результат уже стоит в городе, напоминать о нём незачем. */
+function ResultLink({ event, result, t }: { event: SchoolEvent; result: { id: string; status: AchievementStatus } | null; t: T }) {
+  if (result?.status === 'approved') return null;
+  return (
+    <Link
+      href={!result ? `/city/submit?event=${event.id}` : result.status === 'rejected' ? `/city/submit?fix=${result.id}` : `/city/submit?view=history#entry-${result.id}`}
+      data-press
+      className="-mt-1.5 ml-[88px] inline-flex min-h-10 items-center gap-1.5 rounded-[12px] text-[14px] font-bold text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:min-h-11"
+    >
+      <Icon name={!result ? 'trophy' : result.status === 'pending' ? 'clock' : 'edit'} size={17} />
+      {result ? t.result[result.status] : t.addResult}
+    </Link>
   );
 }

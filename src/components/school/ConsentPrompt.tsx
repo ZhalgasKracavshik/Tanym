@@ -49,8 +49,8 @@ const TEXT: Dict<{ title: string; text: string; get: string; send: string; copy:
   },
 };
 
-/** onSettled: стало известно, нужна ли просьба. Страница ждёт этого, чтобы не подпрыгнуть. */
-export function ConsentPrompt({ className = 'mt-5', onSettled }: { className?: string; onSettled?: () => void }) {
+/** onSettled: стало известно, нужна ли просьба (true). Страница ждёт этого, чтобы не подпрыгнуть. */
+export function ConsentPrompt({ className = 'mt-5', onSettled }: { className?: string; onSettled?: (needed: boolean) => void }) {
   const lang = useLang();
   const t = TEXT[lang];
   const { profile } = useSchoolAuth();
@@ -62,7 +62,7 @@ export function ConsentPrompt({ className = 'mt-5', onSettled }: { className?: s
 
   useEffect(() => {
     if (!student) {
-      onSettled?.();
+      onSettled?.(false);
       return;
     }
     let cancelled = false;
@@ -70,7 +70,7 @@ export function ConsentPrompt({ className = 'mt-5', onSettled }: { className?: s
       if (cancelled) return;
       // Нет связи — не просим о том, что родитель, может быть, уже сделал.
       setNeeded(consent === null);
-      onSettled?.();
+      onSettled?.(consent === null);
     });
     return () => {
       cancelled = true;

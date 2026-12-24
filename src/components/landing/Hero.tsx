@@ -15,7 +15,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
 import type { CityView } from '@/app/[lang]/city/scene';
 import { CityArt } from '@/components/city/CityArt';
-import { LiveCity } from '@/components/city/LiveCity';
+import { FACE, LiveCity } from '@/components/city/LiveCity';
 import { Wave } from '@/components/city/Wave';
 import { Icon } from '@/components/Icon';
 import { useLoadFailedText } from '@/components/LoadFailed';
@@ -40,8 +40,6 @@ import type { Copy } from './text';
 const GRADES = [7, 8, 9, 10, 11] as const;
 const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
 const TOWER = 7;
-/** С какой стороны здание района видно лучше всего, радианы. */
-const FACE = [0.72, 0.6, 0.5, 0.2, 0.32, 0.32, 0.72, 0.39];
 /** Больше карточек в ленте не листают: дальше ведёт «Вся афиша». */
 const DECK = 9;
 /** С этой ширины текст стоит рядом с городом, уже — над ним (lg в вёрстке). */

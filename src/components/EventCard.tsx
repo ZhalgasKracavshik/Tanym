@@ -10,23 +10,25 @@
  *    ширину, с описанием и крупным сроком. Обёртке нужен класс @container.
  *
  * Цвет означает только срочность: плашка срока красная до трёх дней, золотая
- * до недели, спокойная дальше. Вся карточка одна ссылка (растянутая ссылка
+ * до недели, спокойная дальше. Заявка подана, и считаются дни до самого
+ * события, уже без красного: торопиться некуда. Вся карточка одна ссылка (растянутая ссылка
  * заголовка), «сохранить» отдельная кнопка поверх.
  */
 
-import { dateFormat } from '@/lib/dateFormat';
 import { useState } from 'react';
 import Link from '@/lib/navigation';
 import {
   EVENT_KIND,
-  daysLeftUntil,
   eventStatus,
+  formatShortDate,
   gradesLabel,
   isRunning,
+  keyDate,
   kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
+import type { SaveStatus } from '@/lib/supabase/events';
 import { pluralRu } from '@/lib/plural';
 import { glue } from '@/lib/typo';
 import { Icon } from './Icon';
@@ -40,6 +42,7 @@ const TEXT: Dict<{
   stub: string;
   closed: string;
   past: string;
+  applied: string;
   online: string;
   free: string;
   verified: string;
@@ -55,6 +58,7 @@ const TEXT: Dict<{
     stub: 'до',
     closed: 'Запись закрыта',
     past: 'Прошло',
+    applied: 'Заявка подана',
     online: 'Онлайн',
     free: 'Бесплатно',
     verified: 'Сверено',
@@ -70,6 +74,7 @@ const TEXT: Dict<{
     stub: 'дейін',
     closed: 'Тіркеу жабық',
     past: 'Өтті',
+    applied: 'Өтінім берілді',
     online: 'Онлайн',
     free: 'Тегін',
     verified: 'Тексерілді',
@@ -85,6 +90,7 @@ const TEXT: Dict<{
     stub: 'by',
     closed: 'Sign-up closed',
     past: 'Past',
+    applied: 'Applied',
     online: 'Online',
     free: 'Free',
     verified: 'Verified',
@@ -95,21 +101,11 @@ const TEXT: Dict<{
   },
 };
 
-function monthShort(iso: string, lang: Language) {
-  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  if (!y || !m || !d) return { day: '—', month: '' };
-  const month = dateFormat(lang, { month: 'short', timeZone: 'UTC' })
-    .format(new Date(Date.UTC(y, m - 1, d, 12)))
-    .replace('.', '')
-    .slice(0, 3);
-  return { day: String(d).padStart(2, '0'), month };
-}
-
-/** Тихая плашка «сколько дней осталось»: часы и текст, цвет означает срочность. */
-export function DaysChip({ days, lang, className = '' }: { days: number; lang: Language; className?: string }) {
+/** Тихая плашка «сколько дней осталось»: часы и текст, цвет означает срочность. calm: ждём события, а не срока. */
+export function DaysChip({ days, lang, calm = false, className = '' }: { days: number; lang: Language; calm?: boolean; className?: string }) {
   const t = TEXT[lang];
   if (days < 0) return null;
-  const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-3';
+  const tone = calm ? 'text-brand-ink' : days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink-3';
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold leading-none ${tone} ${className}`}
@@ -124,18 +120,20 @@ export function DaysChip({ days, lang, className = '' }: { days: number; lang: L
 export function DaysBadge({
   days,
   lang,
+  calm = false,
   className = '',
   show = 'inline-flex',
 }: {
   days: number;
   lang: Language;
+  calm?: boolean;
   className?: string;
   /** Класс отображения: на узкой раскладке плашку заменяет DaysChip. */
   show?: string;
 }) {
   const t = TEXT[lang];
   if (days < 0) return null;
-  const tone = days <= 3 ? 'bg-[#c93222] text-white' : days <= 7 ? 'bg-gold text-[#3a2500]' : 'bg-glass text-ink backdrop-blur-md';
+  const tone = calm ? 'bg-glass text-ink backdrop-blur-md' : days <= 3 ? 'bg-[#c93222] text-white' : days <= 7 ? 'bg-gold text-[#3a2500]' : 'bg-glass text-ink backdrop-blur-md';
   return (
     <span className={`h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold ${show} ${tone} ${className}`}>
       <Icon name="clock" size={14} strokeWidth={2.4} />
@@ -211,11 +209,6 @@ export function SaveButton({
   );
 }
 
-function shortDate(iso: string, lang: Language) {
-  const { day, month } = monthShort(iso, lang);
-  return `${Number(day) || day} ${month}`;
-}
-
 /* Tailwind видит только целые классы, поэтому раскладки выписаны полностью. */
 const LAYOUT = {
   row: {
@@ -280,6 +273,7 @@ export function EventCard({
   onToggleSave,
   variant = 'auto',
   morph = false,
+  progress = 'saved',
 }: {
   event: SchoolEvent;
   lang: Language;
@@ -289,25 +283,28 @@ export function EventCard({
   variant?: 'card' | 'row' | 'auto' | 'wide';
   /** Картинка перетекает в страницу события. Событие на странице должно быть одно. */
   morph?: boolean;
+  /** Что с заявкой у того, чей это список. */
+  progress?: SaveStatus;
 }) {
   const t = TEXT[lang];
   const css = LAYOUT[variant];
   const status = eventStatus(event);
-  const days = daysLeftUntil(event.registrationDeadline);
-  const running = status === 'open' || status === 'closing-soon';
-  const date = shortDate(event.registrationDeadline, lang);
+  const applied = progress !== 'saved';
+  const { kind, date: day, days, ahead } = keyDate(event, applied);
+  const calm = kind === 'start';
+  const date = formatShortDate(day, lang);
   const facts = [
-    lang === 'kk' ? kkUntil(date) : `${t.stub} ${date}`,
+    calm ? date : lang === 'kk' ? kkUntil(date) : `${t.stub} ${date}`,
     gradesLabel(event.grades, t.gradeShort),
     event.online ? t.online : event.location,
   ].filter(Boolean);
-  const stopped = status === 'past' ? t.past : t.closed;
+  const stopped = status === 'past' ? t.past : applied ? t.applied : t.closed;
 
   return (
     <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card}`}>
-      <EventCover event={event} morph={morph} sizes={css.sizes} className={`shrink-0 ${css.cover} ${running ? '' : 'grayscale'}`}>
-        {running ? (
-          <DaysBadge days={days} lang={lang} className="absolute left-3 top-3" show={css.badge} />
+      <EventCover event={event} morph={morph} sizes={css.sizes} className={`shrink-0 ${css.cover} ${ahead || (applied && status !== 'past') ? '' : 'grayscale'}`}>
+        {ahead ? (
+          <DaysBadge days={days} lang={lang} calm={calm} className="absolute left-3 top-3" show={css.badge} />
         ) : (
           <span className={`absolute left-3 top-3 h-8 items-center rounded-full bg-glass px-3 text-[13px] font-bold text-ink-2 backdrop-blur-md ${css.badge}`}>{stopped}</span>
         )}
@@ -315,7 +312,7 @@ export function EventCard({
 
       <div className={`min-w-0 flex-1 ${css.body}`}>
         <div className={`mb-1 h-4 items-center gap-2 text-[12.5px] font-semibold text-ink-3 ${css.chip}`}>
-          {running ? <DaysChip days={days} lang={lang} /> : stopped}
+          {ahead ? <DaysChip days={days} lang={lang} calm={calm} /> : stopped}
           <span className="truncate font-medium">{EVENT_KIND[event.type][lang]}</span>
         </div>
         <h3 className={`font-bold leading-[1.28] tracking-[-0.01em] text-ink ${css.title}`}>
@@ -348,7 +345,7 @@ export function EventCard({
         </div>
       </div>
 
-      {variant === 'wide' && running && (
+      {variant === 'wide' && ahead && (
         <p
           className={`hidden w-[256px] shrink-0 flex-col justify-end rounded-[18px] p-6 sm:@min-[1080px]:flex ${
             days <= 3 ? 'bg-hot-soft text-hot' : days <= 7 ? 'bg-gold-soft text-ink' : 'bg-surface-2 text-ink'

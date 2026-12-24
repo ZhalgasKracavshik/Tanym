@@ -7,13 +7,18 @@ import type { SaveStatus } from '@/lib/supabase/events';
 export const FAMILY_TEXT: Dict<{
   title: string;
   add: string;
-  week: (n: number, pending: number) => string;
+  week: (deadlines: number, events: number) => string;
   weekFree: string;
   grade: (n: number) => string;
   events: (n: number) => string;
   steps: Record<SaveStatus, string>;
   today: string;
   lastDay: string;
+  /** Заявка подана, ждём само событие. */
+  eventDay: string;
+  /** Строка в датах: заявка подана, и это уже сам день события. */
+  appliedDay: string;
+  heldOn: (date: string) => string;
   days: (n: number) => string;
   until: (date: string) => string;
   remind: string;
@@ -50,13 +55,16 @@ export const FAMILY_TEXT: Dict<{
   ru: {
     title: 'Дети',
     add: 'Добавить ребёнка',
-    week: (n, pending) => `На этой неделе ${n} ${pluralRu(n, 'срок', 'срока', 'сроков')}, ${pending ? `без заявки: ${pending}` : 'все заявки поданы'}.`,
+    week: (deadlines, events) => `На этой неделе ${[deadlines && `${deadlines} ${pluralRu(deadlines, 'срок', 'срока', 'сроков')}`, events && `${events} ${pluralRu(events, 'событие', 'события', 'событий')}`].filter(Boolean).join(' и ')}.`,
     weekFree: 'На этой неделе сроков нет.',
     grade: (n) => `${n} класс`,
     events: (n) => `${n} ${pluralRu(n, 'событие', 'события', 'событий')}`,
     steps: { saved: 'Заявки ещё нет', applied: 'Заявка подана', participated: 'Участие' },
     today: 'Сегодня',
     lastDay: 'последний день регистрации',
+    eventDay: 'день события',
+    appliedDay: 'День события, заявка подана',
+    heldOn: (date) => `проведение ${date}`,
     days: (n) => pluralRu(n, 'день', 'дня', 'дней'),
     until: (date) => `до ${date}`,
     remind: 'Напомнить',
@@ -79,7 +87,7 @@ export const FAMILY_TEXT: Dict<{
     unlinkText: (name) => `${name}: события и сроки перестанут быть вам видны. Вернуть доступ можно новым кодом.`,
     unlinked: 'Аккаунты больше не связаны',
     unlinkFailed: 'Не получилось отвязать. Проверьте связь и попробуйте ещё раз.',
-    order: 'Сроки по порядку',
+    order: 'Ближайшие даты',
     whose: 'Чьи сроки показать',
     everyone: 'Все',
     buckets: ['Эта неделя', 'Следующая неделя', 'Позже'],
@@ -94,13 +102,16 @@ export const FAMILY_TEXT: Dict<{
   kk: {
     title: 'Балалар',
     add: 'Бала қосу',
-    week: (n, pending) => `Осы аптада ${n} мерзім бар, ${pending ? `өтінімсіз: ${pending}` : 'барлық өтінім берілген'}.`,
+    week: (deadlines, events) => `Осы аптада ${[deadlines && `${deadlines} мерзім`, events && `${events} іс-шара`].filter(Boolean).join(' және ')} бар.`,
     weekFree: 'Осы аптада мерзім жоқ.',
     grade: (n) => `${n}-сынып`,
     events: (n) => `${n} іс-шара`,
     steps: { saved: 'Өтінім әлі жоқ', applied: 'Өтінім берілді', participated: 'Қатысу' },
     today: 'Бүгін',
     lastDay: 'тіркеудің соңғы күні',
+    eventDay: 'іс-шара күні',
+    appliedDay: 'Іс-шара күні, өтінім берілді',
+    heldOn: (date) => `өтетін күні ${date}`,
     days: () => 'күн',
     until: (date) => kkUntil(date),
     remind: 'Еске салу',
@@ -122,7 +133,7 @@ export const FAMILY_TEXT: Dict<{
     unlinkText: (name) => `${name}: іс-шаралары мен мерзімдері сізге көрінбейді. Қолжетімділікті жаңа кодпен қайтаруға болады.`,
     unlinked: 'Аккаунттар енді байланыспаған',
     unlinkFailed: 'Ажыратылмады. Байланысты тексеріп, қайталап көріңіз.',
-    order: 'Мерзімдер ретімен',
+    order: 'Жақын күндер',
     whose: 'Кімнің мерзімдері көрсетілсін',
     everyone: 'Барлығы',
     buckets: ['Осы апта', 'Келесі апта', 'Кейінірек'],
@@ -137,13 +148,16 @@ export const FAMILY_TEXT: Dict<{
   en: {
     title: 'Children',
     add: 'Add a child',
-    week: (n, pending) => `${n} ${pluralEn(n, 'deadline', 'deadlines')} this week, ${pending ? `${pending} without an application` : 'all applications sent'}.`,
+    week: (deadlines, events) => `${[deadlines && `${deadlines} ${pluralEn(deadlines, 'deadline', 'deadlines')}`, events && `${events} ${pluralEn(events, 'event', 'events')}`].filter(Boolean).join(' and ')} this week.`,
     weekFree: 'No deadlines this week.',
     grade: (n) => `Grade ${n}`,
     events: (n) => `${n} ${pluralEn(n, 'event', 'events')}`,
     steps: { saved: 'No application yet', applied: 'Applied', participated: 'Took part' },
     today: 'Today',
     lastDay: 'is the last day to register',
+    eventDay: 'is the event day',
+    appliedDay: 'Event day, applied',
+    heldOn: (date) => `until the event on ${date}`,
     days: (n) => pluralEn(n, 'day', 'days'),
     until: (date) => `by ${date}`,
     remind: 'Remind',
@@ -165,7 +179,7 @@ export const FAMILY_TEXT: Dict<{
     unlinkText: (name) => `${name}: you will no longer see their events and deadlines. A new code brings access back.`,
     unlinked: 'The accounts are no longer linked',
     unlinkFailed: 'Could not unlink. Check your connection and try again.',
-    order: 'Deadlines in order',
+    order: 'Coming up',
     whose: 'Whose deadlines to show',
     everyone: 'All',
     buckets: ['This week', 'Next week', 'Later'],
