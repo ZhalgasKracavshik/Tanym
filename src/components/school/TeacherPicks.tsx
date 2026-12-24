@@ -9,79 +9,104 @@
  */
 
 import Link from '@/lib/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { fetchMyRecommendations, type StudentRecommendation } from '@/lib/supabase/schools';
 import { daysLeftUntil, formatEventDate, kkUntil, type SchoolEvent } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
+import { glue } from '@/lib/typo';
 import { DaysChip } from '@/components/EventCard';
 import { EventCover } from '@/components/EventCover';
 import { Icon } from '@/components/Icon';
 
-const TEXT: Dict<{ title: string; sub: string; until: (date: string) => string }> = {
-  ru: { title: 'От учителя', sub: 'Рекомендовано твоему классу', until: (date) => `до ${date}` },
-  kk: { title: 'Мұғалімнен', sub: 'Сыныбыңа ұсынылған', until: (date) => kkUntil(date) },
-  en: { title: 'From your teacher', sub: 'Recommended to your class', until: (date) => `by ${date}` },
+const TEXT: Dict<{ title: string; sub: string; until: (date: string) => string; by: (name: string) => string }> = {
+  ru: { title: 'От учителя', sub: 'Рекомендовано твоему классу', until: (date) => `до ${date}`, by: (name) => `Советует ${name}` },
+  kk: { title: 'Мұғалімнен', sub: 'Сыныбыңа ұсынылған', until: (date) => kkUntil(date), by: (name) => `${name} ұсынады` },
+  en: { title: 'From your teacher', sub: 'Recommended to your class', until: (date) => `by ${date}`, by: (name) => `Recommended by ${name}` },
 };
 
-export function TeacherPicks({ events, lang, empty = null }: { events: SchoolEvent[] | null; lang: Language; empty?: ReactNode }) {
+export type TeacherPick = StudentRecommendation & { event: SchoolEvent };
+
+/** Советы учителя вместе с событиями. null, пока грузятся; без связи, без школы и не ученику список пуст. */
+export function useTeacherPicks(events: SchoolEvent[] | null): TeacherPick[] | null {
   const { profile } = useSchoolAuth();
   const studentId = profile?.role === 'student' ? profile.id : null;
-  const [picks, setPicks] = useState<StudentRecommendation[] | null>(null);
+  const adult = Boolean(profile) && !studentId;
+  const [rows, setRows] = useState<StudentRecommendation[] | null>(null);
 
   useEffect(() => {
     if (!studentId) return;
     let cancelled = false;
-    fetchMyRecommendations().then((rows) => {
-      if (!cancelled && rows) setPicks(rows);
+    fetchMyRecommendations().then((list) => {
+      if (!cancelled) setRows(list ?? []);
     });
     return () => {
       cancelled = true;
     };
   }, [studentId]);
 
-  // Одно событие могли рекомендовать и классу, и параллели — показываем один раз.
-  const seen = new Set<string>();
-  const rows = (picks ?? [])
-    .map((pick) => ({ pick, event: events?.find((event) => event.id === pick.eventId) }))
-    .filter((row): row is { pick: StudentRecommendation; event: SchoolEvent } => {
-      if (!row.event || seen.has(row.pick.eventId)) return false;
-      seen.add(row.pick.eventId);
-      return true;
-    })
-    .slice(0, 4);
+  return useMemo(() => {
+    if (adult) return [];
+    if (!rows || !events) return null;
+    // Одно событие могли рекомендовать и классу, и параллели: показываем один раз.
+    const seen = new Set<string>();
+    return rows.flatMap((row) => {
+      const event = events.find((one) => one.id === row.eventId);
+      if (!event || seen.has(event.id)) return [];
+      seen.add(event.id);
+      return [{ ...row, event }];
+    });
+  }, [adult, rows, events]);
+}
 
-  if (!studentId || !picks || !events) return null;
-  if (rows.length === 0) return empty;
+/** Кто советует и что написал классу. */
+export function TeacherNote({ pick, lang, className = '' }: { pick: TeacherPick; lang: Language; className?: string }) {
+  const t = TEXT[lang];
+  return (
+    <span className={`flex gap-1.5 leading-snug text-ink-2 ${className}`}>
+      <Icon name="megaphone" size={16} className="mt-0.5 shrink-0 text-brand-ink" />
+      <span className="min-w-0">{[pick.teacherName ? t.by(pick.teacherName) : t.sub, pick.note && `«${pick.note}»`].filter(Boolean).join(': ')}</span>
+    </span>
+  );
+}
+
+export function TeacherPicks({
+  picks,
+  lang,
+  empty = null,
+  className = '',
+}: {
+  picks: TeacherPick[] | null;
+  lang: Language;
+  empty?: ReactNode;
+  className?: string;
+}) {
+  if (!picks) return null;
+  if (picks.length === 0) return empty;
 
   const t = TEXT[lang];
   return (
-    <section>
+    <section className={className}>
       <h2 className="mb-3 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
         {t.title}
         <span className="mt-1 block text-[15px] font-medium tracking-normal text-ink-3">{t.sub}</span>
       </h2>
       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {rows.map(({ pick, event }) => (
+        {picks.slice(0, 4).map((pick) => (
           <li key={pick.id}>
             <Link
-              href={`/events/${event.id}`}
+              href={`/events/${pick.event.id}`}
               data-press
               className="flex h-full items-start gap-3 rounded-[18px] bg-surface p-2 pr-3 outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand"
             >
-              <EventCover event={event} sizes="96px" className="h-14 w-[68px] shrink-0 rounded-[14px]" />
+              <EventCover event={pick.event} sizes="96px" className="h-14 w-[68px] shrink-0 rounded-[14px]" />
               <span className="min-w-0 flex-1 py-0.5">
-                <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
+                <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{glue(pick.event.title)}</span>
                 <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
-                  {t.until(formatEventDate(event.registrationDeadline, lang))}
-                  <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />
+                  {t.until(formatEventDate(pick.event.registrationDeadline, lang))}
+                  <DaysChip days={daysLeftUntil(pick.event.registrationDeadline)} lang={lang} />
                 </span>
-                {(pick.note || pick.teacherName) && (
-                  <span className="mt-1.5 flex gap-1.5 text-[14px] leading-snug text-ink-2">
-                    <Icon name="megaphone" size={16} className="mt-0.5 shrink-0 text-brand-ink" />
-                    <span>{[pick.teacherName, pick.note && `«${pick.note}»`].filter(Boolean).join(': ')}</span>
-                  </span>
-                )}
+                {(pick.note || pick.teacherName) && <TeacherNote pick={pick} lang={lang} className="mt-1.5 text-[14px]" />}
               </span>
             </Link>
           </li>

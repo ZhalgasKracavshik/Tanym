@@ -96,9 +96,9 @@ async function fetchMySchool(): Promise<MySchool | null | 'failed'> {
  * null — точно не в школе: одно за другое выдавать нельзя, иначе при сбое
  * сети ученик видит «ты не в школе».
  */
-export function useMySchool() {
+export function useMySchool(enabled = true) {
   const { profile } = useSchoolAuth();
-  const userId = profile && profile.role !== 'parent' ? profile.id : null;
+  const userId = enabled && profile && profile.role !== 'parent' ? profile.id : null;
   const [school, setSchool] = useState<MySchool | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
 
@@ -276,6 +276,43 @@ export async function fetchSchoolRecommendations(): Promise<SchoolRecommendation
     saved: row.saved,
     applied: row.applied,
   }));
+}
+
+/**
+ * Классы и рекомендации школы для учителя: страница «Школа» и его главная
+ * спрашивают одно и то же. undefined — ещё грузим, failed — нет связи.
+ */
+export function useSchoolBoard(enabled = true) {
+  const [classes, setClasses] = useState<ClassSummary[] | null | undefined>(undefined);
+  const [recs, setRecs] = useState<SchoolRecommendation[] | null | undefined>(undefined);
+
+  const load = useCallback(() => Promise.all([fetchSchoolSummary(), fetchSchoolRecommendations()]), []);
+  const apply = useCallback(([summary, list]: [ClassSummary[] | null, SchoolRecommendation[] | null]) => {
+    // Обновить не вышло, а прежнее уже на экране: оно и остаётся.
+    setClasses((prev) => summary ?? prev ?? null);
+    setRecs((prev) => list ?? prev ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    void load().then((result) => {
+      if (!cancelled) apply(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, load, apply]);
+
+  const reload = useCallback(() => load().then(apply), [load, apply]);
+  const retry = useCallback(() => {
+    setClasses(undefined);
+    setRecs(undefined);
+    return reload();
+  }, [reload]);
+  const forget = useCallback((id: string) => setRecs((list) => list?.filter((rec) => rec.id !== id)), []);
+
+  return { classes, recs, failed: classes === null || recs === null, reload, retry, forget };
 }
 
 export async function fetchSchoolSummary(): Promise<ClassSummary[] | null> {

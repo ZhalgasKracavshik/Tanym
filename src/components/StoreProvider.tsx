@@ -52,7 +52,8 @@ interface StoreValue {
   hydrateDiagnostics: (results: DiagnosticResult[]) => void;
   recordAttempt: (attempt: Omit<TaskAttempt, 'at'>, topicTaskCount: number) => void;
   markAchievementsSeen: (ids: string[]) => void;
-  toggleEventRegistration: (eventId: string) => void;
+  /** Гость хочет напоминание: событие ждёт входа и само попадёт в «Мои события». */
+  keepEvent: (eventId: string) => void;
   /** Стереть локальные отметки «иду» — после переноса их в event_saves. */
   clearEventRegistrations: () => void;
   addListing: (listing: Listing) => void;
@@ -257,15 +258,12 @@ export function StoreProvider({ children, language }: { children: ReactNode; lan
     }));
   }, []);
 
-  const toggleEventRegistration = useCallback((eventId: string) => {
-    setState((previous) => ({
-      ...previous,
-      // Один и тот же обработчик и записывает, и отменяет запись: у кнопки
-      // всего два состояния, и отдельное действие для отмены было бы лишним.
-      eventRegistrations: previous.eventRegistrations.includes(eventId)
-        ? previous.eventRegistrations.filter((id) => id !== eventId)
-        : [...previous.eventRegistrations, eventId],
-    }));
+  const keepEvent = useCallback((eventId: string) => {
+    setState((previous) =>
+      previous.eventRegistrations.includes(eventId)
+        ? previous
+        : { ...previous, eventRegistrations: [...previous.eventRegistrations, eventId] },
+    );
   }, []);
 
   const clearEventRegistrations = useCallback(() => {
@@ -489,7 +487,7 @@ export function StoreProvider({ children, language }: { children: ReactNode; lan
       hydrateDiagnostics,
       recordAttempt,
       markAchievementsSeen,
-      toggleEventRegistration,
+      keepEvent,
       clearEventRegistrations,
       addListing,
       removeListing,
@@ -518,7 +516,7 @@ export function StoreProvider({ children, language }: { children: ReactNode; lan
       hydrateDiagnostics,
       recordAttempt,
       markAchievementsSeen,
-      toggleEventRegistration,
+      keepEvent,
       clearEventRegistrations,
       addListing,
       removeListing,

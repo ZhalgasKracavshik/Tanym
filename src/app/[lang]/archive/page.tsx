@@ -24,6 +24,7 @@ import type { Dict } from '@/lib/i18n';
 import { ENTER } from '@/lib/motion-config';
 import { useSearchParams } from '@/lib/navigation';
 import { isStaff } from '@/lib/roles';
+import { finder, subjectWords } from '@/lib/search';
 import { useSolvedTasks } from '@/lib/solvedTasks';
 import { useArchive } from '@/lib/supabase/archive';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -107,6 +108,15 @@ const TEXT: Dict<{
   },
 };
 
+/** Как раздел называют в школе на любом из языков: «СОР» и «БЖБ» — одно и то же. */
+const CATEGORY_WORDS: Record<ArchiveCategory, string> = {
+  ent: 'ЕНТ ҰБТ UNT экзамен',
+  olympiad: 'олимпиада olympiad',
+  ielts: 'IELTS английский ағылшын',
+  sat: 'SAT',
+  'sor-soch': 'СОР СОЧ БЖБ ТЖБ четверть тоқсан контрольная',
+};
+
 type CategoryFilter = ArchiveCategory | 'all';
 
 interface Filters {
@@ -179,15 +189,13 @@ function Archive() {
   }, [written]);
 
   const subjectTitle = (id: string) => eventSubjectTitle(id, lang) ?? id;
-  const words = filters.text.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const find = finder(filters.text);
   // Всё, кроме экзамена: по этому списку считаются числа на вкладках.
   const suitable = entries.filter((entry) => {
     if (filters.subject && entry.subject !== filters.subject) return false;
     // Материал без классов подходит всем.
     if (filters.grade && entry.grades.length > 0 && !entry.grades.includes(Number(filters.grade))) return false;
-    const category = ARCHIVE_CATEGORIES.find(({ id }) => id === entry.category)?.title[lang] ?? '';
-    const hay = `${entry.title} ${entry.description} ${subjectTitle(entry.subject)} ${category} ${entry.year ?? ''} ${entry.teacher ?? ''}`.toLocaleLowerCase();
-    return words.every((word) => hay.includes(word));
+    return find([entry.title, `${subjectTitle(entry.subject)} ${subjectWords(entry.subject)}`, CATEGORY_WORDS[entry.category], entry.year, entry.teacher], entry.description) > 0;
   });
   const visible = suitable.filter((entry) => filters.category === 'all' || entry.category === filters.category);
   const count = (category: CategoryFilter) => (category === 'all' ? suitable.length : suitable.filter((entry) => entry.category === category).length);

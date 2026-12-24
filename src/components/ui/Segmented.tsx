@@ -84,7 +84,7 @@ export function Segmented<T extends string>({
       role={tabs ? 'tablist' : 'radiogroup'}
       aria-label={label}
       onKeyDown={(event) => moveChoice(event, options, value, onChange)}
-      className={`aj-rail flex max-w-full overflow-x-auto rounded-[18px] bg-surface-2 p-1 ${fill ? 'w-full' : 'w-fit'} ${className}`}
+      className={`aj-rail relative flex max-w-full overflow-x-auto rounded-[18px] bg-surface-2 p-1 ${fill ? 'w-full' : 'w-fit'} ${className}`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -236,7 +236,8 @@ export function ChipChoices<T extends string>({
 
 /**
  * Кнопка-фильтр, которая остаётся нажатой. У выбранной выезжает галочка:
- * состояние видно и без цвета.
+ * состояние видно и без цвета. Чипы, которые переносятся по строкам, берут
+ * `steady`: от галочки они становились шире, и соседи прыгали из-под пальца.
  */
 export function Chip({
   selected,
@@ -244,6 +245,7 @@ export function Chip({
   children,
   icon,
   onSurface = false,
+  steady = false,
   disabled = false,
   className = '',
 }: {
@@ -252,6 +254,8 @@ export function Chip({
   children: ReactNode;
   icon?: IconName;
   onSurface?: boolean;
+  /** Ширина одна и та же, выбран чип или нет. */
+  steady?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -265,9 +269,11 @@ export function Chip({
         selected ? 'bg-marker text-on-marker' : `${onSurface ? 'bg-surface-2' : 'bg-surface'} text-ink-2 hover:text-ink`
       } ${className}`}
     >
-      <span aria-hidden className={`grid overflow-hidden transition-[width,opacity] duration-300 ease-(--ease-out-expo) ${selected ? 'w-[21px] opacity-100' : icon ? 'w-[23px] opacity-100' : 'w-0 opacity-0'}`}>
-        {selected ? <Icon key="on" name="check" size={16} strokeWidth={2.6} className="aj-draw" /> : icon ? <Icon key="off" name={icon} size={16} /> : null}
-      </span>
+      {(!steady || icon) && (
+        <span aria-hidden className={`grid overflow-hidden transition-[width,opacity] duration-300 ease-(--ease-out-expo) ${selected || icon ? 'w-[22px] opacity-100' : 'w-0 opacity-0'}`}>
+          {selected ? <Icon key="on" name="check" size={16} strokeWidth={2.6} className="aj-draw" /> : icon ? <Icon key="off" name={icon} size={16} /> : null}
+        </span>
+      )}
       {children}
     </button>
   );

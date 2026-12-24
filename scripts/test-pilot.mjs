@@ -146,10 +146,12 @@ const mailPictures = [...mail.html.matchAll(/src="https:\/\/tanym\.kz\/([^"]+)"/
 expect(mailPictures.length === 2 && mailPictures.every((file) => !file.includes('/') && existsSync(join(root, 'public', file))), 'картинки письма лежат в корне public');
 expect(!isDisabledPath('/api/cron/deadline-reminders'), 'крон напоминаний не закрыт пилотом');
 
-/* Файл календаря: дата дедлайна, сигнал за сутки, экранирование. */
-const ics = deadlineIcs({ id: 'e1', title: 'Олимпиада; этап, 1', registrationDeadline: '2026-12-31' }, 'https://tanym.kz/events/e1');
-expect(ics.includes('DTSTART;VALUE=DATE:20261231') && ics.includes('DTEND;VALUE=DATE:20270101'), 'ics: событие на весь день дедлайна');
-expect(ics.includes('TRIGGER:-P1D'), 'ics: сигнал за сутки');
+/* Файл календаря: последний день, сигналы за неделю и за день в девять утра, экранирование. */
+const ics = deadlineIcs({ id: 'e1', title: 'Олимпиада; этап, 1', registrationDeadline: '2098-12-31' }, 'https://tanym.kz/events/e1');
+expect(ics.includes('DTSTART;VALUE=DATE:20981231') && ics.includes('DTEND;VALUE=DATE:20990101'), 'ics: событие на весь последний день');
+expect(ics.includes('TRIGGER:-P6DT15H') && ics.includes('TRIGGER:-PT15H'), 'ics: сигналы за неделю и за день');
+const icsSoon = deadlineIcs({ id: 'e2', title: 'Скоро', registrationDeadline: '2020-01-01' }, 'https://tanym.kz/events/e2');
+expect(!icsSoon.includes('-P6DT15H') && icsSoon.includes('TRIGGER:-PT15H'), 'ics: меньше недели до срока, сигнала за неделю нет');
 expect(ics.includes('Олимпиада\\; этап\\, 1'), 'ics: ; и , экранированы');
 
 /* Дайджест: закрывающееся важнее нового, прошедшее не попадает, класс фильтрует. */

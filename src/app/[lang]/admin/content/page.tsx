@@ -21,18 +21,19 @@ import { Chip, Segmented } from '@/components/ui/Segmented';
 import { SearchField } from '@/components/ui/fields';
 import { toast } from '@/components/ui/Toast';
 import { ARCHIVE_CATEGORIES } from '@/lib/archive';
-import { EVENT_KIND, byUrgency, daysLeftUntil, eventStatus, eventSubjectTitle, formatEventDate, isRunning, kkUntil, type SchoolEvent } from '@/lib/events';
+import { byUrgency, daysLeftUntil, eventStatus, eventSubjectTitle, formatEventDate, isRunning, kkUntil, type SchoolEvent } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { priceText } from '@/lib/listings';
 import { localeFromLanguage } from '@/lib/locale';
 import Link, { useRouter, useSearchParams } from '@/lib/navigation';
 import { startNav } from '@/lib/navPending';
+import { eventScore, finder, type Find } from '@/lib/search';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/site';
 import { createClient } from '@/lib/supabase/client';
 import { eventsChanged, rowToEvent } from '@/lib/supabase/events';
 import { forgetListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
-import { AdminShell, agoText, capital, plain, setAddress, useSearchText } from '../parts';
+import { AdminShell, agoText, capital, setAddress, useSearchText } from '../parts';
 import { ItemCover } from '../moderation/Details';
 import { KIND_ICON, TABLE, type EventRow, type Item, type MaterialRow } from '../moderation/queue';
 import { TEXT as MODERATION } from '../moderation/text';
@@ -259,9 +260,8 @@ function metaOf({ item }: Entry, lang: Language): string {
   return [section, subject && (eventSubjectTitle(subject, lang) ?? subject), year].filter(Boolean).join(' · ');
 }
 
-/** По чему ищут: название, вторая строка и вид события. */
-const haystack = (entry: Entry, lang: Language) =>
-  plain([entry.item.title, metaOf(entry, lang), entry.event && EVENT_KIND[entry.event.type][lang], entry.event && eventSubjectTitle(entry.event.subjectId, lang)].filter(Boolean).join(' '));
+/** Подходит ли запись под то, что ищут. */
+const suits = (entry: Entry, lang: Language, find: Find) => (entry.event ? eventScore(entry.event, find) : find([entry.item.title, metaOf(entry, lang)])) > 0;
 
 export default function AdminContentPage() {
   const t = TEXT[useStore().state.language];
@@ -308,10 +308,11 @@ function Catalogue() {
 
   const kind = KINDS.find((entry) => entry === search.get('type')) ?? 'event';
   const wanted = GROUPS.find((entry) => entry === search.get('status')) ?? null;
-  const needle = plain(text.trim());
+  const needle = text.trim();
   const found = useMemo(() => {
     if (!content) return null;
-    const pick = (entries: Entry[]) => (needle ? entries.filter((entry) => haystack(entry, lang).includes(needle)) : entries);
+    const find = finder(needle);
+    const pick = (entries: Entry[]) => (needle ? entries.filter((entry) => suits(entry, lang, find)) : entries);
     return { event: pick(content.event), listing: pick(content.listing), material: pick(content.material) };
   }, [content, needle, lang]);
 

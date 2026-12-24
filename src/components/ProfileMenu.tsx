@@ -30,6 +30,7 @@ import type { Dict } from '@/lib/i18n';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { NavPill } from './NavPill';
+import { NAV_TEXT } from './nav';
 import { useThemeChoice } from './Switches';
 import { canPropose } from '@/lib/roles';
 
@@ -181,7 +182,8 @@ export function ProfileMenu({ size = 36 }: { size?: number }) {
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: '/profile', label: t.profile, icon: 'user' },
-    ...(role === 'student' || role === 'teacher' ? [{ href: '/dashboard', label: t.myPath, icon: 'compass' as const }] : []),
+    ...(role === 'student' ? [{ href: '/dashboard', label: t.myPath, icon: 'compass' as const }] : []),
+    ...(role === 'teacher' ? [{ href: '/school', label: NAV_TEXT[state.language].school, icon: 'school' as const }] : []),
     ...(canPropose(role) ? [{ href: '/publish', label: t.publish, icon: 'plus' as const }] : []),
     { href: '/settings', label: t.settings, icon: 'settings' },
   ];

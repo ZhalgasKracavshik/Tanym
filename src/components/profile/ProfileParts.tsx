@@ -188,13 +188,13 @@ export function AboutCard({ bio, teamTime, title, aside }: { bio?: string | null
   );
 }
 
-/** Интересы; общие с моими отмечены галочкой и стоят первыми. */
-export function InterestsCard({ ids, mine = [], aside }: { ids: string[]; mine?: string[]; aside?: ReactNode }) {
+/** Интересы, у учителя предметы. Общие с моими отмечены галочкой и стоят первыми. */
+export function InterestsCard({ ids, mine = [], title, aside }: { ids: string[]; mine?: string[]; title?: string; aside?: ReactNode }) {
   const lang = useStore().state.language;
   const t = TEXT[lang];
   const shared = ids.filter((id) => mine.includes(id));
   return (
-    <ProfileCard title={t.interests} aside={aside ?? (shared.length > 0 && <span className="text-sm font-semibold text-brand-ink">{t.shared(shared.length)}</span>)}>
+    <ProfileCard title={title ?? t.interests} aside={aside ?? (shared.length > 0 && <span className="text-sm font-semibold text-brand-ink">{t.shared(shared.length)}</span>)}>
       <ul className="mt-3.5 flex flex-wrap gap-2">
         {[...shared, ...ids.filter((id) => !shared.includes(id))].map((id) => {
           const common = shared.includes(id);

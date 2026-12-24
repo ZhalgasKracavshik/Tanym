@@ -17,7 +17,7 @@ import { FieldShell, FileDrop, FormSection, TextArea, TextField, revealFirstErro
 import { RollingNumber } from '@/components/ui/RollingNumber';
 import { Chip } from '@/components/ui/Segmented';
 import { toast } from '@/components/ui/Toast';
-import { CITY_CATEGORIES } from '@/lib/city';
+import { CITY_CATEGORIES, SITE_ICONS } from '@/lib/city';
 import { MAX_PROOF_BYTES } from '@/lib/cityProof';
 import { buildingShot } from '@/lib/cityShot';
 import { preparePhoto } from '@/lib/photos';
@@ -26,7 +26,6 @@ import { safeExternalUrl } from '@/lib/safeUrl';
 import type { Language } from '@/lib/types';
 import { useDraft } from '@/lib/useDraft';
 import { copy } from '../copy';
-import { SITE_ICONS } from '../Panel';
 import { labels, type SubmitError } from './labels';
 import type { Category, Submission } from './Submissions';
 
@@ -222,7 +221,7 @@ export function SubmissionForm({
           <FieldShell id="city-category" group label={t.category} error={shown('category')}>
             <div className="flex flex-wrap gap-2 outline-none" tabIndex={-1} data-invalid={shown('category') ? true : undefined}>
               {CITY_CATEGORIES.map((item, i) => (
-                <Chip key={item} onSurface icon={SITE_ICONS[i]} selected={draft.category === item} onClick={() => patch({ category: item })}>
+                <Chip key={item} steady onSurface icon={SITE_ICONS[i]} selected={draft.category === item} onClick={() => patch({ category: item })}>
                   {city.topics[i]}
                 </Chip>
               ))}
@@ -231,7 +230,7 @@ export function SubmissionForm({
           <FieldShell id="city-level" group label={t.level} error={shown('level')}>
             <div className="flex flex-wrap gap-2 outline-none" tabIndex={-1} data-invalid={shown('level') ? true : undefined}>
               {LEVELS.map((level) => (
-                <Chip key={level} onSurface selected={draft.level === level} onClick={() => patch({ level })}>
+                <Chip key={level} steady onSurface selected={draft.level === level} onClick={() => patch({ level })}>
                   {LEVEL_TITLES[level][language]}
                 </Chip>
               ))}
@@ -240,7 +239,7 @@ export function SubmissionForm({
           <FieldShell id="city-place" group label={t.place} error={shown('place')}>
             <div className="flex flex-wrap gap-2 outline-none" tabIndex={-1} data-invalid={shown('place') ? true : undefined}>
               {PLACES.map((place) => (
-                <Chip key={place} onSurface selected={draft.place === place} onClick={() => patch({ place })}>
+                <Chip key={place} steady onSurface selected={draft.place === place} onClick={() => patch({ place })}>
                   {PLACE_TITLES[place][language]}
                 </Chip>
               ))}

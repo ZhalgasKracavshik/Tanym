@@ -24,6 +24,7 @@ import { LISTING_TYPES, authorRoleText, isFree, type Listing, type ListingType }
 import { ENTER } from '@/lib/motion-config';
 import { useSearchParams } from '@/lib/navigation';
 import { canPropose } from '@/lib/roles';
+import { finder } from '@/lib/search';
 import { usePublishedListings } from '@/lib/supabase/listings';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
@@ -185,12 +186,11 @@ function Marketplace() {
 
   // Всё, кроме вида: по этому списку считаются числа на вкладках.
   const suitable = useMemo(() => {
-    const words = filters.text.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const find = finder(filters.text);
     return (listings ?? []).filter((listing) => {
       if (filters.free && !isFree(listing)) return false;
       if (filters.online && listing.format === 'offline') return false;
-      const hay = `${listing.title} ${listing.description} ${listing.authorName} ${listing.category} ${authorRoleText(listing.authorRole, lang)}`.toLocaleLowerCase();
-      return words.every((word) => hay.includes(word));
+      return find([listing.title, listing.category, listing.authorName, authorRoleText(listing.authorRole, lang)], listing.description) > 0;
     });
   }, [listings, filters.free, filters.online, filters.text, lang]);
 

@@ -11,7 +11,8 @@
  * Состав по ролям взят из макета (экран «Навигация по ролям»):
  *  - ученик: Мой путь, Афиша, Мой город, Архив, Друзья; «Ещё» — Возможности;
  *  - родитель: Дети первым — это его главный экран;
- *  - учитель: «Архив и материалы» — он туда ещё и публикует;
+ *  - учитель: своя «Главная» (что рекомендовать классам), Школа и «Архив
+ *    и материалы» — он туда ещё и публикует;
  *  - модератор: Сводка, Модерация и Контент, ниже группа «Сайт»;
  *  - админ: плюс «Люди».
  */
@@ -43,6 +44,8 @@ export interface NavGroup {
 
 export const NAV_TEXT: Dict<{
   dashboard: string;
+  /** Тот же адрес у учителя: «Мой путь» — это про ученика. */
+  home: string;
   city: string;
   family: string;
   friends: string;
@@ -75,6 +78,7 @@ export const NAV_TEXT: Dict<{
 }> = {
   ru: {
     dashboard: 'Мой путь',
+    home: 'Главная',
     city: 'Мой город',
     family: 'Дети',
     events: 'Афиша',
@@ -107,6 +111,7 @@ export const NAV_TEXT: Dict<{
   },
   kk: {
     dashboard: 'Менің жолым',
+    home: 'Басты бет',
     city: 'Менің қалам',
     family: 'Балалар',
     events: 'Афиша',
@@ -139,6 +144,7 @@ export const NAV_TEXT: Dict<{
   },
   en: {
     dashboard: 'My path',
+    home: 'Home',
     city: 'My city',
     family: 'Children',
     events: 'Events',
@@ -225,7 +231,7 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
     return [
       {
         items: visible([
-          { href: '/dashboard', label: t.dashboard, icon: 'compass' },
+          { href: '/dashboard', label: t.home, icon: 'compass' },
           events,
           { ...archive, label: t.archiveTeacher },
           school,
@@ -254,12 +260,12 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
 /** Четыре вкладки нижней панели (пятая — «Ещё»). */
 export function tabLinks(role: SchoolRole | null | undefined, lang: Language): NavLink[] {
   // Под значком помещается одно слово: «Менің жолым» заняло бы две строки.
-  const t = lang === 'kk' ? { ...NAV_TEXT.kk, dashboard: 'Жолым', city: 'Қала' } : NAV_TEXT[lang];
+  const t = lang === 'kk' ? { ...NAV_TEXT.kk, dashboard: 'Жолым', home: 'Басты', city: 'Қала' } : NAV_TEXT[lang];
   const first: NavLink = isStaff(role)
     ? { href: '/admin', label: t.admin, icon: 'shieldCheck', match: ['/admin/moderation', '/admin/content', '/admin/users'], queue: true }
     : role === 'parent'
       ? { href: '/family', label: t.family, icon: 'users' }
-      : { href: '/dashboard', label: t.dashboard, icon: 'compass' };
+      : { href: '/dashboard', label: role === 'teacher' ? t.home : t.dashboard, icon: 'compass' };
   if (role === 'center') {
     return visible([
       { href: '/marketplace', label: t.marketplace, icon: 'backpack' },
@@ -272,6 +278,15 @@ export function tabLinks(role: SchoolRole | null | undefined, lang: Language): N
       first,
       { href: '/events', label: t.events, icon: 'calendar' },
       { href: '/city', label: t.city, icon: 'building' },
+      { href: '/archive', label: t.archive, icon: 'folder' },
+    ]);
+  }
+  if (role === 'teacher') {
+    // То же у учителя: внизу школа, а не профиль. Ради неё он сюда и заходит.
+    return visible([
+      first,
+      { href: '/events', label: t.events, icon: 'calendar' },
+      { href: '/school', label: t.school, icon: 'school' },
       { href: '/archive', label: t.archive, icon: 'folder' },
     ]);
   }
@@ -306,11 +321,14 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
   } else if (role === 'center') {
     tiles = [settings];
   } else {
-    // У модератора и администратора те же плитки, что у учителя: разделы админки переключаются на ней самой.
-    tiles =
+    // Разделы админки переключаются на ней самой, поэтому у модератора и администратора здесь школа. У учителя она внизу.
+    const own: SheetTile[] =
       role === 'student'
-        ? [{ href: '/friends', label: t.friends, icon: 'users', hint: t.hint.friends, requests: true }, market, publish, settings]
-        : [school, market, publish, settings];
+        ? [{ href: '/friends', label: t.friends, icon: 'users', hint: t.hint.friends, requests: true }]
+        : role === 'teacher'
+          ? []
+          : [school];
+    tiles = [...own, market, publish, settings];
   }
   return tiles.filter((tile) => !isDisabledPath(tile.href));
 }

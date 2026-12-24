@@ -9,6 +9,7 @@ import type { Dict } from '@/lib/i18n';
 import { URL_LOCALES, htmlLang, isUrlLocale, languageFromLocale } from '@/lib/locale';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AppShell } from '@/components/AppShell';
+import { AskApplied } from '@/components/AskApplied';
 import { RouteProgress } from '@/components/RouteProgress';
 import { ProgressSync } from '@/components/ProgressSync';
 import { ConfirmHost } from '@/components/ui/Confirm';
@@ -180,6 +181,7 @@ export default async function RootLayout({ children, params }: LayoutProps<'/[la
             <SavedEventsProvider>
               <MotionRoot>
                 <AppShell>{children}</AppShell>
+                <AskApplied />
                 <ConfirmHost />
                 <Toaster />
               </MotionRoot>

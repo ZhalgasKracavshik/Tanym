@@ -79,7 +79,7 @@ export function DeclineSheet({
           {t.reasons[kind].map((option) => {
             const selected = picked.includes(option);
             return (
-              <Chip key={option} onSurface selected={selected} onClick={() => setPicked(selected ? picked.filter((entry) => entry !== option) : [...picked, option])}>
+              <Chip key={option} steady onSurface selected={selected} onClick={() => setPicked(selected ? picked.filter((entry) => entry !== option) : [...picked, option])}>
                 {option}
               </Chip>
             );

@@ -31,7 +31,7 @@ import { almatyDateIso } from '@/lib/date';
 import { FAMILY_TEXT } from './text';
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
-const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+export const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
 /** Как выглядит статус заявки. Срочность красит только то, что ещё не подано. */
 export function StatusLine({ status, days, className = '' }: { status: SaveStatus; days: number; className?: string }) {

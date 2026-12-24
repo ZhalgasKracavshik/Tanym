@@ -81,9 +81,6 @@ export function useSearchText(): [string, (text: string) => void] {
   return [text, setText];
 }
 
-/** Для поиска регистр и «ё» не важны. */
-export const plain = (text: string) => text.toLocaleLowerCase().replace(/ё/g, 'е');
-
 const GRADE: Dict<(grade: number) => string> = { ru: (n) => `${n} класс`, kk: (n) => `${n}-сынып`, en: (n) => `grade ${n}` };
 
 /** «Ученик, 9 класс» под именем человека. */

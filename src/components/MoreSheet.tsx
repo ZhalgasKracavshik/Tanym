@@ -65,7 +65,7 @@ export function MoreSheet({ open, onClose, subLabel }: { open: boolean; onClose:
         {tiles.map((tile, index) => {
           const count = tile.requests ? requests : 0;
           return (
-            <li key={tile.href} className="aj-rise" style={{ '--i': index } as React.CSSProperties}>
+            <li key={tile.href} className="aj-rise last:odd:col-span-2" style={{ '--i': index } as React.CSSProperties}>
               <Link
                 href={tile.href}
                 onClick={onClose}

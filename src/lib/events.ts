@@ -209,17 +209,20 @@ export function pickNearestDeadline(
 }
 
 /**
- * Файл календаря (.ics) с дедлайном регистрации — для кнопки «В календарь».
+ * Файл календаря (.ics) с последним днём регистрации — для кнопки «В календарь».
  *
  * Напоминание в телефоне ученика срабатывает без нашей почты и без
- * интернета: событие на весь день в дату дедлайна плюс сигнал за сутки.
+ * интернета: событие на весь день плюс сигналы за неделю и за день, как и
+ * обещает сайт. Сигнал приходит в девять утра, а не в полночь: отсчёт идёт
+ * от начала дня, поэтому время до него записано часами.
  * Строки экранируются по RFC 5545 (запятая, точка с запятой, перенос).
  */
-const ICS_TEXT: Dict<{ title: string; tomorrow: string }> = {
-  ru: { title: 'Последний день регистрации', tomorrow: 'Завтра последний день регистрации' },
-  kk: { title: 'Тіркелудің соңғы күні', tomorrow: 'Ертең тіркелудің соңғы күні' },
-  en: { title: 'Last day to register', tomorrow: 'Tomorrow is the last day to register' },
+const ICS_TEXT: Dict<{ title: string; week: string; tomorrow: string }> = {
+  ru: { title: 'Последний день регистрации', week: 'Через неделю последний день регистрации', tomorrow: 'Завтра последний день регистрации' },
+  kk: { title: 'Тіркелудің соңғы күні', week: 'Бір аптадан кейін тіркелудің соңғы күні', tomorrow: 'Ертең тіркелудің соңғы күні' },
+  en: { title: 'Last day to register', week: 'One week left to register', tomorrow: 'Tomorrow is the last day to register' },
 };
+const ICS_HEAD = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AltynJol//RU'];
 
 export function deadlineIcs(
   event: Pick<SchoolEvent, 'id' | 'title' | 'registrationDeadline'>,
@@ -234,11 +237,16 @@ export function deadlineIcs(
   next.setUTCDate(next.getUTCDate() + 1);
   const dayAfter = next.toISOString().slice(0, 10).replace(/-/g, '');
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const alarm = (trigger: string, text: string) => [
+    'BEGIN:VALARM',
+    `TRIGGER:${trigger}`,
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escape(`${text}: ${event.title}`)}`,
+    'END:VALARM',
+  ];
 
   return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//School Events//RU',
+    ...ICS_HEAD,
     'BEGIN:VEVENT',
     `UID:deadline-${event.id}@tanym`,
     `DTSTAMP:${stamp}`,
@@ -247,11 +255,9 @@ export function deadlineIcs(
     `SUMMARY:${escape(`${t.title}: ${event.title}`)}`,
     `DESCRIPTION:${escape(url)}`,
     `URL:${url}`,
-    'BEGIN:VALARM',
-    'TRIGGER:-P1D',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${escape(`${t.tomorrow}: ${event.title}`)}`,
-    'END:VALARM',
+    // До срока меньше недели: сигнал за неделю уже прошёл бы.
+    ...(daysLeftUntil(event.registrationDeadline) >= 7 ? alarm('-P6DT15H', t.week) : []),
+    ...alarm('-PT15H', t.tomorrow),
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -271,7 +277,7 @@ export function deadlinesIcs(
     const lines = deadlineIcs(event, urlFor(event.id), language).split('\r\n');
     return lines.slice(lines.indexOf('BEGIN:VEVENT'), lines.indexOf('END:VEVENT') + 1).join('\r\n');
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//School Events//RU', ...bodies, 'END:VCALENDAR'].join('\r\n');
+  return [...ICS_HEAD, ...bodies, 'END:VCALENDAR'].join('\r\n');
 }
 
 /**

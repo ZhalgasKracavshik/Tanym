@@ -60,10 +60,13 @@ import { QuickCheckCard, QuickCheckSheet } from '@/components/QuickCheck';
 import { planActive } from '@/lib/eventPlan';
 import { hasQuickCheck } from '@/lib/quickCheck';
 import { usePlans } from '@/lib/supabase/plans';
-import { RecommendToClass } from '@/components/school/RecommendToClass';
+import { ChildrenStatus } from '@/components/family/ChildrenStatus';
+import { useRecommendToClass } from '@/components/school/RecommendToClass';
 import { OwnerActions } from '@/components/OwnerActions';
 import { Icon } from '@/components/Icon';
 import { LoadFailed } from '@/components/LoadFailed';
+import { RemindButton, useGuestReminder } from '@/components/Remind';
+import { useLeaveToApply } from '@/components/AskApplied';
 import type { IconName } from '@/components/Icon';
 import { BackLink, Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from '@/components/ui';
 import { ActionBar } from '@/components/ui/ActionBar';
@@ -108,8 +111,8 @@ interface PageText {
   verifyDone: string;
   myStatus: string;
   statusHint: string;
-  /** То же для взрослых: родителя, учителя, модератора. */
-  statusHintAdult: string;
+  /** Учителю без школы: рекомендовать пока некому. */
+  connect: string;
   steps: Record<SaveStatus, string>;
   save: string;
   saved: string;
@@ -177,7 +180,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Отметили: сроки сверены сегодня',
     myStatus: 'Мой статус',
     statusHint: 'Отметь «Заявка», когда отправишь её на сайте организатора: напоминания по событию прекратятся.',
-    statusHintAdult: 'Отметьте «Заявка», когда отправите её на сайте организатора: напоминания по событию прекратятся.',
+    connect: 'Подключите школу, чтобы рекомендовать классу',
     steps: { saved: 'Сохранено', applied: 'Заявка', participated: 'Участие' },
     save: 'Сохранить',
     saved: 'Сохранено',
@@ -242,7 +245,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Белгіленді: мерзімдер бүгін тексерілді',
     myStatus: 'Менің мәртебем',
     statusHint: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгіле: еске салғыштар тоқтайды.',
-    statusHintAdult: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгілеңіз: еске салғыштар тоқтайды.',
+    connect: 'Сыныпқа ұсыну үшін мектепті қосыңыз',
     steps: { saved: 'Сақталды', applied: 'Өтінім', participated: 'Қатысу' },
     save: 'Сақтау',
     saved: 'Сақталды',
@@ -307,7 +310,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Marked: dates checked today',
     myStatus: 'My status',
     statusHint: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
-    statusHintAdult: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
+    connect: 'Connect a school to recommend to a class',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     save: 'Save',
     saved: 'Saved',
@@ -534,8 +537,10 @@ function EventBody({
   const asked = useSearchParams();
   const [sheet, setSheet] = useState<'check' | 'plan' | null>(asked.get('check') === '1' ? 'check' : asked.get('plan') === '1' ? 'plan' : null);
   const guest = !loading && !isSignedIn;
+  const leave = useLeaveToApply();
   const staff = isStaff(profile?.role);
   const student = profile?.role === 'student';
+  const parent = profile?.role === 'parent';
   const approved = row.status === 'approved';
   const reviewHref = staff && row.status === 'pending' ? `/admin/moderation?item=${row.id}` : null;
   // Сохранять можно только одобренное: так же решает политика event_saves.
@@ -547,6 +552,13 @@ function EventBody({
   const status = eventStatus(event);
   const days = daysLeftUntil(event.registrationDeadline);
   const runs = status === 'open' || status === 'closing-soon';
+  /*
+    Учитель приходит сюда не подавать заявку, а рассказать классу: у него
+    главная кнопка «Рекомендовать», а сайт организатора рядом. Модератор со
+    своей школой рекомендует тоже, но главным остаётся проверить ссылку.
+  */
+  const recommend = useRecommendToClass(event, runs && approved);
+  const teaching = recommend.can && !staff;
   /*
     Проверяется повторно здесь же, а не только при сохранении формы.
     Публикация события — прямая запись в Supabase, без серверного роута, и
@@ -630,9 +642,32 @@ function EventBody({
         </span>
       </p>
 
+      {recommend.sent && (
+        <p className="aj-rise mt-4 flex items-start gap-2 text-[15px] font-bold leading-snug text-ok">
+          <Icon name="check" size={19} strokeWidth={2.4} className="mt-px shrink-0" />
+          {recommend.sent}
+        </p>
+      )}
+      {teaching && (
+        <div className="mt-5">
+          <Button size="lg" onClick={recommend.ask} className="mb-3 min-h-14 w-full max-lg:hidden">
+            <Icon name="megaphone" size={20} />
+            {recommend.label}
+          </Button>
+          <p className="text-[14px] leading-snug text-ink-3">{recommend.hint}</p>
+        </div>
+      )}
+
       {runs &&
         (registerUrl ? (
-          <ButtonLink href={registerUrl} external size="lg" className="mt-5 min-h-14 w-full max-lg:hidden">
+          <ButtonLink
+            href={registerUrl}
+            external
+            onClick={() => leave(event)}
+            size="lg"
+            variant={teaching ? 'secondary' : 'primary'}
+            className={`w-full ${teaching ? 'mt-4' : 'mt-5 min-h-14 max-lg:hidden'}`}
+          >
             {t.register}
             <Icon name="external" size={18} />
           </ButtonLink>
@@ -643,21 +678,27 @@ function EventBody({
           </p>
         ))}
 
-      {/* Статус — шаг к портфолио: сохранил, подал, участвовал. */}
-      {(canSave || (guest && approved)) && (
+      {parent && approved && <ChildrenStatus event={event} runs={runs} className="mt-6" />}
+
+      {/* Статус — шаг к портфолио: сохранил, подал, участвовал. Это путь ученика, взрослым достаточно закладки. */}
+      {((canSave && student) || (guest && approved)) && (
         <div className="mt-6">
           <h2 className="mb-3 text-[15px] font-bold tracking-normal text-ink">{t.myStatus}</h2>
           {guest ? (
-            <ButtonLink href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" className="w-full">
-              <Icon name="bookmark" size={18} />
-              {t.guestSave}
-            </ButtonLink>
+            runs ? (
+              <RemindButton event={event} variant="secondary" className="w-full" />
+            ) : (
+              <ButtonLink href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" className="w-full">
+                <Icon name="bookmark" size={18} />
+                {t.guestSave}
+              </ButtonLink>
+            )
           ) : (
             <>
               <StatusPath t={t} step={step} onPick={pickStep} />
               <p className="mt-3 text-[14px] leading-snug text-ink-3">
                 {step === 0 && runs && `${t.remind}. `}
-                {student ? t.statusHint : t.statusHintAdult}
+                {t.statusHint}
               </p>
               {canPlan && (
                 <Button
@@ -674,7 +715,15 @@ function EventBody({
         </div>
       )}
 
-      <div className="mt-5 flex gap-2">
+      {canSave && !student && (runs || registered) && (
+        // На телефоне закладка стоит внизу, рядом с главной кнопкой.
+        <Button variant="secondary" aria-pressed={registered} onClick={() => void toggle(row.id)} className={`mt-5 w-full ${runs ? 'max-lg:hidden' : ''}`}>
+          <Icon key={registered ? 'on' : 'off'} name="bookmark" size={18} className={registered ? 'aj-pop fill-gold text-gold-ink' : ''} />
+          {registered ? t.saved : t.save}
+        </Button>
+      )}
+
+      <div className={`flex gap-2 ${canSave && !student ? 'mt-5 lg:mt-2' : 'mt-5'}`}>
         {runs && (
           <a
             href={`/api/events/${event.id}/calendar?lang=${locale}`}
@@ -697,7 +746,23 @@ function EventBody({
         </a>
       </div>
 
-      {runs && approved && <RecommendToClass eventId={event.id} title={event.title} />}
+      {recommend.can && staff && (
+        <Button variant="soft" onClick={recommend.ask} className="mt-2 w-full">
+          <Icon name="megaphone" size={18} />
+          {recommend.label}
+        </Button>
+      )}
+      {recommend.alone && (
+        <Link
+          href="/school"
+          data-press
+          className="mt-4 flex min-h-11 items-center gap-3 rounded-[16px] bg-brand-soft px-3.5 py-2.5 text-[15px] font-bold leading-snug text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <Icon name="megaphone" size={20} className="shrink-0" />
+          <span className="min-w-0 flex-1">{t.connect}</span>
+          <Icon name="chevron-right" size={18} className="shrink-0" />
+        </Link>
+      )}
     </div>
   );
 
@@ -902,8 +967,13 @@ function EventBody({
               main={days === 0 ? t.lastDay : `${days} ${t.daysWord(days)}`}
               hot={urgent}
             />
-            {registerUrl ? (
-              <ButtonLink href={registerUrl} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
+            {teaching ? (
+              <Button size="lg" onClick={recommend.ask} className="min-h-12 min-w-0 flex-1 !px-3">
+                <Icon name="megaphone" size={18} className="max-[359px]:hidden" />
+                {recommend.short}
+              </Button>
+            ) : registerUrl ? (
+              <ButtonLink href={registerUrl} external onClick={() => leave(event)} size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
                 {t.registerShort}
                 <Icon name="external" size={17} className="max-[339px]:hidden" />
               </ButtonLink>
@@ -913,12 +983,10 @@ function EventBody({
                 {registered ? t.saved : t.save}
               </Button>
             ) : (
-              <ButtonLink href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} size="lg" className="min-h-12 flex-1 !px-3">
-                {t.guestSave}
-              </ButtonLink>
+              <RemindButton event={event} className="min-h-12 flex-1 !px-3" />
             )}
-            {registerUrl && (canSave || guest) && (
-              <SaveSquare saved={guest ? null : registered} onToggle={() => void toggle(row.id)} eventId={row.id} t={t} />
+            {(registerUrl || teaching) && (canSave || guest) && (
+              <SaveSquare saved={guest ? null : registered} onToggle={() => void toggle(row.id)} event={event} t={t} />
             )}
           </>
         ) : (
@@ -930,18 +998,23 @@ function EventBody({
           </>
         )}
       </ActionBar>
+      {recommend.sheet}
     </article>
   );
 }
 
-/** «Сохранить» квадратом рядом с кнопкой регистрации; гостя ведёт на вход. */
-function SaveSquare({ saved, onToggle, eventId, t }: { saved: boolean | null; onToggle: () => void; eventId: string; t: PageText }) {
+/** «Сохранить» квадратом рядом с кнопкой регистрации; гостю предлагает, как напомнить. */
+function SaveSquare({ saved, onToggle, event, t }: { saved: boolean | null; onToggle: () => void; event: SchoolEvent; t: PageText }) {
+  const { ask, sheet } = useGuestReminder(event);
   const look = 'grid h-12 w-12 shrink-0 place-items-center rounded-[var(--radius-control)] outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand';
   if (saved === null) {
     return (
-      <Link href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`} data-press aria-label={t.guestSave} className={`${look} bg-surface-2 text-ink-2`}>
-        <Icon name="bookmark" size={21} />
-      </Link>
+      <>
+        <button type="button" onClick={ask} aria-haspopup="dialog" aria-label={t.save} className={`${look} bg-surface-2 text-ink-2`}>
+          <Icon name="bookmark" size={21} />
+        </button>
+        {sheet}
+      </>
     );
   }
   return (

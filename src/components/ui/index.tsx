@@ -17,7 +17,7 @@ import Link from '@/lib/navigation';
 /*  Кнопка                                                             */
 /* ------------------------------------------------------------------ */
 
-type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
@@ -111,6 +111,7 @@ export function ButtonLink({
   children,
   external = false,
   label,
+  onClick,
 }: {
   href: string;
   variant?: ButtonVariant;
@@ -130,6 +131,7 @@ export function ButtonLink({
    * после них осталась бы пустая страница.
    */
   external?: boolean;
+  onClick?: () => void;
 }) {
   const cls = `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`;
 
@@ -140,6 +142,7 @@ export function ButtonLink({
         target={/^https?:/i.test(href) ? '_blank' : undefined}
         rel="noopener noreferrer"
         aria-label={label}
+        onClick={onClick}
         data-press
         className={cls}
       >
@@ -149,7 +152,7 @@ export function ButtonLink({
   }
 
   return (
-    <Link href={href} aria-label={label} data-press className={cls}>
+    <Link href={href} aria-label={label} onClick={onClick} data-press className={cls}>
       {children}
     </Link>
   );

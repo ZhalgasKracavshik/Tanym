@@ -42,6 +42,8 @@ import { EventCard } from '@/components/EventCard';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ENTER } from '@/lib/motion-config';
 import { usePublishedEventsState, useSavedEvents } from '@/lib/supabase/events';
+import { useFamily } from '@/lib/supabase/family';
+import { eventScore, finder, type Find } from '@/lib/search';
 import { useMedia } from '@/lib/useMedia';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
@@ -80,6 +82,7 @@ const TEXT: Dict<{
   thisWeek: string;
   closingWeek: string;
   myGrade: (n: number) => string;
+  childGrade: (names: string, n: number) => string;
   quick: string;
   types: string;
   showMore: (n: number) => string;
@@ -93,6 +96,9 @@ const TEXT: Dict<{
   close: string;
   emptyText: string;
   emptyFilteredText: string;
+  onlyPast: string;
+  onlyPastText: string;
+  openNow: string;
   failTitle: string;
   view: string;
   remove: (label: string) => string;
@@ -126,6 +132,7 @@ const TEXT: Dict<{
     thisWeek: 'Закроются за неделю',
     closingWeek: 'Успеть за неделю',
     myGrade: (n) => `Мой ${n} класс`,
+    childGrade: (names, n) => `${names}: ${n} класс`,
     quick: 'Быстрые фильтры',
     types: 'Вид события',
     showMore: (n) => `Показать ещё ${n}`,
@@ -138,7 +145,10 @@ const TEXT: Dict<{
     apply: (n) => `Показать ${n} ${pluralRu(n, 'событие', 'события', 'событий')}`,
     close: 'Скрыть фильтры',
     emptyText: 'Как только организаторы откроют регистрацию, событие появится здесь со сроком заявки.',
-    emptyFilteredText: 'Попробуй другое слово или сними часть фильтров.',
+    emptyFilteredText: 'Можно поискать другим словом или снять часть фильтров.',
+    onlyPast: 'Среди открытых ничего нет',
+    onlyPastText: 'Нашлись события, запись на которые уже закрыта. Они ниже.',
+    openNow: 'Запись сейчас идёт по этим предметам',
     failTitle: 'Афиша не загрузилась',
     view: 'Вид списка',
     remove: (label) => `Убрать фильтр: ${label}`,
@@ -171,6 +181,7 @@ const TEXT: Dict<{
     thisWeek: 'Бір аптада жабылады',
     closingWeek: 'Бір аптада үлгеру',
     myGrade: (n) => `Менің ${n}-сыныбым`,
+    childGrade: (names, n) => `${names}: ${n}-сынып`,
     quick: 'Жылдам сүзгілер',
     types: 'Іс-шара түрі',
     showMore: (n) => `Тағы ${n} көрсету`,
@@ -183,7 +194,10 @@ const TEXT: Dict<{
     apply: (n) => `${n} іс-шараны көрсету`,
     close: 'Сүзгілерді жасыру',
     emptyText: 'Ұйымдастырушылар тіркеуді ашқанда, іс-шара өтінім мерзімімен осында шығады.',
-    emptyFilteredText: 'Басқа сөзбен іздеп көр немесе сүзгілердің бірін алып таста.',
+    emptyFilteredText: 'Басқа сөзбен іздеуге немесе сүзгілердің бірін алып тастауға болады.',
+    onlyPast: 'Ашық іс-шаралар арасында жоқ',
+    onlyPastText: 'Тіркеуі жабылған іс-шаралар табылды. Олар төменде.',
+    openNow: 'Қазір мына пәндер бойынша тіркеу жүріп жатыр',
     failTitle: 'Афиша жүктелмеді',
     view: 'Тізім көрінісі',
     remove: (label) => `Сүзгіні алып тастау: ${label}`,
@@ -216,6 +230,7 @@ const TEXT: Dict<{
     thisWeek: 'Closing within a week',
     closingWeek: 'Closing in a week',
     myGrade: (n) => `My grade ${n}`,
+    childGrade: (names, n) => `${names}: grade ${n}`,
     quick: 'Quick filters',
     types: 'Event type',
     showMore: (n) => `Show ${n} more`,
@@ -229,6 +244,9 @@ const TEXT: Dict<{
     close: 'Hide filters',
     emptyText: 'As soon as organisers open registration, the event will appear here with its deadline.',
     emptyFilteredText: 'Try another word or remove some of the filters.',
+    onlyPast: 'Nothing open right now',
+    onlyPastText: 'We found events whose registration is closed. They are below.',
+    openNow: 'Open right now in these subjects',
     failTitle: 'Events did not load',
     view: 'List view',
     remove: (label) => `Remove filter: ${label}`,
@@ -302,7 +320,7 @@ function writeQuery({ filters, text, sort }: Query, studentGrade: number | null)
   return params.toString();
 }
 
-function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<string> | null, lang: Language): boolean {
+function matches(event: SchoolEvent, f: Filters, find: Find, savedIds: Set<string> | null): boolean {
   if (f.type !== 'all' && event.type !== f.type) return false;
   // Пустой список классов у события значит «для всех».
   if (f.grade && event.grades.length > 0 && !event.grades.includes(f.grade as SchoolEvent['grades'][number])) return false;
@@ -313,12 +331,7 @@ function matches(event: SchoolEvent, f: Filters, query: string, savedIds: Set<st
   if (f.verified && !event.verifiedAt) return false;
   if (f.week && daysLeftUntil(event.registrationDeadline) > 7) return false;
   if (f.mine && !savedIds?.has(event.id)) return false;
-  if (query) {
-    const subject = EVENT_SUBJECTS.find((item) => item.id === event.subjectId)?.title[lang] ?? '';
-    const hay = `${event.title} ${event.organizer} ${event.location} ${subject}`.toLocaleLowerCase();
-    if (!hay.includes(query)) return false;
-  }
-  return true;
+  return eventScore(event, find) > 0;
 }
 
 /** «январь», «қаңтар», «January»: заголовок группы по месяцу срока. */
@@ -372,6 +385,10 @@ function Events() {
     а снять фильтр — одно нажатие на «Мой 9 класс».
   */
   const studentGrade = profile?.role === 'student' ? profile.grade : null;
+  // Родителю те же классы стоят быстрыми фильтрами: «Дамир: 10 класс». Одногодки делят один.
+  const { members: children, failed: noFamily } = useFamily(profile?.role === 'parent');
+  const childGrades = new Map<number, string[]>();
+  for (const child of children ?? []) if (child.grade) childGrades.set(child.grade, [...(childGrades.get(child.grade) ?? []), child.name.split(' ')[0]]);
   const search = useSearchParams().toString();
   const [initial] = useState(() => readQuery(new URLSearchParams(search), studentGrade));
   const [filters, setFilters] = useState<Filters>(initial.filters);
@@ -424,18 +441,19 @@ function Events() {
     setLimit(PAGE);
   };
 
-  const q = query.trim().toLocaleLowerCase();
+  const q = query.trim();
+  const find = useMemo(() => finder(q), [q]);
   const running = useMemo(() => (events ?? []).filter(isRunning), [events]);
 
   // Счётчики плиток — по всем фильтрам, кроме самого вида события.
   const typeCounts = useMemo(() => {
-    const base = running.filter((event) => matches(event, { ...filters, type: 'all' }, q, savedIds, lang));
+    const base = running.filter((event) => matches(event, { ...filters, type: 'all' }, find, savedIds));
     const count = (type: EventType | 'all') => (type === 'all' ? base : base.filter((event) => event.type === type)).length;
     return { all: count('all'), ...Object.fromEntries(EVENT_TYPES.map((type) => [type.id, count(type.id)])) } as Record<
       EventType | 'all',
       number
     >;
-  }, [running, filters, q, savedIds, lang]);
+  }, [running, filters, find, savedIds]);
 
   // Предметы, которые вообще встречаются в афише: пустые чекбоксы ни к чему.
   const subjectCounts = useMemo(() => {
@@ -454,23 +472,26 @@ function Events() {
     );
   }
 
-  const found = running.filter((event) => matches(event, filters, q, savedIds, lang));
+  const found = running.filter((event) => matches(event, filters, find, savedIds));
+  // Ищут словами — ближе к запросу выше, а при равенстве решает срок.
+  const near = new Map(q ? found.map((event) => [event.id, Math.round(eventScore(event, find) * 10)]) : []);
   const sorted = [...found].sort((a, b) =>
     sort === 'new'
       ? (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
-      : a.registrationDeadline.localeCompare(b.registrationDeadline),
+      : (near.get(b.id) ?? 0) - (near.get(a.id) ?? 0) || a.registrationDeadline.localeCompare(b.registrationDeadline),
   );
   /*
     Сначала то, что горит, дальше по месяцам срока: «Январь», «Февраль».
+    У найденного по словам порядок свой, и месяцы его порвали бы.
     Месяц с одним событием склеиваем со следующим, чтобы ряд не пустовал.
     Число у заголовка считается по всему найденному, а не по показанной части.
   */
   const groups: { id: string; title: string; list: SchoolEvent[]; total: number }[] = [];
   for (const [index, event] of sorted.entries()) {
-    const id = sort === 'new' ? 'new' : daysLeftUntil(event.registrationDeadline) <= 7 ? 'week' : event.registrationDeadline.slice(0, 7);
+    const id = q || sort === 'new' ? 'flat' : daysLeftUntil(event.registrationDeadline) <= 7 ? 'week' : event.registrationDeadline.slice(0, 7);
     let group = groups.at(-1);
     if (group?.id !== id) {
-      const title = id === 'new' ? '' : id === 'week' ? t.thisWeek : monthTitle(id, lang);
+      const title = id === 'flat' ? '' : id === 'week' ? t.thisWeek : monthTitle(id, lang);
       if (group && group.total === 1 && group.id !== 'week') {
         group.id = id;
         group.title += `, ${lang === 'en' ? title : title.toLocaleLowerCase()}`;
@@ -483,8 +504,10 @@ function Events() {
     if (index < limit) group!.list.push(event);
   }
   const past = events
-    .filter((event) => !isRunning(event) && matches(event, { ...filters, grade: null }, q, savedIds, lang))
+    .filter((event) => !isRunning(event) && matches(event, { ...filters, grade: null }, find, savedIds))
     .sort((a, b) => b.registrationDeadline.localeCompare(a.registrationDeadline));
+  // Искали словом, а запись уже закрыта: показываем сразу, а не прячем за кнопкой.
+  const onlyPast = q !== '' && found.length === 0 && past.length > 0;
 
   const organizers = new Set(running.map((event) => event.organizer).filter(Boolean)).size;
   const activeCount =
@@ -499,7 +522,7 @@ function Events() {
 
   // Только то, чего нет среди быстрых фильтров: те и так видны нажатыми.
   const activeChips: { label: string; clear: () => void }[] = [];
-  if (filters.grade && filters.grade !== studentGrade) activeChips.push({ label: t.gradeChip(filters.grade), clear: () => update({ grade: null }) });
+  if (filters.grade && filters.grade !== studentGrade && !childGrades.has(filters.grade)) activeChips.push({ label: t.gradeChip(filters.grade), clear: () => update({ grade: null }) });
   if (filters.subjects.length)
     activeChips.push({
       label: filters.subjects.map((id) => EVENT_SUBJECTS.find((s) => s.id === id)?.title[lang] ?? id).join(', '),
@@ -559,6 +582,13 @@ function Events() {
           },
         ]
       : []),
+    ...[...childGrades].map(([grade, names]) => ({
+      id: `grade-${grade}`,
+      label: t.childGrade(names.join(', '), grade),
+      icon: 'backpack' as const,
+      on: filters.grade === grade,
+      toggle: () => update({ grade: filters.grade === grade ? null : grade }),
+    })),
     { id: 'week', label: t.closingWeek, icon: 'clock', on: filters.week, toggle: () => update({ week: !filters.week }) },
     {
       id: 'online',
@@ -623,6 +653,8 @@ function Events() {
 
       {/* --- Самые частые фильтры в одно нажатие --- */}
       <div role="group" aria-label={t.quick} className="aj-rail -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        {/* Место под «Дамир: 10 класс»: иначе соседние фильтры уезжали из-под пальца. */}
+        {profile?.role === 'parent' && !children && !noFamily && <Skeleton className="h-10 w-40 shrink-0 !rounded-full pointer-coarse:h-11" />}
         {quick.map((chip) => (
           <Chip key={chip.id} selected={chip.on} onClick={chip.toggle} icon={chip.icon}>
             {chip.label}
@@ -651,8 +683,8 @@ function Events() {
 
         <div className="min-w-0">
           {/* Сколько нашлось, что выбрано, порядок и вид. */}
-          <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-[15px] font-bold text-ink" aria-live="polite">
+          <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${found.length || activeChips.length ? 'mb-5' : ''}`}>
+            <p className={found.length ? 'text-[15px] font-bold text-ink' : 'sr-only'} aria-live="polite">
               {t.found(found.length)}
             </p>
             {activeChips.map((chip) => (
@@ -667,7 +699,7 @@ function Events() {
                 <Icon name="close" size={15} />
               </button>
             ))}
-            <div className="ml-auto flex items-center gap-2">
+            <div className={`ml-auto items-center gap-2 ${found.length ? 'flex' : 'hidden'}`}>
               <SelectBox
                 label={t.sortLabel}
                 plain
@@ -700,18 +732,40 @@ function Events() {
           {found.length === 0 ? (
             <EmptyState
               icon={filtered ? 'search' : 'calendar'}
-              title={filtered ? t.emptyFiltered : t.empty}
-              description={filtered ? t.emptyFilteredText : t.emptyText}
+              title={onlyPast ? t.onlyPast : filtered ? t.emptyFiltered : t.empty}
+              description={onlyPast ? t.onlyPastText : filtered ? t.emptyFilteredText : t.emptyText}
               action={
                 filtered ? (
-                  <Button
-                    onClick={() => {
-                      setQuery('');
-                      update({ type: 'all', ...NO_FILTERS });
-                    }}
-                  >
-                    {t.resetAll}
-                  </Button>
+                  <div className="flex flex-col items-center gap-7">
+                    <Button
+                      onClick={() => {
+                        setQuery('');
+                        update({ type: 'all', ...NO_FILTERS });
+                      }}
+                    >
+                      {t.resetAll}
+                    </Button>
+                    {q && !onlyPast && subjectCounts.length > 0 && (
+                      <div>
+                        <p className="mb-3 text-[14px] text-ink-2">{t.openNow}</p>
+                        <div className="flex flex-wrap justify-center gap-2">
+                          {subjectCounts.map((subject) => (
+                            <Chip
+                              key={subject.id}
+                              onSurface
+                              selected={false}
+                              onClick={() => {
+                                setQuery('');
+                                update({ type: 'all', ...NO_FILTERS, grade: filters.grade, subjects: [subject.id] });
+                              }}
+                            >
+                              {subject.title[lang]}
+                            </Chip>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ) : canPropose(profile?.role) ? (
                   <ButtonLink href="/events/new">
                     <Icon name="plus" size={18} />
@@ -737,7 +791,7 @@ function Events() {
                 {t.showMore(Math.min(PAGE, sorted.length - limit))}
               </Button>
             )}
-            {past.length > 0 && (
+            {past.length > 0 && !onlyPast && (
               <Button variant="ghost" aria-expanded={showPast} onClick={() => setShowPast((value) => !value)}>
                 {showPast ? t.hidePast : t.showPast(past.length)}
                 <Icon name="chevron-down" size={18} className={`!transition-transform !duration-300 ${showPast ? 'rotate-180' : ''}`} />
@@ -745,7 +799,7 @@ function Events() {
             )}
           </div>
 
-          {showPast && past.length > 0 && (
+          {(showPast || onlyPast) && past.length > 0 && (
             <section className="aj-rise mt-6">
               <SectionTitle title={t.past} count={past.length} />
               {grid(past)}

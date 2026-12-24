@@ -12,7 +12,7 @@
  */
 
 import { AnimatePresence } from 'framer-motion';
-import { useCallback, useEffect, useState, type Ref } from 'react';
+import { useState, type Ref } from 'react';
 import { DaysChip } from '@/components/EventCard';
 import { EventCover } from '@/components/EventCover';
 import { Icon } from '@/components/Icon';
@@ -29,10 +29,9 @@ import { pluralEn, pluralRu } from '@/lib/plural';
 import { audienceLabel, classLabel, describeSchoolError } from '@/lib/schools';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import {
-  fetchSchoolRecommendations,
-  fetchSchoolSummary,
   markClassConsent,
   removeRecommendation,
+  useSchoolBoard,
   type ClassSummary,
   type SchoolRecommendation,
 } from '@/lib/supabase/schools';
@@ -165,33 +164,12 @@ const FIRST = 8;
 const heading = 'text-[21px] font-extrabold leading-tight tracking-[-0.02em] text-ink';
 
 export function SchoolSummary({ owner = false, className = '' }: { owner?: boolean; className?: string }) {
-  const [classes, setClasses] = useState<ClassSummary[] | null | undefined>(undefined);
-  const [recs, setRecs] = useState<SchoolRecommendation[] | null | undefined>(undefined);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([fetchSchoolSummary(), fetchSchoolRecommendations()]).then(([summary, list]) => {
-      if (cancelled) return;
-      setClasses(summary);
-      setRecs(list);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [tick]);
-  const reload = useCallback(() => setTick((value) => value + 1), []);
+  const { classes, recs, failed, reload, retry, forget } = useSchoolBoard();
 
   return (
     <div className={`min-w-0 space-y-4 ${className}`}>
-      {classes === null || recs === null ? (
-        <LoadFailed
-          onRetry={() => {
-            setClasses(undefined);
-            setRecs(undefined);
-            reload();
-          }}
-        />
+      {failed ? (
+        <LoadFailed onRetry={() => void retry()} />
       ) : !classes || !recs ? (
         <>
           <Skeleton className="h-[420px] rounded-[28px]" />
@@ -199,8 +177,8 @@ export function SchoolSummary({ owner = false, className = '' }: { owner?: boole
         </>
       ) : (
         <>
-          <Classes classes={classes} owner={owner} onChange={reload} />
-          <Recommendations recs={recs} onRemoved={(id) => setRecs((list) => list?.filter((rec) => rec.id !== id))} />
+          <Classes classes={classes} owner={owner} onChange={() => void reload()} />
+          <Recommendations recs={recs} onRemoved={forget} />
         </>
       )}
     </div>
@@ -349,6 +327,36 @@ function Leaving({ ref, children }: { ref?: Ref<HTMLLIElement>; children: React.
 }
 
 function Recommendations({ recs, onRemoved }: { recs: SchoolRecommendation[]; onRemoved: (id: string) => void }) {
+  const t = TEXT[useLang()];
+  return (
+    <section className="rounded-[28px] bg-surface p-5 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className={heading}>{t.recs}</h2>
+          <p className="mt-1.5 max-w-[52ch] text-pretty text-[15px] leading-snug text-ink-3">{t.recsHow}</p>
+        </div>
+        <ButtonLink href="/events" variant="soft" className="shrink-0 whitespace-nowrap">
+          {t.pick}
+          <Icon name="chevron-right" size={18} />
+        </ButtonLink>
+      </div>
+      {recs.length > 0 && <RecommendationList recs={recs} onRemoved={onRemoved} className="mt-4" />}
+    </section>
+  );
+}
+
+/** Что рекомендовано и сколько учеников откликнулись. Лежит на карточке. */
+export function RecommendationList({
+  recs,
+  onRemoved,
+  limit,
+  className = '',
+}: {
+  recs: SchoolRecommendation[];
+  onRemoved: (id: string) => void;
+  limit?: number;
+  className?: string;
+}) {
   const lang = useLang();
   const t = TEXT[lang];
   const events = usePublishedEvents();
@@ -371,66 +379,52 @@ function Recommendations({ recs, onRemoved }: { recs: SchoolRecommendation[]; on
   }
 
   return (
-    <section className="rounded-[28px] bg-surface p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className={heading}>{t.recs}</h2>
-          <p className="mt-1.5 max-w-[52ch] text-pretty text-[15px] leading-snug text-ink-3">{t.recsHow}</p>
-        </div>
-        <ButtonLink href="/events" variant="soft" className="shrink-0 whitespace-nowrap">
-          {t.pick}
-          <Icon name="chevron-right" size={18} />
-        </ButtonLink>
-      </div>
-      {ordered.length > 0 && (
-        <ul className="mt-4 space-y-2">
-          <AnimatePresence initial={false} mode="popLayout">
-            {ordered.map((rec) => {
-              const left = daysLeftUntil(rec.registrationDeadline);
-              const event = events?.find((item) => item.id === rec.eventId) ?? { id: rec.eventId, title: rec.title };
-              return (
-                <Leaving key={rec.id}>
-                  <div className="relative -mx-2 rounded-[20px] p-2 hover:bg-surface-2/60">
-                    <Link
-                      href={`/events/${rec.eventId}`}
-                      data-press
-                      className="group grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-3 rounded-[16px] outline-none [--press:.99] focus-visible:ring-2 focus-visible:ring-brand sm:grid-cols-[92px_minmax(0,1fr)] sm:gap-x-4"
-                    >
-                      <EventCover event={event} sizes="96px" className={`h-14 rounded-[14px] sm:row-span-2 sm:h-[72px] ${left < 0 ? 'opacity-55 grayscale' : ''}`} />
-                      <span className="min-w-0 pr-11">
-                        <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink group-hover:text-brand-ink">{rec.title}</span>
-                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] leading-snug text-ink-3">
-                          <span>{[audienceLabel(rec.grade, rec.classLetter, lang), left < 0 ? t.over : t.until(formatEventDate(rec.registrationDeadline, lang))].join(', ')}</span>
-                          <DaysChip days={left} lang={lang} />
-                        </span>
-                      </span>
-                      <span className="mt-2.5 min-w-0 max-sm:col-span-2 sm:mt-2">
-                        <span className="block max-w-md">
-                          <Funnel total={rec.targeted} saved={rec.saved} applied={rec.applied} />
-                        </span>
-                        <span className="mt-1.5 block text-[13.5px] leading-snug text-ink-2">{t.funnelOf(rec.targeted, rec.saved, rec.applied)}</span>
-                        {(rec.note || rec.teacherName) && (
-                          <span className="mt-0.5 block text-pretty text-[13.5px] leading-snug text-ink-3">{[rec.teacherName, rec.note && `«${rec.note}»`].filter(Boolean).join(': ')}</span>
-                        )}
-                      </span>
-                    </Link>
-                    <IconButton
-                      icon="close"
-                      iconSize={18}
-                      label={`${t.remove}: ${rec.title}`}
-                      data-tip={t.remove}
-                      data-tip-align="end"
-                      tone="danger"
-                      className="!absolute right-0 top-0"
-                      onClick={() => void remove(rec)}
-                    />
-                  </div>
-                </Leaving>
-              );
-            })}
-          </AnimatePresence>
-        </ul>
-      )}
-    </section>
+    <ul className={`space-y-2 ${className}`}>
+      <AnimatePresence initial={false} mode="popLayout">
+        {ordered.slice(0, limit).map((rec) => {
+          const left = daysLeftUntil(rec.registrationDeadline);
+          const event = events?.find((item) => item.id === rec.eventId) ?? { id: rec.eventId, title: rec.title };
+          return (
+            <Leaving key={rec.id}>
+              <div className="relative -mx-2 rounded-[20px] p-2 hover:bg-surface-2/60">
+                <Link
+                  href={`/events/${rec.eventId}`}
+                  data-press
+                  className="group grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-3 rounded-[16px] outline-none [--press:.99] focus-visible:ring-2 focus-visible:ring-brand sm:grid-cols-[92px_minmax(0,1fr)] sm:gap-x-4"
+                >
+                  <EventCover event={event} sizes="96px" className={`h-14 rounded-[14px] sm:row-span-2 sm:h-[72px] ${left < 0 ? 'opacity-55 grayscale' : ''}`} />
+                  <span className="min-w-0 pr-11">
+                    <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink group-hover:text-brand-ink">{rec.title}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] leading-snug text-ink-3">
+                      <span>{[audienceLabel(rec.grade, rec.classLetter, lang), left < 0 ? t.over : t.until(formatEventDate(rec.registrationDeadline, lang))].join(', ')}</span>
+                      <DaysChip days={left} lang={lang} />
+                    </span>
+                  </span>
+                  <span className="mt-2.5 min-w-0 max-sm:col-span-2 sm:mt-2">
+                    <span className="block max-w-md">
+                      <Funnel total={rec.targeted} saved={rec.saved} applied={rec.applied} />
+                    </span>
+                    <span className="mt-1.5 block text-[13.5px] leading-snug text-ink-2">{t.funnelOf(rec.targeted, rec.saved, rec.applied)}</span>
+                    {(rec.note || rec.teacherName) && (
+                      <span className="mt-0.5 block text-pretty text-[13.5px] leading-snug text-ink-3">{[rec.teacherName, rec.note && `«${rec.note}»`].filter(Boolean).join(': ')}</span>
+                    )}
+                  </span>
+                </Link>
+                <IconButton
+                  icon="close"
+                  iconSize={18}
+                  label={`${t.remove}: ${rec.title}`}
+                  data-tip={t.remove}
+                  data-tip-align="end"
+                  tone="danger"
+                  className="!absolute right-0 top-0"
+                  onClick={() => void remove(rec)}
+                />
+              </div>
+            </Leaving>
+          );
+        })}
+      </AnimatePresence>
+    </ul>
   );
 }

@@ -907,12 +907,96 @@ h1 {
 
 /* Дымка над морем под текстом первого экрана: днём светлая, ночью тёмная. */
 .aj-haze {
-  background: linear-gradient(180deg, var(--haze), color-mix(in srgb, var(--haze) 88%, transparent) 40%, transparent 62%);
+  background: linear-gradient(180deg, var(--haze) 60px, transparent 290px);
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .aj-haze {
     background: radial-gradient(ellipse 62% 92% at 6% 42%, var(--haze) 20%, transparent);
   }
+}
+
+/*
+  Подпись над зданием живого города. Место ей каждый кадр задаёт сцена
+  (transform), поэтому сама метка движется внутри: выскакивает над зданием и
+  приподнимается, когда на него навели.
+*/
+.aj-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 6px 3px 12px;
+  outline: none;
+  will-change: transform;
+}
+.aj-pin:not([data-on]) {
+  pointer-events: none;
+}
+.aj-pin > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -4px rgb(3 40 52 / 0.42);
+  transform-origin: 50% 130%;
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    opacity 160ms ease,
+    scale var(--dur-spring) var(--ease-spring),
+    translate 320ms var(--ease-out-expo);
+}
+.aj-pin > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 0 0 3px;
+  background: inherit;
+  translate: -50% 0;
+  rotate: 45deg;
+}
+.aj-pin i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--marker);
+  color: var(--on-marker);
+}
+.aj-pin b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.aj-pin[data-on] > span {
+  opacity: 1;
+  scale: 1;
+  transition-delay: calc(var(--i, 0) * 45ms), calc(var(--i, 0) * 45ms), 0ms;
+}
+.aj-pin[data-hot] > span,
+.aj-pin:active > span {
+  scale: 1.1;
+  translate: 0 -3px;
+  transition-delay: 0ms;
+}
+
+/* Лента карточек, которую листают пальцем. */
+.aj-deck {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.aj-deck::-webkit-scrollbar {
+  display: none;
 }
 
 /* Карточка с картинкой: картинка чуть приближается, сама карточка всплывает. */

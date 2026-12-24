@@ -62,6 +62,7 @@ const TEXT: Dict<{
   who: string;
   seesProfile: Pair;
   seesProfileAdult: Pair;
+  seesProfileTeacher: Pair;
   seesParent: Pair;
   seesPhone: Pair;
   policy: Pair;
@@ -104,6 +105,7 @@ const TEXT: Dict<{
     who: 'Кто что видит',
     seesProfile: { title: 'Профиль', hint: 'Другие ученики видят имя, класс, фото и интересы. Друзья ещё видят «О себе», время на команду, соцсети и события.' },
     seesProfileAdult: { title: 'Профиль', hint: 'Имя и фото видны модераторам и рядом с вашими публикациями.' },
+    seesProfileTeacher: { title: 'Профиль', hint: 'Имя видят ученики и коллеги вашей школы, имя и фото видны модераторам.' },
     seesParent: { title: 'Родители', hint: 'Привязанный родитель видит сохранённые события, статусы заявок и сроки. Ответы в архиве не видит.' },
     seesPhone: { title: 'Телефон', hint: 'Номер не показывается никому.' },
     policy: { title: 'Политика конфиденциальности', hint: 'Какие данные хранятся и зачем' },
@@ -146,6 +148,7 @@ const TEXT: Dict<{
     who: 'Кім нені көреді',
     seesProfile: { title: 'Профиль', hint: 'Басқа оқушылар атыңды, сыныбыңды, фотоңды және қызығушылықтарыңды көреді. Достарың «Өзім туралы», командаға уақытыңды, әлеуметтік желі мен іс-шараларды да көреді.' },
     seesProfileAdult: { title: 'Профиль', hint: 'Атыңыз бен фотоңызды модераторлар және жарияланымдарыңызды оқығандар көреді.' },
+    seesProfileTeacher: { title: 'Профиль', hint: 'Атыңызды мектебіңіздің оқушылары мен әріптестеріңіз, атыңыз бен фотоңызды модераторлар көреді.' },
     seesParent: { title: 'Ата-ана', hint: 'Байланған ата-ана сақталған іс-шараларды, өтінім күйін және мерзімдерді көреді. Мұрағаттағы жауаптарды көрмейді.' },
     seesPhone: { title: 'Телефон', hint: 'Нөмір ешкімге көрсетілмейді.' },
     policy: { title: 'Құпиялылық саясаты', hint: 'Қандай деректер не үшін сақталады' },
@@ -188,6 +191,7 @@ const TEXT: Dict<{
     who: 'Who can see what',
     seesProfile: { title: 'Profile', hint: 'Other students see your name, grade, photo and interests. Friends also see your bio, time for a team, social links and events.' },
     seesProfileAdult: { title: 'Profile', hint: 'Your name and photo are visible to moderators and next to what you publish.' },
+    seesProfileTeacher: { title: 'Profile', hint: 'Students and colleagues at your school see your name. Moderators see your name and photo.' },
     seesParent: { title: 'Parents', hint: 'A linked parent sees saved events, application statuses and deadlines. They do not see archive answers.' },
     seesPhone: { title: 'Phone', hint: 'The number is not shown to anyone.' },
     policy: { title: 'Privacy policy', hint: 'What data is stored and why' },
@@ -503,7 +507,7 @@ function PrivacySection() {
   const [events, setEvents] = useProfileSwitch('friendsSeeEvents');
   const [friends, setFriends] = useProfileSwitch('friendsVisibleToParents');
   const student = profile?.role === 'student';
-  const seen = student ? t.seesProfile : t.seesProfileAdult;
+  const seen = student ? t.seesProfile : profile?.role === 'teacher' ? t.seesProfileTeacher : t.seesProfileAdult;
 
   return (
     <>

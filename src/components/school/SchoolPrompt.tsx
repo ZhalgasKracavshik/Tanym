@@ -14,7 +14,7 @@
 import Link from '@/lib/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { fetchSchoolPreview, useMySchool } from '@/lib/supabase/schools';
+import { fetchSchoolPreview, useMySchool, type MySchool } from '@/lib/supabase/schools';
 import { readPendingSchoolCode, writePendingSchoolCode } from '@/lib/schools';
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/ui';
@@ -66,11 +66,15 @@ function readHidden(): boolean {
   }
 }
 
-/** onSettled: стало известно, нужна ли строка. Страница ждёт этого, чтобы не подпрыгнуть. */
-export function SchoolPrompt({ onSettled }: { onSettled?: () => void }) {
+/**
+ * onSettled: стало известно, нужна ли строка. Страница ждёт этого, чтобы не
+ * подпрыгнуть. true: человек пришёл по ссылке школы и ещё не закончил.
+ */
+export function SchoolPrompt({ onSettled, school: known }: { onSettled?: (invited: boolean) => void; /** Страница уже спросила о школе. */ school?: MySchool | null }) {
   const t = TEXT[useLang()];
   const { profile } = useSchoolAuth();
-  const { school, failed } = useMySchool();
+  const { school: asked, failed } = useMySchool(known === undefined);
+  const school = known === undefined ? asked : known;
   const [pending, setPending] = useState<{ code: string; name: string; teacher: boolean } | null>(null);
   const storedHidden = useSyncExternalStore(noSubscribe, readHidden, () => true);
   const [hiddenNow, setHidden] = useState(false);
@@ -83,7 +87,7 @@ export function SchoolPrompt({ onSettled }: { onSettled?: () => void }) {
     // Уже в школе — код больше не нужен.
     if (code && school) writePendingSchoolCode(null);
     if (!code || school !== null) {
-      onSettled?.();
+      onSettled?.(false);
       return;
     }
     let cancelled = false;
@@ -92,7 +96,7 @@ export function SchoolPrompt({ onSettled }: { onSettled?: () => void }) {
       // Нет связи — код ещё пригодится, стираем только неверный.
       if (preview === null) writePendingSchoolCode(null);
       else if (preview !== 'failed') setPending({ code, name: preview.name, teacher: preview.kind === 'teacher' });
-      onSettled?.();
+      onSettled?.(Boolean(preview && preview !== 'failed'));
     });
     return () => {
       cancelled = true;
