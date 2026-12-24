@@ -21,7 +21,7 @@ export function MaterialMissing() {
   return (
     <div className={MATERIAL_PAGE}>
       <DetailBar back={<BackLink href="/archive">{MATERIAL_TEXT[state.language].back}</BackLink>} />
-      <EmptyState icon="folder" title={t.title} description={t.text} action={<ButtonLink href="/archive">{t.back}</ButtonLink>} />
+      <EmptyState as="h1" icon="folder" title={t.title} description={t.text} action={<ButtonLink href="/archive">{t.back}</ButtonLink>} />
     </div>
   );
 }

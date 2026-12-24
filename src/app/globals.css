@@ -278,6 +278,25 @@
   }
 }
 
+/*
+  Стекло без размытия нечитаемо: текст страницы проступает сквозь меню. Поэтому
+  там, где размыть нечем или человек просил меньше прозрачности, оно сплошное.
+*/
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
+  }
+}
+
 html {
   /* Плавная прокрутка к якорям на лендинге */
   scroll-behavior: smooth;
