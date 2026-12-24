@@ -145,7 +145,7 @@ export function JoinByCode({ teacher, className = '' }: { teacher: boolean; clas
         error={error}
         enterKeyHint="go"
       />
-      <Button type="submit" size="lg" variant={teacher ? 'secondary' : 'primary'} loading={busy} className="mt-4 w-full">
+      <Button type="submit" size="lg" variant={teacher ? 'secondary' : 'primary'} loading={busy} className="mt-4 w-full sm:w-auto">
         {t.find}
       </Button>
     </form>

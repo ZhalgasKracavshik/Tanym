@@ -46,6 +46,7 @@ import { isUuid } from '@/lib/uuid';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { eventsChanged, rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
+import { glue } from '@/lib/typo';
 import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
 import { EventCover } from '@/components/EventCover';
@@ -396,7 +397,7 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
           {preview ? <EventCover event={preview} morph whole className={COVER} /> : <Skeleton className={COVER} />}
         </div>
         <div className="mt-6 lg:max-w-[calc(100%-420px)] lg:pt-2">
-          {preview ? <h1 className={DETAIL_TITLE}>{preview.title}</h1> : <Skeleton className="h-10 w-2/3" />}
+          {preview ? <h1 className={DETAIL_TITLE}>{glue(preview.title)}</h1> : <Skeleton className="h-10 w-2/3" />}
           <Skeleton className="mt-5 h-40 w-full !rounded-[var(--radius-card)]" />
         </div>
       </div>
@@ -722,7 +723,7 @@ function EventBody({
             <span className={runs ? (urgent ? 'text-hot' : 'text-ok') : 'text-ink-3'}>{t.status[status]}</span>
           </p>
 
-          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{event.title}</h1>
+          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{glue(event.title)}</h1>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 empty:hidden">
             {event.organizer ? <Host name={event.organizer}>{source}</Host> : source}

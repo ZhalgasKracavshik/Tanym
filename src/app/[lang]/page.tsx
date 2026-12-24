@@ -36,6 +36,7 @@ import { almatyDateIso, daysBetween } from '@/lib/date';
 import { pluralRu } from '@/lib/plural';
 import { SPRING } from '@/lib/motion-config';
 import { SITE_NAME } from '@/lib/site';
+import { glue } from '@/lib/typo';
 import { safeExternalUrl } from '@/lib/safeUrl';
 
 type Copy = {
@@ -149,7 +150,7 @@ const TEXT: Dict<Copy> = {
     accept: 'Принять',
     accepted: 'Принят',
     archiveTitle: 'Задания прошлых лет с разбором',
-    archiveText: 'ЕНТ, олимпиады, SAT, IELTS и СОР/СОЧ. Наставник не выдаёт ответ, а задаёт наводящие вопросы.',
+    archiveText: 'ЕНТ, олимпиады, SAT, IELTS, СОР и СОЧ. Наставник не выдаёт ответ, а задаёт наводящие вопросы.',
     archiveCta: 'Открыть архив',
     task: 'Задача · математика 9 кл',
     taskText: 'Сумма трёх последовательных чётных чисел равна 78. Найди наибольшее.',
@@ -217,7 +218,7 @@ const TEXT: Dict<Copy> = {
     accept: 'Қабылдау',
     accepted: 'Қабылданды',
     archiveTitle: 'Өткен жылдардың тапсырмалары талдауымен',
-    archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS және БЖБ/ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
+    archiveText: 'ҰБТ, олимпиадалар, SAT, IELTS, БЖБ және ТЖБ. Тәлімгер жауапты бермейді, жетелейтін сұрақтар қояды.',
     archiveCta: 'Мұрағатты ашу',
     task: 'Есеп · математика, 9-сынып',
     taskText: 'Қатарынан келген үш жұп санның қосындысы 78. Ең үлкенін тап.',
@@ -376,7 +377,7 @@ export default function HomePage() {
           <Reveal immediate index={1}>
             <p className="mt-4 max-w-[32ch] text-[16px] font-medium leading-relaxed text-ink sm:max-w-[36ch] sm:text-[20px]">{t.lead}</p>
           </Reveal>
-          <Reveal immediate index={2} className="mt-6 flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <Reveal immediate index={2} className="mt-6 flex flex-wrap items-center gap-2.5 max-sm:*:grow sm:gap-3">
             <ButtonLink href="/events" size="lg" className="min-h-14 rounded-full px-5 text-[16px] sm:px-7 sm:text-[17px]">
               {t.ctaEvents}
               <Icon name="arrow-right" size={19} />
@@ -426,7 +427,7 @@ export default function HomePage() {
           <Reveal>
             <h2 className="font-display text-[clamp(32px,4vw,52px)] font-extrabold leading-[1.05] tracking-[-0.035em] text-ink">{t.schoolTitle}</h2>
             <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-ink-2 sm:text-lg">{t.schoolText}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap gap-2.5 max-sm:*:grow sm:gap-3">
               <ButtonLink href="/school" size="lg" className="px-6">
                 {t.schoolCta}
                 <Icon name="arrow-right" size={18} />
@@ -647,7 +648,7 @@ function NearestCard({
             <div className="px-2 pb-3 sm:px-3">
               <p className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink">{t.emptyTitle}</p>
               <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{events.length ? t.emptyGrade : t.emptyText}</p>
-              <div className="mt-5 flex flex-wrap gap-2.5">
+              <div className="mt-5 flex flex-wrap gap-2.5 max-sm:*:grow">
                 <ButtonLink href="/publish">{t.suggest}</ButtonLink>
                 <ButtonLink href="/events" variant="secondary">
                   {t.openEvents}
@@ -706,7 +707,7 @@ function EventCountdown({
       </div>
       <div className="min-w-0 px-2 pb-2 md:pr-4">
         <Link href={`/events/${event.id}`} className="line-clamp-3 text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink hover:text-brand-ink sm:text-[24px]">
-          {event.title}
+          {glue(event.title)}
         </Link>
         {meta && <p className="mt-2 text-[15px] text-ink-2">{meta}</p>}
         {total > 0 && (
@@ -720,7 +721,7 @@ function EventCountdown({
             </div>
           </div>
         )}
-        <div className="mt-5 flex flex-wrap gap-2.5">
+        <div className="mt-5 flex flex-wrap gap-2.5 max-sm:*:grow">
           <ButtonLink href={applyHref ?? `/events/${event.id}`} external={Boolean(applyHref)} size="lg">
             {t.apply}
             <Icon name="arrow-right" size={18} />

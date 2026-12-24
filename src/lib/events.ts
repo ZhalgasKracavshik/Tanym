@@ -183,9 +183,11 @@ export function formatShortDate(dateIso: string, language: Language): string {
 export function gradesLabel(grades: number[], suffix: string): string {
   const list = [...new Set(grades)].sort((a, b) => a - b);
   if (list.length === 0) return '';
-  if (list.length === 1) return `${list[0]} ${suffix}`;
+  // Неразрывный пробел и невидимый соединитель после тире: «9–12 кл» не
+  // должно разъезжаться по строкам.
+  if (list.length === 1) return `${list[0]}\u00a0${suffix}`;
   const contiguous = list.every((grade, i) => i === 0 || grade === list[i - 1] + 1);
-  return contiguous ? `${list[0]}–${list[list.length - 1]} ${suffix}` : `${list.join(', ')} ${suffix}`;
+  return contiguous ? `${list[0]}–\u2060${list[list.length - 1]}\u00a0${suffix}` : `${list.join(', ')}\u00a0${suffix}`;
 }
 
 /** Ближайший открытый дедлайн: сначала среди сохранённых, затем среди всех. */

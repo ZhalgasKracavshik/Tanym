@@ -26,6 +26,7 @@ import type { SaveStatus } from '@/lib/supabase/events';
 const TEXT: Dict<{
   since: (month: string) => string;
   about: string;
+  teamTime: string;
   interests: string;
   shared: (n: number) => string;
   sharedMark: string;
@@ -40,6 +41,7 @@ const TEXT: Dict<{
   ru: {
     since: (month) => `в AltynJol с ${month}`,
     about: 'О себе',
+    teamTime: 'Время на команду',
     interests: 'Интересы',
     shared: (n) => (n === 1 ? 'один общий' : `общих: ${n}`),
     sharedMark: 'общий интерес',
@@ -54,6 +56,7 @@ const TEXT: Dict<{
   kk: {
     since: (month) => `AltynJol-да ${month} айынан бері`,
     about: 'Өзі туралы',
+    teamTime: 'Командаға уақыты',
     interests: 'Қызығушылықтар',
     shared: (n) => `ортақ: ${n}`,
     sharedMark: 'ортақ қызығушылық',
@@ -68,6 +71,7 @@ const TEXT: Dict<{
   en: {
     since: (month) => `on AltynJol since ${month}`,
     about: 'About',
+    teamTime: 'Time for a team',
     interests: 'Interests',
     shared: (n) => `${n} shared`,
     sharedMark: 'shared interest',
@@ -163,11 +167,23 @@ export function HeroTag({ children }: { children: ReactNode }) {
 /*  О человеке                                                         */
 /* ------------------------------------------------------------------ */
 
-export function AboutCard({ bio, title, aside }: { bio: string; title?: string; aside?: ReactNode }) {
+/** Рассказ о себе и время на команду. Пустой строки «не указано» не бывает: чего нет, того не видно. */
+export function AboutCard({ bio, teamTime, title, aside }: { bio?: string | null; teamTime?: string | null; title?: string; aside?: ReactNode }) {
   const t = TEXT[useStore().state.language];
   return (
     <ProfileCard title={title ?? t.about} aside={aside}>
-      <p className="mt-2.5 whitespace-pre-line text-pretty text-[15px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{bio}</p>
+      {bio && <p className="mt-2.5 whitespace-pre-line text-pretty text-[15px] leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{bio}</p>}
+      {teamTime && (
+        <p className="mt-3.5 flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-2 text-ink">
+            <Icon name="clock" size={19} />
+          </span>
+          <span className="min-w-0 pt-px">
+            <span className="block text-[13.5px] leading-snug text-ink-3">{t.teamTime}</span>
+            <span className="block text-pretty text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{teamTime}</span>
+          </span>
+        </p>
+      )}
     </ProfileCard>
   );
 }

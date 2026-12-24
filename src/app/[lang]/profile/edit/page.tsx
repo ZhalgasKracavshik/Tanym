@@ -67,6 +67,7 @@ const TEXT: Dict<{
   bioPlaceholder: string;
   availability: string;
   availabilityPlaceholder: string;
+  availabilityHint: string;
   interests: string;
   interestsHint: string;
   contacts: string;
@@ -110,6 +111,7 @@ const TEXT: Dict<{
     bioPlaceholder: 'Например: готовлюсь к олимпиаде по математике и собираю робота. Ищу команду на хакатон.',
     availability: 'Когда есть время на команду',
     availabilityPlaceholder: 'Например: будни после 16:00',
+    availabilityHint: 'Увидят только друзья.',
     interests: 'Интересы',
     interestsHint: 'По ним подбираются события на главной.',
     contacts: 'Контакты',
@@ -120,7 +122,7 @@ const TEXT: Dict<{
     privacy: 'Приватность',
     privacyHint: 'Кто видит профиль, события и друзей',
     preview: 'Так увидят другие',
-    hidden: 'Телефон и код для родителей другие не видят.',
+    hidden: 'Телефон, уровень и код для родителей другие не видят.',
     save: 'Сохранить',
     saved: 'Профиль сохранён',
     undo: 'Отменить правки',
@@ -153,6 +155,7 @@ const TEXT: Dict<{
     bioPlaceholder: 'Мысалы: математика олимпиадасына дайындалып, робот жинап жүрмін. Хакатонға команда іздеймін.',
     availability: 'Командаға қашан уақыт бар',
     availabilityPlaceholder: 'Жұмыс күндері 16:00-ден кейін',
+    availabilityHint: 'Тек достар көреді.',
     interests: 'Қызығушылықтар',
     interestsHint: 'Басты беттегі іс-шаралар осылар бойынша таңдалады.',
     contacts: 'Байланыс',
@@ -163,7 +166,7 @@ const TEXT: Dict<{
     privacy: 'Құпиялық',
     privacyHint: 'Профильді, іс-шаралар мен достарды кім көреді',
     preview: 'Басқалар осылай көреді',
-    hidden: 'Телефон мен ата-анаға арналған кодты басқалар көрмейді.',
+    hidden: 'Телефонды, деңгейді және ата-анаға арналған кодты басқалар көрмейді.',
     save: 'Сақтау',
     saved: 'Профиль сақталды',
     undo: 'Өзгерістерді қайтару',
@@ -196,6 +199,7 @@ const TEXT: Dict<{
     bioPlaceholder: 'For example: preparing for the maths olympiad and building a robot. Looking for a hackathon team.',
     availability: 'When you have time for a team',
     availabilityPlaceholder: 'For example: weekdays after 4 pm',
+    availabilityHint: 'Only friends will see this.',
     interests: 'Interests',
     interestsHint: 'Events on the home page are picked by these.',
     contacts: 'Contacts',
@@ -206,7 +210,7 @@ const TEXT: Dict<{
     privacy: 'Privacy',
     privacyHint: 'Who sees your profile, events and friends',
     preview: 'How others will see it',
-    hidden: 'Others never see the phone or the parent code.',
+    hidden: 'Others never see the phone, the level or the parent code.',
     save: 'Save',
     saved: 'Profile saved',
     undo: 'Undo changes',
@@ -406,7 +410,7 @@ function Editor({ profile }: { profile: SchoolProfile }) {
                 <TextArea label={t.bio} value={draft.bio} onChange={(bio) => patch({ bio })} maxLength={BIO_MAX} rows={4} placeholder={t.bioPlaceholder} />
               )}
               {isStudent && (
-                <TextField label={t.availability} value={draft.availability} onChange={(availability) => patch({ availability })} maxLength={200} placeholder={t.availabilityPlaceholder} />
+                <TextField label={t.availability} value={draft.availability} onChange={(availability) => patch({ availability })} maxLength={200} placeholder={t.availabilityPlaceholder} hint={t.availabilityHint} />
               )}
             </FormSection>
           </Anchor>

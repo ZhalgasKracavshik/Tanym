@@ -3,7 +3,8 @@
 /**
  * Страница другого ученика.
  *
- * Не-другу видны имя, класс и интересы, другу ещё «О себе», соцсети и планы.
+ * Не-другу видны имя, класс и интересы, другу ещё «О себе», время на
+ * команду, соцсети и планы.
  * Что отдать, решает база (student_card), а не эта страница. На своём адресе
  * ученик видит предпросмотр: как страницу видят друзья и как остальные.
  */
@@ -227,6 +228,7 @@ function Student({ id }: { id: string }) {
       relation: asFriend ? 'friends' : 'none',
       bio: profile.bio,
       social_links: profile.social_links,
+      availability: profile.availability,
       events_visible: asFriend && profile.friends_see_events !== false,
     };
   }, [loaded, own, profile, asFriend]);
@@ -362,7 +364,7 @@ function Student({ id }: { id: string }) {
         </section>
 
         <aside className="mt-6 space-y-4 lg:mt-0">
-          {isFriend && card.bio && <AboutCard bio={card.bio} />}
+          {isFriend && (card.bio || card.availability) && <AboutCard bio={card.bio} teamTime={card.availability} />}
           {card.interests.length > 0 && <InterestsCard ids={card.interests} mine={myInterests} />}
           {mutual.length > 0 && (
             <ProfileCard title={t.mutual} aside={<span className="text-sm font-semibold text-ink-3">{mutual.length}</span>}>

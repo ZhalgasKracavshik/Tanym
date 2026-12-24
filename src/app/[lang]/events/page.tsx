@@ -508,13 +508,17 @@ function Events() {
   if (filters.format === 'offline') activeChips.push({ label: t.formats[filters.format], clear: () => update({ format: 'any' }) });
   if (filters.verified) activeChips.push({ label: t.onlyVerified, clear: () => update({ verified: false }) });
 
-  const grid = (list: SchoolEvent[]) => (
+  /* lead: первый раздел из одного-двух событий. Обычные карточки оставили бы
+     в нём пустой ряд, поэтому они ложатся во всю ширину. */
+  const grid = (list: SchoolEvent[], lead = false) => (
     <motion.div
       layout="position"
       className={
         view === 'row'
           ? 'grid gap-3 lg:grid-cols-2'
-          : `grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 ${filtersOpen && wide ? '' : 'xl:grid-cols-4'}`
+          : lead
+            ? `grid gap-3 sm:gap-5 ${list.length === 2 ? 'sm:grid-cols-2' : ''}`
+            : `grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 ${filtersOpen && wide ? '' : 'xl:grid-cols-4'}`
       }
     >
       <AnimatePresence mode="popLayout" initial={false}>
@@ -526,12 +530,12 @@ function Events() {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
             transition={ENTER}
-            className="h-full min-w-0"
+            className="@container h-full min-w-0"
           >
             <EventCard
               event={event}
               lang={lang}
-              variant={view ?? 'auto'}
+              variant={lead && view !== 'row' ? 'wide' : (view ?? 'auto')}
               morph
               saved={guest || !savedIds ? null : savedIds.has(event.id)}
               onToggleSave={() => void toggleSaved(event.id)}
@@ -718,10 +722,10 @@ function Events() {
             />
           ) : (
             <div className="space-y-10">
-              {groups.filter((group) => group.list.length > 0).map((group) => (
+              {groups.filter((group) => group.list.length > 0).map((group, index) => (
                 <section key={group.id}>
                   {group.title ? <SectionTitle title={group.title} count={group.total} /> : <h2 className="sr-only">{t.found(found.length)}</h2>}
-                  {grid(group.list)}
+                  {grid(group.list, index === 0 && group.total <= 2)}
                 </section>
               ))}
             </div>

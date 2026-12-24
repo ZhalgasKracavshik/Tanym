@@ -5,9 +5,9 @@
 -- он сам бросает исключение с отчётом — транзакция откатывается всегда,
 -- даже при успехе. Отчёт — текст ошибки «SECURITY_TEST_RESULTS: …».
 --
--- Создаются временные пользователи (ученики A и B, учитель T, модератор M), от их имени
--- подставляется JWT (request.jwt.claims) и роль authenticated — ровно так,
--- как запрос приходит через PostgREST из браузера.
+-- Создаются временные пользователи (ученики A и B, друг ученика A — C, учитель T,
+-- модератор M), от их имени подставляется JWT (request.jwt.claims) и роль
+-- authenticated — ровно так, как запрос приходит через PostgREST из браузера.
 --
 -- Чтобы проверить ещё не применённую миграцию, вставьте её текст (без
 -- begin/commit) в отмеченное место ниже.
@@ -20,6 +20,7 @@ do $$
 declare
   a uuid := gen_random_uuid();
   b uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
   t uuid := gen_random_uuid();
   m uuid := gen_random_uuid();
   ev uuid;
@@ -35,13 +36,18 @@ begin
   insert into auth.users (id, email, aud, role) values
     (a, 'sec-test-a-' || a || '@example.invalid', 'authenticated', 'authenticated'),
     (b, 'sec-test-b-' || b || '@example.invalid', 'authenticated', 'authenticated'),
+    (c, 'sec-test-c-' || c || '@example.invalid', 'authenticated', 'authenticated'),
     (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated'),
     (m, 'sec-test-m-' || m || '@example.invalid', 'authenticated', 'authenticated');
   insert into public.profiles (id, role, name) values
     (a, 'student', 'Тест Ученик А'),
     (b, 'student', 'Тест Ученик Б'),
+    (c, 'student', 'Тест Друг В'),
     (t, 'teacher', 'Тест Учитель'),
     (m, 'moderator', 'Тест Модератор');
+  update public.profiles set bio = 'о себе', availability = 'будни после 16:00', phone = '+77000000000', social_links = '[{"platform":"telegram","url":"https://t.me/sec_test"}]'
+   where id in (b, c);
+  insert into public.friendships (requester_id, addressee_id, status, accepted_at) values (a, c, 'accepted', now());
   insert into public.chat_messages (student_id, role, content) values (b, 'user', 'секрет Б');
   insert into public.student_progress (student_id) values (b), (a);
   insert into public.task_attempts (student_id, task_id, difficulty, correct) values (b, 'sec-test', 1, true);
@@ -71,6 +77,22 @@ begin
 
   select count(*) into n from public.chat_messages where student_id = b;
   results := results || format('IDOR read chat_messages(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  -- Карточка ученика: личное видит только друг, телефон и уровень — никто.
+  -- to_jsonb, чтобы тест работал и до миграции, где колонки availability ещё нет.
+  select count(*) into n from public.student_card(b) x
+   where coalesce(to_jsonb(x) ->> 'bio', to_jsonb(x) ->> 'social_links', to_jsonb(x) ->> 'availability') is not null;
+  results := results || format('Stranger reads private card(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_card(c) x
+   where to_jsonb(x) ->> 'bio' = 'о себе' and to_jsonb(x) ->> 'availability' = 'будни после 16:00';
+  results := results || format('Friend reads bio and team time(C): %s', case when n = 1 then 'PASS' else 'FAIL' end);
+  if n <> 1 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_card(c) x where to_jsonb(x)::text like '%+77000000000%' or to_jsonb(x) ? 'knowledge_level';
+  results := results || format('Card(C) hides phone and level: %s', case when n = 0 then 'PASS' else 'FAIL' end);
   if n <> 0 then failed := failed + 1; end if;
 
   select count(*) into n from public.student_progress where student_id = b;
@@ -292,6 +314,14 @@ begin
   exception when insufficient_privilege then procedure_ok := true;
   end;
   results := results || format('Anon read profiles: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    select count(*) into n from public.student_card(b);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Anon calls student_card: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
   select count(*) into n from public.published_events where id = ev;

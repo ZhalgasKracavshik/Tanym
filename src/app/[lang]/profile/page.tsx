@@ -431,8 +431,8 @@ function OwnProfile({ profile }: { profile: SchoolProfile }) {
         </div>
 
         <aside className="mt-8 space-y-4 lg:mt-0">
-          {profile.bio ? (
-            <AboutCard title={t.about} bio={profile.bio} aside={edit('basics')} />
+          {profile.bio || (isStudent && profile.availability) ? (
+            <AboutCard title={t.about} bio={profile.bio} teamTime={isStudent ? profile.availability : null} aside={edit('basics')} />
           ) : (
             <ProfileCard title={t.about} aside={edit('basics')}>
               <p className="mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.aboutEmpty}</p>

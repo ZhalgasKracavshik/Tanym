@@ -30,12 +30,10 @@ export function PageHeader({
       <span className="max-sm:hidden">{action.label}</span>
     </>
   );
+  /* На телефоне пояснение идёт под кнопкой во всю ширину: рядом с ней оно ломалось на три строки. */
   return (
-    <header className={`flex items-start justify-between gap-4 ${className}`}>
-      <div className="min-w-0">
-        <h1 className="text-balance text-[36px] leading-none text-ink sm:text-[52px]">{title}</h1>
-        {text && <p className="mt-2.5 max-w-2xl text-pretty text-[15px] leading-snug text-ink-2">{text}</p>}
-      </div>
+    <header className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 ${className}`}>
+      <h1 className="self-center text-balance text-[36px] leading-none text-ink sm:self-start sm:text-[52px]">{title}</h1>
       {action &&
         ('href' in action ? (
           <Link href={action.href} aria-label={action.label} data-press className={look}>
@@ -46,6 +44,7 @@ export function PageHeader({
             {inside}
           </button>
         ))}
+      {text && <p className={`col-span-2 max-w-2xl text-pretty text-[15px] leading-snug text-ink-2 ${action ? 'mt-1.5 sm:col-span-1 sm:mt-2.5' : 'mt-2.5'}`}>{text}</p>}
     </header>
   );
 }

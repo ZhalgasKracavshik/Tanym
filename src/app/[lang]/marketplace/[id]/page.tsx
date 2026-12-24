@@ -40,6 +40,7 @@ import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
 import { forgetListing, knownListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { glue } from '@/lib/typo';
 import { useMedia } from '@/lib/useMedia';
 import { isUuid } from '@/lib/uuid';
 
@@ -272,7 +273,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
         <DetailBar back={back} />
         {preview ? <ListingCover listing={preview} morph whole className={DETAIL_COVER} /> : <Skeleton className={DETAIL_COVER} />}
         <div className="mt-6 lg:max-w-[calc(100%-420px)] lg:pt-2">
-          {preview ? <h1 className={DETAIL_TITLE}>{preview.title}</h1> : <Skeleton className="h-10 w-2/3" />}
+          {preview ? <h1 className={DETAIL_TITLE}>{glue(preview.title)}</h1> : <Skeleton className="h-10 w-2/3" />}
           <Skeleton className="mt-5 h-40 w-full !rounded-[var(--radius-card)]" />
         </div>
       </div>
@@ -437,7 +438,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
             )}
             {row.type === 'external-center' && <span>{t.ad}</span>}
           </p>
-          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{row.title}</h1>
+          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{glue(row.title)}</h1>
           {row.author_name && (
             <div className="mt-5">
               <Host name={row.author_name}>{row.author_role && <p className="text-[14px] text-ink-3">{authorRoleText(row.author_role, language)}</p>}</Host>

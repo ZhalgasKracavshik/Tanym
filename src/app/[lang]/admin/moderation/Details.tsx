@@ -393,7 +393,7 @@ export function MaterialDetails({
         <Description text={row.description} lang={lang} />
         {row.source?.trim() && <p className="mt-3 text-[15px] text-ink-2">{`${t.source}: ${row.source}`}</p>}
         {fileUrl && (
-          <div className="mt-4 flex flex-wrap gap-2.5">
+          <div className="mt-4 flex flex-wrap gap-2.5 max-sm:*:grow">
             <ButtonLink href={fileUrl} external variant="soft">
               <Icon name="file" size={18} />
               {t.file}

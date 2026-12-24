@@ -18,6 +18,7 @@ import { smooth } from '@/lib/scroll';
 import { useSolvedTasks } from '@/lib/solvedTasks';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Difficulty } from '@/lib/types';
+import { glue } from '@/lib/typo';
 import { useKeyboardInset } from '@/lib/useKeyboardInset';
 import { DetailBar } from '../DetailParts';
 import { Icon } from '../Icon';
@@ -139,7 +140,7 @@ export function MaterialHeader({ material, children }: { material: Omit<ViewMate
     <header className="flex items-center gap-4 sm:gap-6">
       <Booklet category={material.category} year={material.year} lang={lang} morph={`archive-${material.id}`} className="w-[84px] sm:w-[112px]" />
       <div className="min-w-0">
-        <h1 className="text-balance text-[25px] leading-[1.1] text-ink [overflow-wrap:anywhere] sm:text-[40px]">{material.title}</h1>
+        <h1 className="text-balance text-[25px] leading-[1.1] text-ink [overflow-wrap:anywhere] sm:text-[40px]">{glue(material.title)}</h1>
         <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] text-ink-2">
           {audience && <span>{audience}</span>}
           <DifficultyMark level={material.difficulty} lang={lang} />

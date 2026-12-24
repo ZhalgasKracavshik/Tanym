@@ -62,7 +62,7 @@ export const TEXT: Dict<PrivacyText> = {
     stored: 'Что хранится',
     storedList: [
       ['Аккаунт', 'Имя, почта и роль. При входе через Google имя и почта приходят оттуда. Пароль хранится в виде хеша, прочитать его нельзя. Служба входа записывает время, IP-адрес и браузер.'],
-      ['Профиль', 'Класс и интересы: по ним подбираются события. По желанию фото, рассказ о себе, цель, уровень, ссылки на соцсети и телефон.'],
+      ['Профиль', 'Класс и интересы: по ним подбираются события. По желанию фото, рассказ о себе, время на команду, цель, уровень, ссылки на соцсети и телефон.'],
       ['События', 'Какие события сохранены и где отмечены заявка или участие. По ним приходят напоминания о сроках.'],
       ['Достижения', 'Название, уровень, место, дата и файл с подтверждением, например фото грамоты.'],
       ['Школа', 'Школа, класс и дата, когда ученик присоединился.'],
@@ -79,7 +79,7 @@ export const TEXT: Dict<PrivacyText> = {
     ],
     seen: 'Кто это видит',
     seenList: [
-      ['Друзья', 'Профиль без телефона и сохранённые события. События можно скрыть в настройках.'],
+      ['Друзья', 'Профиль без телефона, цели и уровня, а ещё сохранённые события. События можно скрыть в настройках.'],
       ['Другие ученики', 'Имя, фото, класс и интересы. Из поиска можно выйти в настройках.'],
       ['Родитель', 'После ввода кода от ребёнка: профиль, сохранённые события со сроками, имена и классы друзей. Друзей ребёнок может скрыть.'],
       ['Школа и учителя', 'Только числа по классам: сколько учеников, сколько сохранили события и подали заявку. Без имён.'],
@@ -119,7 +119,7 @@ export const TEXT: Dict<PrivacyText> = {
     stored: 'Не сақталады',
     storedList: [
       ['Аккаунт', 'Аты, поштасы және рөлі. Google арқылы кіргенде аты мен поштасы сол жақтан келеді. Құпия сөз хеш түрінде сақталады, оны оқу мүмкін емес. Кіру қызметі уақытты, IP мекенжайды және браузерді жазады.'],
-      ['Профиль', 'Сынып пен қызығушылықтар: іс-шаралар солар бойынша іріктеледі. Қалауы бойынша фото, өзі туралы әңгіме, мақсат, деңгей, әлеуметтік желі сілтемелері және телефон.'],
+      ['Профиль', 'Сынып пен қызығушылықтар: іс-шаралар солар бойынша іріктеледі. Қалауы бойынша фото, өзі туралы әңгіме, командаға уақыты, мақсат, деңгей, әлеуметтік желі сілтемелері және телефон.'],
       ['Іс-шаралар', 'Қай іс-шаралар сақталғаны, өтінім не қатысу қайда белгіленгені. Мерзім туралы еске салулар солар бойынша келеді.'],
       ['Жетістіктер', 'Атауы, деңгейі, орны, күні және растайтын файл, мысалы грамотаның фотосы.'],
       ['Мектеп', 'Мектеп, сынып және оқушы қосылған күн.'],
@@ -136,7 +136,7 @@ export const TEXT: Dict<PrivacyText> = {
     ],
     seen: 'Мұны кім көреді',
     seenList: [
-      ['Достар', 'Телефонсыз профиль және сақталған іс-шаралар. Іс-шараларды баптауларда жасыруға болады.'],
+      ['Достар', 'Телефон, мақсат пен деңгейден басқа бүкіл профиль және сақталған іс-шаралар. Іс-шараларды баптауларда жасыруға болады.'],
       ['Басқа оқушылар', 'Аты, фотосы, сыныбы және қызығушылықтары. Іздеуден баптауларда шығуға болады.'],
       ['Ата-ана', 'Баладан алған кодты енгізгеннен кейін: профиль, мерзімдерімен сақталған іс-шаралар, достарының аты мен сыныбы. Достарын бала жасыра алады.'],
       ['Мектеп пен мұғалімдер', 'Тек сынып бойынша сандар: қанша оқушы, қаншасы іс-шара сақтап, өтінім бергені. Аттары жоқ.'],
@@ -176,7 +176,7 @@ export const TEXT: Dict<PrivacyText> = {
     stored: 'What is stored',
     storedList: [
       ['Account', 'Name, email and role. With Google sign-in the name and email come from Google. The password is stored as a hash and cannot be read. The sign-in service records the time, IP address and browser.'],
-      ['Profile', 'Grade and interests: events are matched to them. If you choose to add them: photo, bio, goal, level, social links and phone.'],
+      ['Profile', 'Grade and interests: events are matched to them. If you choose to add them: photo, bio, time for a team, goal, level, social links and phone.'],
       ['Events', 'Which events are saved and where an application or participation is marked. Deadline reminders are based on this.'],
       ['Achievements', 'Title, level, place, date and a file that proves it, for example a photo of a certificate.'],
       ['School', 'School, class and the date the student joined.'],
@@ -193,7 +193,7 @@ export const TEXT: Dict<PrivacyText> = {
     ],
     seen: 'Who can see it',
     seenList: [
-      ['Friends', 'The profile without the phone number, and saved events. Events can be hidden in settings.'],
+      ['Friends', 'The profile without the phone number, goal and level, and also saved events. Events can be hidden in settings.'],
       ['Other students', 'Name, photo, grade and interests. You can leave the search in settings.'],
       ['Parent', 'After entering the child’s code: the profile, saved events with deadlines, names and grades of friends. The child can hide friends.'],
       ['School and teachers', 'Only numbers by class: how many students there are, how many saved events and applied. No names.'],

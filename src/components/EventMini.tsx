@@ -6,6 +6,7 @@
 import { EVENT_KIND, daysLeftUntil, formatShortDate, isRunning, kkUntil, type SchoolEvent } from '@/lib/events';
 import type { Language } from '@/lib/i18n';
 import Link from '@/lib/navigation';
+import { glue } from '@/lib/typo';
 import { DaysChip } from './EventCard';
 import { EventCover } from './EventCover';
 
@@ -26,7 +27,7 @@ export function EventMini({
     <>
       <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
+        <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{glue(event.title)}</span>
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-3">
           <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
           <span className="whitespace-nowrap">

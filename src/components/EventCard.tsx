@@ -6,6 +6,8 @@
  *  - «card»: картинка сверху, для сетки.
  *  - «row»: картинка слева, для списков и узких колонок.
  *  - «auto»: строка на телефоне, карточка с картинкой от sm.
+ *  - «wide»: первое событие раздела, когда их одно или два. Лежит во всю
+ *    ширину, с описанием и крупным сроком. Обёртке нужен класс @container.
  *
  * Цвет означает только срочность: плашка срока красная до трёх дней, золотая
  * до недели, спокойная дальше. Вся карточка одна ссылка (растянутая ссылка
@@ -25,12 +27,14 @@ import {
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
+import { glue } from '@/lib/typo';
 import { Icon } from './Icon';
 import { EventCover } from './EventCover';
 
 const TEXT: Dict<{
   days: (n: number) => string;
   lastDay: string;
+  left: (n: number) => string;
   stub: string;
   closed: string;
   past: string;
@@ -45,6 +49,7 @@ const TEXT: Dict<{
   ru: {
     days: (n) => `${n} ${pluralRu(n, 'день', 'дня', 'дней')}`,
     lastDay: 'сегодня',
+    left: (n) => (n === 0 ? 'последний день записи' : `${pluralRu(n, 'день', 'дня', 'дней')} до конца записи`),
     stub: 'до',
     closed: 'Запись закрыта',
     past: 'Прошло',
@@ -59,6 +64,7 @@ const TEXT: Dict<{
   kk: {
     days: (n) => `${n} күн`,
     lastDay: 'бүгін',
+    left: (n) => (n === 0 ? 'тіркелудің соңғы күні' : 'күн тіркелудің соңына дейін'),
     stub: 'дейін',
     closed: 'Тіркеу жабық',
     past: 'Өтті',
@@ -73,6 +79,7 @@ const TEXT: Dict<{
   en: {
     days: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
     lastDay: 'today',
+    left: (n) => (n === 0 ? 'is the last day to sign up' : `${n === 1 ? 'day' : 'days'} left to sign up`),
     stub: 'by',
     closed: 'Sign-up closed',
     past: 'Past',
@@ -193,7 +200,7 @@ function shortDate(iso: string, lang: Language) {
   return `${Number(day) || day} ${month}`;
 }
 
-/* Tailwind видит только целые классы, поэтому три раскладки выписаны полностью. */
+/* Tailwind видит только целые классы, поэтому раскладки выписаны полностью. */
 const LAYOUT = {
   row: {
     card: 'flex gap-3.5 p-2.5 pr-12',
@@ -231,6 +238,19 @@ const LAYOUT = {
     extra: 'max-sm:hidden',
     save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink sm:right-3 sm:top-3 sm:bg-glass sm:text-ink sm:backdrop-blur-md',
   },
+  wide: {
+    card: 'flex gap-3.5 p-2.5 pr-12 sm:flex-col sm:gap-0 sm:p-0 sm:@min-[480px]:flex-row sm:@min-[480px]:gap-6 sm:@min-[480px]:p-3',
+    cover:
+      'w-24 self-stretch rounded-2xl sm:aspect-[16/9] sm:w-full sm:self-auto sm:rounded-b-none sm:rounded-t-[var(--radius-card)] sm:@min-[480px]:aspect-auto sm:@min-[480px]:min-h-[224px] sm:@min-[480px]:w-[42%] sm:@min-[480px]:self-stretch sm:@min-[480px]:rounded-[18px] sm:@min-[1080px]:w-[400px]',
+    badge: 'hidden sm:inline-flex sm:@min-[1080px]:hidden',
+    chip: 'flex sm:hidden',
+    body: 'py-1.5 sm:flex sm:flex-1 sm:flex-col sm:p-5 sm:@min-[480px]:py-3 sm:@min-[480px]:pl-0 sm:@min-[480px]:pr-12 sm:@min-[1080px]:pr-0',
+    title: 'text-[15px] line-clamp-2 sm:text-[17px] sm:line-clamp-3 sm:@min-[480px]:text-[22px] sm:@min-[480px]:tracking-[-0.02em] sm:@min-[1080px]:text-[28px] sm:@min-[1080px]:font-extrabold sm:@min-[1080px]:leading-[1.15]',
+    org: 'hidden sm:line-clamp-1',
+    foot: 'mt-1.5 -mr-9 sm:mr-0 sm:mt-auto sm:pt-4',
+    extra: 'max-sm:hidden',
+    save: 'right-1.5 top-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink sm:right-3 sm:top-3 sm:bg-glass sm:text-ink sm:backdrop-blur-md sm:@min-[480px]:right-4 sm:@min-[480px]:top-4 sm:@min-[480px]:bg-surface-2 sm:@min-[1080px]:right-6 sm:@min-[1080px]:top-6 sm:@min-[1080px]:bg-surface',
+  },
 } as const;
 
 export function EventCard({
@@ -246,7 +266,7 @@ export function EventCard({
   /** null: гость или ещё грузим, вместо кнопки ссылка на вход. */
   saved: boolean | null;
   onToggleSave?: () => void;
-  variant?: 'card' | 'row' | 'auto';
+  variant?: 'card' | 'row' | 'auto' | 'wide';
   /** Картинка перетекает в страницу события. Событие на странице должно быть одно. */
   morph?: boolean;
 }) {
@@ -283,10 +303,13 @@ export function EventCard({
             href={`/events/${event.id}`}
             className="outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand"
           >
-            {event.title}
+            {glue(event.title)}
           </Link>
         </h3>
         {event.organizer && <p className={`mt-1.5 text-[13.5px] text-ink-3 ${css.org}`}>{event.organizer}</p>}
+        {variant === 'wide' && event.description && (
+          <p className="mt-3 hidden max-w-[62ch] text-pretty text-[15px] leading-snug text-ink-2 sm:@min-[480px]:line-clamp-3">{event.description}</p>
+        )}
         <div className={css.foot}>
           <p className="flex items-center gap-1.5 text-[13px] text-ink-2">
             <span className="truncate">
@@ -304,6 +327,17 @@ export function EventCard({
           )}
         </div>
       </div>
+
+      {variant === 'wide' && running && (
+        <p
+          className={`hidden w-[256px] shrink-0 flex-col justify-end rounded-[18px] p-6 sm:@min-[1080px]:flex ${
+            days <= 3 ? 'bg-hot-soft text-hot' : days <= 7 ? 'bg-gold-soft text-ink' : 'bg-surface-2 text-ink'
+          }`}
+        >
+          <span className={`font-extrabold tracking-[-0.05em] ${days === 0 ? 'text-[44px] leading-[0.95] first-letter:uppercase' : 'text-[88px] leading-[0.8]'}`}>{days === 0 ? t.lastDay : days}</span>
+          <span className="mt-3.5 text-[17px] font-bold leading-tight text-ink">{t.left(days)}</span>
+        </p>
+      )}
 
       <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} className={`!absolute z-10 ${css.save}`} />
     </article>

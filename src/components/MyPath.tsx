@@ -35,7 +35,7 @@ import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { canPropose } from '@/lib/roles';
+import { canPropose, isStaff } from '@/lib/roles';
 import { DeadlineCalendar } from './DeadlineCalendar';
 import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
@@ -48,6 +48,7 @@ import { Reveal, SuccessCheck } from './motion';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ENTER } from '@/lib/motion-config';
 import { celebrate } from '@/lib/celebrate';
+import { glue } from '@/lib/typo';
 import { useStore } from './StoreProvider';
 import { Button, ButtonLink, EmptyState, MoreLink, Skeleton } from './ui';
 import { Segmented } from './ui/Segmented';
@@ -95,7 +96,7 @@ const TEXT: Dict<{
   forYouEmpty: string;
   fresh: string;
   freshSub: (n: number) => string;
-  quick: { events: string; archive: string; propose: string; parent: string };
+  quick: { events: string; archive: string; school: string; propose: string; parent: string };
   reminders: string;
   setup: string;
 }> = {
@@ -144,8 +145,8 @@ const TEXT: Dict<{
     forYouEmpty: 'Всё подходящее уже у тебя в списке.',
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
-    quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
-    reminders: 'Напоминания приходят на почту за 7 дней и за 1 день до конца регистрации.',
+    quick: { events: 'Афиша', archive: 'Архив заданий', school: 'Моя школа', propose: 'Предложить событие', parent: 'Код для родителя' },
+    reminders: 'Напоминания приходят на почту за неделю и за день до конца регистрации.',
     setup: 'Настроить',
   },
   kk: {
@@ -193,7 +194,7 @@ const TEXT: Dict<{
     forYouEmpty: 'Саған сайдың бәрі тізімде.',
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
-    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
+    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', school: 'Менің мектебім', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
     reminders: 'Еске салулар поштаға тіркеу аяқталуына 7 күн және 1 күн қалғанда келеді.',
     setup: 'Баптау',
   },
@@ -242,8 +243,8 @@ const TEXT: Dict<{
     forYouEmpty: 'Everything that fits is already on your list.',
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
-    quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
-    reminders: 'Reminders come by email 7 days and 1 day before registration closes.',
+    quick: { events: 'Events', archive: 'Task archive', school: 'My school', propose: 'Suggest an event', parent: 'Code for a parent' },
+    reminders: 'Reminders come by email a week and a day before registration closes.',
     setup: 'Settings',
   },
 };
@@ -624,7 +625,7 @@ function DeadlineHero({
                 <h2 className="text-[22px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[26px]">{t.confirmTitle}</h2>
                 <p className="mt-2 text-[15px] font-semibold text-ink-2">{event.title}</p>
                 <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t.confirmText}</p>
-                <div className="mt-6 flex flex-wrap gap-2.5">
+                <div className="mt-6 flex flex-wrap gap-2.5 max-sm:*:grow">
                   <Button
                     size="lg"
                     onClick={(click) => {
@@ -663,11 +664,11 @@ function DeadlineHero({
                   </div>
                 )}
                 <Link href={`/events/${event.id}`} className="mt-6 block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
-                  {event.title}
+                  {glue(event.title)}
                 </Link>
                 {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
 
-                <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6">
+                <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6 max-sm:*:grow">
                   <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} size="lg">
                     {url ? t.apply : t.openEvent}
                     <Icon name={url ? 'external' : 'arrow-right'} size={17} />
@@ -864,6 +865,7 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
   const items: { href: string; label: string; icon: IconName }[] = [
     { href: '/events', label: t.quick.events, icon: 'calendar' },
     { href: '/archive', label: t.quick.archive, icon: 'folder' },
+    ...(role === 'teacher' || isStaff(role) ? [{ href: '/school', label: t.quick.school, icon: 'school' as IconName }] : []),
     ...(canPropose(role) ? [{ href: '/events/new', label: t.quick.propose, icon: 'plus' as IconName }] : []),
     ...(role === 'student' ? [{ href: '/settings/family', label: t.quick.parent, icon: 'key' as IconName }] : []),
   ];

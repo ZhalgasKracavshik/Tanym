@@ -14,6 +14,7 @@ import type { Dict, Language } from '@/lib/i18n';
 import { LISTING_TYPES, authorRoleText, isFree, priceText, type Listing } from '@/lib/listings';
 import Link from '@/lib/navigation';
 import { pluralRu } from '@/lib/plural';
+import { glue } from '@/lib/typo';
 import { CityArt } from './city/CityArt';
 import { CoverPhoto } from './CoverPhoto';
 import { Icon } from './Icon';
@@ -146,7 +147,7 @@ export function ListingCard({ listing, lang, variant = 'auto', morph = false }: 
             href={`/marketplace/${listing.id}`}
             className="outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand"
           >
-            {listing.title}
+            {glue(listing.title)}
           </Link>
         </h3>
         {author && <p className={`mt-1.5 text-[13.5px] text-ink-3 ${css.author}`}>{author}</p>}

@@ -71,7 +71,7 @@ export function DoneScreen({
         <div className="aj-rise mt-6 rounded-[var(--radius-card)] bg-surface p-5">
           <p className="text-sm font-semibold text-ink-3">{t.studentCode}</p>
           <p className="mt-1 text-[40px] font-extrabold leading-tight tracking-[0.16em] text-ink">{teacher.code}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2 max-sm:*:grow">
             <CopyButton value={teacher.code} label={t.copy} />
             <ButtonLink external variant="soft" href={`https://wa.me/?text=${encodeURIComponent(t.shareText(teacher.className, teacher.code))}`}>
               <Icon name="whatsapp" size={18} />

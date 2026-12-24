@@ -9,6 +9,7 @@ import Link from '@/lib/navigation';
 import { pluralRu } from '@/lib/plural';
 import type { ArchiveEntry } from '@/lib/supabase/archive';
 import type { Difficulty } from '@/lib/types';
+import { glue } from '@/lib/typo';
 import { Icon } from '../Icon';
 import { Booklet } from './Booklet';
 
@@ -80,7 +81,7 @@ export function MaterialCard({ entry, solved, lang }: { entry: ArchiveEntry; sol
             className="outline-none after:absolute after:inset-0 after:z-[1] after:rounded-[var(--radius-card)] focus-visible:after:ring-2 focus-visible:after:ring-brand"
           >
             <span className="sr-only">{`${[category, entry.year].filter(Boolean).join(' ')}. `}</span>
-            {entry.title}
+            {glue(entry.title)}
           </Link>
         </h2>
         {audience && <p className="mt-1.5 text-[14px] leading-snug text-ink-2">{audience}</p>}
