@@ -85,10 +85,7 @@ const TEXT: Dict<{
 export function memberSince(iso: string, lang: Language): string {
   const month = dateFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Almaty' }).format(new Date(iso));
   // Родительный падеж месяца даёт только формат с числом: число отрезаем.
-  const bare =
-    lang === 'kk'
-      ? month.replace(/ ж\. \d+ /, ' жылдың ')
-      : month.replace(/^\d+\s/, '').replace(/\s?г\.$/, '');
+  const bare = lang === 'kk' ? month.replace(/ ж\. \d+ /, ' жылдың ') : month.replace(/^\d+\s/, '');
   return TEXT[lang].since(bare);
 }
 

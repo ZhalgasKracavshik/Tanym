@@ -14,7 +14,7 @@
 
 import { use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import Link, { useLocale } from '@/lib/navigation';
+import Link, { useLocale, useSearchParams } from '@/lib/navigation';
 import { dateFormat } from '@/lib/dateFormat';
 import { isStaff } from '@/lib/roles';
 import { shareLink } from '@/lib/share';
@@ -347,7 +347,8 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
   */
   const [row, setRow] = useState<EventRow | null | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editing, setEditing] = useState(false);
+  // Из «Моих публикаций» отклонённое событие открывается сразу на правке.
+  const [editing, setEditing] = useState(useSearchParams().get('edit') === '1');
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -423,10 +424,22 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
   // Форма длиннее страницы события: и туда, и обратно начинаем сверху.
   function showEditor(open: boolean) {
     setEditing(open);
+    // Форма закрыта: перезагрузка не должна открыть её снова.
+    if (!open && window.location.search) window.history.replaceState(null, '', window.location.pathname);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (editing && profile) {
+  /*
+    Правка доступна администратору и автору, пока событие на проверке или
+    отклонено (исправленное уходит на проверку снова), — ровно тем, кого
+    пропускает политика UPDATE в базе. Показать кнопку шире политики значило
+    бы обещать действие, которое закончится отказом.
+  */
+  const canEdit =
+    profile !== null &&
+    (isStaff(profile.role) || (profile.id === row.admin_id && (row.status === 'pending' || row.status === 'rejected')));
+
+  if (editing && canEdit) {
     const event = rowToEvent(row);
     return (
       <div className="mx-auto max-w-[1180px] px-4 pb-5 pt-5 sm:px-6 lg:py-10">
@@ -445,16 +458,6 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
       </div>
     );
   }
-
-  /*
-    Правка доступна администратору и автору, пока событие на проверке или
-    отклонено (исправленное уходит на проверку снова), — ровно тем, кого
-    пропускает политика UPDATE в базе. Показать кнопку шире политики значило
-    бы обещать действие, которое закончится отказом.
-  */
-  const canEdit =
-    profile !== null &&
-    (isStaff(profile.role) || (profile.id === row.admin_id && (row.status === 'pending' || row.status === 'rejected')));
 
   return (
     <EventBody

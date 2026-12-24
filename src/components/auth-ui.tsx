@@ -14,12 +14,10 @@ import { useLang, type Dict } from '@/lib/i18n';
 import { PASSWORD_TEXT, passwordRules, type PasswordRule } from '@/lib/security/password';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { AuthBar } from './AuthBar';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { homeHref } from './nav';
-import { Logo } from './Logo';
-import { LanguageMenu, LanguageSwitch } from './Switches';
-import { ThemeToggle } from './ThemeToggle';
 import { CityArt } from './city/CityArt';
 import { LiveCity } from './city/LiveCity';
 import { Alert, Button, ButtonLink, IconButton } from './ui';
@@ -99,25 +97,6 @@ const TEXT: Dict<{
 /** Город растёт на глазах: один и тот же ракурс, что и на картинке под ним. */
 const CITY_VIEW = { angle: 0.62, incline: 0.5, zoom: 1.7, aim: [0, 3.6, 0] as [number, number, number] };
 const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
-
-/** Шапка экранов без меню: логотип, язык и тема. Сюда же своё действие (выход). */
-export function AuthBar({ children }: { children?: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 px-4 pt-3 sm:px-8 sm:pt-5">
-      <Link
-        href="/"
-        data-press
-        className="mr-auto flex h-11 items-center rounded-xl px-1 outline-none focus-visible:ring-2 focus-visible:ring-brand"
-      >
-        <Logo size={27} className="text-ink" />
-      </Link>
-      <LanguageSwitch className={children ? 'max-[419px]:hidden' : 'max-[359px]:hidden'} />
-      <LanguageMenu className={children ? 'min-[420px]:hidden' : 'min-[360px]:hidden'} />
-      <ThemeToggle className="!bg-transparent hover:!bg-surface-2" />
-      {children}
-    </div>
-  );
-}
 
 /** Живой город во всю высоту справа от формы. Только широкий экран. */
 export function CityPanel({ children }: { children: ReactNode }) {

@@ -1,17 +1,15 @@
-import type { Metadata } from 'next';
-import { SITE_NAME } from '@/lib/site';
-import { localeAlternates } from '@/lib/locale';
+import type { ReactNode } from 'react';
+import { sectionMetadata } from '@/lib/pageTitles';
 
-export async function generateMetadata({ params }: LayoutProps<'/[lang]/events'>): Promise<Metadata> {
-  const { lang } = await params;
-  return {
-  title: `Афиша олимпиад, конкурсов и курсов для школьников — ${SITE_NAME}`,
-  description:
-    'Олимпиады, конкурсы, хакатоны и курсы для школьников Казахстана с датой окончания регистрации. Фильтр по классу, напоминания о дедлайнах.',
-  alternates: localeAlternates('/events', lang),
-  };
-}
+export const generateMetadata = sectionMetadata('events', {
+  path: '/events',
+  description: {
+    ru: 'Олимпиады, конкурсы, хакатоны и курсы для школьников Казахстана с датой окончания регистрации. Фильтр по классу, напоминания о дедлайнах.',
+    kk: 'Қазақстан оқушыларына арналған олимпиадалар, байқаулар, хакатондар мен курстар тіркелу мерзімімен. Сынып бойынша сүзгі, мерзім туралы еске салулар.',
+    en: 'Olympiads, contests, hackathons and courses for school students in Kazakhstan, each with its registration deadline. Filter by grade, get reminders.',
+  },
+});
 
-export default function EventsLayout({ children }: LayoutProps<'/[lang]/events'>) {
+export default function EventsLayout({ children }: { children: ReactNode }) {
   return children;
 }

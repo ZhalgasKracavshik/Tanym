@@ -10,8 +10,6 @@ import { SUPPORT_CONTACT } from '@/lib/site';
 
 const TEXT: Dict<string> = { ru: 'Написать нам', kk: 'Бізге жазу', en: 'Write to us' };
 
-export const hasSupport = contactActions(SUPPORT_CONTACT).length > 0;
-
 export function SupportLink({
   message = '',
   label,

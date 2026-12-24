@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { isUrlLocale, languageFromLocale, withLocale } from '@/lib/locale';
 import { almatyDateIso } from '@/lib/date';
+import { sectionMetadata } from '@/lib/pageTitles';
 import { createClient } from '@/lib/supabase/server';
 import { cityHistory, type CityEvent } from '@/lib/city';
 import { LoadFailed } from '@/components/LoadFailed';
@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import City from '../City';
 import { copy } from '../copy';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const generateMetadata = sectionMetadata('city');
 
 export default async function CityPage({ params }: PageProps<'/[lang]/city'>) {
   const { lang } = await params;

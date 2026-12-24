@@ -97,9 +97,7 @@ const monthName = (language: Language, month: string, style: 'long' | 'short' = 
 
 /** Дата словами: так она читается без расшифровки. */
 export function spellDate(language: Language, iso: string): string {
-  return dateFormat(language, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(toDate(iso))
-    .replace(/\s?г\.$/, '');
+  return dateFormat(language, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(toDate(iso));
 }
 
 export function DateField({

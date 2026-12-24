@@ -1,13 +1,7 @@
-import type { Metadata } from 'next';
 import { SchoolHub } from '@/components/school/SchoolHub';
-import { SITE_NAME } from '@/lib/site';
+import { sectionMetadata } from '@/lib/pageTitles';
 
-const TITLE = { ru: 'Школа', kz: 'Мектеп', en: 'School' } as const;
-
-export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
-  const { lang } = await params;
-  return { title: `${TITLE[lang as keyof typeof TITLE] ?? TITLE.ru} | ${SITE_NAME}`, robots: { index: false } };
-}
+export const generateMetadata = sectionMetadata('school');
 
 export default function SchoolPage() {
   return (

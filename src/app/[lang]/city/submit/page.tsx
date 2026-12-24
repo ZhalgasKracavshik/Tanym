@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { LoadFailed } from '@/components/LoadFailed';
 import { BackLink } from '@/components/ui';
@@ -6,12 +5,13 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { CITY_CATEGORIES } from '@/lib/city';
 import { almatyDateIso } from '@/lib/date';
 import { isUrlLocale, languageFromLocale, withLocale } from '@/lib/locale';
+import { sectionMetadata } from '@/lib/pageTitles';
 import { createClient } from '@/lib/supabase/server';
 import { copy } from '../copy';
 import Submissions, { type Submission } from './Submissions';
 import { labels } from './labels';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const generateMetadata = sectionMetadata('achievements');
 
 export default async function SubmitPage({ params, searchParams }: PageProps<'/[lang]/city/submit'>) {
   const { lang } = await params;

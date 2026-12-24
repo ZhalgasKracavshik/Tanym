@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/navigation';
+import { AuthBar } from './AuthBar';
 import { SiteHeader } from './SiteHeader';
 import { SiteTopbar } from './SiteTopbar';
 import { CommandPalette } from './CommandPalette';
@@ -83,8 +84,10 @@ const SHELLESS_ROUTES = [
   // Второй фактор админа — экран входа, а не страница приложения.
   '/mfa',
   '/for-centers',
-  '/privacy',
 ];
+
+/** О данных читают до регистрации и посреди неё: ни мастер, ни создание профиля эту страницу не заслоняют. */
+const PRIVACY = '/privacy';
 
 /**
  * Регистрация считается незавершённой, пока у ученика нет класса обучения
@@ -139,10 +142,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   */
   useEffect(() => {
     if (loading || !hydrated) return;
-    // Экраны без оболочки (сброс пароля, второй фактор, политика) не
+    // Экраны без оболочки (сброс пароля, второй фактор) и страницу о данных не
     // перехватываем: иначе ссылка из письма для сброса пароля сразу
     // уводила в онбординг, и пароль так и не менялся.
-    if (isShellless) return;
+    if (isShellless || pathname === PRIVACY) return;
     if (onboardingPending && pathname !== '/onboarding') {
       // Приглашение друга или школы открывают и до мастера: после него
       // возвращаем туда же, а не на первую страницу.
@@ -204,6 +207,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     компонент, что решает эту задачу на лендинге, и он написан так, чтобы
     работать сам по себе, без обвязки конкретной страницы.
   */
+  if (pathname === PRIVACY && (pendingRoleChoice || onboardingPending)) {
+    return (
+      <>
+        <AuthBar />
+        <main className="flex-1">{children}</main>
+      </>
+    );
+  }
+
   if (pendingRoleChoice) {
     return (
       <main className="flex flex-1 items-center justify-center px-6 py-24">

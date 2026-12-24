@@ -20,7 +20,12 @@ const KK_WEEKDAYS: Record<string, [string, string]> = {
 };
 
 export function dateFormat(language: Language, options: Intl.DateTimeFormatOptions): { format: (date: Date) => string } {
-  if (language !== 'kk') return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'ru-RU', options);
+  if (language === 'en') return new Intl.DateTimeFormat('en-GB', options);
+  if (language === 'ru') {
+    const russian = new Intl.DateTimeFormat('ru-RU', options);
+    // «24 декабря 2026 г.» в интерфейсе читается канцелярски: год понятен и без «г.».
+    return { format: (date) => russian.format(date).replace(/\sг\.(?=$|,|\s)/, '') };
+  }
 
   const numeric = new Intl.DateTimeFormat('en-US', {
     timeZone: options.timeZone,

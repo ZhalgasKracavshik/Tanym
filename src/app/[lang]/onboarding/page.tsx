@@ -22,7 +22,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AuthBar, CityPanel, PanelText, PanelTitle } from '@/components/auth-ui';
+import { AuthBar } from '@/components/AuthBar';
+import { CityPanel, PanelText, PanelTitle } from '@/components/auth-ui';
 import { EventMini } from '@/components/EventMini';
 import { Icon, type IconName } from '@/components/Icon';
 import { InterestPicker } from '@/components/InterestPicker';

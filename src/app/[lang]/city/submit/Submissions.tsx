@@ -237,7 +237,7 @@ function History({ language, rows, onFix, onNew }: { language: Language; rows: S
                   <p className="mt-1 text-sm leading-snug text-ink-3">
                     {`${LEVEL_TITLES[row.level][language]}, ${PLACE_TITLES[row.place][language].toLowerCase()}`}
                     <br />
-                    <time dateTime={row.happened_on}>{dates.format(new Date(row.happened_on)).replace(/\s?г\.$/, '')}</time>
+                    <time dateTime={row.happened_on}>{dates.format(new Date(row.happened_on))}</time>
                   </p>
                   {row.status === 'approved' && (
                     <p className="mt-2.5 inline-flex min-h-8 items-center rounded-full bg-gold-soft px-3 text-sm font-bold text-gold-ink">

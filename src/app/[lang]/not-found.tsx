@@ -1,46 +1,46 @@
 'use client';
 
 import { ErrorScreen } from '@/components/ErrorScreen';
+import { homeHref } from '@/components/nav';
 import { ButtonLink } from '@/components/ui';
-import { Icon } from '@/components/Icon';
 import { useLang, type Dict } from '@/lib/i18n';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
 const TEXT: Dict<{ title: string; text: string; events: string; home: string }> = {
   ru: {
-    title: 'Такой страницы нет',
-    text: 'Возможно, ссылка устарела или раздел пока закрыт. Олимпиады и конкурсы — в афише.',
+    title: 'Здесь ничего нет',
+    text: 'Ссылка устарела, или в адресе опечатка. Олимпиады, конкурсы и курсы собраны в афише.',
     events: 'Открыть афишу',
     home: 'На главную',
   },
   kk: {
-    title: 'Мұндай бет жоқ',
-    text: 'Сілтеме ескірген немесе бөлім әзірге жабық болуы мүмкін. Олимпиадалар мен байқаулар — афишада.',
+    title: 'Мұнда ештеңе жоқ',
+    text: 'Сілтеме ескірген немесе мекенжайда қате бар. Олимпиадалар, байқаулар мен курстар афишада жиналған.',
     events: 'Афишаны ашу',
     home: 'Басты бетке',
   },
   en: {
-    title: 'Page not found',
-    text: 'The link may be outdated or the section is closed for now. Olympiads and contests are on the board.',
-    events: 'Open the board',
+    title: 'Nothing here',
+    text: 'The link is out of date or the address has a typo. Olympiads, contests and courses are all in Events.',
+    events: 'Open events',
     home: 'Home',
   },
 };
 
 export default function NotFound() {
   const t = TEXT[useLang()];
+  const { profile } = useSchoolAuth();
   return (
     <ErrorScreen
       icon="compass"
-      kicker="404"
       title={t.title}
       text={t.text}
       actions={
         <>
-          <ButtonLink href="/events">
-            <Icon name="calendar" size={16} />
+          <ButtonLink href="/events" size="lg">
             {t.events}
           </ButtonLink>
-          <ButtonLink href="/" variant="secondary">
+          <ButtonLink href={profile ? homeHref(profile.role) : '/'} size="lg" variant="secondary" className="!bg-surface hover:!bg-line">
             {t.home}
           </ButtonLink>
         </>

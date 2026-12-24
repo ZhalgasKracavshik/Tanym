@@ -13,6 +13,7 @@
 | `bake.py` | считает мягкий свет в Cycles и пакует `public/city/m/*.bin` |
 | `look.py`, `covers.py`, `covers.json` | картинки `public/city/*.webp` |
 | `blend.py` | сохраняет весь город одним файлом `.blend` |
+| `share.mjs` | картинки для ссылок в чатах `public/og*.jpg` на трёх языках |
 
 ```bash
 node scripts/city3d/export.mjs /tmp/city/dump
