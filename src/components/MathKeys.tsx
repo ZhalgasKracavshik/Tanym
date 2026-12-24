@@ -97,7 +97,7 @@ export function MathKeys({
           // Фокус остаётся в поле: иначе на телефоне после каждого знака пряталась бы клавиатура.
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => press(key)}
-          className="h-9 min-w-10 shrink-0 rounded-[12px] bg-surface-2 px-2 font-[family-name:var(--font-math)] text-[17px] text-ink outline-none [--press:.88] hover:bg-line focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:h-11 pointer-coarse:min-w-11"
+          className="h-9 min-w-10 shrink-0 rounded-[12px] bg-surface-2 px-2 text-[17px] font-semibold text-ink outline-none [--press:.88] hover:bg-line focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:h-11 pointer-coarse:min-w-11"
         >
           {key.label}
         </button>

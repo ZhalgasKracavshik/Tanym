@@ -41,6 +41,7 @@ import { createClient } from '@/lib/supabase/client';
 import { forgetListing, knownListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useMedia } from '@/lib/useMedia';
+import { isUuid } from '@/lib/uuid';
 
 interface PageText {
   crumbs: string;
@@ -236,7 +237,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   const wide = useMedia('(min-width: 1024px)');
 
   // undefined: ещё грузим, null: такой строки нет.
-  const [row, setRow] = useState<ListingRow | null | undefined>(undefined);
+  const [row, setRow] = useState<ListingRow | null | undefined>(() => (isUuid(id) ? undefined : null));
   const [refreshKey, setRefreshKey] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   // Из «Контента» объявление открывается сразу на правке.
@@ -244,6 +245,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   const [preview] = useState(() => knownListing(id));
 
   useEffect(() => {
+    if (!isUuid(id)) return;
     let cancelled = false;
     createClient()
       .from('published_listings')
@@ -481,7 +483,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
         {spare && (
           <a
             href={spare.href}
-            target="_blank"
+            target={spare.kind === 'phone' || spare.kind === 'email' ? undefined : '_blank'}
             rel="noopener noreferrer nofollow"
             data-press
             aria-label={t.actions[spare.kind]}

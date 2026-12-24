@@ -9,7 +9,7 @@
  * не меняя: политика на event_saves даёт ему только чтение.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient } from './client';
 import { useSchoolAuth } from './useSchoolAuth';
 import { rowToEvent, type PublishedEventRow, type SaveStatus } from './events';
@@ -163,12 +163,78 @@ export function useFamily() {
   return { members: list, failed: failed && !list, saves, reload, unlink };
 }
 
-/** Новый код для родителя. Прежний неиспользованный код при этом гаснет. */
-export async function createParentInvite(): Promise<{ code: string; expiresAt: string } | null> {
-  const { data, error } = await createClient().rpc('create_parent_invite').single();
-  if (error || !data) return null;
-  const row = data as { code: string; expires_at: string };
-  return { code: row.code, expiresAt: row.expires_at };
+export interface ParentInvite {
+  code: string;
+  expiresAt: string;
+}
+
+/** Столько код живёт в базе (create_parent_invite). */
+const INVITE_LIFE_MS = 24 * 60 * 60 * 1000;
+const INVITE_PREFIX = 'altynjol:parent-code:';
+const invites = new Map<string, ParentInvite>();
+const inviteListeners = new Set<() => void>();
+
+function subscribeInvites(listener: () => void) {
+  inviteListeners.add(listener);
+  return () => inviteListeners.delete(listener);
+}
+
+/** Код, который ещё действует. Один и тот же объект, пока код не сменился. */
+function keptInvite(userId: string): ParentInvite | null {
+  let kept = invites.get(userId);
+  if (!kept) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(INVITE_PREFIX + userId) ?? 'null') as Partial<ParentInvite> | null;
+      if (!saved?.code || !saved.expiresAt) return null;
+      kept = { code: saved.code, expiresAt: saved.expiresAt };
+      invites.set(userId, kept);
+    } catch {
+      return null;
+    }
+  }
+  return Date.parse(kept.expiresAt) > Date.now() ? kept : null;
+}
+
+/**
+ * Код для родителя, созданный в этой вкладке.
+ *
+ * База показывает код один раз, а новый гасит прежний. Поэтому ученик,
+ * который вернулся из WhatsApp, должен увидеть отправленный код, а не
+ * кнопку «Создать». Код пропадает сам, когда истёк или когда по нему
+ * уже привязался родитель.
+ */
+export function useParentInvite(parents: FamilyMember[] | null) {
+  const { profile } = useSchoolAuth();
+  const userId = profile?.id ?? null;
+  const kept = useSyncExternalStore(
+    subscribeInvites,
+    () => (userId ? keptInvite(userId) : null),
+    () => null,
+  );
+  const created = kept ? Date.parse(kept.expiresAt) - INVITE_LIFE_MS : 0;
+  const used = parents?.some((parent) => Date.parse(parent.linkedAt) > created);
+
+  /** Новый код. Прежний неиспользованный при этом гаснет. */
+  const create = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
+    const { data, error } = await createClient().rpc('create_parent_invite').single();
+    if (error || !data) {
+      console.error('create_parent_invite:', error?.message);
+      return false;
+    }
+    const row = data as { code: string; expires_at: string };
+    const next: ParentInvite = { code: row.code, expiresAt: row.expires_at };
+    invites.set(userId, next);
+    try {
+      sessionStorage.setItem(INVITE_PREFIX + userId, JSON.stringify(next));
+    } catch {
+      // Хранилище закрыто: код доживёт до перезагрузки страницы.
+    }
+    inviteListeners.forEach((listener) => listener());
+    return true;
+  }, [userId]);
+
+  return { invite: used ? null : kept, create };
 }
 
 /** Родитель добавляет ещё одного ребёнка по коду. Возвращает имя ребёнка или код ошибки. */

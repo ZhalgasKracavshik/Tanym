@@ -16,6 +16,7 @@ import type { Dict } from '@/lib/i18n';
 import { isStaff, type SchoolRole } from '@/lib/roles';
 import { storageObjectName } from '@/lib/storageKey';
 import { createClient } from '@/lib/supabase/client';
+import { isRefused, NO_RIGHTS } from '@/lib/supabase/refusal';
 import { extractTasks, type Extraction } from '@/lib/taskExtraction';
 import type { Difficulty } from '@/lib/types';
 import { useDraft } from '@/lib/useDraft';
@@ -448,7 +449,7 @@ export function MaterialForm({
       if (error) {
         console.error('archive-materials', error.message);
         setSending(false);
-        toast.error(t.uploadError, { duration: 8000 });
+        toast.error(isRefused(error) ? NO_RIGHTS[language].send : t.uploadError, { duration: 8000 });
         return;
       }
       uploaded.current = { file, path };
@@ -474,7 +475,7 @@ export function MaterialForm({
     if (error || !data?.length) {
       if (error) console.error('archive_materials', error.message);
       setSending(false);
-      toast.error(t.failed, { duration: 8000 });
+      toast.error(isRefused(error) ? NO_RIGHTS[language].send : t.failed, { duration: 8000 });
       return;
     }
     const id = data[0].id as string;

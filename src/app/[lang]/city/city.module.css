@@ -10,7 +10,6 @@
 :global(html):has(.city[open]) {
   --toast-lift: 72px;
   overflow: hidden;
-  scrollbar-gutter: auto;
 }
 
 .city {

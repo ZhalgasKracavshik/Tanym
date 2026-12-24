@@ -63,6 +63,8 @@ export interface ServerSchoolClass {
 }
 
 export interface ServerProfileResult {
+  /** Кто вошёл. Есть и тогда, когда профиля ещё нет. */
+  userId: string | null;
   profile: ServerProfile | null;
   email: string | null;
   /** Подтверждена ли почта — показывается в настройках. */
@@ -86,7 +88,7 @@ export async function getServerProfile(): Promise<ServerProfileResult> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return { profile: null, email: null, emailConfirmed: false, schoolClass: null, failed: false };
+  if (!user) return { userId: null, profile: null, email: null, emailConfirmed: false, schoolClass: null, failed: false };
 
   /*
     Свой профиль читается функцией с правами владельца, а не обычным
@@ -126,6 +128,7 @@ export async function getServerProfile(): Promise<ServerProfileResult> {
   }
 
   return {
+    userId: user.id,
     profile,
     email: user.email ?? null,
     emailConfirmed: user.email_confirmed_at !== null && user.email_confirmed_at !== undefined,

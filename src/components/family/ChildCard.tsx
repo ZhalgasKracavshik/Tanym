@@ -176,12 +176,12 @@ function Picks({ child, events, lang, title }: { child: FamilyMember; events: Sc
       )}
       <div className="mt-auto flex flex-wrap gap-2 pt-5">
         {fits.length > 0 && (
-          <ButtonLink external size="lg" variant="soft" className="flex-1 basis-52" href={whatsapp(t.picksMessage(firstName(child.name), lines.join('\n'), `${SITE_URL}/${locale}/events`))}>
+          <ButtonLink external size="lg" variant="soft" className="flex-auto whitespace-nowrap" href={whatsapp(t.picksMessage(firstName(child.name), lines.join('\n'), `${SITE_URL}/${locale}/events`))}>
             <Icon name="whatsapp" size={20} />
             {t.sendPicks}
           </ButtonLink>
         )}
-        <ButtonLink size="lg" variant="secondary" className="flex-1 basis-32" href="/events">
+        <ButtonLink size="lg" variant="secondary" className="flex-auto whitespace-nowrap" href="/events">
           {t.toEvents}
         </ButtonLink>
       </div>

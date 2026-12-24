@@ -22,6 +22,7 @@ import { isStaff } from '@/lib/roles';
 import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
 import { eventsChanged } from '@/lib/supabase/events';
+import { isRefused, NO_RIGHTS } from '@/lib/supabase/refusal';
 import { useDraft } from '@/lib/useDraft';
 import { EventCard } from './EventCard';
 import { useStore } from './StoreProvider';
@@ -390,9 +391,9 @@ export function EventForm({
     setSending(true);
     const supabase = createClient();
     const paths = await uploadPhotos(supabase, profile.id, draft.photos);
-    if (!paths) {
+    if (typeof paths === 'string') {
       setSending(false);
-      toast.error(t.photoError);
+      toast.error(paths === 'refused' ? NO_RIGHTS[language].photo : t.photoError, { duration: 8000 });
       return;
     }
 
@@ -434,15 +435,18 @@ export function EventForm({
             ...row,
             admin_id: profile.id,
             status: staff ? 'approved' : 'pending',
-            // Модератор публикует то, что сверил сам: дата проверки ставится сразу.
-            ...(staff ? { verified_at: today } : {}),
+            // Администратор публикует то, что сверил сам: дата проверки ставится сразу. От модератора база её не принимает.
+            ...(profile.role === 'admin' ? { verified_at: today } : {}),
           })
           .select('id');
     setSending(false);
 
     if (error || !data?.length) {
       if (error) console.error('published_events', error.message);
-      toast.error(error ? (/too_many_proposals/.test(error.message) ? t.tooMany : t.failed) : t.denied, { duration: 8000 });
+      toast.error(
+        !error ? t.denied : /too_many_proposals/.test(error.message) ? t.tooMany : isRefused(error) ? NO_RIGHTS[language].send : t.failed,
+        { duration: 8000 },
+      );
       return;
     }
     finish();

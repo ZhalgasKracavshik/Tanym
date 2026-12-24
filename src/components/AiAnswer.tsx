@@ -138,7 +138,7 @@ function renderInline(spans: Inline[], keyPrefix: string, codeClass: string) {
             'rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-brand-ink ' + codeClass
           }
         >
-          <MathText plain>{span.text}</MathText>
+          <MathText>{span.text}</MathText>
         </code>
       );
     }

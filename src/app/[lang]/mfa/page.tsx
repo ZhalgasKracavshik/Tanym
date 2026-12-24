@@ -22,11 +22,13 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { safeNextPath } from '@/lib/security/redirect';
 import { useLang, type Dict } from '@/lib/i18n';
 import { AuthShell, FormMessage, SubmitButton } from '@/components/auth-ui';
-import { Button, Skeleton } from '@/components/ui';
+import { Icon } from '@/components/Icon';
+import { Button, ButtonLink, Skeleton } from '@/components/ui';
 import { CodeField } from '@/components/ui/CodeField';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { revealFirstError } from '@/components/ui/fields';
 import { SITE_NAME } from '@/lib/site';
+import { PHONE, useMedia } from '@/lib/useMedia';
 
 type Mode = 'loading' | 'enroll' | 'verify' | 'error';
 
@@ -38,8 +40,12 @@ const TEXT: Dict<{
   verifyTitle: string;
   verifySubtitle: string;
   step1: string;
+  step1Phone: string;
+  openApp: string;
   step2: string;
   manualKey: string;
+  manualKeyPhone: string;
+  scanInstead: string;
   code: string;
   codeHint: string;
   submit: string;
@@ -51,14 +57,18 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'Админка под двумя ключами',
-    heroText: `Пароль может утечь, код из телефона нет. Без него никто не опубликует событие от имени ${SITE_NAME} и не увидит почты учеников.`,
+    heroText: `Пароль может утечь, код из телефона нет. Без него никто не опубликует событие от имени ${SITE_NAME}.`,
     enrollTitle: 'Подключите приложение-аутентификатор',
     enrollSubtitle: 'Это нужно один раз. Потом при входе в админку понадобится только код.',
     verifyTitle: 'Код из приложения',
     verifySubtitle: `Откройте приложение-аутентификатор и введите шесть цифр для ${SITE_NAME}.`,
     step1: '1. Откройте Google Authenticator, Microsoft Authenticator или 2FAS и отсканируйте QR-код.',
+    step1Phone: `1. Добавьте ${SITE_NAME} в приложение с кодами: Google Authenticator, Microsoft Authenticator, 2FAS или «Пароли» на iPhone.`,
+    openApp: 'Открыть приложение',
     step2: '2. Введите шесть цифр, которые покажет приложение.',
     manualKey: 'Не сканируется? Введите ключ вручную:',
+    manualKeyPhone: 'Не открылось? Введите ключ вручную:',
+    scanInstead: 'Коды на другом телефоне? Показать QR-код',
     code: 'Код из приложения',
     codeHint: 'Код меняется каждые 30 секунд.',
     submit: 'Подтвердить',
@@ -70,14 +80,18 @@ const TEXT: Dict<{
   },
   kk: {
     heroTitle: 'Әкімші бөлімі екі кілтпен',
-    heroText: `Құпия сөз жылыстауы мүмкін, ал телефондағы код жылыстамайды. Онсыз ешкім ${SITE_NAME} атынан іс-шара жарияламайды және оқушылардың поштасын көрмейді.`,
+    heroText: `Құпия сөз жылыстауы мүмкін, телефондағы код жылыстамайды. Онсыз ешкім ${SITE_NAME} атынан жариялай алмайды.`,
     enrollTitle: 'Аутентификатор қосымшасын қосыңыз',
     enrollSubtitle: 'Мұны бір рет қана жасайсыз. Кейін әкімші бөліміне кіргенде тек код керек болады.',
     verifyTitle: 'Қосымшадағы код',
     verifySubtitle: `Аутентификаторды ашып, ${SITE_NAME} үшін алты санды енгізіңіз.`,
     step1: '1. Google Authenticator, Microsoft Authenticator немесе 2FAS ашып, QR-кодты сканерлеңіз.',
+    step1Phone: `1. Код қосымшасына ${SITE_NAME} сайтын қосыңыз: Google Authenticator, Microsoft Authenticator, 2FAS немесе iPhone-дағы Passwords («Пароли»).`,
+    openApp: 'Қосымшаны ашу',
     step2: '2. Қосымша көрсеткен алты санды енгізіңіз.',
     manualKey: 'Сканерленбей ме? Кілтті қолмен енгізіңіз:',
+    manualKeyPhone: 'Ашылмады ма? Кілтті қолмен енгізіңіз:',
+    scanInstead: 'Кодтар басқа телефонда ма? QR-кодты көрсету',
     code: 'Қосымшадағы код',
     codeHint: 'Код әр 30 секунд сайын өзгереді.',
     submit: 'Растау',
@@ -89,14 +103,18 @@ const TEXT: Dict<{
   },
   en: {
     heroTitle: 'Admin under two keys',
-    heroText: `A password can leak, the code on your phone cannot. Without it nobody can publish an event as ${SITE_NAME} or see student emails.`,
+    heroText: `A password can leak, the code on your phone cannot. Without it nobody can publish an event as ${SITE_NAME}.`,
     enrollTitle: 'Connect an authenticator app',
     enrollSubtitle: 'You do this once. After that only a code is needed to open the admin panel.',
     verifyTitle: 'Code from your app',
     verifySubtitle: `Open your authenticator app and enter the six digits for ${SITE_NAME}.`,
     step1: '1. Open Google Authenticator, Microsoft Authenticator or 2FAS and scan the QR code.',
+    step1Phone: `1. Add ${SITE_NAME} to an app that makes codes: Google Authenticator, Microsoft Authenticator, 2FAS or Passwords on iPhone.`,
+    openApp: 'Open the app',
     step2: '2. Enter the six digits the app shows.',
     manualKey: "Can't scan? Enter the key manually:",
+    manualKeyPhone: "Didn't open? Enter the key manually:",
+    scanInstead: 'Codes on another phone? Show the QR code',
     code: 'Code from the app',
     codeHint: 'The code changes every 30 seconds.',
     submit: 'Confirm',
@@ -119,6 +137,9 @@ function MfaForm() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
+  /** Адрес otpauth://: на телефоне он сам открывает приложение с кодами. */
+  const [appLink, setAppLink] = useState<string | null>(null);
+  const phone = useMedia(PHONE);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -162,6 +183,7 @@ function MfaForm() {
       setFactorId(enrolled.id);
       setQr(enrolled.totp.qr_code);
       setSecret(enrolled.totp.secret);
+      setAppLink(enrolled.totp.uri.startsWith('otpauth://') ? enrolled.totp.uri : null);
       setMode('enroll');
     }
     void load();
@@ -201,6 +223,11 @@ function MfaForm() {
   }
 
   const enrolling = mode === 'enroll';
+  // Свой же экран телефоном не отсканировать: там главное — кнопка в приложение.
+  const viaApp = phone && appLink !== null;
+  // Белая подложка и в тёмной теме: иначе камера не прочитает код.
+  // eslint-disable-next-line @next/next/no-img-element -- QR приходит data-URL от Supabase
+  const qrCode = qr && <img src={qr} alt="QR" width={200} height={200} className="mx-auto rounded-[24px] bg-white p-3" />;
 
   return (
     <AuthShell
@@ -234,16 +261,30 @@ function MfaForm() {
         >
           {enrolling && qr && (
             <div className="space-y-4 text-[15px] leading-relaxed text-ink-2">
-              <p>{t.step1}</p>
-              {/* Белая подложка и в тёмной теме: иначе камера не прочитает код. */}
-              {/* eslint-disable-next-line @next/next/no-img-element -- QR приходит data-URL от Supabase */}
-              <img src={qr} alt="QR" width={200} height={200} className="mx-auto rounded-[24px] bg-white p-3" />
+              <p>{viaApp ? t.step1Phone : t.step1}</p>
+              {viaApp ? (
+                <ButtonLink external href={appLink} variant="soft" size="lg" className="w-full">
+                  <Icon name="shieldCheck" size={19} />
+                  {t.openApp}
+                </ButtonLink>
+              ) : (
+                qrCode
+              )}
               {secret && (
                 <div className="rounded-[20px] bg-surface p-4">
-                  <p className="text-sm text-ink-3">{t.manualKey}</p>
+                  <p className="text-sm text-ink-3">{viaApp ? t.manualKeyPhone : t.manualKey}</p>
                   <code className="mt-1 block break-all font-sans text-[15px] font-bold tracking-[0.06em] text-ink">{secret}</code>
                   <CopyButton value={secret} size="sm" className="mt-3" />
                 </div>
+              )}
+              {viaApp && (
+                <details className="group">
+                  <summary className="tap flex cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-bold text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-details-marker]:hidden">
+                    {t.scanInstead}
+                    <Icon name="chevron-down" size={16} className="shrink-0 transition-transform duration-200 group-open:rotate-180" />
+                  </summary>
+                  <div className="pt-4">{qrCode}</div>
+                </details>
               )}
               <p>{t.step2}</p>
             </div>
@@ -266,7 +307,8 @@ function MfaForm() {
             error={error}
             done={done}
             readOnly={busy || done}
-            autoFocus
+            // При подключении сначала читают шаги: фокус в поле прокрутил бы мимо них.
+            autoFocus={!enrolling}
           />
           <SubmitButton loading={busy} success={done}>
             {t.submit}

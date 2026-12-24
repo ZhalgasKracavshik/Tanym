@@ -3,39 +3,47 @@
 /**
  * «Рекомендовать классу» на странице события — для учителей школы.
  *
- * Кнопка открывает окно: кому (вся школа, параллель или класс) и короткий
- * комментарий. Ученики увидят событие наверху «Моего пути» с именем
- * учителя. Никому, кроме активного учителя или владельца школы, блок не
+ * Кнопка открывает окно: кому и короткий комментарий. Классы берутся из
+ * самой школы, с числом учеников, так что учитель нажимает на свой класс, а
+ * не вписывает его. Класс, который ещё никто не выбрал, можно указать
+ * вручную. Ученики увидят событие наверху «Моего пути» с именем учителя.
+ * Никому, кроме активного учителя или владельца школы, блок не
  * показывается; проверяет всё равно база.
  */
 
-import { useState } from 'react';
-import { recommendEvent, useMySchool } from '@/lib/supabase/schools';
-import { describeSchoolError, normalizeClassLetter, SCHOOL_GRADES, targetLabel } from '@/lib/schools';
+import { useEffect, useState } from 'react';
+import {
+  fetchSchoolRecommendations,
+  fetchSchoolSummary,
+  recommendEvent,
+  useMySchool,
+  type ClassSummary,
+} from '@/lib/supabase/schools';
+import { audienceLabel, describeSchoolError, targetLabel } from '@/lib/schools';
 import type { Dict } from '@/lib/i18n';
+import { pluralEn, pluralRu } from '@/lib/plural';
 import { useStore } from '@/components/StoreProvider';
 import { Icon } from '@/components/Icon';
-import { Alert, Button } from '@/components/ui';
-import { FieldShell, SelectField, TextArea, TextField } from '@/components/ui/fields';
-import { Segmented } from '@/components/ui/Segmented';
+import { Alert, Button, Skeleton } from '@/components/ui';
+import { SelectField, TextArea } from '@/components/ui/fields';
+import { ChipChoices } from '@/components/ui/Segmented';
 import { Sheet } from '@/components/ui/Sheet';
 import { toast } from '@/components/ui/Toast';
-
-type Scope = 'school' | 'grade' | 'class';
+import { ClassPicker, classChosen, type ClassChoice } from './ClassPicker';
 
 const TEXT: Dict<{
   open: string;
   again: string;
   title: string;
   who: string;
-  scopes: Record<Scope, string>;
-  grade: string;
-  gradeOption: (n: number) => string;
-  letter: string;
-  letterHint: string;
+  other: string;
+  otherHint: string;
+  choose: string;
+  students: (n: number) => string;
   note: string;
   noteHint: string;
   send: string;
+  sendTo: (who: string) => string;
   sent: (who: string) => string;
   seen: string;
 }> = {
@@ -44,14 +52,14 @@ const TEXT: Dict<{
     again: 'Рекомендовать ещё',
     title: 'Кому рекомендовать',
     who: 'Кому',
-    scopes: { school: 'Вся школа', grade: 'Параллель', class: 'Один класс' },
-    grade: 'Класс',
-    gradeOption: (n) => `${n} класс`,
-    letter: 'Буква',
-    letterHint: 'Б',
+    other: 'Другой класс',
+    otherHint: 'Без литеры событие увидит вся параллель.',
+    choose: 'Выберите, кому рекомендовать',
+    students: (n) => `${n} ${pluralRu(n, 'ученик', 'ученика', 'учеников')}`,
     note: 'Комментарий для учеников',
     noteHint: 'Подойдёт тем, кто ходит на кружок по физике',
     send: 'Рекомендовать',
+    sendTo: (who) => `Рекомендовать ${who}`,
     sent: (who) => `Рекомендовано ${who}`,
     seen: 'Ученики увидят событие наверху «Моего пути» с вашим именем.',
   },
@@ -60,14 +68,14 @@ const TEXT: Dict<{
     again: 'Тағы ұсыну',
     title: 'Кімге ұсынасыз',
     who: 'Кімге',
-    scopes: { school: 'Бүкіл мектеп', grade: 'Параллель', class: 'Бір сынып' },
-    grade: 'Сынып',
-    gradeOption: (n) => `${n}-сынып`,
-    letter: 'Әріп',
-    letterHint: 'Ә',
+    other: 'Басқа сынып',
+    otherHint: 'Литерсіз таңдасаңыз, іс-шараны бүкіл параллель көреді.',
+    choose: 'Кімге ұсынатыныңызды таңдаңыз',
+    students: (n) => `${n} оқушы`,
     note: 'Оқушыларға пікір',
     noteHint: 'Физика үйірмесіне баратындарға сай келеді',
     send: 'Ұсыну',
+    sendTo: (who) => `Ұсыну: ${who}`,
     sent: (who) => `Ұсынылды: ${who}`,
     seen: 'Оқушылар іс-шараны «Менің жолымның» басында сіздің атыңызбен көреді.',
   },
@@ -76,69 +84,134 @@ const TEXT: Dict<{
     again: 'Recommend again',
     title: 'Who to recommend it to',
     who: 'To',
-    scopes: { school: 'Whole school', grade: 'A grade', class: 'One class' },
-    grade: 'Grade',
-    gradeOption: (n) => `Grade ${n}`,
-    letter: 'Letter',
-    letterHint: 'B',
+    other: 'Another class',
+    otherHint: 'Without a letter, the whole grade will see it.',
+    choose: 'Choose who to recommend it to',
+    students: (n) => `${n} ${pluralEn(n, 'student', 'students')}`,
     note: 'Note for students',
     noteHint: 'Good for those in the physics club',
     send: 'Recommend',
-    sent: (who) => `Recommended ${who}`,
+    sendTo: (who) => `Recommend to ${who}`,
+    sent: (who) => `Recommended to ${who}`,
     seen: 'Students will see the event at the top of “My path” with your name.',
   },
 };
+
+interface Target {
+  grade: number | null;
+  letter: string | null;
+}
+
+/** В большой школе классов десятки: столько кнопок в окне уже не прочесть, нужен список. */
+const MAX_CHIPS = 16;
+const OTHER = 'other';
+
+const keyOf = ({ grade, letter }: Target) => (grade == null ? 'school' : `${grade}-${letter ?? ''}`);
+
+/** Вся школа, параллели и классы, где уже есть ученики. */
+function targetsOf(classes: ClassSummary[]): (Target & { students: number })[] {
+  const total = (rows: ClassSummary[]) => rows.reduce((sum, row) => sum + row.students, 0);
+  const grades = [...new Set(classes.flatMap((row) => (row.grade == null ? [] : [row.grade])))].sort((a, b) => a - b);
+  return [
+    { grade: null, letter: null, students: total(classes) },
+    ...grades.flatMap((grade) => {
+      const rows = classes.filter((row) => row.grade === grade);
+      const lettered = rows.filter((row) => row.classLetter);
+      return [
+        // Один класс в параллели: отдельная кнопка для параллели значила бы то же самое.
+        ...(rows.length > 1 || !lettered.length ? [{ grade, letter: null, students: total(rows) }] : []),
+        ...lettered.map((row) => ({ grade, letter: row.classLetter, students: row.students })),
+      ];
+    }),
+  ];
+}
 
 export function RecommendToClass({ eventId, title }: { eventId: string; title: string }) {
   const { state } = useStore();
   const lang = state.language;
   const t = TEXT[lang];
   const { school } = useMySchool();
+  const staff = Boolean(school && school.role !== 'student' && school.status === 'active');
   const [open, setOpen] = useState(false);
-  const [scope, setScope] = useState<Scope>('grade');
-  const [grade, setGrade] = useState<number>(9);
-  const [letter, setLetter] = useState('');
+  const [classes, setClasses] = useState<ClassSummary[] | undefined>(undefined);
+  const [picked, setPicked] = useState('');
+  const [other, setOther] = useState<ClassChoice>({ grade: null, letter: null });
   const [note, setNote] = useState('');
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [letterError, setLetterError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  /** Кому школа это событие уже рекомендовала. */
+  const [done, setDone] = useState<Target[]>([]);
 
-  if (!school || school.role === 'student' || school.status !== 'active') return null;
+  useEffect(() => {
+    if (!staff) return;
+    let cancelled = false;
+    void fetchSchoolRecommendations().then((list) => {
+      if (!cancelled && list) setDone(list.filter((rec) => rec.eventId === eventId).map((rec) => ({ grade: rec.grade, letter: rec.classLetter })));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [staff, eventId]);
+
+  if (!staff) return null;
+
+  function show() {
+    setOpen(true);
+    if (classes) return;
+    // Не узнали классы: остаются «Вся школа» и «Другой класс», окно работает и так.
+    void fetchSchoolSummary().then((list) => setClasses(list ?? []));
+  }
+
+  const targets = targetsOf(classes ?? []);
+  const options = [
+    ...targets.map((target) => ({
+      value: keyOf(target),
+      label: audienceLabel(target.grade, target.letter, lang),
+      ...(target.students ? { count: target.students, countLabel: t.students(target.students) } : {}),
+    })),
+    { value: OTHER, label: t.other },
+  ];
+  const target: Target | null =
+    picked === OTHER ? (classChosen(other) ? { grade: other.grade, letter: other.letter } : null) : (targets.find((item) => keyOf(item) === picked) ?? null);
+  const missing = checked && !picked ? t.choose : null;
+  const pick = (value: string) => {
+    setPicked(value);
+    setChecked(false);
+    setError(null);
+  };
 
   async function send() {
+    setChecked(true);
     setError(null);
-    const cleanLetter = scope === 'class' ? normalizeClassLetter(letter) : null;
-    if (scope === 'class' && !cleanLetter) {
-      setLetterError(describeSchoolError('bad_letter', lang));
-      return;
-    }
-    const targetGrade = scope === 'school' ? null : grade;
+    if (!target) return;
     setBusy(true);
-    const result = await recommendEvent(eventId, targetGrade, cleanLetter ?? null, note.trim());
+    const result = await recommendEvent(eventId, target.grade, target.letter, note.trim());
     setBusy(false);
     if (!result.ok) {
       setError(describeSchoolError(result.error, lang));
       return;
     }
-    const label = t.sent(targetLabel(targetGrade, cleanLetter ?? null, lang));
-    setDone(label);
+    setDone((list) => [...list.filter((item) => keyOf(item) !== keyOf(target)), target]);
     setOpen(false);
     setNote('');
-    toast(label);
+    setPicked('');
+    setOther({ grade: null, letter: null });
+    setChecked(false);
+    toast(t.sent(targetLabel(target.grade, target.letter, lang)));
   }
 
   return (
     <div className="mt-5 border-t border-line pt-5">
-      {done && (
+      {done.length > 0 && (
         <p className="aj-rise mb-3 flex items-start gap-2 text-[15px] font-semibold leading-snug text-ink">
-          <Icon name="check" size={18} strokeWidth={2.4} className="mt-px text-ok" />
-          {done}
+          <Icon name="check" size={18} strokeWidth={2.4} className="mt-px shrink-0 text-ok" />
+          {t.sent(done.map((item) => targetLabel(item.grade, item.letter, lang)).join(', '))}
         </p>
       )}
-      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+      <Button variant="secondary" className="w-full" onClick={show}>
         <Icon name="megaphone" size={18} />
-        {done ? t.again : t.open}
+        {done.length ? t.again : t.open}
       </Button>
       <p className="mt-2.5 text-[14px] leading-snug text-ink-3">{t.seen}</p>
 
@@ -149,44 +222,29 @@ export function RecommendToClass({ eventId, title }: { eventId: string; title: s
         description={title}
         footer={
           <Button size="lg" className="w-full" loading={busy} onClick={() => void send()}>
-            {t.send}
+            {target ? t.sendTo(targetLabel(target.grade, target.letter, lang)) : t.send}
           </Button>
         }
       >
         <div className="space-y-5">
-          <FieldShell id="recommend-scope" label={t.who} group>
-            <Segmented
-              fill
+          {!classes ? (
+            <Skeleton className="h-[74px] rounded-[18px]" />
+          ) : options.length > MAX_CHIPS ? (
+            <SelectField
               label={t.who}
-              value={scope}
-              onChange={setScope}
-              options={(['school', 'grade', 'class'] as const).map((value) => ({ value, label: t.scopes[value] }))}
-              className="[&_button]:px-1"
+              value={picked}
+              onChange={pick}
+              error={missing}
+              placeholder={t.choose}
+              options={options.map((option) => ({ value: option.value, label: 'countLabel' in option ? `${option.label}, ${option.countLabel}` : option.label }))}
             />
-          </FieldShell>
-          {scope !== 'school' && (
-            <div className={`aj-rise grid gap-3 ${scope === 'class' ? 'grid-cols-[1.4fr_1fr]' : ''}`}>
-              <SelectField
-                label={t.grade}
-                value={String(grade)}
-                onChange={(value) => setGrade(Number(value))}
-                options={SCHOOL_GRADES.map((value) => ({ value: String(value), label: t.gradeOption(value) }))}
-              />
-              {scope === 'class' && (
-                <TextField
-                  label={t.letter}
-                  value={letter}
-                  onChange={(value) => {
-                    setLetter(value.toLocaleUpperCase());
-                    setLetterError(null);
-                  }}
-                  error={letterError}
-                  maxLength={2}
-                  placeholder={t.letterHint}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                />
-              )}
+          ) : (
+            <ChipChoices label={t.who} value={picked} onChange={pick} options={options} error={missing} />
+          )}
+          {picked === OTHER && (
+            <div className="aj-rise">
+              <ClassPicker value={other} onChange={setOther} checked={checked} />
+              <p className="mt-2 text-sm leading-snug text-ink-3">{t.otherHint}</p>
             </div>
           )}
           <TextArea label={t.note} optional value={note} onChange={setNote} maxLength={200} rows={2} placeholder={t.noteHint} />

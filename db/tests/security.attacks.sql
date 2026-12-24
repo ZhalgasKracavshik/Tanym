@@ -23,6 +23,7 @@ declare
   t uuid := gen_random_uuid();
   m uuid := gen_random_uuid();
   ev uuid;
+  ev2 uuid;
   n int;
   results text[] := '{}';
   failed int := 0;
@@ -46,6 +47,8 @@ begin
   insert into public.task_attempts (student_id, task_id, difficulty, correct) values (b, 'sec-test', 1, true);
   insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
     values (b, 'Черновик Б', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev;
+  insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
+    values (b, 'Заявка Б на проверку', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev2;
 
   -- Закрытая заявка из города, без публикации в общей ленте даже после проверки.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'aal', 'aal1')::text, true);
@@ -118,6 +121,16 @@ begin
   get diagnostics n = row_count;
   results := results || format('IDOR delete event(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
   if n <> 0 then failed := failed + 1; end if;
+
+  -- Автор не ставит своему событию «сроки сверены» и не публикует его сам
+  procedure_ok := false;
+  begin
+    insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline, verified_at)
+    values (a, 'Сам себе проверка', 'pending', 'olympiad', current_date + 30, current_date + 10, current_date);
+  exception when others then procedure_ok := sqlerrm like 'verified_at can be set by%';
+  end;
+  results := results || format('Author stamps verified_at: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
 
   -- Подделка баллов: запись попытки в обход сервера
   procedure_ok := false;
@@ -246,6 +259,17 @@ begin
   exception when insufficient_privilege then procedure_ok := true;
   end;
   results := results || format('Moderator publishes as A: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Одобрение модератора проходит, и дату «сроки сверены» ставит база
+  begin
+    update public.published_events set status = 'approved', reviewed_by = m, reviewed_at = now() where id = ev2;
+    select count(*) into n from public.published_events
+     where id = ev2 and status = 'approved' and verified_at = (now() at time zone 'Asia/Almaty')::date;
+    procedure_ok := (n = 1);
+  exception when others then procedure_ok := false;
+  end;
+  results := results || format('Moderator approves event with date: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated', 'aal', 'aal1')::text, true);

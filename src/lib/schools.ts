@@ -176,16 +176,16 @@ export function writePendingSchoolCode(code: string | null) {
   }
 }
 
-/** Кому адресована рекомендация: «всей школе», «всем 9 классам», «9 Б». */
+/** Кому адресована рекомендация: «всей школе», «всей 9-й параллели», «9 Б». */
 export function targetLabel(grade: number | null, letter: string | null, language: Language = 'ru'): string {
   if (grade == null) return { ru: 'всей школе', kk: 'бүкіл мектепке', en: 'the whole school' }[language];
   if (letter) return `${grade} ${letter}`;
-  return { ru: `всем ${grade} классам`, kk: `барлық ${grade}-сыныпқа`, en: `all of grade ${grade}` }[language];
+  return { ru: `всей ${grade}-й параллели`, kk: `барлық ${grade}-сыныпқа`, en: `all of grade ${grade}` }[language];
 }
 
-/** Для кого рекомендация, именем в списке: «вся школа», «все 9 классы», «9 А». */
+/** Для кого рекомендация, именем в списке: «вся школа», «вся 9-я параллель», «9 А». */
 export function audienceLabel(grade: number | null, letter: string | null, language: Language = 'ru'): string {
   if (grade == null) return { ru: 'Вся школа', kk: 'Бүкіл мектеп', en: 'Whole school' }[language];
   if (letter) return `${grade} ${letter}`;
-  return { ru: `Все ${grade} классы`, kk: `Барлық ${grade}-сынып`, en: `All of grade ${grade}` }[language];
+  return { ru: `Вся ${grade}-я параллель`, kk: `Барлық ${grade}-сынып`, en: `All of grade ${grade}` }[language];
 }

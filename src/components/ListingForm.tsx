@@ -20,6 +20,7 @@ import { isStaff, type SchoolRole } from '@/lib/roles';
 import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
 import type { ListingRow } from '@/lib/supabase/listings';
+import { isRefused, NO_RIGHTS } from '@/lib/supabase/refusal';
 import { useDraft } from '@/lib/useDraft';
 import { DraftNote } from './DraftNote';
 import { ListingCard } from './ListingCard';
@@ -461,9 +462,9 @@ export function ListingForm({
     setSending(true);
     const supabase = createClient();
     const paths = await uploadPhotos(supabase, profile.id, draft.photos);
-    if (!paths) {
+    if (typeof paths === 'string') {
       setSending(false);
-      toast.error(t.photoError);
+      toast.error(paths === 'refused' ? NO_RIGHTS[language].photo : t.photoError, { duration: 8000 });
       return;
     }
 
@@ -497,7 +498,7 @@ export function ListingForm({
 
     if (error || !data?.length) {
       if (error) console.error('published_listings', error.message);
-      toast.error(error ? t.failed : t.denied, { duration: 8000 });
+      toast.error(isRefused(error) ? NO_RIGHTS[language].send : error ? t.failed : t.denied, { duration: 8000 });
       return;
     }
     finish();

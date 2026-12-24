@@ -556,7 +556,7 @@ function PhotoSection({
   async function choose(file: File) {
     setError(null);
     setBusy(true);
-    const ready = await preparePhoto(file, AVATAR_SIDE);
+    const ready = await preparePhoto(file, { longSide: AVATAR_SIDE });
     if (typeof ready === 'string') {
       setError(t.photoProblem[ready]);
       setBusy(false);

@@ -256,7 +256,7 @@ function Board({
 
   async function submit(item: Item, decision: 'approved' | 'rejected', reason?: string) {
     setBusy(decision);
-    const outcome = await decide(item, decision, { reviewerId: profile.id, reason, verified: (marks[item.key] ?? []).includes('verified') });
+    const outcome = await decide(item, decision, { reviewer: profile, reason, verified: (marks[item.key] ?? []).includes('verified') });
     setBusy(null);
     if (outcome === 'failed') {
       toast.error(t.failed, { duration: 8000 });

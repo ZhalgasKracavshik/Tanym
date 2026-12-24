@@ -37,8 +37,8 @@ expect(describeSchoolError('ERROR: leave_first').includes('выйдите'), 'т
 expect(!isDisabledPath('/s/ABCD2345'), 'ссылка школы не закрыта пилотом');
 expect(!isDisabledPath('/school/poster'), 'плакат не закрыт пилотом');
 expect(targetLabel(null, null) === 'всей школе', 'вся школа');
-expect(targetLabel(9, null) === 'всем 9 классам', 'параллель');
-expect(audienceLabel(9, null) === 'Все 9 классы' && audienceLabel(null, null, 'kk') === 'Бүкіл мектеп' && audienceLabel(9, 'Б') === '9 Б', 'для кого рекомендация');
+expect(targetLabel(9, null) === 'всей 9-й параллели', 'параллель');
+expect(audienceLabel(9, null) === 'Вся 9-я параллель' && audienceLabel(null, null, 'kk') === 'Бүкіл мектеп' && audienceLabel(9, 'Б') === '9 Б', 'для кого рекомендация');
 expect(targetLabel(9, 'Б') === '9 Б', 'класс');
 expect(describeSchoolError('school_staff_only').includes('учителя'), 'ошибка рекомендации');
 expect(consentUrl('https://x.kz', 'ABCD2345') === 'https://x.kz/consent/ABCD2345', 'ссылка согласия');

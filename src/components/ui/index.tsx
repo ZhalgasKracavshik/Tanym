@@ -126,6 +126,8 @@ export function ButtonLink({
    * публикации (например, адрес внешней регистрации на событие): такой
    * переход должен открываться в новой вкладке и не участвовать в
    * префетче/маршрутизации Next — это чужой домен, а не страница проекта.
+   * Ссылки в приложения (tel, mailto, otpauth) вкладку не открывают:
+   * после них осталась бы пустая страница.
    */
   external?: boolean;
 }) {
@@ -133,7 +135,14 @@ export function ButtonLink({
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} data-press className={cls}>
+      <a
+        href={href}
+        target={/^https?:/i.test(href) ? '_blank' : undefined}
+        rel="noopener noreferrer"
+        aria-label={label}
+        data-press
+        className={cls}
+      >
         {children}
       </a>
     );

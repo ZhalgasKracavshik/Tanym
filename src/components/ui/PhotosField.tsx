@@ -118,7 +118,7 @@ export function PhotosField({
     const taken = picked.slice(0, room);
     setProblem(picked.length > taken.length ? t.limit(max) : null);
     setBusy((count) => count + taken.length);
-    const ready = await Promise.all(taken.map(preparePhoto));
+    const ready = await Promise.all(taken.map((file) => preparePhoto(file)));
     setBusy((count) => count - taken.length);
     const good = ready.filter((item): item is File => typeof item !== 'string');
     const bad = ready.find((item): item is PhotoProblem => typeof item === 'string');

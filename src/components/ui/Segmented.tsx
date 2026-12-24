@@ -179,6 +179,62 @@ export function Choices<T extends string>({
 }
 
 /**
+ * Выбор одного варианта из коротких кнопок, которые переносятся по строкам:
+ * классы школы. Пока ничего не выбрано, value пустой.
+ */
+export function ChipChoices<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  hint,
+  error,
+}: {
+  value: T | '';
+  onChange: (value: T) => void;
+  /** Число рядом с подписью и слова к нему для программы чтения с экрана. */
+  options: { value: T; label: string; count?: number; countLabel?: string }[];
+  label: string;
+  hint?: ReactNode;
+  error?: string | null;
+}) {
+  const id = useId();
+  const none = !options.some((option) => option.value === value);
+  return (
+    <FieldShell id={id} group="radiogroup" label={label} hint={hint} error={error} onKeyDown={(event) => moveChoice<string>(event, options, value, (next) => onChange(next as T))}>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option, index) => {
+          const active = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              aria-label={option.countLabel ? `${option.label}, ${option.countLabel}` : undefined}
+              data-invalid={(error && index === 0) || undefined}
+              tabIndex={active || (none && index === 0) ? 0 : -1}
+              data-segment
+              onClick={() => {
+                haptic();
+                onChange(option.value);
+              }}
+              className={`relative isolate inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-[14px] px-4 text-[15px] font-bold outline-none [--press:.94] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+                active ? 'text-on-marker' : 'bg-surface-2 text-ink hover:bg-line'
+              }`}
+            >
+              {active && <NavPill id={`chips-${id}`} className="rounded-[14px]" />}
+              {option.label}
+              {option.count !== undefined && <span className={`text-[13px] font-semibold ${active ? 'text-on-marker/85' : 'text-ink-3'}`}>{option.count}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </FieldShell>
+  );
+}
+
+/**
  * Кнопка-фильтр, которая остаётся нажатой. У выбранной выезжает галочка:
  * состояние видно и без цвета.
  */

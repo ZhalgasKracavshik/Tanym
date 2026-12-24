@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { MAX_PROOF_BYTES, PROOF_BUCKET, cityProofPath, proofType } from '@/lib/cityProof';
+import { isUuid } from '@/lib/uuid';
 
 function missing() {
   return new Response(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
@@ -7,7 +8,7 @@ function missing() {
 
 export async function GET(_request: Request, { params }: RouteContext<'/api/city/proof/[id]'>) {
   const { id } = await params;
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return missing();
+  if (!isUuid(id)) return missing();
   const db = await createClient();
   const {
     data: { user },

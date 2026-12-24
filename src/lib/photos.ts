@@ -8,6 +8,7 @@
 
 import type { createClient } from '@/lib/supabase/client';
 import { coverExtension } from '@/lib/storageKey';
+import { isRefused } from '@/lib/supabase/refusal';
 
 type Supabase = ReturnType<typeof createClient>;
 
@@ -43,8 +44,11 @@ function decode(file: File): Promise<HTMLImageElement> {
 /**
  * Уменьшает и пересохраняет в JPEG. Возвращает готовый файл или причину
  * отказа. longSide: лицу в кружке хватает и восьмисот точек.
+ *
+ * Размер передаётся полем, а не вторым числом: files.map(preparePhoto)
+ * подставлял на его место номер файла, и снимок сжимался в одну точку.
  */
-export async function preparePhoto(file: File, longSide = LONG_SIDE): Promise<File | PhotoProblem> {
+export async function preparePhoto(file: File, { longSide = LONG_SIDE }: { longSide?: number } = {}): Promise<File | PhotoProblem> {
   if (!PHOTO_TYPES.includes(file.type)) return 'type';
   let image: HTMLImageElement;
   try {
@@ -87,13 +91,15 @@ export function keptPhotos(supabase: Supabase, paths: string[]): Photo[] {
 const uploaded = new WeakMap<File, string>();
 
 /**
- * Догружает новые файлы и возвращает пути всех фото по порядку. null — хотя
- * бы одно не загрузилось: сохранять половину галереи нельзя.
+ * Догружает новые файлы и возвращает пути всех фото по порядку. Хотя бы
+ * одно не загрузилось — причина вместо путей: сохранять половину галереи
+ * нельзя.
  */
-export async function uploadPhotos(supabase: Supabase, uid: string, photos: Photo[]): Promise<string[] | null> {
+export async function uploadPhotos(supabase: Supabase, uid: string, photos: Photo[]): Promise<string[] | 'failed' | 'refused'> {
+  let problem: 'failed' | 'refused' | null = null;
   const paths = await Promise.all(
     photos.map(async ({ path, file }, position) => {
-      if (path || !file) return path ?? null;
+      if (path || !file) return path ?? '';
       const done = uploaded.get(file);
       if (done) return done;
       // Папка автора: политика бакета пускает запись только в <uid>/.
@@ -101,11 +107,12 @@ export async function uploadPhotos(supabase: Supabase, uid: string, photos: Phot
       const { error } = await supabase.storage.from('card-covers').upload(target, file, { contentType: file.type });
       if (error) {
         console.error('card-covers upload', error.message);
-        return null;
+        problem = isRefused(error) ? 'refused' : (problem ?? 'failed');
+        return '';
       }
       uploaded.set(file, target);
       return target;
     }),
   );
-  return paths.every((path) => path !== null) ? paths : null;
+  return problem ?? paths.filter(Boolean);
 }

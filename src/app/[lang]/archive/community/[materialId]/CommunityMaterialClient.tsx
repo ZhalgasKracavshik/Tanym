@@ -30,6 +30,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useExtracting } from '@/lib/taskExtraction';
 import type { Difficulty } from '@/lib/types';
+import { isUuid } from '@/lib/uuid';
 import { MaterialMissing } from '../../[materialId]/MaterialClient';
 
 const TEXT: Dict<{
@@ -65,7 +66,7 @@ const TEXT: Dict<{
     failTitle: 'Материал не загрузился',
     pending: 'На проверке. Материал увидят все, когда его одобрит модератор.',
     pendingStaff: 'Ждёт проверки. Пока его видят только автор и модераторы.',
-    rejected: 'Модератор не опубликовал этот материал. Его видишь только ты.',
+    rejected: 'Модератор не опубликовал этот материал. Его видите только вы.',
     approve: 'Опубликовать',
     approved: 'Материал опубликован',
     reject: 'Отклонить',
@@ -86,7 +87,7 @@ const TEXT: Dict<{
     failTitle: 'Материал жүктелмеді',
     pending: 'Тексеруде. Модератор мақұлдағанда материалды бәрі көреді.',
     pendingStaff: 'Тексеруді күтіп тұр. Әзірге оны автор мен модераторлар ғана көреді.',
-    rejected: 'Модератор бұл материалды жарияламады. Оны тек сен көресің.',
+    rejected: 'Модератор бұл материалды жарияламады. Оны тек сіз көресіз.',
     approve: 'Жариялау',
     approved: 'Материал жарияланды',
     reject: 'Қабылдамау',
@@ -143,7 +144,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
   const { profile } = useSchoolAuth();
 
   // undefined: ещё грузим, null: такой строки нет.
-  const [row, setRow] = useState<Row | null | undefined>(undefined);
+  const [row, setRow] = useState<Row | null | undefined>(() => (isUuid(materialId) ? undefined : null));
   const [failed, setFailed] = useState(false);
   const [teacher, setTeacher] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -151,6 +152,7 @@ export function CommunityMaterialClient({ materialId }: { materialId: string }) 
   const [preview] = useState(() => knownMaterial(materialId));
 
   useEffect(() => {
+    if (!isUuid(materialId)) return;
     let cancelled = false;
     const supabase = createClient();
     async function load() {

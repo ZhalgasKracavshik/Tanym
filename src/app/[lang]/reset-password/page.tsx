@@ -29,8 +29,7 @@ const TEXT: Dict<{
   linkUsed: string;
   notFromEmail: string;
   newPassword: string;
-  repeatPassword: string;
-  mismatch: string;
+  samePassword: string;
   linkExpired: string;
   genericError: string;
   success: string;
@@ -47,8 +46,7 @@ const TEXT: Dict<{
     linkUsed: 'Ссылка уже открыта или устарела. Она одноразовая, и иногда её раньше вас открывает проверка почты. Запросите новое письмо.',
     notFromEmail: 'Эта страница открывается только по ссылке из письма. Запросите письмо для сброса пароля.',
     newPassword: 'Новый пароль',
-    repeatPassword: 'Ещё раз',
-    mismatch: 'Пароли не совпадают.',
+    samePassword: 'Это ваш прежний пароль. Нужен другой.',
     linkExpired: 'Ссылка устарела. Запросите новое письмо.',
     genericError: 'Не удалось сменить пароль. Попробуйте ещё раз.',
     success: 'Пароль обновлён. Открываем AltynJol…',
@@ -65,8 +63,7 @@ const TEXT: Dict<{
     linkUsed: 'Сілтеме ашылып қойған немесе мерзімі өткен. Ол бір реттік, кейде оны сізден бұрын пошта тексеруі ашып қояды. Жаңа хат сұраңыз.',
     notFromEmail: 'Бұл бет тек хаттағы сілтеме арқылы ашылады. Құпия сөзді қалпына келтіру үшін хат сұраңыз.',
     newPassword: 'Жаңа құпия сөз',
-    repeatPassword: 'Тағы бір рет',
-    mismatch: 'Құпия сөздер сәйкес келмейді.',
+    samePassword: 'Бұл бұрынғы құпия сөзіңіз. Басқасы керек.',
     linkExpired: 'Сілтеменің мерзімі өтті. Жаңа хат сұраңыз.',
     genericError: 'Құпия сөзді ауыстыру мүмкін болмады.',
     success: 'Құпия сөз жаңартылды. AltynJol ашылып жатыр…',
@@ -83,8 +80,7 @@ const TEXT: Dict<{
     linkUsed: 'This link has already been opened or has expired. It works once, and sometimes a mail scanner opens it before you do. Request a new email.',
     notFromEmail: 'This page only opens from the link in the email. Request a password reset email.',
     newPassword: 'New password',
-    repeatPassword: 'Repeat it',
-    mismatch: "Passwords don't match.",
+    samePassword: 'This is your old password. Pick a different one.',
     linkExpired: 'The link has expired. Request a new email.',
     genericError: 'Could not change the password.',
     success: 'Password updated. Opening AltynJol…',
@@ -95,15 +91,13 @@ const TEXT: Dict<{
 function ResetPasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { updatePassword, isSignedIn, loading } = useSchoolAuth();
+  const { email, updatePassword, isSignedIn, loading } = useSchoolAuth();
   const lang = useLang();
   const t = TEXT[lang];
 
   const [password, setPassword] = useState('');
-  const [repeat, setRepeat] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
   const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [repeatError, setRepeatError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
 
   /*
@@ -134,30 +128,26 @@ function ResetPasswordForm() {
 
   async function submit() {
     setPasswordError(undefined);
-    setRepeatError(undefined);
     setFormError(null);
-
-    if (password !== repeat) {
-      setRepeatError(t.mismatch);
-      revealFirstError();
-      return;
-    }
-
     setStatus('loading');
-    // Короткий, простой или утёкший пароль — до запроса в Supabase.
-    const passwordIssue = await checkNewPassword(password, lang);
-    if (passwordIssue) {
+
+    const refuse = (issue: string) => {
       setStatus('idle');
-      setPasswordError(passwordIssue);
+      setPasswordError(issue);
       revealFirstError();
-      return;
-    }
+    };
+
+    // Короткий, простой или утёкший пароль отсеивается до запроса в Supabase.
+    const issue = await checkNewPassword(password, lang, email ?? '');
+    if (issue) return refuse(issue);
     const result = await updatePassword(password);
 
     if (!result.ok) {
+      const reason = result.error ?? '';
+      console.error('password update failed:', reason);
+      if (/different from the old/i.test(reason)) return refuse(t.samePassword);
       setStatus('idle');
-      console.error('password update failed:', result.error);
-      setFormError(/session|expired|invalid/i.test(result.error ?? '') ? t.linkExpired : t.genericError);
+      setFormError(/session|expired|invalid/i.test(reason) ? t.linkExpired : t.genericError);
       return;
     }
 
@@ -208,8 +198,12 @@ function ResetPasswordForm() {
             void submit();
           }}
         >
+          {/* По этому полю менеджер паролей понимает, чей пароль обновить. */}
+          <input type="email" name="username" autoComplete="username" value={email ?? ''} readOnly hidden />
+          {/* Поле одно: набранное видно по кнопке с глазом, повторять вслепую незачем. */}
           <PasswordField
             label={t.newPassword}
+            name="new-password"
             autoComplete="new-password"
             value={password}
             onChange={(event) => {
@@ -218,17 +212,6 @@ function ResetPasswordForm() {
             }}
             rules
             error={passwordError}
-          />
-
-          <PasswordField
-            label={t.repeatPassword}
-            autoComplete="new-password"
-            value={repeat}
-            onChange={(event) => {
-              setRepeat(event.target.value);
-              if (repeatError) setRepeatError(undefined);
-            }}
-            error={repeatError}
           />
 
           {formError && <FormMessage tone="error">{formError}</FormMessage>}

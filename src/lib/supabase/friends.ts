@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { isUuid } from '@/lib/uuid';
 import { createClient } from './client';
 import { useSchoolAuth } from './useSchoolAuth';
 
@@ -104,6 +105,26 @@ export function useMyFriends() {
   return { list, failed: failed && !list, retry };
 }
 
+/*
+  Число заявок показывают шапка и меню «Ещё», и обе стоят на странице сразу.
+  Запрос у них общий: пока ответ свежий, второй раз базу не спрашиваем.
+*/
+let incoming: { key: string; at: number; count: PromiseLike<number | null> } | null = null;
+
+function incomingCount(userId: string, version: number): PromiseLike<number | null> {
+  const key = `${userId}:${version}`;
+  if (incoming?.key !== key || Date.now() - incoming.at > 5_000) {
+    const count = createClient()
+      .from('friendships')
+      .select('id', { count: 'exact', head: true })
+      .eq('addressee_id', userId)
+      .eq('status', 'pending')
+      .then(({ count: value, error }) => (error ? null : (value ?? 0)));
+    incoming = { key, at: Date.now(), count };
+  }
+  return incoming.count;
+}
+
 /** Число входящих заявок — для бейджа в меню. */
 export function useIncomingRequests(): number {
   const { profile } = useSchoolAuth();
@@ -114,14 +135,9 @@ export function useIncomingRequests(): number {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    createClient()
-      .from('friendships')
-      .select('id', { count: 'exact', head: true })
-      .eq('addressee_id', userId)
-      .eq('status', 'pending')
-      .then(({ count: value, error }) => {
-        if (!cancelled && !error) setCount(value ?? 0);
-      });
+    void incomingCount(userId, version).then((value) => {
+      if (!cancelled && value !== null) setCount(value);
+    });
     return () => {
       cancelled = true;
     };
@@ -142,10 +158,9 @@ export async function searchStudents(q: string, grade: number | null): Promise<S
 
 /** Карточка ученика: null — скрыта или такой нет, 'failed' — нет связи. */
 export async function loadStudentCard(target: string, code?: string | null): Promise<StudentCard | null | 'failed'> {
+  if (!isUuid(target)) return null;
   const { data, error } = await createClient().rpc('student_card', { target, code: code ?? null });
   if (error) {
-    // Битый адрес (не uuid) — это «такой страницы нет», а не сбой сети.
-    if (error.code === '22P02') return null;
     console.error('student_card:', error.message);
     return 'failed';
   }
@@ -162,6 +177,7 @@ export async function studentByCode(code: string): Promise<string | null | 'fail
 }
 
 export async function mutualFriends(target: string): Promise<MutualFriend[]> {
+  if (!isUuid(target)) return [];
   const { data } = await createClient().rpc('mutual_friends', { target });
   return (data ?? []) as MutualFriend[];
 }

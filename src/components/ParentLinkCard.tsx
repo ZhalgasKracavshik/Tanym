@@ -18,7 +18,7 @@ import type { Dict } from '@/lib/i18n';
 import { smooth } from '@/lib/scroll';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/site';
-import { createParentInvite, formatParentCode, useFamily, type FamilyMember } from '@/lib/supabase/family';
+import { formatParentCode, useFamily, useParentInvite, type FamilyMember } from '@/lib/supabase/family';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { LoadFailed } from './LoadFailed';
@@ -62,7 +62,7 @@ const TEXT: Dict<{
     another: 'Добавить ещё одного',
     code: 'Код для родителя',
     copy: 'Скопировать код',
-    until: (time) => `Работает один раз, до ${time}`,
+    until: (time) => `Работает один раз, до ${time}. Новый код отменит этот.`,
     send: 'Отправить родителю',
     message: (code) => `Мой код в AltynJol: ${code}. По ссылке он уже вписан, останется создать аккаунт родителя. Код действует сутки.`,
     copied: 'Ссылка с кодом скопирована, отправь её родителю',
@@ -87,7 +87,7 @@ const TEXT: Dict<{
     another: 'Тағы біреуін қосу',
     code: 'Ата-анаға арналған код',
     copy: 'Кодты көшіру',
-    until: (time) => `Бір рет қолданылады, мерзімі: ${time}`,
+    until: (time) => `Бір рет қолданылады, мерзімі: ${time}. Жаңа код мұны жарамсыз етеді.`,
     send: 'Ата-анаға жіберу',
     message: (code) => `AltynJol-дағы кодым: ${code}. Сілтемеде ол жазулы тұр, ата-ана аккаунтын ашу ғана қалады. Код бір тәулік жарамды.`,
     copied: 'Коды бар сілтеме көшірілді, ата-анаңа жібер',
@@ -112,7 +112,7 @@ const TEXT: Dict<{
     another: 'Add another one',
     code: 'Code for a parent',
     copy: 'Copy the code',
-    until: (time) => `Works once, until ${time}`,
+    until: (time) => `Works once, until ${time}. A new code cancels this one.`,
     send: 'Send to a parent',
     message: (code) => `My AltynJol code: ${code}. The link has it filled in, you only need to create a parent account. The code is valid for 24 hours.`,
     copied: 'Link with the code copied, send it to your parent',
@@ -140,21 +140,23 @@ export function ParentLinkCard({ compact = false }: { compact?: boolean }) {
   const lang = useStore().state.language;
   const t = TEXT[lang];
   const { members, failed, reload, unlink } = useFamily();
-  const [invite, setInvite] = useState<{ code: string; expiresAt: string } | null>(null);
+  const { invite, create: createInvite } = useParentInvite(members);
   const [busy, setBusy] = useState(false);
+  /** Код создан сейчас, а не вспомнен: только тогда к нему стоит прокрутить. */
+  const [fresh, setFresh] = useState(false);
   const codeRef = useRef<HTMLDivElement>(null);
 
   // Код появляется внизу карточки: показываем его целиком, а не под панелью вкладок.
   useEffect(() => {
-    if (invite) codeRef.current?.scrollIntoView({ block: 'nearest', behavior: smooth() });
-  }, [invite]);
+    if (fresh) codeRef.current?.scrollIntoView({ block: 'nearest', behavior: smooth() });
+  }, [fresh]);
 
   async function create() {
     haptic();
     setBusy(true);
-    const created = await createParentInvite();
+    const created = await createInvite();
     setBusy(false);
-    if (created) setInvite(created);
+    if (created) setFresh(true);
     else toast.error(t.failed);
   }
 

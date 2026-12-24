@@ -43,6 +43,7 @@ interface Text {
   daysLeft: (n: number) => string;
   source: string;
   noSource: string;
+  noPlace: string;
   organizer: string;
   registration: string;
   noRegistration: string;
@@ -147,6 +148,7 @@ export const TEXT: Dict<Text> = {
     daysLeft: (n) => (n < 0 ? 'срок уже прошёл' : n === 0 ? 'последний день' : `через ${n} ${days(n)}`),
     source: 'Источник',
     noSource: 'не указан',
+    noPlace: 'не указано',
     organizer: 'Организатор',
     registration: 'Запись',
     noRegistration: 'ссылки нет',
@@ -260,6 +262,7 @@ export const TEXT: Dict<Text> = {
     daysLeft: (n) => (n < 0 ? 'мерзімі өтіп кеткен' : n === 0 ? 'соңғы күн' : `${n} күннен кейін`),
     source: 'Дереккөз',
     noSource: 'көрсетілмеген',
+    noPlace: 'көрсетілмеген',
     organizer: 'Ұйымдастырушы',
     registration: 'Тіркелу',
     noRegistration: 'сілтеме жоқ',
@@ -373,6 +376,7 @@ export const TEXT: Dict<Text> = {
     daysLeft: (n) => (n < 0 ? 'already passed' : n === 0 ? 'last day' : `in ${n} ${pluralEn(n, 'day', 'days')}`),
     source: 'Source',
     noSource: 'not given',
+    noPlace: 'not given',
     organizer: 'Organiser',
     registration: 'Sign-up',
     noRegistration: 'no link',

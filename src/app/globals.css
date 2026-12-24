@@ -118,9 +118,6 @@
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   /* Заголовки — тот же Onest, но 800 и плотнее: иерархия размером, а не вторым шрифтом. */
   --font-display: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
-  
-  /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
-  --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
   /* Радиусы: карточка 24, элемент управления 14, капсула */
   --radius-card: 24px;

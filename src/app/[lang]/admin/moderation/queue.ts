@@ -12,6 +12,7 @@ import type { IconName } from '@/components/Icon';
 import type { ArchiveCategory, ArchiveTaskKind } from '@/lib/archive';
 import { almatyDateIso } from '@/lib/date';
 import type { AchievementLevel, AchievementPlace } from '@/lib/portfolio';
+import type { SchoolRole } from '@/lib/roles';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import { createClient } from '@/lib/supabase/client';
 import type { PublishedEventRow } from '@/lib/supabase/events';
@@ -196,7 +197,7 @@ export type Outcome = 'ok' | 'gone' | 'failed';
 export async function decide(
   item: Item,
   decision: 'approved' | 'rejected',
-  { reviewerId, reason = '', verified = false }: { reviewerId: string; reason?: string; verified?: boolean },
+  { reviewer, reason = '', verified = false }: { reviewer: { id: string; role: SchoolRole }; reason?: string; verified?: boolean },
 ): Promise<Outcome> {
   const db = createClient();
   const approve = decision === 'approved';
@@ -212,10 +213,11 @@ export async function decide(
         .from('published_events')
         .update({
           status: decision,
-          reviewed_by: reviewerId,
+          reviewed_by: reviewer.id,
           reviewed_at: new Date().toISOString(),
           rejection_reason: note,
-          ...(approve ? { verified_at: almatyDateIso() } : {}),
+          // Дату сверки база принимает только от администратора: с ней одобрение модератора отклонялось целиком.
+          ...(approve && reviewer.role === 'admin' ? { verified_at: almatyDateIso() } : {}),
         })
         .eq('id', item.id)
         .eq('updated_at', item.row.updated_at)

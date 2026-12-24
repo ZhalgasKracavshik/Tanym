@@ -42,6 +42,7 @@ import type { EventStatus, SchoolEvent } from '@/lib/events';
 import type { Dict } from '@/lib/i18n';
 import { smooth } from '@/lib/scroll';
 import type { Language } from '@/lib/types';
+import { isUuid } from '@/lib/uuid';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { eventsChanged, rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
@@ -88,6 +89,7 @@ interface PageText {
   astana: string;
   status: Record<EventStatus, string>;
   noLink: string;
+  seeDescription: string;
   pendingNote: string;
   pendingStaff: string;
   review: string;
@@ -117,7 +119,6 @@ interface PageText {
   online: string;
   free: string;
   paid: string;
-  unknown: string;
   similar: string;
   allEvents: string;
   gallery: string;
@@ -153,11 +154,12 @@ const TEXT: Dict<PageText> = {
     until: 'до',
     astana: 'по Астане',
     status: { open: 'Регистрация открыта', 'closing-soon': 'Регистрация закрывается', closed: 'Регистрация закрыта', past: 'Уже прошло' },
-    noLink: 'Организатор не указал ссылку. Как подать заявку, написано в описании.',
+    noLink: 'Организатор не указал ссылку для записи.',
+    seeDescription: 'Условия могут быть в описании.',
     pendingNote: 'На проверке. Событие увидят все, когда его одобрит модератор.',
     pendingStaff: 'Ждёт проверки. Пока событие видят только автор и модераторы.',
     review: 'Проверить заявку',
-    rejectedNote: 'Модератор вернул событие. Его видишь только ты: исправь и отправь снова.',
+    rejectedNote: 'Модератор вернул событие. Пока его видит только автор. После правки можно отправить снова.',
     rejectionReason: 'Причина',
     source: 'Источник',
     verified: (date) => `Сроки сверены ${date}`,
@@ -182,7 +184,6 @@ const TEXT: Dict<PageText> = {
     online: 'Онлайн',
     free: 'Бесплатно',
     paid: 'Платное участие',
-    unknown: 'Не указано',
     similar: 'Похожие события',
     allEvents: 'Вся афиша',
     gallery: 'Фото события',
@@ -216,11 +217,12 @@ const TEXT: Dict<PageText> = {
     until: 'дейін',
     astana: 'Астана уақытымен',
     status: { open: 'Тіркелу ашық', 'closing-soon': 'Тіркелу жабылып жатыр', closed: 'Тіркелу жабық', past: 'Өтіп кетті' },
-    noLink: 'Ұйымдастырушы сілтеме бермеген. Өтінімді қалай беру керегі сипаттамада жазылған.',
+    noLink: 'Ұйымдастырушы тіркелу сілтемесін бермеген.',
+    seeDescription: 'Шарттары сипаттамада болуы мүмкін.',
     pendingNote: 'Тексерілуде. Модератор мақұлдағанда іс-шараны бәрі көреді.',
     pendingStaff: 'Тексеруді күтіп тұр. Әзірге іс-шараны автор мен модераторлар ғана көреді.',
     review: 'Өтінімді тексеру',
-    rejectedNote: 'Модератор іс-шараны қайтарды. Оны тек сен көресің: түзетіп, қайта жібер.',
+    rejectedNote: 'Модератор іс-шараны қайтарды. Әзірге оны тек авторы көреді. Түзеткен соң қайта жіберуге болады.',
     rejectionReason: 'Себебі',
     source: 'Дереккөз',
     verified: (date) => `Мерзімдер тексерілді: ${date}`,
@@ -245,7 +247,6 @@ const TEXT: Dict<PageText> = {
     online: 'Онлайн',
     free: 'Тегін',
     paid: 'Ақылы қатысу',
-    unknown: 'Көрсетілмеген',
     similar: 'Ұқсас іс-шаралар',
     allEvents: 'Бүкіл афиша',
     gallery: 'Іс-шара суреттері',
@@ -279,11 +280,12 @@ const TEXT: Dict<PageText> = {
     until: 'by',
     astana: 'Astana time',
     status: { open: 'Registration open', 'closing-soon': 'Registration closing', closed: 'Registration closed', past: 'Already held' },
-    noLink: 'The organiser gave no link. The description says how to apply.',
+    noLink: 'The organiser gave no sign-up link.',
+    seeDescription: 'The description may have the details.',
     pendingNote: 'Under review. Everyone will see the event once a moderator approves it.',
     pendingStaff: 'Waiting for review. For now only the author and moderators see this event.',
     review: 'Review submission',
-    rejectedNote: 'A moderator sent this event back. Only you can see it: fix it and submit again.',
+    rejectedNote: 'A moderator sent this event back. For now only the author can see it. Fix it and submit it again.',
     rejectionReason: 'Reason',
     source: 'Source',
     verified: (date) => `Dates checked ${date}`,
@@ -308,7 +310,6 @@ const TEXT: Dict<PageText> = {
     online: 'Online',
     free: 'Free',
     paid: 'Paid entry',
-    unknown: 'Not specified',
     similar: 'Similar events',
     allEvents: 'All events',
     gallery: 'Event photos',
@@ -342,7 +343,6 @@ function coverPathsOf(row: EventRow): string[] {
   return row.cover_paths?.length ? row.cover_paths : ([row.cover_path].filter(Boolean) as string[]);
 }
 
-
 export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) {
   const { id } = use(params);
   const { state } = useStore();
@@ -355,13 +355,14 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
     Свести их к одному null означало бы показывать «событие не найдено»
     каждому, кто открыл страницу, — на те полсекунды, пока идёт запрос.
   */
-  const [row, setRow] = useState<EventRow | null | undefined>(undefined);
+  const [row, setRow] = useState<EventRow | null | undefined>(() => (isUuid(id) ? undefined : null));
   const [refreshKey, setRefreshKey] = useState(0);
   // Из «Моих публикаций» отклонённое событие открывается сразу на правке.
   const [editing, setEditing] = useState(useSearchParams().get('edit') === '1');
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    if (!isUuid(id)) return;
     let cancelled = false;
 
     createClient()
@@ -535,6 +536,12 @@ function EventBody({
   */
   const registerUrl = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
   const sourceUrl = row.source_url ? normalizeSocialUrl(row.source_url) : null;
+  const source = sourceUrl && (
+    <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="tap t-ul relative inline-flex max-w-full items-center gap-1 text-[14px] font-semibold text-brand-ink">
+      <span className="truncate">{`${t.source}: ${shortenUrl(sourceUrl)}`}</span>
+      <Icon name="external" size={13} />
+    </a>
+  );
   const meta = EVENT_TYPES.find((type) => type.id === event.type);
   const images = event.coverUrls ?? [];
   // Колонка grades может прийти пустой у записей, заведённых мимо формы.
@@ -601,7 +608,7 @@ function EventBody({
         ) : (
           <p className="mt-4 flex items-start gap-2.5 text-[14px] leading-snug text-ink-2">
             <Icon name="info" size={18} className="mt-px text-ink-3" />
-            {t.noLink}
+            {event.description ? `${t.noLink} ${t.seeDescription}` : t.noLink}
           </p>
         ))}
 
@@ -717,30 +724,23 @@ function EventBody({
 
           <h1 className={`mt-3 ${DETAIL_TITLE}`}>{event.title}</h1>
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Host name={event.organizer || t.unknown}>
-              {sourceUrl && (
-                <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="tap t-ul relative inline-flex max-w-full items-center gap-1 text-[14px] font-semibold text-brand-ink">
-                  <span className="truncate">{`${t.source}: ${shortenUrl(sourceUrl)}`}</span>
-                  <Icon name="external" size={13} />
-                </a>
-              )}
-            </Host>
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 empty:hidden">
+            {event.organizer ? <Host name={event.organizer}>{source}</Host> : source}
             {row.verified_at && (
               <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ok">
                 <Icon name="shieldCheck" size={18} />
                 {t.verified(formatEventDate(row.verified_at.slice(0, 10), language))}
               </span>
             )}
-            {staff && <MarkVerifiedButton eventId={row.id} t={t} onDone={onVerified} />}
+            {profile?.role === 'admin' && <MarkVerifiedButton eventId={row.id} t={t} onDone={onVerified} />}
           </div>
 
           <div className="mt-6 lg:hidden">{deadlineCard}</div>
 
           <Facts>
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
-            <Fact icon={event.online ? 'monitor' : 'pin'} label={t.factPlace} value={event.online ? t.online : event.location || t.unknown} />
-            <Fact icon="users" label={t.factGrades} value={grades.length ? gradesLabel(grades, '').trim() : t.unknown} />
+            {(event.online || event.location) && <Fact icon={event.online ? 'monitor' : 'pin'} label={t.factPlace} value={event.online ? t.online : event.location} />}
+            {grades.length > 0 && <Fact icon="users" label={t.factGrades} value={gradesLabel(grades, '').trim()} />}
             {subject && <Fact icon="book" label={t.factSubject} value={subject} />}
             <Fact icon="tag" label={t.factCost} value={event.free ? t.free : t.paid} />
             {event.prize && <Fact icon="trophy" label={t.factPrize} value={event.prize} tone="bg-gold-soft text-gold-ink" />}

@@ -11,13 +11,12 @@ import { deadlineIcs } from '@/lib/events';
 import { DEFAULT_LOCALE, isUrlLocale, languageFromLocale } from '@/lib/locale';
 import { SITE_URL } from '@/lib/site';
 import { createClient } from '@/lib/supabase/server';
-
-const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+import { isUuid } from '@/lib/uuid';
 
 export async function GET(request: Request, { params }: RouteContext<'/api/events/[id]/calendar'>) {
   const { id } = await params;
   const missing = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
-  if (!UUID.test(id)) return missing();
+  if (!isUuid(id)) return missing();
 
   const asked = new URL(request.url).searchParams.get('lang');
   const locale = isUrlLocale(asked) ? asked : DEFAULT_LOCALE;

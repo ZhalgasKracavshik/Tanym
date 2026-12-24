@@ -6,14 +6,13 @@ import { localeAlternates } from '@/lib/locale';
 import { OG_IMAGE, OG_LOCALE, languageOfParams, pageTitle, sectionMetadata } from '@/lib/pageTitles';
 import { SITE_NAME, SITE_URL, publicSupabase } from '@/lib/site';
 import type { Language } from '@/lib/types';
+import { isUuid } from '@/lib/uuid';
 
 /**
  * Серверная обёртка страницы события: сама страница клиентская, а
  * заголовок, описание и превью для WhatsApp/Telegram и Google должны быть
  * в HTML сразу. Отсюда же — разметка schema.org Event для поисковиков.
  */
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface PublicEvent {
   id: string;
@@ -32,7 +31,7 @@ interface PublicEvent {
 }
 
 async function loadEvent(id: string): Promise<PublicEvent | null> {
-  if (!UUID.test(id)) return null;
+  if (!isUuid(id)) return null;
   const supabase = publicSupabase();
   if (!supabase) return null;
   const { data } = await supabase

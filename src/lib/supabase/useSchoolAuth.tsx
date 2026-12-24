@@ -156,6 +156,7 @@ const SchoolAuthContext = createContext<SchoolAuthValue | null>(null);
 
 export function SchoolAuthProvider({
   children,
+  initialUserId = null,
   initialProfile = null,
   initialEmail = null,
   initialEmailConfirmed = false,
@@ -163,6 +164,7 @@ export function SchoolAuthProvider({
   initialFailed = false,
 }: {
   children: ReactNode;
+  initialUserId?: string | null;
   initialProfile?: SchoolProfile | null;
   initialEmail?: string | null;
   initialEmailConfirmed?: boolean;
@@ -183,13 +185,20 @@ export function SchoolAuthProvider({
   const router = useRouter();
 
   /*
-    id пользователя, под которым собран текущий профиль.
+    id пользователя, под которым собран текущий профиль. Известен и тогда,
+    когда профиля ещё нет: первый вход иначе принимался за смену человека,
+    страница перечитывала профиль и просила создать его второй раз.
 
     Хранится в ref, а не в состоянии: он нужен только для сравнения внутри
     обработчика событий, и попадание его в зависимости эффекта заново
     подписывало бы обработчик при каждом входе.
   */
-  const knownUserId = useRef<string | null>(initialProfile?.id ?? null);
+  const knownUserId = useRef<string | null>(initialUserId);
+  /** Номер последнего запроса профиля и число громких, которые ещё в пути. */
+  const lastRefresh = useRef(0);
+  const loudRefreshes = useRef(0);
+  /** Профиль создаётся один раз, даже если экран создания открылся дважды. */
+  const creating = useRef<ReturnType<SchoolAuthValue['chooseRole']> | null>(null);
 
   const refresh = useCallback(async (silent = false) => {
     /*
@@ -200,10 +209,16 @@ export function SchoolAuthProvider({
       там всё равно меняется всё, — а для фоновой перепроверки нет: человек
       видит, как страница на мгновение пустеет без всякой причины.
     */
-    if (!silent) setLoading(true);
+    const run = (lastRefresh.current += 1);
+    if (!silent) {
+      loudRefreshes.current += 1;
+      setLoading(true);
+    }
     try {
       const res = await fetch('/api/profile');
       const data = await res.json();
+      // Пока ответ ехал, профиль запросили ещё раз: верим только последнему.
+      if (run !== lastRefresh.current) return;
       setEmail(data.email ?? null);
       setEmailConfirmed(Boolean(data.emailConfirmed));
       setFailed(Boolean(data.failed));
@@ -219,11 +234,14 @@ export function SchoolAuthProvider({
       */
       setProfile(data.profile?.id ? data.profile : null);
       setSchoolClass(data.class ?? null);
-      knownUserId.current = data.profile?.id ?? null;
+      knownUserId.current = data.userId ?? null;
     } catch {
       // Сеть отвалилась — оставляем то, что уже показано, и не мигаем.
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent) {
+        loudRefreshes.current -= 1;
+        if (loudRefreshes.current === 0) setLoading(false);
+      }
     }
   }, []);
 
@@ -411,7 +429,15 @@ export function SchoolAuthProvider({
       return { ok: !error };
     }
 
-    async function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
+    function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
+      if (role !== 'auto') return createProfile(role, inviteCode);
+      creating.current ??= createProfile(role, inviteCode).finally(() => {
+        creating.current = null;
+      });
+      return creating.current;
+    }
+
+    async function createProfile(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
       // Обрыв сети — тоже ответ: без него экран создания профиля крутился бы бесконечно.
       let res: Response;
       try {

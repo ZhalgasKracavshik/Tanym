@@ -224,7 +224,9 @@ export function EventDetails({
     ),
     link: (
       <Facts>
-        <Fact label={t.organizer}>{row.organizer}</Fact>
+        <Fact label={t.organizer} hot={!row.organizer}>
+          {row.organizer || t.noSource}
+        </Fact>
         <Fact label={t.registration} hot={!signUp}>
           {signUp ? <Outside href={signUp}>{shortenUrl(signUp)}</Outside> : t.noRegistration}
         </Fact>
@@ -233,7 +235,7 @@ export function EventDetails({
     price: (
       <Facts>
         <Fact label={t.price}>{row.free ? t.free : t.paid}</Fact>
-        <Fact label={t.where}>{row.online ? t.online : row.location}</Fact>
+        <Fact label={t.where}>{row.online ? t.online : row.location || t.noPlace}</Fact>
         {row.prize && <Fact label={t.prize}>{row.prize}</Fact>}
       </Facts>
     ),
@@ -420,7 +422,7 @@ export function MaterialDetails({
                     <p className="mt-1 text-ink-2">
                       {`${t.answer}: `}
                       <b className="font-bold text-ink">
-                        <MathText plain>{`${task.answer}${task.unit ? ` ${task.unit}` : ''}`}</MathText>
+                        <MathText>{`${task.answer}${task.unit ? ` ${task.unit}` : ''}`}</MathText>
                       </b>
                     </p>
                   )}
