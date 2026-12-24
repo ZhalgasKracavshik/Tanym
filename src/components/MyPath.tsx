@@ -18,7 +18,7 @@ import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from '@/lib/navigation';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   daysLeftUntil,
@@ -310,6 +310,23 @@ export function MyPath() {
   const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
   const today = almatyDateIso();
 
+  /*
+    Просьбы о школе и согласии стоят над главной карточкой. Пока не известно,
+    нужны ли они, страница держит заглушку: иначе карточка уезжала вниз из-под
+    пальца. Дольше полутора секунд их не ждём.
+  */
+  const [schoolKnown, setSchoolKnown] = useState(false);
+  const [consentKnown, setConsentKnown] = useState(false);
+  const [waited, setWaited] = useState(false);
+  const knowSchool = useCallback(() => setSchoolKnown(true), []);
+  const knowConsent = useCallback(() => setConsentKnown(true), []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const failed = eventsFailed || savesFailed;
+  const ready = events !== null && savedIds !== null && ((schoolKnown && consentKnown) || waited);
+
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
   const grade = profile?.role === 'student' ? profile.grade : null;
   const interests = (profile?.interests ?? [])
@@ -363,10 +380,12 @@ export function MyPath() {
         <p className="mt-2.5 text-[15px] text-ink-3 first-letter:uppercase">{dateLine}</p>
       </header>
 
-      <SchoolPrompt />
-      <ConsentPrompt />
+      <div hidden={!ready && !failed}>
+        <SchoolPrompt onSettled={knowSchool} />
+        <ConsentPrompt onSettled={knowConsent} />
+      </div>
 
-      {eventsFailed || savesFailed ? (
+      {failed ? (
         // Пустой список при сбое сети выглядел бы как «ничего не сохранено».
         <div className="mt-6">
           <LoadFailed
@@ -376,7 +395,7 @@ export function MyPath() {
             }}
           />
         </div>
-      ) : events === null || savedIds === null ? (
+      ) : !ready ? (
         <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
           <Skeleton className="h-80 w-full !rounded-[28px]" />
           <Skeleton className="h-80 w-full !rounded-[28px]" />

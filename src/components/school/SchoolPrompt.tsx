@@ -66,10 +66,11 @@ function readHidden(): boolean {
   }
 }
 
-export function SchoolPrompt() {
+/** onSettled: стало известно, нужна ли строка. Страница ждёт этого, чтобы не подпрыгнуть. */
+export function SchoolPrompt({ onSettled }: { onSettled?: () => void }) {
   const t = TEXT[useLang()];
   const { profile } = useSchoolAuth();
-  const { school } = useMySchool();
+  const { school, failed } = useMySchool();
   const [pending, setPending] = useState<{ code: string; name: string; teacher: boolean } | null>(null);
   const storedHidden = useSyncExternalStore(noSubscribe, readHidden, () => true);
   const [hiddenNow, setHidden] = useState(false);
@@ -77,25 +78,26 @@ export function SchoolPrompt() {
   const student = profile?.role === 'student';
 
   useEffect(() => {
-    if (school === undefined) return;
+    if (school === undefined && !failed) return;
     const code = readPendingSchoolCode();
-    if (!code) return;
     // Уже в школе — код больше не нужен.
-    if (school) {
-      writePendingSchoolCode(null);
+    if (code && school) writePendingSchoolCode(null);
+    if (!code || school !== null) {
+      onSettled?.();
       return;
     }
     let cancelled = false;
     fetchSchoolPreview(code).then((preview) => {
+      if (cancelled) return;
       // Нет связи — код ещё пригодится, стираем только неверный.
-      if (cancelled || preview === 'failed') return;
-      if (preview) setPending({ code, name: preview.name, teacher: preview.kind === 'teacher' });
-      else writePendingSchoolCode(null);
+      if (preview === null) writePendingSchoolCode(null);
+      else if (preview !== 'failed') setPending({ code, name: preview.name, teacher: preview.kind === 'teacher' });
+      onSettled?.();
     });
     return () => {
       cancelled = true;
     };
-  }, [school]);
+  }, [school, failed, onSettled]);
 
   if (!profile || profile.role === 'parent' || school === undefined || school) return null;
 

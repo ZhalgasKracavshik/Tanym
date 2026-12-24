@@ -390,7 +390,9 @@ function Catalogue() {
         />
       </div>
 
-      {groups.length > 1 && (
+      {/* Место под фильтр занято сразу, чтобы список под ним не съехал. */}
+      {!content && kind === 'event' && <Skeleton className="mt-3 h-12 w-[min(100%,420px)] rounded-[14px]" />}
+      {groups.length > 1 && content && (
         <div role="group" aria-label={t.status} className="aj-rail -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:px-0">
           {groups.map((value) => {
             const selected = value === group;

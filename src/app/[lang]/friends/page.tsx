@@ -201,7 +201,7 @@ function Friends({ profile }: { profile: SchoolProfile }) {
   const [gradeOnly, setGradeOnly] = useState(false);
   const [found, setFound] = useState<{ query: string; list: StudentBrief[] | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [suggestions, setSuggestions] = useState<StudentBrief[]>([]);
+  const [suggestions, setSuggestions] = useState<StudentBrief[] | null>(null);
   const [everyone, setEveryone] = useState(false);
   const [inviting, setInviting] = useState(false);
 
@@ -231,7 +231,8 @@ function Friends({ profile }: { profile: SchoolProfile }) {
   useEffect(() => {
     let cancelled = false;
     void searchStudents('', null).then((rows) => {
-      if (!cancelled && rows) setSuggestions(rows.filter((row) => row.relation === 'none').slice(0, 5));
+      // Не ответили: остаются прежние, а без них колонка обходится без подсказок.
+      if (!cancelled) setSuggestions((shown) => rows?.filter((row) => row.relation === 'none').slice(0, 5) ?? shown ?? []);
     });
     return () => {
       cancelled = true;
@@ -312,6 +313,11 @@ function Friends({ profile }: { profile: SchoolProfile }) {
                 )}
               </div>
             </section>
+          ) : list === null && !failed ? (
+            // Без заголовка: придут заявки, и он уехал бы вниз.
+            <div className="mt-6">
+              <Tiles />
+            </div>
           ) : (
             <div className="mt-6 space-y-8">
               {incoming.length > 0 && (
@@ -333,8 +339,6 @@ function Friends({ profile }: { profile: SchoolProfile }) {
                 <Title count={friends.length}>{t.mine}</Title>
                 {failed ? (
                   <LoadFailed onRetry={retry} />
-                ) : list === null ? (
-                  <Tiles />
                 ) : friends.length === 0 ? (
                   <EmptyState
                     icon="users"
@@ -374,48 +378,53 @@ function Friends({ profile }: { profile: SchoolProfile }) {
           )}
         </div>
 
-        <aside className="mt-8 space-y-4 lg:mt-0">
-          {suggestions.length > 0 && !searching && (
-            <section className="rounded-[var(--radius-card)] bg-surface p-5">
-              <h2 className="text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.suggestions}</h2>
-              <ul className="mt-3 space-y-3">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {suggestions.map((person) => (
-                    <Leaving key={person.id}>
-                      <PersonRow person={person} details={about(person)}>
-                        <FriendButton compact person={person} relation={person.relation} />
-                      </PersonRow>
-                    </Leaving>
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </section>
-          )}
-          {outgoing.length > 0 && (
-            <section className="rounded-[var(--radius-card)] bg-surface p-5">
-              <h2 className="text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.outgoing}</h2>
-              <ul className="mt-3 space-y-3">
-                <AnimatePresence initial={false} mode="popLayout">
-                  {outgoing.map((person) => (
-                    <Leaving key={person.id}>
-                      <PersonRow person={person} details={sentOn(person.since)}>
-                        <FriendButton compact person={person} relation={person.relation} />
-                      </PersonRow>
-                    </Leaving>
-                  ))}
-                </AnimatePresence>
-              </ul>
-            </section>
-          )}
-          {code && <InviteCard onOpen={openInvite} />}
-          <div className="px-1 text-sm leading-snug text-ink-3">
-            <p className="text-pretty">{t.privacy}</p>
-            <Link href="/settings/privacy" className="tap mt-2 inline-flex items-center gap-1.5 font-bold text-brand-ink">
-              <Icon name="lock" size={15} />
-              {t.privacyLink}
-            </Link>
-          </div>
-        </aside>
+        {/* Колонка появляется целиком: подсказки сверху не сдвигают уже показанное. */}
+        {suggestions === null || (list === null && !failed) ? (
+          <Skeleton className="mt-8 h-72 rounded-[var(--radius-card)] lg:mt-0" />
+        ) : (
+          <aside className="mt-8 space-y-4 lg:mt-0">
+            {suggestions.length > 0 && !searching && (
+              <section className="rounded-[var(--radius-card)] bg-surface p-5">
+                <h2 className="text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.suggestions}</h2>
+                <ul className="mt-3 space-y-3">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {suggestions.map((person) => (
+                      <Leaving key={person.id}>
+                        <PersonRow person={person} details={about(person)}>
+                          <FriendButton compact person={person} relation={person.relation} />
+                        </PersonRow>
+                      </Leaving>
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              </section>
+            )}
+            {outgoing.length > 0 && (
+              <section className="rounded-[var(--radius-card)] bg-surface p-5">
+                <h2 className="text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{t.outgoing}</h2>
+                <ul className="mt-3 space-y-3">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {outgoing.map((person) => (
+                      <Leaving key={person.id}>
+                        <PersonRow person={person} details={sentOn(person.since)}>
+                          <FriendButton compact person={person} relation={person.relation} />
+                        </PersonRow>
+                      </Leaving>
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              </section>
+            )}
+            {code && <InviteCard onOpen={openInvite} />}
+            <div className="px-1 text-sm leading-snug text-ink-3">
+              <p className="text-pretty">{t.privacy}</p>
+              <Link href="/settings/privacy" className="tap mt-2 inline-flex items-center gap-1.5 font-bold text-brand-ink">
+                <Icon name="lock" size={15} />
+                {t.privacyLink}
+              </Link>
+            </div>
+          </aside>
+        )}
       </div>
 
       {code && <InviteSheet code={code} name={profile.name} open={inviting} onClose={() => setInviting(false)} />}
