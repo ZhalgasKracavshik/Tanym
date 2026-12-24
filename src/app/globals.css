@@ -357,40 +357,6 @@ h1 {
 }
 
 /*
-  Автозаполнение браузера рисует свой фон поверх поля — обычным
-  background-color в CSS его не перебить, ни через Tailwind, ни через
-  bg-transparent: это отдельный, непрозрачный слой чуть выше обычной
-  покраски, и у него своя логика, встроенная в браузер, а не в страницу.
-  На экранах входа это особенно заметно: карточка тёмная и стеклянная, а
-  запомненные браузером почта и пароль превращают прозрачное поле в белый
-  прямоугольник, который тут же выдаёт себя на фоне остального дизайна —
-  ровно то, что видно на скриншоте, присланном в чат.
-
-  Единственный официально работающий обход — box-shadow тем же размером,
-  что и всё поле: он рисуется НАД слоем автозаполнения, а не вместо него,
-  поэтому transparent здесь означает не «без фона», а «пропустить сквозь
-  себя то, что уже нарисовано ниже», то есть стекло самой карточки.
-  -webkit-text-fill-color нужен отдельно от color: браузер также красит
-  текст автозаполненного поля в чёрный вне зависимости от text-white на
-  элементе, а обычный color это не перебивает — только text-fill-color.
-  Огромная длительность transition — стандартный приём, который не даёт
-  браузеру откатить это обратно на его цвет через секунду после ввода.
-*/
-.t-input:autofill,
-.t-input:-webkit-autofill,
-.t-input:-webkit-autofill:hover,
-.t-input:-webkit-autofill:focus,
-.t-input:-webkit-autofill:active {
-  -webkit-text-fill-color: var(--color-ink-900);
-  -webkit-box-shadow: 0 0 0 1000px transparent inset;
-  box-shadow: 0 0 0 1000px transparent inset;
-  caret-color: var(--color-ink-900);
-  transition:
-    background-color 600000s ease-in-out 0s,
-    color 600000s ease-in-out 0s;
-}
-
-/*
   Появление галочки: подтверждение шага онбординга и сохранения профиля.
 
   Четыре независимых свойства анимируются параллельно, а не одной
@@ -643,116 +609,6 @@ h1 {
   bottom: -0.2em;
 }
 
-
-/*
- * Тряска поля с ошибкой.
- *
- * Цвет рамки задан прямо здесь, а не классами Tailwind (`border-danger-500`
- * и так далее) — и это не стилистический выбор, а обход реального
- * столкновения каскадов. У Tailwind v4 сброс Preflight (`* { border: 0px
- * solid; }`) живёт в @layer base, утилиты — в @layer utilities, и слой
- * utilities обязан побеждать по спецификации. Но правило вне @layer
- * побеждает вообще любое слоистое правило независимо от слоя и
- * специфичности — а именно так объявлен `.t-input` ниже: как обычный CSS,
- * без обёртки @layer. Из-за этого Tailwind-класс `border-danger-500` на
- * самом инпуте тихо проигрывал сбросу Preflight, и рамка оставалась
- * нейтральной даже при добавленном классе `is-error` — проверено вживую:
- * computed border-bottom-color оставался ink-200 при заведомо применённом
- * `.border-danger-500`. Решение ровно то, для которого и написана эта
- * заготовка: «цвет рамки задаёт ваш собственный CSS», а не Tailwind.
- *
- * `.is-shaking` запускает саму встряску: обработчик поля должен снять
- * класс, вызвать reflow (`el.offsetWidth`) и добавить класс заново —
- * иначе повторная ошибка на том же поле не переиграет анимацию,
- * потому что класс формально не менялся.
- *
- * Сообщение не убирается вместе с классом мгновенно: `visibility`
- * держит текст на месте, пока идёт исчезновение по `opacity`, поэтому
- * оно тает, а не обрывается на середине.
- */
-:root {
-  --shake-distance: 6px;
-  --shake-overshoot: 4px;
-  --shake-dur-a: 80ms;
-  --shake-dur-b: 60ms;
-  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --revert-dur: 220ms;
-}
-
-.t-input {
-  border-color: var(--line-2);
-  transition:
-    border-color 150ms ease-out,
-    transform var(--revert-dur) ease-out;
-  will-change: transform;
-}
-.t-input:focus {
-  border-color: var(--brand);
-}
-.t-input.is-error,
-.t-input.is-error:focus {
-  border-color: var(--color-danger-500);
-  transition: border-color var(--revert-dur) ease-out;
-}
-
-.t-error-msg {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--revert-dur) ease-out,
-    visibility 0s linear var(--revert-dur);
-}
-.t-input-wrap.is-error .t-error-msg {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity var(--revert-dur) ease-out,
-    visibility 0s linear 0s;
-}
-
-.t-input.is-shaking {
-  animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear;
-}
-@keyframes t-input-shake {
-  0% {
-    transform: translateX(0);
-    animation-timing-function: var(--shake-ease);
-  }
-  28.57% {
-    transform: translateX(var(--shake-distance));
-    animation-timing-function: var(--shake-ease);
-  }
-  57.14% {
-    transform: translateX(calc(var(--shake-distance) * -1));
-    animation-timing-function: var(--shake-ease);
-  }
-  78.57% {
-    transform: translateX(var(--shake-overshoot));
-    animation-timing-function: var(--shake-ease);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-input {
-    animation: none !important;
-    transform: none !important;
-  }
-}
-
-/* Выпадающее меню профиля (ProfileMenu): короткий спуск с проявлением. */
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-radix-menu-content] {
     animation: none !important;
@@ -850,18 +706,6 @@ h1 {
   }
 }
 
-/* Выбранная вкладка нижней панели «подпрыгивает» значком. */
-.t-tab[aria-current='page'] .t-tab-icon {
-  animation: t-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes t-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
 
 /* Лоадер страницы: появляется с задержкой — быстрые загрузки его не видят. */
 .t-pageloader {
@@ -911,8 +755,7 @@ h1 {
     animation-duration: 2s;
   }
   .t-cap-back,
-  .t-cap-front,
-  .t-tab[aria-current='page'] .t-tab-icon {
+  .t-cap-front {
     animation: none;
   }
 }
@@ -948,28 +791,6 @@ h1 {
   .t-live-dot,
   .t-pop {
     animation: none;
-  }
-}
-
-/* Свечение под курсором у крупных карточек. Только мышь, не палец. */
-.t-spot {
-  position: relative;
-  isolation: isolate;
-}
-.t-spot::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--marker) 38%, transparent), transparent 70%);
-  opacity: 0;
-  transition: opacity 250ms var(--ease-out-expo);
-  pointer-events: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .t-spot:hover::before {
-    opacity: 1;
   }
 }
 
@@ -1013,9 +834,6 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-spot::before {
-    transition: none;
-  }
   .t-grow {
     animation: none;
   }

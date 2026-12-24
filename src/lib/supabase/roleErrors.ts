@@ -19,7 +19,7 @@ const MESSAGES: Dict<Record<string, string>> = {
     not_authenticated: 'Время входа истекло. Войдите заново.',
     network_error: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
     link_failed: 'Аккаунты не связались. Проверьте связь и попробуйте ещё раз.',
-    profile_create_failed: 'Сервер не ответил. Попробуйте ещё раз через минуту.',
+    profile_create_failed: 'Не удалось создать профиль. Попробуйте ещё раз через минуту.',
   },
   kk: {
     invite_invalid: 'Код жарамады: ол қате, қолданылған немесе бір тәуліктен асып кеткен. Балаңыздан жаңа код сұраңыз.',
@@ -29,7 +29,7 @@ const MESSAGES: Dict<Record<string, string>> = {
     not_authenticated: 'Кіру уақыты аяқталды. Қайта кіріңіз.',
     network_error: 'Сервермен байланыс жоқ. Интернетті тексеріп, қайталап көріңіз.',
     link_failed: 'Аккаунттар байланыспады. Байланысты тексеріп, қайталап көріңіз.',
-    profile_create_failed: 'Сервер жауап бермеді. Бір минуттан кейін қайталап көріңіз.',
+    profile_create_failed: 'Профиль құрылмады. Бір минуттан кейін қайталап көріңіз.',
   },
   en: {
     invite_invalid: 'This code does not work: it is wrong, already used or older than a day. Ask your child for a new one.',
@@ -39,7 +39,7 @@ const MESSAGES: Dict<Record<string, string>> = {
     not_authenticated: 'Your session has expired. Log in again.',
     network_error: 'No connection to the server. Check your internet and try again.',
     link_failed: 'The accounts were not linked. Check your connection and try again.',
-    profile_create_failed: 'The server did not respond. Try again in a minute.',
+    profile_create_failed: 'Could not create the profile. Try again in a minute.',
   },
 };
 

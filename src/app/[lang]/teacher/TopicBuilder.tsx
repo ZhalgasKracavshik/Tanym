@@ -154,21 +154,9 @@ function emptyTask(skillId: string): TaskDraft {
   };
 }
 
-/*
-  Полный вид поля: коробка, отступы, фон, скругление.
-
-  Раньше здесь стоял один класс `t-input`, и поля были не видны вовсе. Он
-  задаёт только ЦВЕТ рамки — её толщину обнуляет сброс Tailwind
-  (`* { border: 0px solid }`), а размеров, фона и скругления в нём нет
-  по замыслу: `t-input` написан для полей входа, где рамка одна снизу и
-  подпись всплывает над текстом. Учительский конструктор переиспользовал
-  класс, ожидая от него коробку, и получал подпись над пустотой.
-
-  `t-input` остаётся рядом: он и дальше красит рамку при ошибке и в
-  фокусе, а размеры теперь задаются здесь.
-*/
+/** Поле конструктора: тот же вид, что у остальных полей, рамка появляется в фокусе. */
 const FIELD =
-  't-input mt-1.5 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3.5 py-2.5 text-[15px] text-ink-900 outline-none';
+  'mt-1.5 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3.5 py-2.5 text-[15px] text-ink-900 outline-none focus:border-brand';
 
 export function TopicBuilder({ subject, onPublished }: { subject: Subject; onPublished?: () => void }) {
   const { state } = useStore();

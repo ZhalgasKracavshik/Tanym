@@ -38,6 +38,7 @@ const TEXT: Dict<{
   offText: string;
   /** Профиль при первом входе не создался. */
   newTitle: string;
+  newText: string;
 }> = {
   ru: {
     title: 'Свяжите аккаунт с ребёнком',
@@ -51,6 +52,7 @@ const TEXT: Dict<{
     offTitle: 'Профиль не загрузился',
     offText: 'Похоже, пропала связь. Все данные на месте, проверьте интернет и попробуйте ещё раз.',
     newTitle: 'Профиль пока не создан',
+    newText: 'Сервер не справился с запросом. Попробуйте ещё раз через минуту.',
   },
   kk: {
     title: 'Аккаунтты баламен байланыстырыңыз',
@@ -64,6 +66,7 @@ const TEXT: Dict<{
     offTitle: 'Профиль жүктелмеді',
     offText: 'Байланыс үзілген сияқты. Деректердің бәрі орнында, интернетті тексеріп, қайталап көріңіз.',
     newTitle: 'Профиль әлі жасалған жоқ',
+    newText: 'Сервер сұрауды орындай алмады. Бір минуттан кейін қайталап көріңіз.',
   },
   en: {
     title: 'Link your account with your child',
@@ -77,6 +80,7 @@ const TEXT: Dict<{
     offTitle: 'Your profile did not load',
     offText: 'The connection seems to be lost. Your data is safe, check your internet and try again.',
     newTitle: 'Your profile is not ready yet',
+    newText: 'The server could not finish the request. Try again in a minute.',
   },
 };
 
@@ -362,7 +366,8 @@ function AutoStudentProfile() {
       return;
     }
     if (result.error === 'invite_invalid' || result.error === 'invite_own') setParentRetry(true);
-    setError(describeRoleError(result.error, state.language));
+    // Заголовок уже говорит, что профиля нет: под ним нужна причина, а не повтор.
+    setError(result.error === 'profile_create_failed' ? t.newText : describeRoleError(result.error, state.language));
   }
 
   useEffect(() => {
