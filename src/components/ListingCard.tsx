@@ -66,6 +66,7 @@ export function ListingCover({
   listing,
   morph = false,
   whole = false,
+  sizes,
   className = '',
   children,
 }: {
@@ -73,10 +74,12 @@ export function ListingCover({
   /** Картинка карточки перетекает в шапку страницы объявления. */
   morph?: boolean;
   whole?: boolean;
+  /** Ширина картинки на экране, как у <img sizes>: мелкой плитке хватит лёгкой копии. */
+  sizes?: string;
   className?: string;
   children?: ReactNode;
 }) {
-  const city = <CityArt shot={listingShot(listing)} className="h-full w-full" imgClassName="aj-zoom" />;
+  const city = <CityArt shot={listingShot(listing)} sizes={sizes} under={whole} className="h-full w-full" imgClassName="aj-zoom" />;
   const picture = (
     <span className="absolute inset-0 block overflow-hidden rounded-[inherit]">
       {listing.coverUrl ? <CoverPhoto src={listing.coverUrl} whole={whole} fallback={city} /> : city}
@@ -100,6 +103,7 @@ const LAYOUT = {
   card: {
     card: 'flex flex-col',
     cover: 'aspect-[16/9] w-full rounded-t-[var(--radius-card)]',
+    sizes: '400px',
     badge: 'flex',
     line: 'hidden',
     body: 'flex flex-1 flex-col p-5',
@@ -112,6 +116,7 @@ const LAYOUT = {
   auto: {
     card: 'flex gap-3.5 p-2.5 sm:flex-col sm:gap-0 sm:p-0',
     cover: 'w-24 self-stretch rounded-2xl sm:aspect-[16/9] sm:w-full sm:self-auto sm:rounded-b-none sm:rounded-t-[var(--radius-card)]',
+    sizes: '(min-width: 640px) 400px, 96px',
     badge: 'hidden sm:flex',
     line: 'sm:hidden',
     body: 'py-1.5 pr-2 sm:flex sm:flex-1 sm:flex-col sm:p-5',
@@ -133,7 +138,7 @@ export function ListingCard({ listing, lang, variant = 'auto', morph = false }: 
 
   return (
     <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card}`}>
-      <ListingCover listing={listing} morph={morph} className={`shrink-0 ${css.cover}`}>
+      <ListingCover listing={listing} morph={morph} sizes={css.sizes} className={`shrink-0 ${css.cover}`}>
         <span className={`absolute left-3 top-3 h-8 items-center gap-2 rounded-full bg-glass px-3 text-[13px] font-bold text-ink backdrop-blur-md ${css.badge}`}>
           {kind}
           {ad && <span className="border-l border-ink/20 pl-2 text-ink-2">{t.ad}</span>}

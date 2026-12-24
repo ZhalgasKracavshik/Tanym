@@ -233,7 +233,7 @@ function History({ language, rows, onFix, onNew }: { language: Language; rows: S
           return (
             <li key={row.id} id={`entry-${row.id}`} style={{ '--i': Math.min(i, 8) } as React.CSSProperties} className="aj-rise scroll-mt-24 rounded-[24px] bg-surface p-4 sm:p-5">
               <div className="flex gap-4">
-                <CityArt shot={buildingShot(Math.max(site, 0))} className="h-[84px] w-[84px] shrink-0 rounded-[18px]" />
+                <CityArt shot={buildingShot(Math.max(site, 0))} sizes="96px" className="h-[84px] w-[84px] shrink-0 rounded-[18px]" />
                 <div className="min-w-0 flex-1">
                   <Badge tone={status.tone}>
                     <Icon name={status.icon} size={14} strokeWidth={2.2} />

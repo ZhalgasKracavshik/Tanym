@@ -45,6 +45,13 @@ const nextConfig: NextConfig = {
         source: '/city/m/(.*)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
+      // Картинки города и звуки меняются редко, а имя у них постоянное: неделю
+      // браузер берёт их у себя и не спрашивает сервер. Только файлы: адреса
+      // вроде /city/submit отвечают переадресацией, её запоминать нельзя.
+      ...['/city/:file([a-z0-9-]+\\.webp)', '/sounds/:file([a-z0-9-]+\\.\\w+)'].map((source) => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }],
+      })),
     ];
   },
 };

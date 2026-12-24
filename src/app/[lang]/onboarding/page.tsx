@@ -21,15 +21,17 @@
  * «предметы», «цель» и мастер учителя: они описаны здесь же.
  */
 
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AuthBar } from '@/components/AuthBar';
 import { CityPanel, PanelText, PanelTitle } from '@/components/auth-ui';
 import { EventMini } from '@/components/EventMini';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 import { InterestPicker } from '@/components/InterestPicker';
 import { PageLoader } from '@/components/Loaders';
 import { homeHref } from '@/components/nav';
 import { DoneScreen } from '@/components/onboarding/DoneScreen';
+import { OptionTile, TILE } from '@/components/onboarding/OptionTile';
 import { TEXT, type Step } from '@/components/onboarding/text';
 import { useStore } from '@/components/StoreProvider';
 import { Alert, Button, IconButton, Skeleton } from '@/components/ui';
@@ -37,7 +39,6 @@ import { ActionBar } from '@/components/ui/ActionBar';
 import { CodeField } from '@/components/ui/CodeField';
 import { revealFirstError, TextField } from '@/components/ui/fields';
 import { RollingNumber } from '@/components/ui/RollingNumber';
-import { SUBJECTS } from '@/data';
 import type { SchoolEvent } from '@/lib/events';
 import { haptic } from '@/lib/haptics';
 import type { Language } from '@/lib/i18n';
@@ -50,6 +51,8 @@ import { createClient } from '@/lib/supabase/client';
 import { usePublishedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth, type SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 import { CUSTOM_GOAL_MAX, GRADES, LEARNING_GOALS, type Grade, type LearningGoal, type SubjectId } from '@/lib/types';
+
+const SubjectTiles = dynamic(() => import('@/components/onboarding/SubjectTiles').then((module) => module.SubjectTiles));
 
 /** Без этих ответов подборка не считается, поэтому пропустить их нельзя. */
 const REQUIRED: Step[] = ['grade', 'subjects', 'teachsubjects'];
@@ -405,20 +408,11 @@ export default function OnboardingPage() {
                 )}
 
                 {(step === 'subjects' || step === 'teachsubjects') && (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {SUBJECTS.map((subject) => (
-                      <OptionTile
-                        key={subject.id}
-                        icon={subject.icon}
-                        title={subject.title}
-                        text={t.topics(subject.topics.length)}
-                        active={subjectIds.includes(subject.id)}
-                        onClick={() =>
-                          set({ subjectIds: subjectIds.includes(subject.id) ? subjectIds.filter((id) => id !== subject.id) : [...subjectIds, subject.id] })
-                        }
-                      />
-                    ))}
-                  </div>
+                  <SubjectTiles
+                    topics={t.topics}
+                    selected={subjectIds}
+                    onToggle={(id) => set({ subjectIds: subjectIds.includes(id) ? subjectIds.filter((other) => other !== id) : [...subjectIds, id] })}
+                  />
                 )}
 
                 {step === 'goal' && (
@@ -522,7 +516,6 @@ function Progress({ index, total, label }: { index: number; total: number; label
   );
 }
 
-const TILE = 'relative outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
 
 function GradeTile({ grade, order, active, word, name, onPick }: { grade: number; order: number; active: boolean; word: string; name: string; onPick: () => void }) {
   return (
@@ -537,28 +530,6 @@ function GradeTile({ grade, order, active, word, name, onPick }: { grade: number
       <span className="font-display text-[40px] font-extrabold leading-none tracking-[-0.04em] sm:text-[48px]">{grade}</span>
       <span className={`mt-1.5 text-[13px] font-semibold ${active ? '' : 'text-ink-3'}`}>{word}</span>
       {active && <Icon name="check" size={18} strokeWidth={2.8} className="aj-draw absolute right-3.5 top-3.5" />}
-    </button>
-  );
-}
-
-function OptionTile({ icon, title, text, active, onClick }: { icon: IconName; title: string; text: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={() => {
-        haptic();
-        onClick();
-      }}
-      className={`flex items-start gap-3.5 rounded-[18px] p-3.5 text-left [--press:.97] ${TILE} ${active ? 'bg-marker text-on-marker' : 'bg-surface text-ink hover:bg-brand-soft'}`}
-    >
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[14px] ${active ? 'bg-white/15' : 'bg-surface-2'}`}>
-        <Icon name={active ? 'check' : icon} size={20} strokeWidth={active ? 2.6 : undefined} className={active ? 'aj-draw' : ''} />
-      </span>
-      <span className="flex min-h-10 min-w-0 flex-col justify-center">
-        <span className="text-[15px] font-bold leading-snug">{title}</span>
-        <span className={`mt-0.5 text-[13px] leading-snug ${active ? '' : 'text-ink-3'}`}>{text}</span>
-      </span>
     </button>
   );
 }

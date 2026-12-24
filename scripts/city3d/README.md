@@ -12,6 +12,7 @@
 | `stage.py` | расставляет всё по местам, как `world()` в `scene.js` |
 | `bake.py` | считает мягкий свет в Cycles и пакует `public/city/m/*.bin` |
 | `look.py`, `covers.py`, `covers.json` | картинки `public/city/*.webp` |
+| `shrink.py` | лёгкие копии `*-s.webp` для плиток и телефона (`covers.py` зовёт его сам) |
 | `blend.py` | сохраняет весь город одним файлом `.blend` |
 | `share.mjs` | картинки для ссылок в чатах `public/og*.jpg` на трёх языках |
 

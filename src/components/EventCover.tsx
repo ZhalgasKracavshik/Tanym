@@ -26,6 +26,7 @@ export function EventCover({
   event,
   morph = false,
   whole = false,
+  sizes,
   className = '',
   children,
 }: {
@@ -33,12 +34,14 @@ export function EventCover({
   morph?: boolean;
   /** Показать фото целиком: афиши бывают вертикальными, и обрезать текст нельзя. */
   whole?: boolean;
+  /** Ширина картинки на экране, как у <img sizes>: мелкой плитке хватит лёгкой копии. */
+  sizes?: string;
   className?: string;
   /** Плашки поверх обложки (вид, «сохранить», счётчик фото). */
   children?: ReactNode;
 }) {
   const photo = event.coverUrls?.[0];
-  const city = <CityArt shot={eventShot(event)} className="h-full w-full" imgClassName="aj-zoom" />;
+  const city = <CityArt shot={eventShot(event)} sizes={sizes} under={whole} className="h-full w-full" imgClassName="aj-zoom" />;
   const picture = (
     <span className="absolute inset-0 block overflow-hidden rounded-[inherit]">
       {photo ? <CoverPhoto src={photo} whole={whole} fallback={city} /> : city}

@@ -474,10 +474,10 @@ function CityPreview({ theme }: { theme: ThemeChoice }) {
   return (
     <span className="relative -mx-2 -mt-2 block aspect-[4/3] overflow-hidden rounded-[12px] bg-sea sm:aspect-[16/10]">
       {/* eslint-disable-next-line @next/next/no-img-element -- статичные webp, размер задаёт контейнер */}
-      {theme !== 'dark' && <img src="/city/d22-day.webp" alt="" className={img} />}
+      {theme !== 'dark' && <img src="/city/d22-day-s.webp" alt="" className={img} />}
       {theme !== 'light' && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/city/d22-night.webp" alt="" className={img} style={theme === 'system' ? { clipPath: 'polygon(58% 0, 100% 0, 100% 100%, 42% 100%)' } : undefined} />
+        <img src="/city/d22-night-s.webp" alt="" className={img} style={theme === 'system' ? { clipPath: 'polygon(58% 0, 100% 0, 100% 100%, 42% 100%)' } : undefined} />
       )}
     </span>
   );

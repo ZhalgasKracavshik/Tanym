@@ -250,7 +250,7 @@ function Island({ language, history, pending }: Omit<Props, 'owner'>) {
         close();
       }}
     >
-      <CityArt shot={`grow${stage}` as CityShot} className={s.backdrop} priority />
+      <CityArt shot={`grow${stage}` as CityShot} sizes="200vw" className={s.backdrop} priority />
       <canvas ref={canvas} className={s.canvas} role="img" aria-label={t.canvas} onPointerDown={hint ? dismissHint : undefined} />
       <div className={s.vignette} />
       {t.sites.map((name, i) => (

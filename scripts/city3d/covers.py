@@ -14,6 +14,7 @@ from PIL import Image, ImageChops, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).parent))
 import look  # noqa: E402
+import shrink  # noqa: E402
 import stage  # noqa: E402
 
 
@@ -55,7 +56,9 @@ def main():
                 png.with_suffix('.part.png').rename(png)
                 print(name, round(time.time() - start), 's', flush=True)
             im = bloom(Image.open(png).convert('RGB'), night)
-            im.save(Path(public) / f'{name}.webp', quality=72 if im.width <= 800 else 62, method=6)
+            path = Path(public) / f'{name}.webp'
+            im.save(path, quality=72 if im.width <= 800 else 62, method=6)
+            shrink.save(im, path)
 
 
 main()

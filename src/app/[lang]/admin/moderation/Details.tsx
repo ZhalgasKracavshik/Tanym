@@ -46,9 +46,9 @@ const fullDate = (iso: string, lang: Language) =>
 
 /** Картинка заявки: в списке и в шапке одна и та же. */
 export function ItemCover({ item, lang, className }: { item: Item; lang: Language; className: string }) {
-  if (item.kind === 'event') return <EventCover event={rowToEvent(item.row)} className={className} />;
-  if (item.kind === 'listing') return <ListingCover listing={rowToListing(item.row)} className={className} />;
-  if (item.kind === 'achievement') return <CityArt shot={buildingShot(districtFor(item.row.category, item.row.title))} className={className} />;
+  if (item.kind === 'event') return <EventCover event={rowToEvent(item.row)} sizes="96px" className={className} />;
+  if (item.kind === 'listing') return <ListingCover listing={rowToListing(item.row)} sizes="96px" className={className} />;
+  if (item.kind === 'achievement') return <CityArt shot={buildingShot(districtFor(item.row.category, item.row.title))} sizes="96px" className={className} />;
   return (
     <span className={`grid place-items-center overflow-hidden bg-surface-2 pt-2 ${className}`}>
       <Booklet category={item.row.category ?? 'ent'} year={item.row.year} lang={lang} className="w-[42px] self-start" />

@@ -50,7 +50,7 @@ const VIEW = { angle: 0.39, incline: 0.62, zoom: 1.2, aim: [0, 1.2, 0] as [numbe
 
 export function MyCityCard({ lang, className = '' }: { lang: Language; className?: string }) {
   const t = TEXT[lang];
-  const city = useMyCity();
+  const { city, settled } = useMyCity();
   const tiers = city?.tiers ?? EMPTY;
   const level = Math.min(3, Math.max(...tiers.slice(0, 7)));
   return (
@@ -60,7 +60,7 @@ export function MyCityCard({ lang, className = '' }: { lang: Language; className
       className={`aj-card group relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] bg-sea p-5 outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${className}`}
     >
       <span aria-hidden className="absolute inset-0 -z-10">
-        <CityArt shot={`grow${level}` as CityShot} className="absolute inset-0" />
+        {settled && <CityArt shot={`grow${level}` as CityShot} sizes="(min-width: 1024px) 640px, 92vw" className="aj-fade absolute inset-0" />}
         <LiveCity tiers={tiers} view={VIEW} always />
         <span className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_42%)]" />
       </span>

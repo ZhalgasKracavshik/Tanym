@@ -210,13 +210,13 @@ async function loadMine(userId: string, lang: Language): Promise<Mine[]> {
       ...common(row),
       kind: 'event' as const,
       href: `/events/${row.id}`,
-      cover: <EventCover event={rowToEvent(row)} className={COVER} />,
+      cover: <EventCover event={rowToEvent(row)} sizes="96px" className={COVER} />,
     })),
     ...((listings.data ?? []) as (ListingRow & Common)[]).map((row) => ({
       ...common(row),
       kind: 'listing' as const,
       href: `/marketplace/${row.id}`,
-      cover: <ListingCover listing={rowToListing(row)} className={COVER} />,
+      cover: <ListingCover listing={rowToListing(row)} sizes="96px" className={COVER} />,
     })),
     ...((materials.data ?? []) as (Common & { category: ArchiveCategory; year: number | null })[]).map((row) => ({
       ...common(row),
@@ -280,7 +280,7 @@ export default function PublishPage() {
               data-press
               className="aj-card group flex h-full items-center gap-4 rounded-[24px] bg-surface p-3 outline-none max-[339px]:gap-3 focus-visible:ring-2 focus-visible:ring-brand sm:flex-col sm:items-stretch sm:gap-0"
             >
-              <CityArt shot={shot} imgClassName="aj-zoom" className="h-[84px] w-[84px] shrink-0 rounded-[18px] max-[339px]:h-16 max-[339px]:w-16 sm:h-40 sm:w-full lg:h-48" />
+              <CityArt shot={shot} sizes="(min-width: 640px) 400px, 96px" imgClassName="aj-zoom" className="h-[84px] w-[84px] shrink-0 rounded-[18px] max-[339px]:h-16 max-[339px]:w-16 sm:h-40 sm:w-full lg:h-48" />
               <span className="flex min-w-0 flex-1 items-center gap-3 sm:items-start sm:px-2 sm:pb-2 sm:pt-4">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink max-[339px]:text-[16px] sm:text-[22px]">{t.kinds[kind].title}</span>

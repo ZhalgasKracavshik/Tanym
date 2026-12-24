@@ -5,7 +5,7 @@ import s from './city.module.css';
 export function Shore() {
   return (
     <div className={s.shore} aria-hidden>
-      <CityArt shot="grow1" priority className={s.backdrop} />
+      <CityArt shot="grow1" sizes="200vw" priority className={s.backdrop} />
     </div>
   );
 }

@@ -35,7 +35,7 @@ import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { canPropose, isStaff } from '@/lib/roles';
+import { canPropose } from '@/lib/roles';
 import { DeadlineCalendar } from './DeadlineCalendar';
 import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
@@ -884,7 +884,7 @@ function QuickActions({ t, role, className = '' }: { t: T; role: string | undefi
   const items: { href: string; label: string; icon: IconName }[] = [
     { href: '/events', label: t.quick.events, icon: 'calendar' },
     { href: '/archive', label: t.quick.archive, icon: 'folder' },
-    ...(role === 'teacher' || isStaff(role) ? [{ href: '/school', label: t.quick.school, icon: 'school' as IconName }] : []),
+    ...(role === 'teacher' ? [{ href: '/school', label: t.quick.school, icon: 'school' as IconName }] : []),
     ...(canPropose(role) ? [{ href: '/events/new', label: t.quick.propose, icon: 'plus' as IconName }] : []),
     ...(role === 'student' ? [{ href: '/settings/family', label: t.quick.parent, icon: 'key' as IconName }] : []),
   ];

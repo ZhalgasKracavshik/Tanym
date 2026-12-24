@@ -16,10 +16,11 @@ import { useSchoolAuth } from './useSchoolAuth';
 
 export type MyCity = ReturnType<typeof cityProgress> & { pending: number; self: number };
 
-export function useMyCity(): MyCity | null {
+/** settled: ответ пришёл, даже если это отказ. До него картинку города выбирать рано. */
+export function useMyCity(): { city: MyCity | null; settled: boolean } {
   const { profile } = useSchoolAuth();
   const userId = profile?.role === 'student' ? profile.id : null;
-  const [state, setState] = useState<{ userId: string; city: MyCity } | null>(null);
+  const [state, setState] = useState<{ userId: string; city: MyCity | null } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -41,7 +42,11 @@ export function useMyCity(): MyCity | null {
         .lte('event.starts_at', today)
         .overrideTypes<{ event: CityEvent }[], { merge: false }>(),
     ]).then(([awards, saves]) => {
-      if (cancelled || awards.error) return;
+      if (cancelled) return;
+      if (awards.error) {
+        setState({ userId, city: null });
+        return;
+      }
       const approved = awards.data.filter((row) => row.status === 'approved' && row.happened_on <= today);
       const history = cityHistory(
         approved,
@@ -63,5 +68,6 @@ export function useMyCity(): MyCity | null {
     };
   }, [userId]);
 
-  return state && state.userId === userId ? state.city : null;
+  const own = state?.userId === userId ? state : null;
+  return { city: own?.city ?? null, settled: own !== null };
 }

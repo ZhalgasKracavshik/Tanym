@@ -396,7 +396,7 @@ function Recommendations({ recs, onRemoved }: { recs: SchoolRecommendation[]; on
                       data-press
                       className="group grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-3 rounded-[16px] outline-none [--press:.99] focus-visible:ring-2 focus-visible:ring-brand sm:grid-cols-[92px_minmax(0,1fr)] sm:gap-x-4"
                     >
-                      <EventCover event={event} className={`h-14 rounded-[14px] sm:row-span-2 sm:h-[72px] ${left < 0 ? 'opacity-55 grayscale' : ''}`} />
+                      <EventCover event={event} sizes="96px" className={`h-14 rounded-[14px] sm:row-span-2 sm:h-[72px] ${left < 0 ? 'opacity-55 grayscale' : ''}`} />
                       <span className="min-w-0 pr-11">
                         <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink group-hover:text-brand-ink">{rec.title}</span>
                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] leading-snug text-ink-3">

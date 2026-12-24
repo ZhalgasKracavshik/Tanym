@@ -205,6 +205,7 @@ const LAYOUT = {
   row: {
     card: 'flex gap-3.5 p-2.5 pr-12',
     cover: 'w-24 self-stretch rounded-2xl',
+    sizes: '96px',
     badge: 'hidden',
     chip: 'flex',
     body: 'py-1.5',
@@ -217,6 +218,7 @@ const LAYOUT = {
   card: {
     card: 'flex flex-col',
     cover: 'aspect-[16/9] w-full rounded-t-[var(--radius-card)]',
+    sizes: '400px',
     badge: 'inline-flex',
     chip: 'hidden',
     body: 'flex flex-1 flex-col p-5',
@@ -229,6 +231,7 @@ const LAYOUT = {
   auto: {
     card: 'flex gap-3.5 p-2.5 pr-12 sm:flex-col sm:gap-0 sm:p-0',
     cover: 'w-24 self-stretch rounded-2xl sm:aspect-[16/9] sm:w-full sm:self-auto sm:rounded-b-none sm:rounded-t-[var(--radius-card)]',
+    sizes: '(min-width: 640px) 400px, 96px',
     badge: 'hidden sm:inline-flex',
     chip: 'flex sm:hidden',
     body: 'py-1.5 sm:flex sm:flex-1 sm:flex-col sm:p-5',
@@ -242,6 +245,7 @@ const LAYOUT = {
     card: 'flex gap-3.5 p-2.5 pr-12 sm:flex-col sm:gap-0 sm:p-0 sm:@min-[480px]:flex-row sm:@min-[480px]:gap-6 sm:@min-[480px]:p-3',
     cover:
       'w-24 self-stretch rounded-2xl sm:aspect-[16/9] sm:w-full sm:self-auto sm:rounded-b-none sm:rounded-t-[var(--radius-card)] sm:@min-[480px]:aspect-auto sm:@min-[480px]:min-h-[224px] sm:@min-[480px]:w-[42%] sm:@min-[480px]:self-stretch sm:@min-[480px]:rounded-[18px] sm:@min-[1080px]:w-[400px]',
+    sizes: '(min-width: 640px) 400px, 96px',
     badge: 'hidden sm:inline-flex sm:@min-[1080px]:hidden',
     chip: 'flex sm:hidden',
     body: 'py-1.5 sm:flex sm:flex-1 sm:flex-col sm:p-5 sm:@min-[480px]:py-3 sm:@min-[480px]:pl-0 sm:@min-[480px]:pr-12 sm:@min-[1080px]:pr-0',
@@ -285,7 +289,7 @@ export function EventCard({
 
   return (
     <article className={`aj-card relative h-full min-w-0 rounded-[var(--radius-card)] bg-surface ${css.card}`}>
-      <EventCover event={event} morph={morph} className={`shrink-0 ${css.cover} ${running ? '' : 'grayscale'}`}>
+      <EventCover event={event} morph={morph} sizes={css.sizes} className={`shrink-0 ${css.cover} ${running ? '' : 'grayscale'}`}>
         {running ? (
           <DaysBadge days={days} lang={lang} className="absolute left-3 top-3" show={css.badge} />
         ) : (

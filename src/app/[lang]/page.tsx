@@ -920,7 +920,7 @@ function MockButton({ done, idle, ready, strong = false }: { done: boolean; idle
 function Footer({ t }: { t: Copy }) {
   return (
     <footer className="relative isolate overflow-hidden text-white" style={{ ['--ink' as string]: '#ffffff' }}>
-      <CityArt shot="wide" className="absolute inset-0 -z-20" imgClassName="object-bottom" />
+      <CityArt shot="wide" sizes="200vw" className="absolute inset-0 -z-20" imgClassName="object-bottom" />
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(3_38_52/.55),rgb(3_38_52/.93)_45%)]" />
       <div className="mx-auto max-w-[1360px] px-4 pb-10 pt-44 sm:px-6">
         <div className="grid grid-cols-2 gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">

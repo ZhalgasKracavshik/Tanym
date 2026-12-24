@@ -304,7 +304,7 @@ function Palette({ onClose }: { onClose: () => void }) {
               }`}
             >
               {row.event ? (
-                <CityArt shot={eventShot(row.event)} className="h-11 w-16 shrink-0 rounded-xl" />
+                <CityArt shot={eventShot(row.event)} sizes="96px" className="h-11 w-16 shrink-0 rounded-xl" />
               ) : (
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${index === current ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-2'}`}>
                   <Icon name={row.icon ?? 'arrow-right'} size={17} />

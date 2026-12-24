@@ -69,7 +69,7 @@ export function TeacherPicks({ events, lang, empty = null }: { events: SchoolEve
               data-press
               className="flex h-full items-start gap-3 rounded-[18px] bg-surface p-2 pr-3 outline-none hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand"
             >
-              <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
+              <EventCover event={event} sizes="96px" className="h-14 w-[68px] shrink-0 rounded-[14px]" />
               <span className="min-w-0 flex-1 py-0.5">
                 <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
                 <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
