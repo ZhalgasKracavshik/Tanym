@@ -128,7 +128,7 @@ export async function GET(request: Request) {
   // Уважаем выключенные напоминания и берём имя для обращения.
   const { data: profiles } = await admin
     .from('profiles')
-    .select('id, name, notify_learning')
+    .select('id, name, role, notify_learning')
     .in('id', [...pending.keys()]);
   const profileById = new Map((profiles ?? []).map((row) => [row.id as string, row]));
 
@@ -142,7 +142,7 @@ export async function GET(request: Request) {
     const email = emailById.get(userId);
     if (!profile || profile.notify_learning === false || !email) continue;
     const firstName = String(profile.name ?? '').split(' ')[0];
-    outgoing.push({ ...buildReminderEmail(firstName, items, SITE_URL), to: email, userId, items });
+    outgoing.push({ ...buildReminderEmail(firstName, items, SITE_URL, profile.role === 'student'), to: email, userId, items });
   }
 
   // Журнал пишется после каждого пакета: оборванный запуск не повторит отправленное.

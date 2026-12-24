@@ -266,7 +266,7 @@ function Classes({ classes, owner, onChange }: { classes: ClassSummary[]; owner:
           <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
             <dt className="mt-1 text-pretty text-[13.5px] leading-tight text-ink-3">{label}</dt>
             <dd className="text-[30px] font-extrabold leading-none tracking-[-0.03em] text-ink sm:text-[38px]">
-              <RollingNumber value={value} className="!proportional-nums" />
+              <RollingNumber value={value} />
             </dd>
           </div>
         ))}
@@ -304,13 +304,13 @@ function Classes({ classes, owner, onChange }: { classes: ClassSummary[]; owner:
                     loading={marking === key}
                     aria-label={`${label}. ${t.consentLabel(row.consented, row.students)}. ${t.mark}`}
                     onClick={() => void mark(row, key)}
-                    className="tap !min-h-8 !gap-1.5 !rounded-full !px-3 !text-[13.5px] tabular-nums"
+                    className="tap !min-h-8 !gap-1.5 !rounded-full !px-3 !text-[13.5px]"
                   >
                     {chip}
                   </Button>
                 ) : (
                   <span
-                    className={`inline-flex min-h-8 items-center gap-1.5 px-3 text-[13.5px] font-bold tabular-nums ${missing === 0 ? 'text-ok' : 'text-ink-3'}`}
+                    className={`inline-flex min-h-8 items-center gap-1.5 px-3 text-[13.5px] font-bold ${missing === 0 ? 'text-ok' : 'text-ink-3'}`}
                     role="img"
                     aria-label={t.consentLabel(row.consented, row.students)}
                   >

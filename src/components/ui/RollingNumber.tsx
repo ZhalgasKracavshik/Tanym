@@ -13,7 +13,7 @@ export function RollingNumber({ value, className = '' }: { value: number; classN
   const { now, before, turn } = shown;
 
   return (
-    <span className={`aj-roll tabular-nums ${className}`} style={{ '--dir': before !== null && now < before ? -1 : 1 } as React.CSSProperties}>
+    <span className={`aj-roll ${className}`} style={{ '--dir': before !== null && now < before ? -1 : 1 } as React.CSSProperties}>
       {before !== null && (
         <span key={`out-${turn}`} data-roll="out" aria-hidden>
           {before}

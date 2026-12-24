@@ -16,8 +16,7 @@ import { toast } from '@/components/ui/Toast';
 import { haptic } from '@/lib/haptics';
 import type { Dict } from '@/lib/i18n';
 import type { EventType, SchoolEvent } from '@/lib/events';
-import { almatyDateIso } from '@/lib/date';
-import { addDaysIso } from '@/lib/notifications/deadlineReminder';
+import { addDaysIso, almatyDateIso } from '@/lib/date';
 
 export interface PublishedEventRow {
   id: string;

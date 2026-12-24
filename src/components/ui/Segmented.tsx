@@ -159,14 +159,14 @@ export function Choices<T extends string>({
                 haptic();
                 onChange(option.value);
               }}
-              className={`relative isolate flex min-h-[76px] flex-col ${option.text ? '' : 'justify-between'} ${rows ? 'max-sm:min-h-0 max-sm:flex-row max-sm:gap-3' : ''} gap-2.5 rounded-[18px] p-3.5 text-left outline-none [--press:.96] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+              className={`relative isolate flex min-h-[76px] flex-col ${option.text ? '' : 'justify-between'} ${rows ? 'max-sm:min-h-0 max-sm:flex-row max-sm:gap-3' : ''} gap-2.5 rounded-[18px] p-3.5 text-left outline-none [--press:.96] max-[339px]:px-2 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                 active ? 'text-on-marker' : 'bg-surface-2 text-ink hover:bg-line'
               }`}
             >
               {active && <NavPill id={`choice-${id}`} className="rounded-[18px]" />}
               {'icon' in option ? <Icon name={option.icon} size={21} className={`shrink-0 ${active ? '' : 'text-ink-3'}`} /> : <span className={active ? '' : 'text-ink-3'}>{option.mark}</span>}
               <span className="min-w-0">
-                <span className="block text-[15px] font-bold leading-tight">{option.label}</span>
+                <span className="block text-[15px] font-bold leading-tight max-[339px]:text-[14px]">{option.label}</span>
                 {option.text && <span className={`mt-1 block text-[13px] leading-snug ${active ? '' : 'text-ink-3'}`}>{option.text}</span>}
               </span>
             </button>

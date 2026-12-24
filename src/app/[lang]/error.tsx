@@ -27,6 +27,14 @@ const TEXT: Dict<{ title: string; text: string; retry: string; events: string }>
   },
 };
 
+async function answers(): Promise<boolean> {
+  try {
+    return (await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = TEXT[useLang()];
   const router = useRouter();
@@ -37,6 +45,27 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
     console.error('[route-error]', error.digest ?? '', error);
   }, [error]);
 
+  function retry() {
+    startTransition(async () => {
+      /*
+        Кусок кода мог исчезнуть вместе со старой версией сайта: человек держал
+        вкладку открытой, пока выходила новая. Тогда помогает только полная
+        перезагрузка. Без связи не перезагружаем: браузер показал бы свою ошибку.
+      */
+      const lost = /ChunkLoadError|load(ing)? chunk/i.test(`${error.name} ${error.message}`);
+      if (lost && (await answers())) {
+        window.location.reload();
+        return;
+      }
+      startTransition(() => {
+        // Одного reset() мало для ошибки с сервера: он перерисует тот же ответ.
+        // refresh() заново запрашивает страницу.
+        router.refresh();
+        reset();
+      });
+    });
+  }
+
   return (
     <ErrorScreen
       icon="alert"
@@ -45,18 +74,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
       text={t.text}
       actions={
         <>
-          <Button
-            size="lg"
-            loading={retrying}
-            onClick={() =>
-              // Одного reset() мало для ошибки с сервера: он перерисует тот же
-              // ответ. refresh() заново запрашивает страницу.
-              startTransition(() => {
-                router.refresh();
-                reset();
-              })
-            }
-          >
+          <Button size="lg" loading={retrying} onClick={retry}>
             {t.retry}
           </Button>
           <ButtonLink href="/events" size="lg" variant="secondary" className="!bg-surface hover:!bg-line">

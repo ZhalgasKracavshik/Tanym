@@ -648,7 +648,7 @@ function Events() {
         <div className="min-w-0">
           {/* Сколько нашлось, что выбрано, порядок и вид. */}
           <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="text-[15px] font-bold tabular-nums text-ink" aria-live="polite">
+            <p className="text-[15px] font-bold text-ink" aria-live="polite">
               {t.found(found.length)}
             </p>
             {activeChips.map((chip) => (
@@ -720,7 +720,7 @@ function Events() {
             <div className="space-y-10">
               {groups.filter((group) => group.list.length > 0).map((group) => (
                 <section key={group.id}>
-                  {group.title && <SectionTitle title={group.title} count={group.total} />}
+                  {group.title ? <SectionTitle title={group.title} count={group.total} /> : <h2 className="sr-only">{t.found(found.length)}</h2>}
                   {grid(group.list)}
                 </section>
               ))}
@@ -779,7 +779,7 @@ type T = (typeof TEXT)['ru'];
 function SectionTitle({ title, count }: { title: string; count: number }) {
   return (
     <h2 className="mb-4 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
-      {title} <span className="ml-1 font-semibold tabular-nums text-ink-3">{count}</span>
+      {title} <span className="ml-1 font-semibold text-ink-3">{count}</span>
     </h2>
   );
 }

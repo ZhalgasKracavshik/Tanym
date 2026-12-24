@@ -67,6 +67,7 @@ interface PageText {
   copy: string;
   greeting: (title: string) => string;
   safety: string;
+  safetyAdult: string;
   verified: string;
   verifiedText: string;
   unverified: string;
@@ -111,7 +112,8 @@ const TEXT: Dict<PageText> = {
     short: { phone: 'Позвонить', whatsapp: 'WhatsApp', telegram: 'Telegram', instagram: 'Instagram', email: 'Письмо', link: 'Сайт' },
     copy: 'Скопировать контакт',
     greeting: (title) => `Здравствуйте! Пишу по объявлению «${title}» на AltynJol.`,
-    safety: 'Не переводи деньги вперёд и не встречайся с незнакомым человеком один. Сначала расскажи родителям.',
+    safety: 'Не переводи деньги вперёд и не встречайся с незнакомым человеком без взрослых. Сначала расскажи родителям.',
+    safetyAdult: 'Не переводите деньги вперёд незнакомым людям и не отпускайте ребёнка на встречу без взрослых.',
     verified: 'Проверено школой',
     verifiedText: 'Школа знает того, кто это предлагает.',
     unverified: 'Школа не проверяла',
@@ -155,6 +157,7 @@ const TEXT: Dict<PageText> = {
     copy: 'Байланысты көшіру',
     greeting: (title) => `Сәлеметсіз бе! AltynJol сайтындағы «${title}» хабарландыруы бойынша жазып тұрмын.`,
     safety: 'Ақшаны алдын ала аударма және бейтаныс адаммен жалғыз кездеспе. Алдымен ата-анаңа айт.',
+    safetyAdult: 'Бейтаныс адамдарға ақшаны алдын ала аудармаңыз және баланы кездесуге ересексіз жібермеңіз.',
     verified: 'Мектеп тексерген',
     verifiedText: 'Мектеп ұсынып отырған адамды біледі.',
     unverified: 'Мектеп тексермеген',
@@ -198,6 +201,7 @@ const TEXT: Dict<PageText> = {
     copy: 'Copy contact',
     greeting: (title) => `Hello! I am writing about “${title}” on AltynJol.`,
     safety: 'Never send money upfront and never meet a stranger alone. Tell your parents first.',
+    safetyAdult: 'Never send money upfront to people you do not know, and do not let a child meet them without an adult.',
     verified: 'Checked by school',
     verifiedText: 'The school knows who is offering this.',
     unverified: 'Not checked by school',
@@ -370,7 +374,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
           {row.verified ? t.verifiedText : t.unverifiedText}
         </span>
       </p>
-      <p className="mt-3 text-[14px] leading-snug text-ink-3">{t.safety}</p>
+      <p className="mt-3 text-[14px] leading-snug text-ink-3">{profile && profile.role !== 'student' ? t.safetyAdult : t.safety}</p>
     </div>
   );
 
@@ -462,7 +466,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
         {signUpUrl ? (
           <ButtonLink href={signUpUrl} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
             {t.signUp}
-            <Icon name="external" size={17} />
+            <Icon name="external" size={17} className="max-[339px]:hidden" />
           </ButtonLink>
         ) : first ? (
           <ButtonLink href={first.href} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">

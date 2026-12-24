@@ -196,7 +196,7 @@ function FailureNote({ failure, onRetry }: { failure: Failure; onRetry: () => vo
       ) : (
         !daily && (
           <Button variant="secondary" onClick={onRetry} className="!bg-surface">
-            <Icon name="undo" size={17} />
+            <Icon name="refresh" size={17} />
             {t.retry}
           </Button>
         )

@@ -315,7 +315,7 @@ export function MaterialView({
                     <p className="text-[21px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{next === undefined && tasks.length > 1 ? t.allSolved : t.solved}</p>
                     <p className="mt-1 text-[15px] leading-snug text-ink-2">{next === undefined && tasks.length > 1 ? t.allSolvedText : t.solvedText}</p>
                   </div>
-                  <IconButton icon="undo" label={t.restart} onClick={restart} className="-mr-2 self-start hover:!bg-surface" />
+                  <IconButton icon="refresh" label={t.restart} onClick={restart} className="-mr-2 self-start hover:!bg-surface" />
                 </div>
                 <div className={`mt-5 flex flex-wrap gap-2.5 ${dialogue.revealed ? 'max-lg:hidden' : ''}`}>
                   <span className="max-lg:hidden">{nextButton}</span>

@@ -44,6 +44,7 @@ const TEXT: Dict<{
   reset: string;
   failTitle: string;
   safety: string;
+  safetyAdult: string;
 }> = {
   ru: {
     title: 'Возможности',
@@ -61,7 +62,8 @@ const TEXT: Dict<{
     nothingText: 'Попробуй другое слово или убери фильтры.',
     reset: 'Сбросить фильтры',
     failTitle: 'Объявления не загрузились',
-    safety: 'Не переводи деньги вперёд незнакомым людям и не встречайся с ними один. Сначала расскажи родителям.',
+    safety: 'Не переводи деньги вперёд незнакомым людям и не встречайся с ними без взрослых. Сначала расскажи родителям.',
+    safetyAdult: 'Не переводите деньги вперёд незнакомым людям и не отпускайте ребёнка на встречу без взрослых.',
   },
   kk: {
     title: 'Мүмкіндіктер',
@@ -80,6 +82,7 @@ const TEXT: Dict<{
     reset: 'Сүзгілерді тазарту',
     failTitle: 'Хабарландырулар жүктелмеді',
     safety: 'Бейтаныс адамдарға ақшаны алдын ала аударма және олармен жалғыз кездеспе. Алдымен ата-анаңа айт.',
+    safetyAdult: 'Бейтаныс адамдарға ақшаны алдын ала аудармаңыз және баланы кездесуге ересексіз жібермеңіз.',
   },
   en: {
     title: 'Opportunities',
@@ -98,6 +101,7 @@ const TEXT: Dict<{
     reset: 'Reset filters',
     failTitle: 'Offers did not load',
     safety: 'Never send money upfront to people you do not know, and do not meet them alone. Tell your parents first.',
+    safetyAdult: 'Never send money upfront to people you do not know, and do not let a child meet them without an adult.',
   },
 };
 
@@ -216,7 +220,8 @@ function Marketplace() {
     .filter((listing) => filters.type === 'all' || listing.type === filters.type)
     .sort((a, b) => rank(a) - rank(b));
   const count = (type: TypeFilter) => (type === 'all' ? suitable.length : suitable.filter((listing) => listing.type === type).length);
-  const about = LISTING_TYPES.find(({ id }) => id === filters.type)?.description[lang];
+  const type = LISTING_TYPES.find(({ id }) => id === filters.type);
+  const about = type?.description[lang];
   const filtered = filters.type !== 'all' || filters.free || filters.online || filters.text.trim() !== '';
 
   return (
@@ -279,30 +284,33 @@ function Marketplace() {
           )}
         </div>
       ) : (
-        <motion.div layout="position" className="mt-7 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {visible.map((listing) => (
-              <motion.div
-                key={listing.id}
-                layout="position"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
-                transition={ENTER}
-                className="h-full min-w-0"
-              >
-                <ListingCard listing={listing} lang={lang} morph />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+        <section className="mt-7">
+          <h2 className="sr-only">{type?.title[lang] ?? t.all}</h2>
+          <motion.div layout="position" className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {visible.map((listing) => (
+                <motion.div
+                  key={listing.id}
+                  layout="position"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+                  transition={ENTER}
+                  className="h-full min-w-0"
+                >
+                  <ListingCard listing={listing} lang={lang} morph />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+        </section>
       )}
 
       {/* Аудитория — подростки, и часть объявлений размещают посторонние: предупреждение тут же, а не в правилах. */}
       {listings.length > 0 && (
         <p className="mt-8 flex max-w-3xl items-start gap-2.5 text-[15px] leading-snug text-ink-2">
           <Icon name="shieldCheck" size={20} className="mt-px shrink-0 text-gold-ink" />
-          {t.safety}
+          {profile && profile.role !== 'student' ? t.safetyAdult : t.safety}
         </p>
       )}
     </div>

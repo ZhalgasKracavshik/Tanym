@@ -265,18 +265,18 @@ export default function PublishPage() {
     <div className="mx-auto max-w-[1180px] px-4 py-5 sm:px-6 lg:py-10">
       <PageHeader title={t.title} text={isStaff(role) ? t.leadStaff : t.lead} className="aj-rise" />
 
-      <ul className={`mt-6 grid gap-3 ${kinds.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      <ul className={`mt-6 grid grid-cols-1 gap-3 ${kinds.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {kinds.map(({ kind, href, shot }, order) => (
           <li key={kind} className="aj-rise" style={{ '--i': order + 1 } as CSSProperties}>
             <Link
               href={href}
               data-press
-              className="aj-card group flex h-full items-center gap-4 rounded-[24px] bg-surface p-3 outline-none focus-visible:ring-2 focus-visible:ring-brand sm:flex-col sm:items-stretch sm:gap-0"
+              className="aj-card group flex h-full items-center gap-4 rounded-[24px] bg-surface p-3 outline-none max-[339px]:gap-3 focus-visible:ring-2 focus-visible:ring-brand sm:flex-col sm:items-stretch sm:gap-0"
             >
-              <CityArt shot={shot} imgClassName="aj-zoom" className="h-[84px] w-[84px] shrink-0 rounded-[18px] sm:h-40 sm:w-full lg:h-48" />
+              <CityArt shot={shot} imgClassName="aj-zoom" className="h-[84px] w-[84px] shrink-0 rounded-[18px] max-[339px]:h-16 max-[339px]:w-16 sm:h-40 sm:w-full lg:h-48" />
               <span className="flex min-w-0 flex-1 items-center gap-3 sm:items-start sm:px-2 sm:pb-2 sm:pt-4">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[22px]">{t.kinds[kind].title}</span>
+                  <span className="block text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink max-[339px]:text-[16px] sm:text-[22px]">{t.kinds[kind].title}</span>
                   <span className="mt-1 block text-pretty text-[14px] leading-snug text-ink-2 sm:text-[15px]">{t.kinds[kind].text}</span>
                 </span>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand-ink transition-colors group-hover:bg-marker group-hover:text-on-marker">

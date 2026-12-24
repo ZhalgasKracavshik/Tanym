@@ -27,11 +27,13 @@ export function EventMini({
       <EventCover event={event} className="h-14 w-[68px] shrink-0 rounded-[14px]" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-[1.25] text-ink">{event.title}</span>
-        <span className="mt-1 flex items-center gap-2 text-[13px] text-ink-3">
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-3">
           <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
-          {lang === 'kk'
-            ? kkUntil(formatShortDate(event.registrationDeadline, lang))
-            : `${lang === 'en' ? 'by' : 'до'} ${formatShortDate(event.registrationDeadline, lang)}`}
+          <span className="whitespace-nowrap">
+            {lang === 'kk'
+              ? kkUntil(formatShortDate(event.registrationDeadline, lang))
+              : `${lang === 'en' ? 'by' : 'до'} ${formatShortDate(event.registrationDeadline, lang)}`}
+          </span>
           {isRunning(event) && <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} />}
         </span>
       </span>

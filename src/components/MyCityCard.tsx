@@ -70,14 +70,14 @@ export function MyCityCard({ lang, className = '' }: { lang: Language; className
           {city && city.awards === 0 ? t.empty : city ? t.progress(city.districts, city.awards) : ' '}
         </span>
       </span>
-      <span className="flex items-center justify-between gap-3">
+      <span className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <span className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full bg-glass px-4 sm:px-5 text-[15px] font-bold text-ink backdrop-blur-md">
           {t.open}
-          <Icon name="arrow-right" size={17} className="transition-transform duration-200 group-hover:translate-x-1" />
+          <Icon name="arrow-right" size={17} className="transition-transform duration-200 group-hover:translate-x-1 max-[379px]:hidden" />
         </span>
         {city && city.pending > 0 && (
           <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-gold px-3 text-[13px] font-bold text-[#3a2500]">
-            <Icon name="clock" size={15} />
+            <Icon name="clock" size={15} className="max-[379px]:hidden" />
             {t.pending(city.pending)}
           </span>
         )}

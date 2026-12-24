@@ -31,6 +31,8 @@ import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 const TEXT: Dict<{
   title: string;
   subtitle: string;
+  /** Для родителя и учителя: решает не читатель, а ученик. */
+  subtitleAdult: string;
   add: string;
   search: string;
   categories: string;
@@ -49,6 +51,7 @@ const TEXT: Dict<{
   ru: {
     title: 'Архив заданий',
     subtitle: 'Наставник не выдаёт ответ, а подводит к нему вопросами. Решение откроется, если застрянешь.',
+    subtitleAdult: 'Наставник не выдаёт ответ, а подводит к нему вопросами. Решение откроется, если ученик застрянет.',
     add: 'Добавить материал',
     search: 'Название, предмет или год',
     categories: 'Экзамен',
@@ -67,6 +70,7 @@ const TEXT: Dict<{
   kk: {
     title: 'Тапсырмалар мұрағаты',
     subtitle: 'Тәлімгер жауапты айтпайды, сұрақ қойып соған жетелейді. Тұрып қалсаң, шешімі ашылады.',
+    subtitleAdult: 'Тәлімгер жауапты айтпайды, сұрақ қойып соған жетелейді. Оқушы тұрып қалса, шешімі ашылады.',
     add: 'Материал қосу',
     search: 'Атауы, пән немесе жыл',
     categories: 'Емтихан',
@@ -85,6 +89,7 @@ const TEXT: Dict<{
   en: {
     title: 'Task archive',
     subtitle: 'The mentor does not hand you the answer, it asks questions that lead there. The solution opens if you get stuck.',
+    subtitleAdult: 'The mentor does not hand over the answer, it asks questions that lead there. The solution opens if the student gets stuck.',
     add: 'Add material',
     search: 'Title, subject or year',
     categories: 'Exam',
@@ -192,7 +197,7 @@ function Archive() {
 
   return (
     <div className={PAGE}>
-      <PageHeader title={t.title} text={t.subtitle} action={canAdd ? { href: '/archive/community/new', label: t.add } : undefined} />
+      <PageHeader title={t.title} text={profile && profile.role !== 'student' ? t.subtitleAdult : t.subtitle} action={canAdd ? { href: '/archive/community/new', label: t.add } : undefined} />
 
       <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-7 lg:grid-cols-[minmax(0,1fr)_220px_180px]">
         <SearchField className="col-span-2 lg:col-span-1" label={t.search} value={filters.text} onChange={(text) => update({ text })} maxLength={80} />

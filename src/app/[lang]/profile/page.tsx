@@ -454,7 +454,7 @@ function NearestCard({ loading, upcoming }: { loading: boolean; upcoming: School
   const t = TEXT[lang];
   const event = upcoming[0];
   const days = event ? Math.max(0, daysLeftUntil(event.registrationDeadline)) : 0;
-  const tone = days <= 3 ? 'text-hot' : days <= 7 ? 'text-gold-ink' : 'text-ink';
+  const tone = days <= 3 ? 'text-hot' : 'text-ink';
 
   function toCalendar() {
     const ics = deadlinesIcs(upcoming, (id) => `${window.location.origin}/${locale}/events/${id}`, lang);

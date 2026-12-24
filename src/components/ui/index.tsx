@@ -209,7 +209,7 @@ export function MoreLink({ href, children, className = '' }: { href: string; chi
     <Link
       href={href}
       data-press
-      className={`-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[15px] font-bold text-brand-ink outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+      className={`-mx-2 inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[15px] font-bold text-brand-ink outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-brand ${className}`}
     >
       {children}
       <Icon name="chevron-right" size={18} />

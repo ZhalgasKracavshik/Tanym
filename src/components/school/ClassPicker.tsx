@@ -49,7 +49,7 @@ export function ClassPicker({
   const noGrade = checked && value.grade == null;
 
   const tile = (active: boolean) =>
-    `relative isolate h-12 rounded-[14px] text-base font-bold tabular-nums outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+    `relative isolate h-12 rounded-[14px] text-base font-bold outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
       active ? 'text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line hover:text-ink'
     }`;
   const pickLetter = (letter: string | null) => {

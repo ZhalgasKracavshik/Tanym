@@ -18,7 +18,7 @@ import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
 import { TeacherPicks } from '@/components/school/TeacherPicks';
 import Link from '@/lib/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   daysLeftUntil,
@@ -424,14 +424,31 @@ export function MyPath() {
                 <SectionHead
                   title={t.forYou}
                   sub={t.forYouSub(grade, interests)}
-                  link={forYou.length > 3 ? { href: '/events', label: t.more(forYou.length - 3) } : undefined}
+                  link={
+                    forYou.length > 3
+                      ? {
+                          href: '/events',
+                          label: (
+                            <>
+                              <span className="sm:max-xl:hidden">{t.more(forYou.length - 3)}</span>
+                              <span className="hidden sm:max-xl:inline">{forYou.length > 4 ? t.more(forYou.length - 4) : t.quick.events}</span>
+                            </>
+                          ),
+                        }
+                      : undefined
+                  }
                 />
                 {forYou.length === 0 ? (
                   <p className="text-[15px] text-ink-3">{t.forYouEmpty}</p>
                 ) : (
                   <div className="aj-rail -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-3">
-                    {forYou.slice(0, 3).map((event, index) => (
-                      <Reveal key={event.id} index={index} className="w-[270px] shrink-0 snap-start sm:w-auto">
+                    {/* Четвёртая карточка закрывает пустое место, когда они стоят по две в ряд. */}
+                    {forYou.slice(0, 4).map((event, index) => (
+                      <Reveal
+                        key={event.id}
+                        index={index}
+                        className={`w-[270px] shrink-0 snap-start sm:w-auto ${index === 3 ? 'hidden sm:max-xl:block' : ''}`}
+                      >
                         <EventCard
                           event={event}
                           lang={lang}
@@ -487,12 +504,12 @@ function byDeadline(a: SchoolEvent, b: SchoolEvent) {
   return a.registrationDeadline.localeCompare(b.registrationDeadline);
 }
 
-function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: string } }) {
+function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: ReactNode } }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="min-w-0 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
+      <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
         {title}
-        {sub && <span className="mt-1 block text-[15px] font-medium tracking-normal text-ink-3 sm:ml-2.5 sm:mt-0 sm:inline">{sub}</span>}
+        {sub && <span className="text-[15px] font-medium tracking-normal text-ink-3">{sub}</span>}
       </h2>
       {link && <MoreLink href={link.href}>{link.label}</MoreLink>}
     </div>
@@ -565,7 +582,7 @@ function DeadlineHero({
 
   const days = daysLeftUntil(event.registrationDeadline);
   const url = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
-  const meta = [event.organizer, event.online ? null : event.location, gradesLabel(event.grades, lang === 'en' ? 'gr.' : 'кл')]
+  const meta = [event.organizer, event.online ? null : event.location, gradesLabel(event.grades, lang === 'en' ? 'gr.' : lang === 'kk' ? 'сын' : 'кл')]
     .filter(Boolean)
     .join(' · ');
 
@@ -723,7 +740,7 @@ function WeekCard({
           return (
             <div key={day} className={`flex flex-col items-center rounded-[14px] pb-1.5 pt-2 ${tone}`}>
               <span className="text-[12px] capitalize">{weekday(day)}</span>
-              <span className={`text-[15px] tabular-nums ${has || index === 0 ? 'font-bold' : 'font-medium'}`}>{Number(day.slice(8))}</span>
+              <span className={`text-[15px] ${has || index === 0 ? 'font-bold' : 'font-medium'}`}>{Number(day.slice(8))}</span>
               <span className={`mt-1 h-1 w-1 rounded-full ${has ? 'bg-current' : 'bg-transparent'}`} />
             </div>
           );
@@ -801,7 +818,7 @@ function MyEvents({
   }
 
   return (
-    <section>
+    <section className="@container">
       <SectionHead title={t.myEvents} link={{ href: '/events', label: t.all() }} />
       <Segmented
         tabs
@@ -811,22 +828,22 @@ function MyEvents({
         value={tab}
         onChange={setTab}
         options={columns.map((column) => ({ value: column.id, label: t.tabs[column.id], count: column.list.length }))}
-        className="mb-3 sm:hidden"
+        className="mb-3 @min-[820px]:hidden"
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 @min-[820px]:grid-cols-3">
         {columns.map((column) => (
-          <div key={column.id} className={`rounded-[var(--radius-card)] bg-surface p-3 sm:block ${tab === column.id ? 'aj-rise block' : 'hidden'}`}>
-            <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold sm:flex ${column.tone}`}>
+          <div key={column.id} className={`min-w-0 rounded-[var(--radius-card)] bg-surface p-3 @min-[820px]:block ${tab === column.id ? 'aj-rise block' : 'hidden'}`}>
+            <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold @min-[820px]:flex ${column.tone}`}>
               <Icon name={column.icon} size={17} />
               {t.steps[column.id]}
-              <span className="font-semibold tabular-nums text-ink-3">{column.list.length}</span>
+              <span className="font-semibold text-ink-3">{column.list.length}</span>
             </p>
             {column.list.length === 0 ? (
-              <p className="px-2 py-2 text-[14px] leading-relaxed text-ink-3 sm:pt-0">{t.emptyColumn[column.id]}</p>
+              <p className="px-2 py-2 text-[14px] leading-relaxed text-ink-3 @min-[820px]:pt-0">{t.emptyColumn[column.id]}</p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="grid grid-cols-1 gap-1 @min-[560px]:grid-cols-2 @min-[820px]:grid-cols-1">
                 {column.list.map((event) => (
-                  <motion.li key={event.id} layout="position" transition={ENTER}>
+                  <motion.li key={event.id} layout="position" transition={ENTER} className="min-w-0">
                     <EventMini event={event} lang={lang} flat />
                   </motion.li>
                 ))}

@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 /** «Добавить на главный экран» на телефоне: иконка, имя и цвет как у сайта. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} — афиша олимпиад и конкурсов`,
+    name: `${SITE_NAME}: афиша олимпиад и конкурсов`,
     short_name: `${SITE_NAME}`,
     description: 'Олимпиады, конкурсы и курсы для школьников Казахстана с датой окончания регистрации.',
     start_url: '/events',

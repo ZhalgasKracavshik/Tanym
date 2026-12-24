@@ -339,7 +339,7 @@ function Figure({ value, label }: { value: number; label: string }) {
     <div className="flex flex-col-reverse">
       <dt className="mt-1.5 text-[15px] font-medium leading-none text-white/88">{label}</dt>
       <dd className="text-[40px] font-extrabold leading-none tracking-[-0.03em] sm:text-[46px]">
-        <RollingNumber value={value} className="!proportional-nums" />
+        <RollingNumber value={value} />
       </dd>
     </div>
   );

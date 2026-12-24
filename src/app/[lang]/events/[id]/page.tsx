@@ -99,6 +99,8 @@ interface PageText {
   verifyDone: string;
   myStatus: string;
   statusHint: string;
+  /** То же для взрослых: родителя, учителя, модератора. */
+  statusHintAdult: string;
   steps: Record<SaveStatus, string>;
   save: string;
   saved: string;
@@ -163,6 +165,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Отметили: сроки сверены сегодня',
     myStatus: 'Мой статус',
     statusHint: 'Отметь «Заявка», когда отправишь её на сайте организатора: напоминания по событию прекратятся.',
+    statusHintAdult: 'Отметьте «Заявка», когда отправите её на сайте организатора: напоминания по событию прекратятся.',
     steps: { saved: 'Сохранено', applied: 'Заявка', participated: 'Участие' },
     save: 'Сохранить',
     saved: 'Сохранено',
@@ -225,6 +228,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Белгіленді: мерзімдер бүгін тексерілді',
     myStatus: 'Менің мәртебем',
     statusHint: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгіле: еске салғыштар тоқтайды.',
+    statusHintAdult: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгілеңіз: еске салғыштар тоқтайды.',
     steps: { saved: 'Сақталды', applied: 'Өтінім', participated: 'Қатысу' },
     save: 'Сақтау',
     saved: 'Сақталды',
@@ -287,6 +291,7 @@ const TEXT: Dict<PageText> = {
     verifyDone: 'Marked: dates checked today',
     myStatus: 'My status',
     statusHint: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
+    statusHintAdult: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     save: 'Save',
     saved: 'Saved',
@@ -611,7 +616,10 @@ function EventBody({
           ) : (
             <>
               <StatusPath t={t} step={step} onPick={pickStep} />
-              <p className="mt-3 text-[14px] leading-snug text-ink-3">{step === 0 && runs ? `${t.remind}. ${t.statusHint}` : t.statusHint}</p>
+              <p className="mt-3 text-[14px] leading-snug text-ink-3">
+                {step === 0 && runs && `${t.remind}. `}
+                {student ? t.statusHint : t.statusHintAdult}
+              </p>
             </>
           )}
         </div>
@@ -821,7 +829,7 @@ function EventBody({
             {registerUrl ? (
               <ButtonLink href={registerUrl} external size="lg" className="min-h-12 min-w-0 flex-1 !px-3">
                 {t.registerShort}
-                <Icon name="external" size={17} />
+                <Icon name="external" size={17} className="max-[339px]:hidden" />
               </ButtonLink>
             ) : canSave ? (
               <Button size="lg" variant={registered ? 'secondary' : 'primary'} aria-pressed={registered} onClick={() => void toggle(row.id)} className="min-h-12 flex-1 !px-3">

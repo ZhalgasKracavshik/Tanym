@@ -114,14 +114,14 @@ const SCHOOL_ERRORS: readonly (readonly [string, Texts])[] = [
   ['bad_name', { ru: 'Название школы: от 3 до 160 символов.', kk: 'Мектеп атауы: 3-тен 160 таңбаға дейін.', en: 'School name: 3 to 160 characters.' }],
   ['bad_grade', { ru: 'Выберите класс от 1 до 12.', kk: '1-ден 12-ге дейінгі сыныпты таңдаңыз.', en: 'Pick a grade from 1 to 12.' }],
   ['bad_letter', {
-    ru: 'Литера — одна или две буквы, например «Б» или «Ә».',
+    ru: 'Литера состоит из одной или двух букв, например «Б» или «Ә».',
     kk: 'Литер бір не екі әріптен тұрады, мысалы «Б» немесе «Ә».',
     en: 'The class letter is one or two letters, for example “A” or “B”.',
   }],
   ['rate_limited', { ru: 'Слишком много школ за сутки. Попробуйте завтра.', kk: 'Бір тәулікте тым көп мектеп ашылды. Ертең қайталап көріңіз.', en: 'Too many schools in one day. Try again tomorrow.' }],
   ['school_staff_only', { ru: 'Рекомендовать могут учителя школы.', kk: 'Тек мектеп мұғалімдері ұсына алады.', en: 'Only the school’s teachers can recommend.' }],
   ['event_not_found', { ru: 'Событие не найдено или ещё на проверке.', kk: 'Іс-шара табылмады немесе әлі тексерілуде.', en: 'The event was not found or is still under review.' }],
-  ['note_too_long', { ru: 'Комментарий — до 200 символов.', kk: 'Пікір 200 таңбадан аспауы керек.', en: 'The comment can be up to 200 characters.' }],
+  ['note_too_long', { ru: 'Комментарий может быть до 200 символов.', kk: 'Пікір 200 таңбадан аспауы керек.', en: 'The comment can be up to 200 characters.' }],
   ['consent_link_invalid', {
     ru: 'Ссылка устарела или уже использована. Попросите ребёнка прислать новую.',
     kk: 'Сілтеме ескірген немесе қолданылған. Балаңыздан жаңасын жіберуін сұраңыз.',

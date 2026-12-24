@@ -267,8 +267,11 @@ function Board({
     if (item.kind === 'event') eventsChanged();
     if (outcome === 'gone') {
       const fresh = await reload();
-      const changed = fresh?.items.some((entry) => entry.kind === item.kind && entry.id === item.id);
-      toast.info(changed ? t.gone.changed : t.gone.reviewed, { duration: 7000 });
+      const same = fresh?.items.find((entry) => entry.kind === item.kind && entry.id === item.id);
+      if (fresh && !same) toast.info(t.gone.reviewed, { duration: 7000 });
+      else if (same?.kind === 'event' && item.kind === 'event' && same.row.updated_at !== item.row.updated_at) toast.info(t.gone.changed, { duration: 7000 });
+      // Заявка на месте и не менялась: базу не устроил вход, а не версия.
+      else toast.error(t.failed, { duration: 8000 });
       return;
     }
     toast((decision === 'approved' ? t.approved : t.rejected)[item.kind]);
@@ -456,11 +459,11 @@ function QueueRow({ item, lang, selected, marked, onOpen }: { item: Item; lang: 
       <ItemCover item={item} lang={lang} className="h-14 w-[76px] shrink-0 rounded-[14px]" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{item.title}</span>
-        <span className="mt-0.5 block text-[14px] leading-snug text-ink-3">{t.sent(t.one[item.kind], agoText(item.createdAt, lang))}</span>
+        <span className={`mt-0.5 block text-[14px] leading-snug ${selected ? 'text-ink-2' : 'text-ink-3'}`}>{t.sent(t.one[item.kind], agoText(item.createdAt, lang))}</span>
         {days !== null && days <= CLOSING_DAYS && <span className={`block text-[14px] font-semibold leading-snug ${days < 0 ? 'text-hot' : 'text-gold-ink'}`}>{t.closing(days)}</span>}
       </span>
       {marked > 0 && (
-        <span className="shrink-0 text-[14px] font-bold tabular-nums text-brand-ink">
+        <span className="shrink-0 text-[14px] font-bold text-brand-ink">
           {marked}/{CHECKS.length}
         </span>
       )}

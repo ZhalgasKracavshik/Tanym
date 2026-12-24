@@ -275,7 +275,7 @@ function Queue({ waiting, t, lang }: { waiting: Waiting[] | null; t: Text; lang:
           ) : total > 0 ? (
             <>
               <h2 className="text-[22px] font-extrabold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[24px]">
-                <RollingNumber value={total} className="!block text-[64px] leading-[0.95] tracking-[-0.045em] !proportional-nums sm:text-[76px]" />
+                <RollingNumber value={total} className="!block text-[64px] leading-[0.95] tracking-[-0.045em] sm:text-[76px]" />
                 {t.waiting(total)}
               </h2>
               {oldest && <p className="mt-2 text-[15px] leading-snug text-ink-2">{t.since(total, agoText(oldest, lang))}</p>}
@@ -329,7 +329,7 @@ function SiteRow({ icon, label, value, href, note }: { icon: IconName; label: st
       {value === undefined ? (
         <Skeleton className="h-6 w-7" />
       ) : (
-        value !== null && <RollingNumber value={value} className="text-[20px] font-extrabold tracking-[-0.02em] text-ink !proportional-nums" />
+        value !== null && <RollingNumber value={value} className="text-[20px] font-extrabold tracking-[-0.02em] text-ink" />
       )}
       <Icon name="chevron-right" size={18} className="shrink-0 text-ink-3" />
     </Link>

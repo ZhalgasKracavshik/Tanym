@@ -225,7 +225,7 @@ function useFriendship({ id, name, relation, code, onChange }: { id: string; nam
   const decline = () =>
     run(
       () => friendRespond(id, false),
-      () => toast(t.saidDeclined, { icon: 'close' }),
+      () => toast(t.saidDeclined),
     );
   const remove = async () => {
     if (!(await confirmAction({ title: t.removeTitle, text: t.removeText(name), confirm: t.remove, icon: 'userX' }))) return;

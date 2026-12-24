@@ -1,5 +1,6 @@
 /** Проверка состава пилота и политики безопасности: npm run test:pilot */
 
+import { existsSync } from 'node:fs';
 import { register } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -132,6 +133,17 @@ expect(mail5.text.includes('через 5 дней') && mail5.subject.includes('2
 expect(!mail.html.includes('<script>') && !mail.html.includes('<b>Айгерим'), 'письмо экранирует имя и название');
 expect(mail.subject.startsWith('Завтра'), 'тема письма за 1 день — «Завтра…»');
 expect(mail.text.includes('https://tanym.kz/events/e1'), 'в письме ссылка на событие');
+const mailStudent = buildReminderEmail('Айша', [
+  { eventId: 'late', title: 'Позже', deadlineIso: '2026-10-12', kind: 'd7', daysLeft: 6 },
+  { eventId: 'soon', title: 'Раньше', deadlineIso: '2026-10-06', kind: 'd1', daysLeft: 0 },
+], 'https://tanym.kz', true);
+expect(mailStudent.text.startsWith('Айша, привет!') && mailStudent.text.includes('твоём') && !/ваш|Отметьте/i.test(mailStudent.text), 'письмо ученику на «ты»');
+expect(mail5.text.includes('в вашем плане') && !mail5.text.includes('твоём'), 'письмо взрослому на «вы»');
+expect(mailStudent.text.indexOf('Раньше') < mailStudent.text.indexOf('Позже'), 'в письме первым стоит ближайший срок');
+expect(![mail, mail5, mailStudent].some((m) => m.text.includes('Я подал заявку')), 'письмо не ссылается на кнопку, которой нет');
+/* Картинки письма открывают без входа: прокси пропускает только файлы из корня public. */
+const mailPictures = [...mail.html.matchAll(/src="https:\/\/tanym\.kz\/([^"]+)"/g)].map((match) => match[1]);
+expect(mailPictures.length === 2 && mailPictures.every((file) => !file.includes('/') && existsSync(join(root, 'public', file))), 'картинки письма лежат в корне public');
 expect(!isDisabledPath('/api/cron/deadline-reminders'), 'крон напоминаний не закрыт пилотом');
 
 /* Файл календаря: дата дедлайна, сигнал за сутки, экранирование. */

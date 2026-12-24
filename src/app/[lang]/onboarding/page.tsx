@@ -464,7 +464,7 @@ export default function OnboardingPage() {
                 {!isTeacher && matched && (
                   <p aria-live="polite" className="min-w-0 flex-1 pl-1 text-[13px] leading-tight text-ink-2 lg:hidden">
                     <span className="block text-[19px] font-extrabold leading-none text-ink">
-                      <RollingNumber value={count} className="!proportional-nums" />
+                      <RollingNumber value={count} />
                     </span>
                     <span className="mt-1 block">{t.fits(count)}</span>
                   </p>
@@ -585,7 +585,7 @@ function Matches({ matched, lang, glass = false }: { matched: SchoolEvent[] | nu
       {count > 0
         ? title(
             <>
-              <RollingNumber value={count} className="!proportional-nums" /> {t.open(count)}
+              <RollingNumber value={count} /> {t.open(count)}
             </>,
           )
         : title(t.none)}

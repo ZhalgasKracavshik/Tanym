@@ -14,11 +14,10 @@
  */
 
 import { useRef, useState } from 'react';
-import { almatyDateIso } from '@/lib/date';
+import { addDaysIso, almatyDateIso } from '@/lib/date';
 import { EVENT_KIND, EVENT_SUBJECTS, EVENT_TYPES, type EventType, type SchoolEvent } from '@/lib/events';
 import type { Dict } from '@/lib/i18n';
 import { keptPhotos, uploadPhotos, type Photo } from '@/lib/photos';
-import { addDaysIso } from '@/lib/notifications/deadlineReminder';
 import { isStaff } from '@/lib/roles';
 import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
