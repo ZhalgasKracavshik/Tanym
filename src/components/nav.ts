@@ -12,8 +12,8 @@
  *  - ученик: Мой путь, Афиша, Мой город, Архив, Друзья; «Ещё» — Возможности;
  *  - родитель: Дети первым — это его главный экран;
  *  - учитель: «Архив и материалы» — он туда ещё и публикует;
- *  - модератор: Модерация и Контент, ниже группа «Сайт»;
- *  - админ: плюс «Люди и роли».
+ *  - модератор: Сводка, Модерация и Контент, ниже группа «Сайт»;
+ *  - админ: плюс «Люди».
  */
 
 import { useEffect, useState } from 'react';
@@ -50,6 +50,7 @@ export const NAV_TEXT: Dict<{
   archive: string;
   archiveTeacher: string;
   marketplace: string;
+  overview: string;
   moderation: string;
   content: string;
   people: string;
@@ -62,15 +63,12 @@ export const NAV_TEXT: Dict<{
   settings: string;
   school: string;
   addChild: string;
-  staffBadge: (admin: boolean) => string;
   hint: {
     marketplace: string;
     publish: string;
     publishTeacher: string;
     settings: string;
     addChild: string;
-    content: string;
-    people: string;
     friends: string;
     school: string;
   };
@@ -83,10 +81,11 @@ export const NAV_TEXT: Dict<{
     archive: 'Архив',
     archiveTeacher: 'Архив и материалы',
     marketplace: 'Возможности',
+    overview: 'Сводка',
     moderation: 'Модерация',
     content: 'Контент',
-    people: 'Люди и роли',
-    admin: 'Админ',
+    people: 'Люди',
+    admin: 'Админка',
     profile: 'Профиль',
     more: 'Ещё',
     tabs: 'Разделы',
@@ -96,15 +95,12 @@ export const NAV_TEXT: Dict<{
     school: 'Школа',
     addChild: 'Добавить ребёнка',
     friends: 'Друзья',
-    staffBadge: (admin) => (admin ? 'Режим админа · вход с 2FA' : 'Режим модератора · вход с 2FA'),
     hint: {
       marketplace: 'Кружки, курсы',
       publish: 'Событие, объявление',
       publishTeacher: 'Событие, материал',
       settings: 'Аккаунт, письма',
       addChild: 'По коду от ребёнка',
-      content: 'Опубликованное',
-      people: 'Назначение ролей',
       friends: 'Кто идёт туда же',
       school: 'Ссылки для класса',
     },
@@ -117,10 +113,11 @@ export const NAV_TEXT: Dict<{
     archive: 'Мұрағат',
     archiveTeacher: 'Мұрағат пен материалдар',
     marketplace: 'Мүмкіндіктер',
+    overview: 'Шолу',
     moderation: 'Модерация',
     content: 'Контент',
-    people: 'Адамдар мен рөлдер',
-    admin: 'Әкімші',
+    people: 'Адамдар',
+    admin: 'Админка',
     profile: 'Профиль',
     more: 'Тағы',
     tabs: 'Бөлімдер',
@@ -130,15 +127,12 @@ export const NAV_TEXT: Dict<{
     school: 'Мектеп',
     addChild: 'Бала қосу',
     friends: 'Достар',
-    staffBadge: (admin) => (admin ? 'Әкімші режимі · 2FA арқылы' : 'Модератор режимі · 2FA арқылы'),
     hint: {
       marketplace: 'Үйірмелер, курстар',
       publish: 'Іс-шара, хабарландыру',
       publishTeacher: 'Іс-шара, материал',
       settings: 'Аккаунт, хаттар',
       addChild: 'Бала берген код',
-      content: 'Жарияланғандар',
-      people: 'Рөлдерді тағайындау',
       friends: 'Кім сонда барады',
       school: 'Сыныпқа сілтеме',
     },
@@ -151,9 +145,10 @@ export const NAV_TEXT: Dict<{
     archive: 'Archive',
     archiveTeacher: 'Archive & materials',
     marketplace: 'Opportunities',
+    overview: 'Overview',
     moderation: 'Moderation',
     content: 'Content',
-    people: 'People & roles',
+    people: 'People',
     admin: 'Admin',
     profile: 'Profile',
     more: 'More',
@@ -164,15 +159,12 @@ export const NAV_TEXT: Dict<{
     school: 'School',
     addChild: 'Add a child',
     friends: 'Friends',
-    staffBadge: (admin) => (admin ? 'Admin mode · 2FA sign-in' : 'Moderator mode · 2FA sign-in'),
     hint: {
       marketplace: 'Clubs, courses',
       publish: 'Event, announcement',
       publishTeacher: 'Event, material',
       settings: 'Account, emails',
       addChild: 'With your child’s code',
-      content: 'Published items',
-      people: 'Assign roles',
       friends: 'Who is going too',
       school: 'Class invite links',
     },
@@ -192,6 +184,18 @@ function visible(items: NavLink[]): NavLink[] {
   return items.filter((item) => !isDisabledPath(item.href));
 }
 
+/** Разделы админки. Роли раздаёт только администратор, поэтому «Люди» модератор не видит. */
+export function adminLinks(role: SchoolRole | null | undefined, lang: Language): NavLink[] {
+  const t = NAV_TEXT[lang];
+  const links: NavLink[] = [
+    { href: '/admin', label: t.overview, icon: 'columns' },
+    { href: '/admin/moderation', label: t.moderation, icon: 'shieldCheck', queue: true },
+    { href: '/admin/content', label: t.content, icon: 'inbox' },
+  ];
+  if (role === 'admin') links.push({ href: '/admin/users', label: t.people, icon: 'users' });
+  return links;
+}
+
 /** Группы верхнего меню для роли: первая в строке, вторая в списке «Ещё». Без роли (гость, ещё загружается) — открытые разделы. */
 export function sidebarGroups(role: SchoolRole | null | undefined, lang: Language): NavGroup[] {
   const t = NAV_TEXT[lang];
@@ -204,14 +208,8 @@ export function sidebarGroups(role: SchoolRole | null | undefined, lang: Languag
   if (role === 'center') return [{ items: visible([market]) }];
 
   if (isStaff(role)) {
-    const staff: NavLink[] = [
-      { href: '/admin/moderation', label: t.moderation, icon: 'shieldCheck', match: ['/admin'], queue: true },
-      { href: '/admin/content', label: t.content, icon: 'inbox' },
-    ];
-    if (role === 'admin') staff.push({ href: '/admin/users', label: t.people, icon: 'users' });
-    staff.push(school);
     return [
-      { items: visible(staff) },
+      { items: visible([...adminLinks(role, lang), school]) },
       { label: t.site, items: visible([events, archive, market]) },
     ];
   }
@@ -258,7 +256,7 @@ export function tabLinks(role: SchoolRole | null | undefined, lang: Language): N
   // Под значком помещается одно слово: «Менің жолым» заняло бы две строки.
   const t = lang === 'kk' ? { ...NAV_TEXT.kk, dashboard: 'Жолым', city: 'Қала' } : NAV_TEXT[lang];
   const first: NavLink = isStaff(role)
-    ? { href: '/admin/moderation', label: t.admin, icon: 'shieldCheck', match: ['/admin'], queue: true }
+    ? { href: '/admin', label: t.admin, icon: 'shieldCheck', match: ['/admin/moderation', '/admin/content', '/admin/users'], queue: true }
     : role === 'parent'
       ? { href: '/family', label: t.family, icon: 'users' }
       : { href: '/dashboard', label: t.dashboard, icon: 'compass' };
@@ -300,19 +298,15 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
     icon: 'plus',
     hint: role === 'teacher' ? t.hint.publishTeacher : t.hint.publish,
   };
-  const content: SheetTile = { href: '/admin/content', label: t.content, icon: 'inbox', hint: t.hint.content };
   const school: SheetTile = { href: '/school', label: t.school, icon: 'school', hint: t.hint.school };
 
   let tiles: SheetTile[];
-  if (role === 'admin') {
-    tiles = [content, { href: '/admin/users', label: t.people, icon: 'users', hint: t.hint.people }, school, market, settings];
-  } else if (role === 'moderator') {
-    tiles = [content, school, market, publish, settings];
-  } else if (role === 'parent') {
+  if (role === 'parent') {
     tiles = [market, { href: '/family?add=1', label: t.addChild, icon: 'userPlus', hint: t.hint.addChild }, settings];
   } else if (role === 'center') {
     tiles = [settings];
   } else {
+    // У модератора и администратора те же плитки, что у учителя: разделы админки переключаются на ней самой.
     tiles =
       role === 'student'
         ? [{ href: '/friends', label: t.friends, icon: 'users', hint: t.hint.friends, requests: true }, market, publish, settings]
@@ -322,10 +316,16 @@ export function sheetTiles(role: SchoolRole | null | undefined, lang: Language):
 }
 
 export function isActive(link: NavLink, pathname: string): boolean {
-  const hit = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  if (hit(link.href)) return true;
-  // «/admin» — только сама сводка; остальные дополнительные адреса — с вложенными (/u/<id>).
-  return (link.match ?? []).some((href) => (href === '/admin' ? pathname === href : hit(href)));
+  // «/admin» — только сама сводка: у остальных разделов админки свои пункты.
+  const hit = (href: string) => pathname === href || (href !== '/admin' && pathname.startsWith(`${href}/`));
+  return [link.href, ...(link.match ?? [])].some(hit);
+}
+
+const QUEUE_CHANGED = 'aj:queue';
+
+/** Заявку рассмотрели: число в меню пересчитывается сразу. */
+export function queueChanged() {
+  window.dispatchEvent(new Event(QUEUE_CHANGED));
 }
 
 /**
@@ -350,11 +350,17 @@ export function useModerationQueue(role: SchoolRole | null | undefined): number 
       if (cancelled) return;
       setCount(results.reduce((sum, result) => sum + (result.count ?? 0), 0));
     });
+    // Вернулись на вкладку: за это время могли прийти новые заявки.
+    const back = () => {
+      if (document.visibilityState === 'visible') void reload();
+    };
     void reload();
-    if (role === 'admin') window.addEventListener('city-review-complete', reload);
+    window.addEventListener(QUEUE_CHANGED, reload);
+    document.addEventListener('visibilitychange', back);
     return () => {
       cancelled = true;
-      window.removeEventListener('city-review-complete', reload);
+      window.removeEventListener(QUEUE_CHANGED, reload);
+      document.removeEventListener('visibilitychange', back);
     };
   }, [staff, role]);
 

@@ -1,219 +1,167 @@
 'use client';
 
 /**
- * Общие детали админ-панели.
+ * Каркас админки: права, заголовок и переход между разделами.
  *
- * Панель разбита на подстраницы (сводка, модерация, контент, люди), и всем
- * им нужны одни и те же кирпичи: загрузка строк таблицы, строка списка,
- * кнопка удаления и навигация между разделами. Держать их в одном месте
- * нужно не ради экономии, а чтобы разделы не разъезжались по поведению:
- * удаление должно спрашивать подтверждение одинаково везде.
+ * На широком экране разделы стоят в верхнем меню сайта, поэтому своя
+ * строка разделов есть только на телефоне: внизу у всей админки одна
+ * вкладка.
  */
 
-import Link, { usePathname } from '@/lib/navigation';
-import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { Icon } from '@/components/Icon';
-import type { IconName } from '@/components/Icon';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavPill } from '@/components/NavPill';
+import { adminLinks, isActive } from '@/components/nav';
+import { useStore } from '@/components/StoreProvider';
 import { ButtonLink, EmptyState } from '@/components/ui';
-import { isStaff } from '@/lib/roles';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { almatyDateIso, daysBetween } from '@/lib/date';
+import type { Dict, Language } from '@/lib/i18n';
+import Link, { usePathname, useSearchParams } from '@/lib/navigation';
+import { usePendingPath } from '@/lib/navPending';
+import { pluralEn, pluralRu } from '@/lib/plural';
+import { ROLE_LABELS, isStaff, type SchoolRole } from '@/lib/roles';
+import { useSchoolAuth, type SchoolProfile } from '@/lib/supabase/useSchoolAuth';
 
-export interface DataRow {
-  id: string;
-  [key: string]: unknown;
+const TEXT: Dict<{ sections: string; adminOnly: [string, string]; staffOnly: [string, string]; toEvents: string }> = {
+  ru: {
+    sections: 'Разделы админки',
+    adminOnly: ['Раздел для администратора', 'Роли учителя, модератора и администратора раздаёт только администратор.'],
+    staffOnly: ['Раздел для модераторов', 'Здесь проверяют события, объявления и материалы. Модераторов назначает администратор.'],
+    toEvents: 'Открыть афишу',
+  },
+  kk: {
+    sections: 'Админка бөлімдері',
+    adminOnly: ['Әкімшіге арналған бөлім', 'Мұғалім, модератор және әкімші рөлдерін тек әкімші береді.'],
+    staffOnly: ['Модераторларға арналған бөлім', 'Мұнда іс-шаралар, хабарландырулар мен материалдар тексеріледі. Модераторларды әкімші тағайындайды.'],
+    toEvents: 'Афишаны ашу',
+  },
+  en: {
+    sections: 'Admin sections',
+    adminOnly: ['For administrators only', 'Only an administrator can assign the teacher, moderator and admin roles.'],
+    staffOnly: ['For moderators only', 'Events, listings and materials are reviewed here. Moderators are appointed by an administrator.'],
+    toEvents: 'Open events',
+  },
+};
+
+/** «сегодня», «вчера», «3 дня назад» по времени Алматы. */
+export function agoText(iso: string, lang: Language): string {
+  const days = Math.max(0, daysBetween(almatyDateIso(new Date(iso)), almatyDateIso()));
+  if (lang === 'kk') return days === 0 ? 'бүгін' : days === 1 ? 'кеше' : `${days} күн бұрын`;
+  if (lang === 'en') return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} ${pluralEn(days, 'day', 'days')} ago`;
+  return days === 0 ? 'сегодня' : days === 1 ? 'вчера' : `${days} ${pluralRu(days, 'день', 'дня', 'дней')} назад`;
 }
 
-export const ADMIN_TEXT = {
-  delete: 'Удалить',
-  confirmDelete: 'Удалить безвозвратно?',
-  empty: 'Пока пусто.',
-  approve: 'Одобрить',
-  reject: 'Отклонить',
-} as const;
+/** «3 күн бұрын» в начале предложения. */
+export const capital = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
 
 /**
- * Разделы панели.
- *
- * Порядок не случаен: сначала то, что требует действия сегодня
- * (модерация), потом то, что просто лежит и иногда правится.
+ * Меняет параметры адреса и не трогает остальные; пустое значение убирает
+ * параметр. Фильтры живут в адресе, поэтому переживают смену языка и
+ * возврат со страницы события.
  */
-export const ADMIN_SECTIONS: { href: string; label: string; icon: IconName; hint: string; adminOnly?: boolean }[] = [
-  { href: '/admin', label: 'Сводка', icon: 'columns', hint: 'Что требует внимания прямо сейчас' },
-  { href: '/admin/moderation', label: 'Модерация', icon: 'shield', hint: 'События, объявления и материалы на проверке' },
-  { href: '/admin/content', label: 'Контент', icon: 'folder', hint: 'Опубликованные события, объявления, материалы' },
-  // Роли раздаёт только админ: модератор проверяет публикации, но не людей.
-  { href: '/admin/users', label: 'Люди', icon: 'users', hint: 'Роли: учитель, модератор, админ', adminOnly: true },
-];
-
-/** Разделы, доступные этой роли. */
-export function useAdminSections() {
-  const { profile } = useSchoolAuth();
-  return ADMIN_SECTIONS.filter((section) => !section.adminOnly || profile?.role === 'admin');
+export function setAddress(patch: Record<string, string | null>) {
+  const params = new URLSearchParams(window.location.search);
+  for (const [name, value] of Object.entries(patch)) {
+    if (value) params.set(name, value);
+    else params.delete(name);
+  }
+  const query = params.toString();
+  if (query === new URLSearchParams(window.location.search).toString()) return;
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
 }
 
-/** Строки таблицы с обновлением по ключу. */
-export function useRows(table: string, select: string, refreshKey: number, filter?: [string, string]) {
-  const [rows, setRows] = useState<DataRow[] | null>(null);
-  const filterColumn = filter?.[0];
-  const filterValue = filter?.[1];
-
+/** Строка поиска, которая остаётся в адресе. Пишется после паузы: Safari ограничивает частоту replaceState. */
+export function useSearchText(): [string, (text: string) => void] {
+  const search = useSearchParams();
+  const [text, setText] = useState(search.get('q') ?? '');
   useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    let query = supabase.from(table).select(select).order('created_at', { ascending: false });
-    if (filterColumn && filterValue) query = query.eq(filterColumn, filterValue);
-
-    query.then(({ data }) => {
-      if (!cancelled) setRows((data as DataRow[] | null) ?? []);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [table, select, refreshKey, filterColumn, filterValue]);
-
-  return rows;
+    const id = window.setTimeout(() => setAddress({ q: text.trim() }), 250);
+    return () => window.clearTimeout(id);
+  }, [text]);
+  return [text, setText];
 }
 
-/** Количество строк по фильтру — для цифр на сводке. */
-export function useCount(table: string, refreshKey: number, filter?: [string, string]) {
-  const [count, setCount] = useState<number | null>(null);
-  const filterColumn = filter?.[0];
-  const filterValue = filter?.[1];
+/** Для поиска регистр и «ё» не важны. */
+export const plain = (text: string) => text.toLocaleLowerCase().replace(/ё/g, 'е');
 
-  useEffect(() => {
-    const supabase = createClient();
-    let cancelled = false;
-    let query = supabase.from(table).select('id', { count: 'exact', head: true });
-    if (filterColumn && filterValue) query = query.eq(filterColumn, filterValue);
+const GRADE: Dict<(grade: number) => string> = { ru: (n) => `${n} класс`, kk: (n) => `${n}-сынып`, en: (n) => `grade ${n}` };
 
-    query.then(({ count: value }) => {
-      if (!cancelled) setCount(value ?? 0);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [table, refreshKey, filterColumn, filterValue]);
-
-  return count;
-}
-
-export function DeleteButton({ table, id, onDone }: { table: string; id: string; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      disabled={busy}
-      onClick={async () => {
-        if (!window.confirm(ADMIN_TEXT.confirmDelete)) return;
-        setBusy(true);
-        await createClient().from(table).delete().eq('id', id);
-        setBusy(false);
-        onDone();
-      }}
-      className="flex items-center gap-1 text-xs font-semibold text-danger-600 hover:underline disabled:opacity-50"
-    >
-      <Icon name="close" size={12} />
-      {ADMIN_TEXT.delete}
-    </button>
-  );
-}
-
-export function Row({ title, meta, children }: { title: string; meta: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
-      <div className="min-w-0">
-        <p className="truncate font-semibold text-ink-900">{title}</p>
-        <p className="text-xs text-ink-3">{meta}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">{children}</div>
-    </div>
-  );
-}
-
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-8 first:mt-0">
-      <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
-      <div className="mt-3 rounded-[var(--radius-card)] bg-surface p-4">{children}</div>
-    </section>
-  );
-}
-
-export function AdminTabs() {
-  const pathname = usePathname();
-  const sections = useAdminSections();
-
-  return (
-    <nav className="mt-5 flex gap-2 overflow-x-auto">
-      {sections.map((section) => {
-        const active = pathname === section.href;
-        return (
-          <Link
-            key={section.href}
-            href={section.href}
-            aria-current={active ? 'page' : undefined}
-            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
-              active ? 'bg-brand text-on-brand' : 'bg-surface text-ink-2 hover:text-ink'
-            }`}
-          >
-            <Icon name={section.icon} size={15} />
-            {section.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
+/** «Ученик, 9 класс» под именем человека. */
+export function personLine(role: string, grade: number | null, lang: Language): string {
+  const label = ROLE_LABELS[role as SchoolRole]?.[lang] ?? role;
+  return role === 'student' && grade ? `${label}, ${GRADE[lang](grade)}` : label;
 }
 
 export function AdminShell({
   title,
-  description,
+  text,
+  action,
   adminOnly = false,
   children,
 }: {
   title: string;
-  description?: string;
-  /** Раздел только для админа (роли); модератор его не видит. */
+  text?: ReactNode;
+  action?: Parameters<typeof PageHeader>[0]['action'];
+  /** Раздел только для администратора: модератор его не видит. */
   adminOnly?: boolean;
-  children: ReactNode;
+  children: (profile: SchoolProfile) => ReactNode;
 }) {
+  const lang = useStore().state.language;
   const { profile, loading } = useSchoolAuth();
-  if (loading) return null;
-  /*
-    Без прав — не каркас админки с пустотой внутри, а честное «не для вас».
-    Раньше ученик по прямой ссылке видел заголовок «Панель модерации» и
-    вкладки разделов, а под ними ничего.
-  */
-  const allowed = adminOnly ? profile?.role === 'admin' : isStaff(profile?.role);
+  if (loading || !profile) return null;
+
+  const allowed = adminOnly ? profile.role === 'admin' : isStaff(profile.role);
   if (!allowed) {
+    const t = TEXT[lang];
+    const [heading, description] = adminOnly ? t.adminOnly : t.staffOnly;
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 lg:py-10">
         <EmptyState
+          as="h1"
           icon="lock"
-          title={adminOnly ? 'Раздел для администратора' : 'Раздел для модераторов'}
-          description={
-            adminOnly
-              ? 'Роли учителя, модератора и администратора раздаёт только администратор.'
-              : 'Здесь проверяют события и материалы. Модераторов назначает администратор.'
+          title={heading}
+          description={description}
+          action={
+            <ButtonLink href="/events" size="lg">
+              {t.toEvents}
+            </ButtonLink>
           }
-          action={<ButtonLink href="/events">Открыть афишу</ButtonLink>}
         />
       </div>
     );
   }
+
   return (
-    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-8">
-      <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{title}</h1>
-      {description && <p className="mt-3 max-w-2xl text-[15px] text-ink-3">{description}</p>}
-      <p className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-3">
-        <Icon name="shieldCheck" size={13} />
-        {profile?.role === 'admin' ? 'Администратор' : 'Модератор'} · вход с 2FA
-      </p>
-      <AdminTabs />
-      <div className="mt-5">{children}</div>
+    <div className="mx-auto max-w-[1360px] px-4 py-5 sm:px-6 lg:py-10">
+      <Sections profile={profile} lang={lang} />
+      <PageHeader title={title} text={text} action={action} className="aj-rise" />
+      <div className="mt-5 lg:mt-7">{children(profile)}</div>
     </div>
+  );
+}
+
+function Sections({ profile, lang }: { profile: SchoolProfile; lang: Language }) {
+  const pathname = usePathname();
+  const target = usePendingPath() ?? pathname;
+  return (
+    <nav aria-label={TEXT[lang].sections} className="aj-rail mb-5 flex overflow-x-auto rounded-[18px] bg-surface p-1 md:hidden">
+      {adminLinks(profile.role, lang).map((link) => {
+        const active = isActive(link, target);
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            aria-current={active ? 'page' : undefined}
+            data-press
+            className={`relative isolate flex min-h-11 flex-auto items-center justify-center whitespace-nowrap rounded-[14px] px-2.5 text-[14.5px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${
+              active ? 'text-on-marker focus-visible:ring-on-marker' : 'text-ink-2'
+            }`}
+          >
+            {active && <NavPill id="admin-pill" className="rounded-[14px]" />}
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

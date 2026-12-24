@@ -18,14 +18,16 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Segmented } from '@/components/ui/Segmented';
 import { celebrate } from '@/lib/celebrate';
 import { CITY_CATEGORIES } from '@/lib/city';
+import { buildingShot } from '@/lib/cityShot';
 import { dateFormat } from '@/lib/dateFormat';
 import { useRouter } from '@/lib/navigation';
 import { LEVEL_TITLES, PLACE_TITLES, type AchievementLevel, type AchievementPlace, type AchievementStatus } from '@/lib/portfolio';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Language } from '@/lib/types';
+import { useHashTarget } from '@/lib/useHashTarget';
 import { copy } from '../copy';
 import { labels } from './labels';
-import { SubmissionForm, buildingShot } from './SubmissionForm';
+import { SubmissionForm } from './SubmissionForm';
 
 export type Category = (typeof CITY_CATEGORIES)[number];
 export type View = 'form' | 'history';
@@ -92,6 +94,9 @@ export default function Submissions({
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
   }, [waiting, router]);
+
+  // Из профиля ведут прямо на нужную запись: #entry-….
+  useHashTarget(view === 'history' && !gone);
 
   function open(next: View) {
     setView(next);

@@ -17,6 +17,8 @@ import { Button } from './index';
 
 interface ConfirmOptions {
   title: string;
+  /** Что именно: название записи из списка, где похожих много. */
+  subject?: string;
   text?: string;
   /** Подпись действия: глагол, а не «Да». */
   confirm: string;
@@ -72,6 +74,7 @@ export function ConfirmHost() {
         <p aria-hidden className="mt-5 text-balance text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
           {shown.title}
         </p>
+        {shown.subject && <p className="mt-2 text-balance text-[15.5px] font-bold leading-snug text-ink [overflow-wrap:anywhere]">{shown.subject}</p>}
         {shown.text && <p className="mt-2 max-w-[34ch] text-pretty text-[15px] leading-relaxed text-ink-2">{shown.text}</p>}
         <div className="mt-7 flex w-full flex-col gap-2.5 sm:flex-row-reverse">
           <Button size="lg" variant={danger ? 'danger' : 'primary'} className="w-full sm:flex-1" onClick={() => answer(true)}>

@@ -443,6 +443,14 @@ a.group:is(:hover, :focus-visible) .t-ul {
     animation: none;
   }
 }
+/* Блок ещё выезжает: вспышка добавляется к появлению, а не обрывает его. */
+@media (prefers-reduced-motion: no-preference) {
+  .aj-rise.aj-flash {
+    animation:
+      aj-rise var(--dur-enter) var(--ease-out-expo) calc(var(--i, 0) * 55ms) backwards,
+      aj-flash 1.5s var(--ease-out-expo) calc(var(--i, 0) * 55ms + 360ms);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  Подсказка у кнопок без подписи (только мышь и клавиатура)            */

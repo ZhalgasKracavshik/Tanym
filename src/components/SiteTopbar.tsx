@@ -19,7 +19,7 @@ import { daysLeftUntil, pickNearestDeadline } from '@/lib/events';
 import { pluralRu } from '@/lib/plural';
 import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { canPropose, isStaff, ROLE_LABELS } from '@/lib/roles';
+import { canPropose, ROLE_LABELS } from '@/lib/roles';
 import type { Dict, Language } from '@/lib/i18n';
 import { Icon } from './Icon';
 import { NavIcon } from './Loaders';
@@ -109,15 +109,15 @@ function TopLink({ link, active, pending, count }: { link: NavLink; active: bool
       aria-busy={pending || undefined}
       aria-label={link.label}
       data-press
-      className={`relative isolate flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[14.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand min-[1100px]:px-4 ${
+      className={`relative isolate flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-2.5 text-[14.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand lg:px-3 min-[1100px]:px-4 ${
         active ? 'text-on-marker' : 'text-ink-2 hover:text-ink'
       }`}
     >
       {active && <NavPill id="topbar-pill" className="rounded-full" />}
-      <span className="lg:hidden min-[1400px]:inline-flex">
+      <span className="hidden min-[1400px]:inline-flex">
         <NavIcon name={link.icon} size={18} pending={pending} />
       </span>
-      <span className="hidden lg:inline">{link.label}</span>
+      {link.label}
       {(link.queue || link.requests) && <CountBadge count={count} />}
     </Link>
   );
@@ -228,7 +228,8 @@ export function SiteTopbar() {
             data-press
             className="-ml-1.5 mr-auto flex h-11 shrink-0 items-center rounded-xl px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand md:mr-3"
           >
-            <Logo size={28} className="text-ink" />
+            {/* На планшете подписи разделов важнее названия сайта: от него остаётся знак. */}
+            <Logo size={28} className="text-ink md:max-lg:[&>span:last-child]:hidden" />
           </Link>
 
           <nav aria-label={t.nav} className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex">
@@ -245,19 +246,15 @@ export function SiteTopbar() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
-            {isStaff(role) && (
-              <span data-tip={nt.staffBadge(role === 'admin')} className="hidden h-11 w-11 place-items-center rounded-full bg-gold-soft text-gold-ink md:grid">
-                <Icon name="shieldCheck" size={18} aria-label={nt.staffBadge(role === 'admin')} />
-              </span>
-            )}
             {(role === 'student' || role === 'teacher') && <NextDeadline lang={lang} />}
             <SearchButton wide />
             {canPropose(role) && (
-              <Link href="/publish" data-press aria-label={nt.publish} data-tip={nt.publish} className={`${iconButton} hidden md:grid`}>
+              <Link href="/publish" data-press aria-label={nt.publish} data-tip={nt.publish} className={`${iconButton} hidden min-[860px]:grid`}>
                 <Icon name="plus" size={21} />
               </Link>
             )}
-            <ThemeToggle className="!bg-transparent hover:!bg-surface-2" />
+            {/* На узком планшете место отдано названиям разделов: тема и публикация есть в меню профиля. */}
+            <ThemeToggle className="!bg-transparent hover:!bg-surface-2 md:max-[859px]:hidden" />
             <ProfileMenu size={38} />
           </div>
         </div>

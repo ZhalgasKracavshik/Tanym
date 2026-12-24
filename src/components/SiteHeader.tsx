@@ -106,7 +106,7 @@ export function SiteHeader() {
               </Link>
             </>
           ) : (
-            <ProfileMenu showName />
+            <ProfileMenu size={38} />
           )}
         </div>
       </div>

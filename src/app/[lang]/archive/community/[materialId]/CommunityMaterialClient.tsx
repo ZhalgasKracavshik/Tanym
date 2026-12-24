@@ -13,6 +13,7 @@ import { MATERIAL_PAGE, MATERIAL_TEXT, MaterialHeader, MaterialView, type ViewMa
 import { DetailBar, LongText, StatusNote } from '@/components/DetailParts';
 import { Icon } from '@/components/Icon';
 import { OwnerActions } from '@/components/OwnerActions';
+import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
 import { BackLink, Button, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
 import { ActionBar } from '@/components/ui/ActionBar';
@@ -359,6 +360,7 @@ function Review({ id, canReject, t, onDecided }: { id: string; canReject: boolea
       toast.error(t.reviewFailed, { duration: 8000 });
       return;
     }
+    queueChanged();
     toast(status === 'approved' ? t.approved : t.rejectedDone, status === 'approved' ? undefined : { icon: 'close' });
     onDecided();
   }

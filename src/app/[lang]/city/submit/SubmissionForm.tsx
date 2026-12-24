@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { CityArt, type CityShot } from '@/components/city/CityArt';
+import { CityArt } from '@/components/city/CityArt';
 import { DraftNote } from '@/components/DraftNote';
 import { Icon } from '@/components/Icon';
 import { Button } from '@/components/ui';
@@ -19,6 +19,7 @@ import { Chip } from '@/components/ui/Segmented';
 import { toast } from '@/components/ui/Toast';
 import { CITY_CATEGORIES } from '@/lib/city';
 import { MAX_PROOF_BYTES } from '@/lib/cityProof';
+import { buildingShot } from '@/lib/cityShot';
 import { preparePhoto } from '@/lib/photos';
 import { LEVELS, LEVEL_TITLES, PLACES, PLACE_TITLES, achievementPoints, type AchievementLevel, type AchievementPlace } from '@/lib/portfolio';
 import { safeExternalUrl } from '@/lib/safeUrl';
@@ -43,9 +44,6 @@ interface Draft {
 
 const FILES = ['file'] as const;
 const PROOF_TYPES = 'application/pdf,image/jpeg,image/png,image/webp';
-
-/** Картинка здания: первый уровень, с которого оно и начнёт расти. */
-export const buildingShot = (site: number) => `d${site}0` as CityShot;
 
 const goodLink = (link: string) => /^https:\/\//i.test(link) && safeExternalUrl(link) !== null;
 

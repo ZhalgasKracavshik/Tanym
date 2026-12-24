@@ -72,7 +72,7 @@ const TEXT: Dict<{
     seenList: [
       { icon: 'users', text: 'Профиль видят друзья, остальные ученики только имя, класс и интересы' },
       { icon: 'school', text: 'Учителя видят числа по классам, без имён' },
-      { icon: 'lock', text: 'Данные не продаём, рекламу не показываем' },
+      { icon: 'lock', text: 'Данные не продаём и рекламодателям не передаём' },
     ],
     more: 'Подробно о данных',
     name: 'Ваше имя',
@@ -108,7 +108,7 @@ const TEXT: Dict<{
     seenList: [
       { icon: 'users', text: 'Профильді достары көреді, басқа оқушылар тек атын, сыныбын және қызығушылықтарын' },
       { icon: 'school', text: 'Мұғалімдер сынып бойынша сандарды көреді, аттарды емес' },
-      { icon: 'lock', text: 'Деректерді сатпаймыз, жарнама көрсетпейміз' },
+      { icon: 'lock', text: 'Деректерді сатпаймыз және жарнама берушілерге бермейміз' },
     ],
     more: 'Деректер туралы толық',
     name: 'Сіздің атыңыз',
@@ -144,7 +144,7 @@ const TEXT: Dict<{
     seenList: [
       { icon: 'users', text: 'Friends see the profile, other students see only the name, grade and interests' },
       { icon: 'school', text: 'Teachers see numbers by class, no names' },
-      { icon: 'lock', text: 'We do not sell data and we show no ads' },
+      { icon: 'lock', text: 'We never sell data or pass it to advertisers' },
     ],
     more: 'More about data',
     name: 'Your name',

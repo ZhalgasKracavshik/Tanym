@@ -22,6 +22,9 @@ function shot(district: number, id: string): CityShot {
   return `d${district}${sum % (district === 0 ? 6 : 3)}` as CityShot;
 }
 
+/** Здание района: первый уровень, с которого оно и начнёт расти. */
+export const buildingShot = (district: number) => `d${district}0` as CityShot;
+
 export function eventShot(event: Pick<SchoolEvent, 'id' | 'title' | 'subjectId'>): CityShot {
   return shot(eventDistrict(event), event.id);
 }

@@ -92,5 +92,10 @@ export function usePublishedListings() {
   return { listings, error, retry };
 }
 
+/** Удалённое объявление не мелькает в ленте, пока загружается новая. */
+export function forgetListing(id: string) {
+  snapshot = snapshot?.filter((listing) => listing.id !== id) ?? null;
+}
+
 /** Что уже известно об объявлении из ленты. */
 export const knownListing = (id: string): Listing | null => snapshot?.find((listing) => listing.id === id) ?? null;

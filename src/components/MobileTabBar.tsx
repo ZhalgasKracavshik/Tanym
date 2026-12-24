@@ -3,8 +3,9 @@
 /**
  * Нижняя панель телефона: плавающая пилюля из пяти пунктов.
  *
- * Первый пункт зависит от роли (Мой путь / Дети / Админ), дальше Афиша,
- * Архив, Профиль и «Ещё». Пять — потолок: на шести подписи переносятся.
+ * Состав зависит от роли (`tabLinks` в nav.ts), последний пункт всегда «Ещё».
+ * Пять — потолок. Ширина пункта идёт от подписи: на экране 320 px «Мой город»
+ * остаётся в одну строку, а короткие слова отдают лишнее место.
  *
  * Текущий пункт отмечен капсулой вокруг значка, она переезжает между
  * пунктами. Когда страницу листают вниз, подписи складываются и панель
@@ -58,11 +59,11 @@ export function MobileTabBar({
   if (hasOwnBottomBar(pathname)) return null;
 
   const icon = (active: boolean) =>
-    `relative isolate flex h-[30px] w-[54px] items-center justify-center rounded-full ${active ? 'text-on-marker' : ''}`;
+    `relative isolate flex h-[30px] w-[54px] items-center justify-center rounded-full max-[349px]:w-12 ${active ? 'text-on-marker' : ''}`;
   const label = (text: string) => (
     <span className="aj-tab-label">
       <span>
-        <span className="block pt-1">{text}</span>
+        <span className="block whitespace-nowrap pt-1">{text}</span>
       </span>
     </span>
   );
@@ -79,7 +80,7 @@ export function MobileTabBar({
           const active = !moreOpen && isActive(tab, pendingPath ?? pathname);
           const pending = pendingPath !== null && isActive(tab, pendingPath) && !isActive(tab, pathname);
           return (
-            <li key={tab.href} className="flex-1">
+            <li key={tab.href} className="flex-auto">
               <Link
                 href={tab.href}
                 aria-label={tab.label}
@@ -98,7 +99,7 @@ export function MobileTabBar({
             </li>
           );
         })}
-        <li className="flex-1">
+        <li className="flex-auto">
           <button
             type="button"
             onClick={onMore}

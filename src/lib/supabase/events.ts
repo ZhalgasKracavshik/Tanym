@@ -121,6 +121,11 @@ function loadPublishedEvents(force: boolean): Promise<SchoolEvent[]> {
   return request;
 }
 
+/** Афиша изменилась: снимок обновится при следующем показе, а удалённого события в нём уже нет. */
+export function eventsChanged(removedId?: string) {
+  if (snapshot) snapshot = { at: 0, events: snapshot.events.filter((event) => event.id !== removedId) };
+}
+
 export function usePublishedEvents(refreshKey = 0, enabled = true) {
   return usePublishedEventsState(refreshKey, enabled).events;
 }

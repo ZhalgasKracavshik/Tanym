@@ -22,6 +22,7 @@ import { addDaysIso } from '@/lib/notifications/deadlineReminder';
 import { isStaff } from '@/lib/roles';
 import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
+import { eventsChanged } from '@/lib/supabase/events';
 import { useDraft } from '@/lib/useDraft';
 import { EventCard } from './EventCard';
 import { useStore } from './StoreProvider';
@@ -446,6 +447,7 @@ export function EventForm({
       return;
     }
     finish();
+    eventsChanged();
     onDone(data[0].id as string);
   }
 

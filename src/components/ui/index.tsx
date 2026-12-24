@@ -451,9 +451,9 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div>
-        <h2 className="text-[22px] font-extrabold leading-tight text-ink sm:text-2xl">{title}</h2>
+        <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{title}</h2>
         {description && <p className="mt-1 text-[15px] text-ink-3">{description}</p>}
       </div>
       {action}

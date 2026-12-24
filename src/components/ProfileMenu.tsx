@@ -13,7 +13,7 @@
  * - инициалы на цвете вместо серого силуэта;
  * - точка на аватаре, если у сохранённого события регистрация закрывается
  *   в ближайшие 3 дня, — единственный повод открыть меню прямо сейчас;
- * - строка «сохранено · подана · участвовал» — личная история в одну строку.
+ * - строка «сохранено 3 · подано 1 · участие 2»: своя история в одну строку.
  */
 
 import Link from '@/lib/navigation';
@@ -43,7 +43,7 @@ const TEXT: Dict<{
   urgent: (n: number) => string;
   profile: string;
   myPath: string;
-  propose: string;
+  publish: string;
   settings: string;
   language: string;
   theme: string;
@@ -53,9 +53,9 @@ const TEXT: Dict<{
   ru: {
     open: 'Меню профиля',
     grade: (n) => `${n} класс`,
-    saved: (n) => `${n} сохранено`,
-    applied: (n) => `${n} подана`,
-    participated: (n) => `${n} участвовал`,
+    saved: (n) => `сохранено ${n}`,
+    applied: (n) => `подано ${n}`,
+    participated: (n) => `участие ${n}`,
     nothingSaved: 'Пока ничего не сохранено',
     urgent: (n) =>
       n === 1
@@ -63,7 +63,7 @@ const TEXT: Dict<{
         : `${n} ${pluralRu(n, 'регистрация закрывается', 'регистрации закрываются', 'регистраций закрываются')} в ближайшие 3 дня`,
     profile: 'Профиль',
     myPath: 'Мой путь и мои события',
-    propose: 'Предложить событие',
+    publish: 'Опубликовать',
     settings: 'Настройки',
     language: 'Язык',
     theme: 'Тема',
@@ -73,14 +73,14 @@ const TEXT: Dict<{
   kk: {
     open: 'Профиль мәзірі',
     grade: (n) => `${n}-сынып`,
-    saved: (n) => `${n} сақталды`,
+    saved: (n) => `${n} сақталған`,
     applied: (n) => `${n} өтінім`,
-    participated: (n) => `${n} қатысты`,
+    participated: (n) => `${n} қатысу`,
     nothingSaved: 'Әзірге ештеңе сақталмаған',
     urgent: (n) => `${n} тіркеу 3 күн ішінде жабылады`,
     profile: 'Профиль',
     myPath: 'Менің жолым',
-    propose: 'Іс-шара ұсыну',
+    publish: 'Жариялау',
     settings: 'Баптаулар',
     language: 'Тіл',
     theme: 'Тақырып',
@@ -97,7 +97,7 @@ const TEXT: Dict<{
     urgent: (n) => (n === 1 ? 'A registration closes within 3 days' : `${n} registrations close within 3 days`),
     profile: 'Profile',
     myPath: 'My path & events',
-    propose: 'Suggest an event',
+    publish: 'Publish',
     settings: 'Settings',
     language: 'Language',
     theme: 'Theme',
@@ -158,7 +158,7 @@ function useUrgentCount(ids: Set<string> | null, statuses: Map<string, string> |
   }).length;
 }
 
-export function ProfileMenu({ size = 36, showName = false }: { size?: number; showName?: boolean }) {
+export function ProfileMenu({ size = 36 }: { size?: number }) {
   const { state, setLanguage } = useStore();
   const { profile, email, signOut } = useSchoolAuth();
   const { ids, statuses } = useSavedEvents();
@@ -176,11 +176,13 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
     counts.applied && t.applied(counts.applied),
     counts.participated && t.participated(counts.participated),
   ].filter(Boolean);
+  const line = summary.join(' · ');
+  const summaryLine = line.charAt(0).toLocaleUpperCase() + line.slice(1);
 
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: '/profile', label: t.profile, icon: 'user' },
     ...(role === 'student' || role === 'teacher' ? [{ href: '/dashboard', label: t.myPath, icon: 'compass' as const }] : []),
-    ...(canPropose(role) ? [{ href: '/events/new', label: t.propose, icon: 'plus' as const }] : []),
+    ...(canPropose(role) ? [{ href: '/publish', label: t.publish, icon: 'plus' as const }] : []),
     { href: '/settings', label: t.settings, icon: 'settings' },
   ];
 
@@ -188,9 +190,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={urgent ? `${t.open}. ${t.urgent(urgent)}` : t.open}
-        className={`group flex shrink-0 items-center gap-2 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 ${
-          showName ? 'bg-surface py-1 pl-1 pr-3 hover:bg-surface-2' : 'p-[3px]'
-        }`}
+        className="group flex shrink-0 items-center rounded-full p-[3px] outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
       >
         <span className="relative">
           <Avatar
@@ -209,14 +209,6 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
             </span>
           )}
         </span>
-        {showName && (
-          <>
-            <span className="hidden max-w-[9rem] truncate text-sm font-semibold text-ink-800 sm:block">
-              {name.split(' ')[0]}
-            </span>
-            <Icon name="chevron-down" size={14} className="hidden text-ink-400 transition-transform group-data-[state=open]:rotate-180 sm:block" />
-          </>
-        )}
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Portal>
@@ -236,7 +228,7 @@ export function ProfileMenu({ size = 36, showName = false }: { size?: number; sh
           </div>
           {(role === 'student' || role === 'teacher') && (
             <p className="mb-1 rounded-2xl bg-surface-2 px-3.5 py-2.5 text-[13.5px] font-semibold text-ink-2">
-              {summary.length ? summary.join(' · ') : t.nothingSaved}
+              {summary.length ? summaryLine : t.nothingSaved}
             </p>
           )}
           {urgent > 0 && (

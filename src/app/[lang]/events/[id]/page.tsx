@@ -14,7 +14,7 @@
 
 import { use, useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import Link, { useLocale, useSearchParams } from '@/lib/navigation';
+import Link, { useLocale, useRouter, useSearchParams } from '@/lib/navigation';
 import { dateFormat } from '@/lib/dateFormat';
 import { isStaff } from '@/lib/roles';
 import { shareLink } from '@/lib/share';
@@ -23,6 +23,7 @@ import { almatyDateIso } from '@/lib/date';
 import { celebrate } from '@/lib/celebrate';
 import { haptic } from '@/lib/haptics';
 import { SPRING } from '@/lib/motion-config';
+import { startNav } from '@/lib/navPending';
 import { pluralRu } from '@/lib/plural';
 import { eventDistrict, eventShot } from '@/lib/cityShot';
 import { normalizeSocialUrl, shortenUrl } from '@/lib/social';
@@ -42,7 +43,8 @@ import type { Dict } from '@/lib/i18n';
 import type { Language } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
+import { eventsChanged, rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
+import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
 import { EventCover } from '@/components/EventCover';
 import { EventCard } from '@/components/EventCard';
@@ -51,6 +53,7 @@ import { CityArt } from '@/components/city/CityArt';
 import { SuccessCheck } from '@/components/motion';
 import { BarNote, DETAIL_COVER as COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fact, Facts, Host, LongText, StatusNote } from '@/components/DetailParts';
 import { RecommendToClass } from '@/components/school/RecommendToClass';
+import { OwnerActions } from '@/components/OwnerActions';
 import { Icon } from '@/components/Icon';
 import type { IconName } from '@/components/Icon';
 import { BackLink, Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from '@/components/ui';
@@ -86,6 +89,8 @@ interface PageText {
   status: Record<EventStatus, string>;
   noLink: string;
   pendingNote: string;
+  pendingStaff: string;
+  review: string;
   rejectedNote: string;
   rejectionReason: string;
   source: string;
@@ -150,6 +155,8 @@ const TEXT: Dict<PageText> = {
     status: { open: 'Регистрация открыта', 'closing-soon': 'Регистрация закрывается', closed: 'Регистрация закрыта', past: 'Уже прошло' },
     noLink: 'Организатор не указал ссылку. Как подать заявку, написано в описании.',
     pendingNote: 'На проверке. Событие увидят все, когда его одобрит модератор.',
+    pendingStaff: 'Ждёт проверки. Пока событие видят только автор и модераторы.',
+    review: 'Проверить заявку',
     rejectedNote: 'Модератор вернул событие. Его видишь только ты: исправь и отправь снова.',
     rejectionReason: 'Причина',
     source: 'Источник',
@@ -212,6 +219,8 @@ const TEXT: Dict<PageText> = {
     status: { open: 'Тіркелу ашық', 'closing-soon': 'Тіркелу жабылып жатыр', closed: 'Тіркелу жабық', past: 'Өтіп кетті' },
     noLink: 'Ұйымдастырушы сілтеме бермеген. Өтінімді қалай беру керегі сипаттамада жазылған.',
     pendingNote: 'Тексерілуде. Модератор мақұлдағанда іс-шараны бәрі көреді.',
+    pendingStaff: 'Тексеруді күтіп тұр. Әзірге іс-шараны автор мен модераторлар ғана көреді.',
+    review: 'Өтінімді тексеру',
     rejectedNote: 'Модератор іс-шараны қайтарды. Оны тек сен көресің: түзетіп, қайта жібер.',
     rejectionReason: 'Себебі',
     source: 'Дереккөз',
@@ -274,6 +283,8 @@ const TEXT: Dict<PageText> = {
     status: { open: 'Registration open', 'closing-soon': 'Registration closing', closed: 'Registration closed', past: 'Already held' },
     noLink: 'The organiser gave no link. The description says how to apply.',
     pendingNote: 'Under review. Everyone will see the event once a moderator approves it.',
+    pendingStaff: 'Waiting for review. For now only the author and moderators see this event.',
+    review: 'Review submission',
     rejectedNote: 'A moderator sent this event back. Only you can see it: fix it and submit again.',
     rejectionReason: 'Reason',
     source: 'Source',
@@ -505,6 +516,7 @@ function EventBody({
   similar: SchoolEvent[];
 }) {
   const locale = useLocale();
+  const router = useRouter();
   const { profile, isSignedIn, loading } = useSchoolAuth();
   // Сохранение — в базе (event_saves), см. useSavedEvents.
   const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
@@ -512,6 +524,7 @@ function EventBody({
   const staff = isStaff(profile?.role);
   const student = profile?.role === 'student';
   const approved = row.status === 'approved';
+  const reviewHref = staff && row.status === 'pending' ? `/admin/moderation?item=${row.id}` : null;
   // Сохранять можно только одобренное: так же решает политика event_saves.
   const canSave = savedIds !== null && approved;
   const registered = savedIds?.has(row.id) ?? false;
@@ -656,19 +669,37 @@ function EventBody({
             <IconButton icon="pencil" label={t.edit} onClick={onEdit} className="sm:hidden" />
           </>
         )}
+        {/* Автор может поправить свою заявку, но удаляет события только модератор: так решает база. */}
+        {staff && (
+          <OwnerActions
+            compact
+            table="published_events"
+            id={row.id}
+            authorId={null}
+            onRemoved={() => {
+              eventsChanged(row.id);
+              queueChanged();
+              startNav('/events');
+              router.push('/events');
+            }}
+          />
+        )}
         <IconButton icon="share" label={t.share} data-tip-align="end" onClick={share} className="-mr-2" />
       </DetailBar>
 
       {!approved && (
         <StatusNote
           tone={row.status === 'pending' ? 'pending' : 'rejected'}
-          title={row.status === 'pending' ? t.pendingNote : t.rejectedNote}
+          title={row.status === 'rejected' ? t.rejectedNote : staff ? t.pendingStaff : t.pendingNote}
           action={
             canEdit && (
-              <Button variant="secondary" onClick={onEdit} className="!bg-surface max-lg:hidden">
-                <Icon name="pencil" size={17} />
-                {t.edit}
-              </Button>
+              <span className="flex gap-2.5 max-lg:hidden">
+                <Button variant="secondary" onClick={onEdit} className="!bg-surface">
+                  <Icon name="pencil" size={17} />
+                  {t.edit}
+                </Button>
+                {reviewHref && <ButtonLink href={reviewHref}>{t.review}</ButtonLink>}
+              </span>
             )
           }
         >
@@ -775,8 +806,17 @@ function EventBody({
       </div>
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
-      <ActionBar className="pl-5">
-        {canEdit && !approved ? (
+      <ActionBar className={reviewHref ? '' : 'pl-5'}>
+        {reviewHref ? (
+          <>
+            <Button size="lg" variant="secondary" onClick={onEdit} className="min-h-12 flex-1 !px-3">
+              {t.edit}
+            </Button>
+            <ButtonLink href={reviewHref} size="lg" className="min-h-12 flex-[1.4] whitespace-nowrap !px-3">
+              {t.review}
+            </ButtonLink>
+          </>
+        ) : canEdit && !approved ? (
           <>
             <BarNote top={row.status === 'pending' ? undefined : t.rejectionReason} main={row.status === 'pending' ? t.edit : (row.rejection_reason ?? '')} hidden={row.status === 'pending' || !row.rejection_reason} />
             <Button size="lg" onClick={onEdit} className="min-h-12 flex-1 !px-3">
@@ -965,6 +1005,7 @@ function MarkVerifiedButton({ eventId, t, onDone }: { eventId: string; t: PageTe
           return;
         }
         toast(t.verifyDone);
+        eventsChanged();
         onDone();
       }}
     >

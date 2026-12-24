@@ -8,9 +8,9 @@
  * Рядом живой 3D-город ученика, ниже мои события по статусам, подборка «для
  * тебя» и новое в афише. Справа неделя, календарь месяца и лента сроков.
  *
- * Защита от случайного нажатия: «Я подал(а)» — не большая кнопка рядом с
- * «Подать заявку», а тихая ссылка «Уже подала? Отметить». По ней — вопрос
- * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
+ * Защита от случайного нажатия: «Уже подано» стоит тихой кнопкой рядом с
+ * «Подать заявку на сайте». По ней вопрос с понятными ответами, а после
+ * «Да» ещё 8 секунд на «Отменить».
  */
 
 import { dateFormat } from '@/lib/dateFormat';
@@ -56,6 +56,9 @@ const TEXT: Dict<{
   nearest: string;
   nearestOpen: string;
   until: (date: string) => string;
+  /** Срок сегодня: вместо «0 дней». */
+  today: string;
+  lastDay: string;
   daysWord: (n: number) => string;
   apply: string;
   save: string;
@@ -71,6 +74,7 @@ const TEXT: Dict<{
   noDeadlineTitle: string;
   noDeadlineText: string;
   openEvents: string;
+  openEvent: string;
   weekTitle: string;
   week: (n: number) => string;
   weekEmpty: string;
@@ -99,25 +103,28 @@ const TEXT: Dict<{
     nearest: 'Ближайший дедлайн',
     nearestOpen: 'Ближайший дедлайн в афише',
     until: (date) => `до ${date}`,
+    today: 'Сегодня',
+    lastDay: 'последний день регистрации',
     daysWord: (n) => pluralRu(n, 'день', 'дня', 'дней'),
     apply: 'Подать заявку на сайте',
     save: 'Сохранить себе',
     already: 'Уже подано',
     confirmTitle: 'Заявка уже отправлена организатору?',
-    confirmText: 'Отметим «Заявка подана» и выключим напоминания по этому событию. Если ошибка — можно отменить.',
+    confirmText: 'Отметим «Заявка подана» и выключим напоминания по этому событию. Если это ошибка, всё можно отменить.',
     yes: 'Да, подана',
     notYet: 'Ещё нет',
-    appliedTitle: (title) => `${title} — в разделе «Подана»`,
+    appliedTitle: (title) => `${title} теперь в разделе «Подана»`,
     appliedText: 'Напоминания по этому событию выключены',
     undo: (n) => `Отменить · ${n} с`,
-    next: (title, days) => `Следующий: ${title} — через ${days} ${pluralRu(days, 'день', 'дня', 'дней')}`,
+    next: (title, days) => `Следующий срок ${days === 0 ? 'сегодня' : `через ${days} ${pluralRu(days, 'день', 'дня', 'дней')}`}: ${title}`,
     noDeadlineTitle: 'Сейчас нет открытых регистраций',
-    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише — сохраняй их, и сроки будут здесь.',
+    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише. Сохраняй их, и сроки будут здесь.',
     openEvents: 'Открыть афишу',
+    openEvent: 'Открыть событие',
     weekTitle: 'Эта неделя',
     week: (n) => `${pluralRu(n, 'регистрация закрывается', 'регистрации закрываются', 'регистраций закрываются')} на этой неделе`,
     weekEmpty: 'Сроков нет, можно спокойно готовиться.',
-    weekLater: (n) => `Ещё ${n} — позже`,
+    weekLater: (n) => `Ещё ${n} позже`,
     myEvents: 'Мои события',
     all: () => 'Вся афиша',
     steps: { saved: 'Сохранено', applied: 'Заявка подана', participated: 'Участие' },
@@ -125,11 +132,11 @@ const TEXT: Dict<{
     emptyColumn: {
       saved: 'Сохраняй события из афиши закладкой',
       applied: 'Сюда попадёт событие, когда отметишь заявку',
-      participated: 'Отмечай участие на странице события — так собирается портфолио',
+      participated: 'Отмечай участие на странице события, так собирается портфолио',
     },
     myEmptyTitle: 'Здесь будут твои сроки',
     myEmpty: 'Сохрани олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
-    hint: 'Заявка подана? Отметь — и напоминания по событию прекратятся.',
+    hint: 'Заявка подана? Отметь это, и напоминания по событию прекратятся.',
     forYou: 'Для тебя',
     forYouSub: (grade, interests) => [grade ? `${grade} класс` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Ещё ${n}`,
@@ -137,7 +144,7 @@ const TEXT: Dict<{
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
     quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
-    reminders: 'Напоминания на почту — за 7 дней и за 1 день до конца регистрации.',
+    reminders: 'Напоминания приходят на почту за 7 дней и за 1 день до конца регистрации.',
     setup: 'Настроить',
   },
   kk: {
@@ -145,37 +152,40 @@ const TEXT: Dict<{
     nearest: 'Ең жақын мерзім',
     nearestOpen: 'Афишадағы ең жақын мерзім',
     until: (date) => kkUntil(date),
+    today: 'Бүгін',
+    lastDay: 'тіркеудің соңғы күні',
     daysWord: () => 'күн',
     apply: 'Сайтта өтінім беру',
     save: 'Өзіме сақтау',
     already: 'Өтінім бердім',
     confirmTitle: 'Өтінім ұйымдастырушыға жіберілді ме?',
-    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессеңіз — болдырмауға болады.',
+    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессең, болдырмауға болады.',
     yes: 'Иә, бердім',
     notYet: 'Әлі жоқ',
-    appliedTitle: (title) => `${title} — «Берілді» бөлімінде`,
+    appliedTitle: (title) => `${title} енді «Берілді» бөлімінде`,
     appliedText: 'Бұл іс-шара бойынша еске салғыштар өшірілді',
     undo: (n) => `Болдырмау · ${n} с`,
-    next: (title, days) => `Келесі: ${title} — ${days} күннен кейін`,
+    next: (title, days) => `Келесі мерзім ${days === 0 ? 'бүгін' : `${days} күннен кейін`}: ${title}`,
     noDeadlineTitle: 'Қазір ашық тіркеу жоқ',
-    noDeadlineText: 'Жаңа олимпиадалар афишада пайда болады — сақтаңыз, мерзімдері осында болады.',
+    noDeadlineText: 'Жаңа олимпиадалар мен байқаулар афишада пайда болады. Сақтап қой, мерзімдері осында болады.',
     openEvents: 'Афишаны ашу',
+    openEvent: 'Іс-шараны ашу',
     weekTitle: 'Осы апта',
     week: () => 'тіркеу осы аптада жабылады',
     weekEmpty: 'Мерзім жоқ, асықпай дайындалуға болады.',
-    weekLater: (n) => `Тағы ${n} — кейінірек`,
+    weekLater: (n) => `Тағы ${n} кейінірек`,
     myEvents: 'Менің іс-шараларым',
     all: () => 'Бүкіл афиша',
     steps: { saved: 'Сақталды', applied: 'Өтінім берілді', participated: 'Қатысу' },
     tabs: { saved: 'Сақталды', applied: 'Берілді', participated: 'Қатысу' },
     emptyColumn: {
-      saved: 'Афишадан бетбелгімен сақтаңыз',
+      saved: 'Афишадағы іс-шараларды бетбелгімен сақта',
       applied: 'Өтінімді белгілегенде іс-шара осында түседі',
-      participated: 'Қатысқан іс-шараларыңыз осында болады',
+      participated: 'Іс-шара бетінде қатысқаныңды белгіле, портфолио осылай жиналады',
     },
     myEmptyTitle: 'Мерзімдерің осында болады',
     myEmpty: 'Афишадан олимпиада не байқауды сақта, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
-    hint: 'Өтінім бердіңіз бе? Белгілеңіз — еске салғыштар тоқтайды.',
+    hint: 'Өтінім бердің бе? Белгіле, сонда еске салғыштар тоқтайды.',
     forYou: 'Саған',
     forYouSub: (grade, interests) => [grade ? `${grade}-сынып` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Тағы ${n}`,
@@ -183,7 +193,7 @@ const TEXT: Dict<{
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
     quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
-    reminders: 'Поштаға еске салу — тіркеу аяқталуына 7 күн және 1 күн қалғанда.',
+    reminders: 'Еске салулар поштаға тіркеу аяқталуына 7 күн және 1 күн қалғанда келеді.',
     setup: 'Баптау',
   },
   en: {
@@ -191,6 +201,8 @@ const TEXT: Dict<{
     nearest: 'Nearest deadline',
     nearestOpen: 'Nearest deadline in events',
     until: (date) => `by ${date}`,
+    today: 'Today',
+    lastDay: 'the last day to register',
     daysWord: (n) => (n === 1 ? 'day' : 'days'),
     apply: 'Apply on the website',
     save: 'Save it',
@@ -199,13 +211,14 @@ const TEXT: Dict<{
     confirmText: 'We’ll mark it “Applied” and stop reminders for this event. Made a mistake? You can undo.',
     yes: 'Yes, applied',
     notYet: 'Not yet',
-    appliedTitle: (title) => `${title} — moved to “Applied”`,
+    appliedTitle: (title) => `${title} moved to “Applied”`,
     appliedText: 'Reminders for this event are off',
     undo: (n) => `Undo · ${n}s`,
-    next: (title, days) => `Next: ${title} — in ${days} ${days === 1 ? 'day' : 'days'}`,
+    next: (title, days) => `Next deadline ${days === 0 ? 'today' : `in ${days} ${days === 1 ? 'day' : 'days'}`}: ${title}`,
     noDeadlineTitle: 'No open registrations right now',
-    noDeadlineText: 'New olympiads and contests will show up in events — save them and their deadlines will appear here.',
+    noDeadlineText: 'New olympiads and contests will show up in events. Save them and their deadlines will appear here.',
     openEvents: 'Open events',
+    openEvent: 'Open the event',
     weekTitle: 'This week',
     week: (n) => `${n === 1 ? 'registration closes' : 'registrations close'} this week`,
     weekEmpty: 'No deadlines, so there is time to prepare.',
@@ -229,12 +242,54 @@ const TEXT: Dict<{
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
     quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
-    reminders: 'Email reminders — 7 days and 1 day before registration closes.',
+    reminders: 'Reminders come by email 7 days and 1 day before registration closes.',
     setup: 'Settings',
   },
 };
 
 type T = (typeof TEXT)['ru'];
+
+/** Учителю и другим взрослым те же фразы на «вы». */
+const ADULT: Dict<Pick<T, 'noDeadlineText' | 'emptyColumn' | 'myEmptyTitle' | 'myEmpty' | 'hint' | 'forYou' | 'forYouEmpty' | 'confirmText'>> = {
+  ru: {
+    confirmText: TEXT.ru.confirmText,
+    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише. Сохраняйте их, и сроки будут здесь.',
+    emptyColumn: {
+      saved: 'Сохраняйте события из афиши закладкой',
+      applied: 'Сюда попадёт событие, когда отметите заявку',
+      participated: 'Сюда попадёт событие, когда отметите участие',
+    },
+    myEmptyTitle: 'Здесь будут ваши сроки',
+    myEmpty: 'Сохраните олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
+    hint: 'Заявка подана? Отметьте это, и напоминания по событию прекратятся.',
+    forYou: 'Стоит посмотреть',
+    forYouEmpty: 'Всё подходящее уже в вашем списке.',
+  },
+  kk: {
+    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессеңіз, болдырмауға болады.',
+    noDeadlineText: 'Жаңа олимпиадалар мен байқаулар афишада пайда болады. Сақтап қойыңыз, мерзімдері осында болады.',
+    emptyColumn: {
+      saved: 'Афишадағы іс-шараларды бетбелгімен сақтаңыз',
+      applied: 'Өтінімді белгілегенде іс-шара осында түседі',
+      participated: 'Қатысуды белгілегенде іс-шара осында түседі',
+    },
+    myEmptyTitle: 'Мерзімдеріңіз осында болады',
+    myEmpty: 'Афишадан олимпиада не байқауды сақтаңыз, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
+    hint: 'Өтінім бердіңіз бе? Белгілеңіз, сонда еске салғыштар тоқтайды.',
+    forYou: 'Назар аударыңыз',
+    forYouEmpty: 'Сізге сайдың бәрі тізімде.',
+  },
+  en: {
+    confirmText: TEXT.en.confirmText,
+    noDeadlineText: TEXT.en.noDeadlineText,
+    emptyColumn: TEXT.en.emptyColumn,
+    myEmptyTitle: TEXT.en.myEmptyTitle,
+    myEmpty: TEXT.en.myEmpty,
+    hint: TEXT.en.hint,
+    forYou: TEXT.en.forYou,
+    forYouEmpty: TEXT.en.forYouEmpty,
+  },
+};
 
 /** ГГГГ-ММ-ДД ± n дней, без часовых поясов. */
 function shiftIso(iso: string, days: number): string {
@@ -246,8 +301,9 @@ function shiftIso(iso: string, days: number): string {
 export function MyPath() {
   const { state } = useStore();
   const lang = state.language;
-  const t = TEXT[lang];
   const { profile } = useSchoolAuth();
+  const student = profile?.role === 'student';
+  const t: T = !profile || student ? TEXT[lang] : { ...TEXT[lang], ...ADULT[lang] };
   const events = usePublishedEvents();
   const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
   const today = almatyDateIso();
@@ -267,7 +323,6 @@ export function MyPath() {
     timeZone: 'Asia/Almaty',
   }).format(new Date());
 
-  const student = profile?.role === 'student';
   const all = useMemo(() => events ?? [], [events]);
   /*
     Событие, по которому только что нажали «Я подал заявку». Пока идут
@@ -565,13 +620,20 @@ function DeadlineHero({
                   <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${days <= 3 ? 't-live-dot bg-hot' : 'bg-gold'}`} />
                   {saved ? t.nearest : t.nearestOpen}
                 </p>
-                <div className="mt-4 flex items-end gap-3">
-                  <span className={`font-display text-[88px] font-extrabold leading-[0.8] tracking-[-0.05em] sm:text-[112px] ${days <= 3 ? 'text-hot' : 'text-ink'}`}>{days}</span>
-                  <span className="pb-0.5">
-                    <span className="block text-[20px] font-extrabold leading-tight text-ink">{t.daysWord(days)}</span>
-                    <span className="block text-[15px] text-ink-3">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
-                  </span>
-                </div>
+                {days <= 0 ? (
+                  <div className="mt-4">
+                    <span className="block font-display text-[52px] font-extrabold leading-[0.95] tracking-[-0.045em] text-hot sm:text-[72px]">{t.today}</span>
+                    <span className="mt-2 block text-[15px] text-ink-3">{t.lastDay}</span>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex items-end gap-3">
+                    <span className={`font-display text-[88px] font-extrabold leading-[0.8] tracking-[-0.05em] sm:text-[112px] ${days <= 3 ? 'text-hot' : 'text-ink'}`}>{days}</span>
+                    <span className="pb-0.5">
+                      <span className="block text-[20px] font-extrabold leading-tight text-ink">{t.daysWord(days)}</span>
+                      <span className="block text-[15px] text-ink-3">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
+                    </span>
+                  </div>
+                )}
                 <Link href={`/events/${event.id}`} className="mt-6 block text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:underline sm:text-[22px]">
                   {event.title}
                 </Link>
@@ -579,7 +641,7 @@ function DeadlineHero({
 
                 <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6">
                   <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} size="lg">
-                    {url ? t.apply : t.openEvents}
+                    {url ? t.apply : t.openEvent}
                     <Icon name={url ? 'external' : 'arrow-right'} size={17} />
                   </ButtonLink>
                   {saved ? (
@@ -666,7 +728,7 @@ function WeekCard({
                 data-press
                 className="flex min-h-11 items-center gap-2.5 rounded-[14px] px-2 text-[15px] outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand"
               >
-                <span className="w-12 shrink-0 text-[14px] font-bold capitalize text-hot">
+                <span className={`w-12 shrink-0 text-[14px] font-bold capitalize ${days.indexOf(event.registrationDeadline) <= 3 ? 'text-hot' : 'text-gold-ink'}`}>
                   {weekday(event.registrationDeadline)}, {Number(event.registrationDeadline.slice(8))}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{event.title}</span>

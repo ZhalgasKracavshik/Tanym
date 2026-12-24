@@ -19,6 +19,7 @@ import { Icon } from '@/components/Icon';
 import { ListingCover, listingPlace, spotsText } from '@/components/ListingCard';
 import { ListingForm, listingDraft } from '@/components/ListingForm';
 import { OwnerActions } from '@/components/OwnerActions';
+import { queueChanged } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
 import { BackLink, Button, ButtonLink, EmptyState, IconButton, Skeleton } from '@/components/ui';
 import { ActionBar } from '@/components/ui/ActionBar';
@@ -30,13 +31,13 @@ import { contactActions, type ContactKind } from '@/lib/contact';
 import type { Dict } from '@/lib/i18n';
 import { LISTING_TYPES, authorRoleText, isFree, priceParts, priceText } from '@/lib/listings';
 import { startNav } from '@/lib/navPending';
-import { useLocale, useRouter } from '@/lib/navigation';
+import { useLocale, useRouter, useSearchParams } from '@/lib/navigation';
 import { isStaff } from '@/lib/roles';
 import { shareLink } from '@/lib/share';
 import { SITE_URL } from '@/lib/site';
 import { normalizeSocialUrl } from '@/lib/social';
 import { createClient } from '@/lib/supabase/client';
-import { knownListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
+import { forgetListing, knownListing, rowToListing, type ListingRow } from '@/lib/supabase/listings';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useMedia } from '@/lib/useMedia';
 
@@ -241,7 +242,8 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   const [row, setRow] = useState<ListingRow | null | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Из «Контента» объявление открывается сразу на правке.
+  const [editing, setEditing] = useState(useSearchParams().get('edit') === '1');
   const [preview] = useState(() => knownListing(id));
 
   useEffect(() => {
@@ -310,9 +312,10 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
   const showEditor = (open: boolean) => {
     setEditing(open);
     window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!open && window.location.search) window.history.replaceState(null, '', window.location.pathname);
   };
 
-  if (editing && profile) {
+  if (editing && profile && isStaff(profile.role)) {
     return (
       <div className="mx-auto max-w-[1180px] px-4 pb-5 pt-5 sm:px-6 lg:py-10">
         <h1 className="aj-rise text-[32px] leading-tight text-ink sm:text-[44px]">{t.editTitle}</h1>
@@ -407,6 +410,7 @@ export default function ListingPage({ params }: PageProps<'/[lang]/marketplace/[
           id={row.id}
           authorId={row.admin_id}
           onRemoved={() => {
+            forgetListing(row.id);
             startNav('/marketplace');
             router.push('/marketplace');
           }}
@@ -521,6 +525,7 @@ function Review({ id, verified, t, onApproved, onRejected }: { id: string; verif
       toast.error(kind === 'approve' ? t.approveFailed : t.rejectFailed, { duration: 8000 });
       return;
     }
+    queueChanged();
     if (kind === 'approve') {
       toast(t.approved);
       onApproved();
