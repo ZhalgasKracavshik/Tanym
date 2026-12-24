@@ -17,6 +17,7 @@ import { useThemeChoice } from '@/components/Switches';
 import { Button } from '@/components/ui';
 import { SwitchRow } from '@/components/ui/fields';
 import { Choices } from '@/components/ui/Segmented';
+import { PushRow } from '@/components/PushRow';
 import { toast } from '@/components/ui/Toast';
 import type { Dict, Language } from '@/lib/i18n';
 import Link from '@/lib/navigation';
@@ -423,6 +424,7 @@ function NotificationsSection() {
       <Group>
         <SwitchRow icon="mail" label={t.deadlines.title} hint={t.deadlines.hint} checked={deadlines} onChange={setDeadlines} />
         {weekly && <SwitchRow icon="calendar" label={weekly.title} hint={weekly.hint} checked={digest} onChange={setDigest} />}
+        {profile?.role === 'student' && <PushRow />}
       </Group>
       <Instant />
     </>

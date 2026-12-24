@@ -40,6 +40,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Service worker уведомлений: правка должна доходить сразу, а не через сутки.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache' },
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Content-Security-Policy', value: "default-src 'none'" },
+        ],
+      },
+      {
         // 3D-модели города: адрес меняется вместе с содержимым (VERSION в
         // city/models.js), поэтому браузер может держать их год.
         source: '/city/m/(.*)',

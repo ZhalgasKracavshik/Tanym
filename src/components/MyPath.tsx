@@ -34,6 +34,7 @@ import { fitsGrade, rankEvents } from '@/lib/matching';
 import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { usePlans } from '@/lib/supabase/plans';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { canPropose } from '@/lib/roles';
 import { DeadlineCalendar } from './DeadlineCalendar';
@@ -41,6 +42,7 @@ import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
 import { EventMini } from './EventMini';
 import { CityArt } from './city/CityArt';
+import { TodayStep } from './EventPlan';
 import { Icon, type IconName } from './Icon';
 import { LoadFailed } from './LoadFailed';
 import { MyCityCard } from './MyCityCard';
@@ -308,6 +310,7 @@ export function MyPath() {
   const t: T = !profile || student ? TEXT[lang] : { ...TEXT[lang], ...ADULT[lang] };
   const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
   const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
+  const plans = usePlans();
   const today = almatyDateIso();
 
   /*
@@ -433,6 +436,12 @@ export function MyPath() {
             </AnimatePresence>
             {student && <MyCityCard lang={lang} />}
           </div>
+
+          {student && (
+            <div className="mt-4 empty:hidden sm:mt-5">
+              <TodayStep saved={saved} statusOf={statusOf} setStatus={setStatus} plans={plans} lang={lang} />
+            </div>
+          )}
 
           <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
             <div className="min-w-0 space-y-12">

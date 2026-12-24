@@ -54,6 +54,7 @@
 | Пусто | `EmptyState`: что здесь будет и одна кнопка |
 | Не загрузилось | `LoadFailed`: что случилось и «Попробовать снова» |
 | Загрузка | `Skeleton` той же формы, что и готовый экран |
+| Шаги к событию и «Шаг на сегодня» | `EventPlanSection`, `TodayStep` |
 | Событие, объявление, материал | `EventCard`, `EventMini`, `ListingCard`, `MaterialCard` |
 
 `EventCard variant="wide"` — для раздела, где событие одно: число дней крупно,

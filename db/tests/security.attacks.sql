@@ -25,6 +25,7 @@ declare
   m uuid := gen_random_uuid();
   ev uuid;
   ev2 uuid;
+  ev3 uuid;
   n int;
   results text[] := '{}';
   failed int := 0;
@@ -224,6 +225,87 @@ begin
   results := results || format('Pre-reviewed portfolio insert: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
+  -- План до старта: чужой не прочитать, не создать, не изменить
+  perform set_config('role', 'none', true);
+  insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
+    values (m, 'Одобрено', 'approved', 'olympiad', current_date + 30, current_date + 10) returning id into ev3;
+  insert into public.event_saves (user_id, event_id) values (b, ev3);
+  insert into public.event_plans (user_id, event_id, days) values (b, ev3, '{1}');
+  perform set_config('role', 'authenticated', true);
+
+  select count(*) into n from public.event_plans where user_id = b;
+  results := results || format('IDOR read event_plans(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+  update public.event_plans set done = '{read}' where user_id = b;
+  get diagnostics n = row_count;
+  results := results || format('IDOR update event_plans(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+  delete from public.event_plans where user_id = b;
+  get diagnostics n = row_count;
+  results := results || format('IDOR delete event_plans(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.event_plans (user_id, event_id, days) values (a, ev3, '{1}');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Plan for unsaved event: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  insert into public.event_saves (user_id, event_id) values (a, ev3);
+  procedure_ok := false;
+  begin
+    insert into public.event_plans (user_id, event_id, days) values (b, ev3, '{2}');
+  exception when insufficient_privilege or unique_violation then procedure_ok := true;
+  end;
+  results := results || format('IDOR insert event_plans as B: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := true;
+  begin
+    insert into public.event_plans (user_id, event_id, days) values (a, ev3, '{2,4}');
+    update public.event_plans set done = '{read}', days = '{6}' where user_id = a and event_id = ev3;
+    get diagnostics n = row_count;
+    procedure_ok := (n = 1);
+  exception when others then procedure_ok := false;
+  end;
+  results := results || format('Own plan works: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    update public.event_plans set user_id = b where user_id = a;
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Hand own plan to B: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Уведомления: адрес только у служб браузеров, чужой не убрать
+  procedure_ok := false;
+  begin
+    perform public.save_push_subscription('https://169.254.169.254/latest', repeat('A', 87), repeat('A', 22), 'ru');
+  exception when check_violation then procedure_ok := true;
+  end;
+  results := results || format('SSRF via push endpoint: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform public.save_push_subscription('https://fcm.googleapis.com/fcm/send/sec-test', repeat('A', 87), repeat('A', 22), 'ru');
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  perform public.remove_push_subscription('https://fcm.googleapis.com/fcm/send/sec-test');
+  for i in 1..7 loop
+    perform public.save_push_subscription('https://fcm.googleapis.com/fcm/send/sec-test-a' || i, repeat('A', 87), repeat('A', 22), 'kk');
+  end loop;
+  perform set_config('role', 'none', true);
+  select count(*) into n from public.push_subscriptions where user_id = b;
+  results := results || format('Remove push subscription of B: %s', case when n = 1 then 'PASS' else 'FAIL' end);
+  if n <> 1 then failed := failed + 1; end if;
+  select count(*) into n from public.push_subscriptions where user_id = a;
+  results := results || format('Push devices capped at 5: %s', case when n = 5 then 'PASS' else 'FAIL' end);
+  if n <> 5 then failed := failed + 1; end if;
+  perform set_config('role', 'authenticated', true);
+
   -- RBAC: админские функции и служебные таблицы
   select count(*) into n from public.admin_list_users();
   results := results || format('RBAC admin_list_users as student: %s', case when n = 0 then 'PASS' else 'FAIL' end);
@@ -237,7 +319,7 @@ begin
   results := results || format('RBAC admin_set_role as student: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
-  foreach tbl in array array['parent_invites', 'school_invites', 'deadline_reminders', 'weekly_digests', 'digest_posts'] loop
+  foreach tbl in array array['parent_invites', 'school_invites', 'deadline_reminders', 'weekly_digests', 'digest_posts', 'push_subscriptions'] loop
     procedure_ok := false;
     begin
       execute format('select count(*) from public.%I', tbl) into n;
@@ -307,6 +389,14 @@ begin
   -- Гость (anon) не видит профилей и черновиков
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  procedure_ok := false;
+  begin
+    perform public.save_push_subscription('https://fcm.googleapis.com/fcm/send/sec-anon', repeat('A', 87), repeat('A', 22), 'ru');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Anon saves push subscription: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
   procedure_ok := false;
   begin
     select count(*) into n from public.profiles;

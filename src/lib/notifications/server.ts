@@ -127,3 +127,21 @@ export async function postToTelegram(html: string, logPrefix: string): Promise<'
     return 'failed';
   }
 }
+
+/** Все строки по страницам по 1000; null — если хоть одна страница не прочиталась. */
+export async function readAll<T>(
+  logPrefix: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) {
+      console.error(`${logPrefix} чтение:`, error);
+      return null;
+    }
+    rows.push(...((data ?? []) as T[]));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
