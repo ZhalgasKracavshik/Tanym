@@ -453,7 +453,7 @@ function RegisterForm() {
           </>
         }
       >
-        <MailSent onResend={() => resendConfirmation(sentTo)} onOther={() => setSentTo(null)} />
+        <MailSent onResend={() => resendConfirmation(sentTo, carriedNext || undefined)} onOther={() => setSentTo(null)} />
       </AuthShell>
     );
   }

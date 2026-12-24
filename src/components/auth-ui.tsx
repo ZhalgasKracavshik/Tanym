@@ -100,6 +100,53 @@ const TEXT: Dict<{
 const CITY_VIEW = { angle: 0.62, incline: 0.5, zoom: 1.7, aim: [0, 3.6, 0] as [number, number, number] };
 const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
 
+/** Шапка экранов без меню: логотип, язык и тема. Сюда же своё действие (выход). */
+export function AuthBar({ children }: { children?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 px-4 pt-3 sm:px-8 sm:pt-5">
+      <Link
+        href="/"
+        data-press
+        className="mr-auto flex h-11 items-center rounded-xl px-1 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <Logo size={27} className="text-ink" />
+      </Link>
+      <LanguageSwitch className={children ? 'max-[419px]:hidden' : 'max-[359px]:hidden'} />
+      <LanguageMenu className={children ? 'min-[420px]:hidden' : 'min-[360px]:hidden'} />
+      <ThemeToggle className="!bg-transparent hover:!bg-surface-2" />
+      {children}
+    </div>
+  );
+}
+
+/** Живой город во всю высоту справа от формы. Только широкий экран. */
+export function CityPanel({ children }: { children: ReactNode }) {
+  return (
+    <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
+      <div className="relative isolate flex h-full flex-col justify-start overflow-hidden rounded-[32px] bg-sea p-10 text-ink xl:p-14">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          <CityArt shot="side" className="absolute inset-0" />
+          <LiveCity tiers={FULL_CITY} view={CITY_VIEW} />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_46%)]" />
+        </div>
+        <div className="max-w-md">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function PanelTitle({ children }: { children: ReactNode }) {
+  return <p className="aj-rise font-display text-[clamp(34px,3.1vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-balance">{children}</p>;
+}
+
+export function PanelText({ children }: { children: ReactNode }) {
+  return (
+    <p className="aj-rise mt-4 max-w-[38ch] text-[17px] font-medium leading-relaxed text-ink" style={{ '--i': 1 } as React.CSSProperties}>
+      {children}
+    </p>
+  );
+}
+
 export function AuthShell({
   heroTitle,
   heroText,
@@ -121,18 +168,7 @@ export function AuthShell({
     // div, а не main: AppShell уже оборачивает бесшовные маршруты в свой <main>.
     <div className="flex min-h-dvh w-full bg-bg lg:h-dvh">
       <div className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
-        <div className="flex items-center gap-2 px-4 pt-3 sm:px-8 sm:pt-5">
-          <Link
-            href="/"
-            data-press
-            className="mr-auto flex h-11 items-center rounded-xl px-1 outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <Logo size={27} className="text-ink" />
-          </Link>
-          <LanguageSwitch className="max-[359px]:hidden" />
-          <LanguageMenu className="min-[360px]:hidden" />
-          <ThemeToggle className="!bg-transparent hover:!bg-surface-2" />
-        </div>
+        <AuthBar />
         <div className="px-4 pt-3 sm:px-8 lg:hidden">
           <CityArt shot="wide" className="h-28 w-full rounded-[24px] sm:h-40" priority />
         </div>
@@ -148,38 +184,24 @@ export function AuthShell({
         </div>
       </div>
 
-      {/* --- Живая панель (широкий экран) --- */}
-      <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
-        <div className="relative isolate flex h-full flex-col justify-start overflow-hidden rounded-[32px] bg-sea p-10 text-ink xl:p-14">
-          <div aria-hidden className="absolute inset-0 -z-10">
-            <CityArt shot="side" className="absolute inset-0" />
-            <LiveCity tiers={FULL_CITY} view={CITY_VIEW} />
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_46%)]" />
-          </div>
-          <div className="max-w-md">
-            <p className="aj-rise font-display text-[clamp(34px,3.1vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-balance">{heroTitle}</p>
-            {heroText && (
-              <p className="aj-rise mt-4 max-w-[38ch] text-[17px] font-medium leading-relaxed text-ink" style={{ '--i': 1 } as React.CSSProperties}>
-                {heroText}
-              </p>
-            )}
-            {heroFeatures && (
-              <ul className="mt-8 flex flex-wrap gap-2">
-                {heroFeatures.map((feature, index) => (
-                  <li
-                    key={feature.text}
-                    style={{ '--i': index + 1 } as React.CSSProperties}
-                    className="aj-rise inline-flex items-center gap-2 rounded-full bg-glass px-4 py-2.5 text-[14px] font-semibold text-ink backdrop-blur-md"
-                  >
-                    <Icon name={feature.icon} size={16} className="text-brand-ink" />
-                    {feature.text}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </div>
+      <CityPanel>
+        <PanelTitle>{heroTitle}</PanelTitle>
+        {heroText && <PanelText>{heroText}</PanelText>}
+        {heroFeatures && (
+          <ul className="mt-8 flex flex-wrap gap-2">
+            {heroFeatures.map((feature, index) => (
+              <li
+                key={feature.text}
+                style={{ '--i': index + 1 } as React.CSSProperties}
+                className="aj-rise inline-flex items-center gap-2 rounded-full bg-glass px-4 py-2.5 text-[14px] font-semibold text-ink backdrop-blur-md"
+              >
+                <Icon name={feature.icon} size={16} className="text-brand-ink" />
+                {feature.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CityPanel>
     </div>
   );
 }

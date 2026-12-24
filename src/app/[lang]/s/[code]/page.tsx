@@ -316,7 +316,7 @@ function Join({ code, preview }: { code: string; preview: SchoolPreview }) {
     </>
   );
 
-  if (!profile) return status(t.finish, '/onboarding', t.onboarding);
+  if (!profile) return status(t.finish, `/onboarding?next=${next}`, t.onboarding);
   if (profile.role === 'parent' || profile.role === 'center') return status(t.parent, '/family', t.family);
   // Своя школа ещё не известна: не предлагаем вступить туда, где человек уже есть.
   if (mine === undefined) return <Skeleton className="h-40" />;

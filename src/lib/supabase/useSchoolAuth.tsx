@@ -125,7 +125,7 @@ interface SchoolAuthValue {
   ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
   /** Письмо с подтверждением почты ещё раз. */
-  resendConfirmation: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  resendConfirmation: (email: string, nextPath?: string) => Promise<{ ok: boolean; error?: string }>;
   updatePassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
   /** Выйти на этом устройстве. stay: остаться на странице, а не уходить на лендинг. */
   signOut: (options?: { stay?: boolean }) => Promise<void>;
@@ -142,6 +142,12 @@ interface SchoolAuthValue {
     role: 'student' | 'parent' | 'auto',
     inviteCode?: string,
   ) => Promise<{ ok: boolean; error?: string; childName?: string | null }>;
+}
+
+/** Куда ведёт ссылка из письма: обмен кода, мастер, а после него страница, с которой человек пришёл. */
+function confirmUrl(nextPath?: string) {
+  const onboarding = nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : '/onboarding';
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(onboarding)}`;
 }
 
 const SchoolAuthContext = createContext<SchoolAuthValue | null>(null);
@@ -310,9 +316,7 @@ export function SchoolAuthProvider({
         // Redirect URLs, иначе Supabase подставит Site URL.
         options: {
           data: parentCode ? { full_name: name, signup_role: 'parent', parent_code: parentCode } : { full_name: name },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-            nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : '/onboarding',
-          )}`,
+          emailRedirectTo: confirmUrl(nextPath),
         },
       });
       if (error) return { ok: false, error: error.message };
@@ -355,11 +359,11 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
-    async function resendConfirmation(emailValue: string) {
+    async function resendConfirmation(emailValue: string, nextPath?: string) {
       const { error } = await createClient().auth.resend({
         type: 'signup',
         email: emailValue,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent('/onboarding')}` },
+        options: { emailRedirectTo: confirmUrl(nextPath) },
       });
       return error ? { ok: false, error: error.message } : { ok: true };
     }

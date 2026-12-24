@@ -358,6 +358,11 @@ a.group:is(:hover, :focus-visible) .t-ul {
 .aj-roll > span {
   grid-area: 1 / 1;
 }
+/* Прежнее число не держит ширину: после «12» на месте «6» не остаётся дырка. */
+.aj-roll > [data-roll='out'] {
+  width: 0;
+  white-space: nowrap;
+}
 @media (prefers-reduced-motion: no-preference) {
   .aj-roll > [data-roll='in'] {
     animation: aj-roll-in 320ms var(--ease-out-expo) backwards;

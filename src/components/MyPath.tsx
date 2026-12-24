@@ -22,15 +22,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   daysLeftUntil,
-  eventStatus,
   formatEventDate,
   gradesLabel,
+  isRunning,
   kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
-import { INTERESTS } from '@/lib/profileFields';
+import { fitsGrade, rankEvents } from '@/lib/matching';
+import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
@@ -235,11 +236,6 @@ const TEXT: Dict<{
 
 type T = (typeof TEXT)['ru'];
 
-const running = (event: SchoolEvent) => {
-  const status = eventStatus(event);
-  return status === 'open' || status === 'closing-soon';
-};
-
 /** ГГГГ-ММ-ДД ± n дней, без часовых поясов. */
 function shiftIso(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -259,8 +255,7 @@ export function MyPath() {
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
   const grade = profile?.role === 'student' ? profile.grade : null;
   const interests = (profile?.interests ?? [])
-    .map((id) => INTERESTS.find((item) => item.id === id)?.title)
-    .filter(Boolean)
+    .map((id) => interestLabel(id, lang))
     .slice(0, 3)
     .join(', ')
     .toLocaleLowerCase();
@@ -285,21 +280,20 @@ export function MyPath() {
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
 
   // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — в афише.
-  const pending = saved.filter((event) => running(event) && statusOf(event) === 'saved').sort(byDeadline);
-  const openAll = all.filter(running).sort(byDeadline);
+  const pending = saved.filter((event) => isRunning(event) && statusOf(event) === 'saved').sort(byDeadline);
+  const openAll = all.filter(isRunning).sort(byDeadline);
   const pinned = pinnedId ? all.find((event) => event.id === pinnedId) ?? null : null;
-  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
+  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id) && fitsGrade(event, grade)) ?? null;
   const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
   const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
   // Неделя: сохранённые сроки на 7 дней вперёд.
   const weekEnd = shiftIso(today, 6);
-  const mineRunning = saved.filter(running).sort(byDeadline);
+  const mineRunning = saved.filter(isRunning).sort(byDeadline);
   const thisWeek = mineRunning.filter((event) => event.registrationDeadline <= weekEnd);
 
-  const fitsGrade = (event: SchoolEvent) =>
-    !grade || event.grades.length === 0 || event.grades.includes(grade as SchoolEvent['grades'][number]);
-  const forYou = openAll.filter((event) => !savedIds?.has(event.id) && fitsGrade(event));
+  // Сначала по интересам, потом общие, потом остальные: на первом входе обещали именно это.
+  const forYou = rankEvents(all, grade, profile?.interests ?? []).filter((event) => !savedIds?.has(event.id));
   const weekAgo = shiftIso(today, -7);
   const fresh = openAll
     .filter((event) => (event.createdAt ?? '').slice(0, 10) >= weekAgo)

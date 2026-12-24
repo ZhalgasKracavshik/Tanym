@@ -153,7 +153,9 @@ export function StoreProvider({ children, language }: { children: ReactNode; lan
     на тот же адрес с другим префиксом; состояние следует за адресом ниже.
   */
   const setLanguage = useCallback((next: Language) => {
-    router.push(switchLocale(browserPath ?? '/', localeFromLanguage(next)));
+    // Параметры и код после # едут с собой: фильтры афиши, ?next=, код от ребёнка.
+    const { search, hash } = window.location;
+    router.push(switchLocale(browserPath ?? '/', localeFromLanguage(next)) + search + hash, { scroll: false });
     setState((previous) => ({
       ...previous,
       language: next,

@@ -144,7 +144,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // уводила в онбординг, и пароль так и не менялся.
     if (isShellless) return;
     if (onboardingPending && pathname !== '/onboarding') {
-      router.replace('/onboarding');
+      // Приглашение друга или школы открывают и до мастера: после него
+      // возвращаем туда же, а не на первую страницу.
+      const from = pathname === '/' || pathname === '/dashboard' ? '' : pathname + window.location.search + window.location.hash;
+      router.replace(from ? `/onboarding?next=${encodeURIComponent(from)}` : '/onboarding');
     }
   }, [loading, hydrated, isShellless, onboardingPending, pathname, router]);
 
@@ -217,7 +220,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     заглушкой «Профиль ещё не создан». Пока анкета не заполнена, на экране
     должен быть только мастер; редирект на него стоит выше.
   */
-  if (onboardingPending) {
+  // Мастер без меню и после сохранения: иначе с появлением меню страница
+  // собиралась заново, и вместо «Готово» ученик снова видел первый вопрос.
+  if (onboardingPending || pathname === '/onboarding') {
     return <main className="flex-1">{children}</main>;
   }
 

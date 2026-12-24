@@ -232,7 +232,7 @@ function LoginForm() {
           wait={0}
           otherLabel={t.back}
           onOther={() => setUnconfirmed(false)}
-          onResend={() => resendConfirmation(email.trim())}
+          onResend={() => resendConfirmation(email.trim(), nextParam ? nextPath : undefined)}
         />
       </AuthShell>
     );
