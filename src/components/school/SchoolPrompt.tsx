@@ -87,7 +87,8 @@ export function SchoolPrompt() {
     }
     let cancelled = false;
     fetchSchoolPreview(code).then((preview) => {
-      if (cancelled) return;
+      // Нет связи — код ещё пригодится, стираем только неверный.
+      if (cancelled || preview === 'failed') return;
       if (preview) setPending({ code, name: preview.name, teacher: preview.kind === 'teacher' });
       else writePendingSchoolCode(null);
     });

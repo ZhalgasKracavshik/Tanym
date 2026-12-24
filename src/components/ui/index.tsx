@@ -7,7 +7,7 @@
  * единым, а отступы, радиусы и цвета не разъезжаются от экрана к экрану.
  */
 
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon } from '@/components/Icon';
 import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
@@ -62,6 +62,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** Идёт действие: кнопка блокируется и показывает кольцо, ширина не меняется. */

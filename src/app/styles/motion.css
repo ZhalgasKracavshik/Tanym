@@ -129,7 +129,7 @@
     :is(a, button):is(:hover) > :is(svg, span > svg):is([data-icon='plus'], [data-icon='close']) {
       rotate: 90deg;
     }
-    :is(a, button):hover > :is(svg, span > svg)[data-icon='settings'] {
+    :is(a, button, [role='menuitem']):hover > :is(svg, span > svg):is([data-icon='settings'], [data-icon='refresh']) {
       rotate: 75deg;
     }
     :is(a, button):hover > :is(svg, span > svg)[data-icon='undo'] {
@@ -254,6 +254,11 @@ a.group:is(:hover, :focus-visible) .t-ul {
     translate: var(--from, 0) 0;
   }
 }
+@keyframes aj-bar {
+  from {
+    width: 0;
+  }
+}
 @keyframes aj-popover {
   from {
     opacity: 0;
@@ -269,6 +274,14 @@ a.group:is(:hover, :focus-visible) .t-ul {
   }
   .aj-popover {
     animation: aj-popover 240ms var(--ease-out-expo) backwards;
+  }
+  .aj-fade {
+    animation: aj-fade 200ms ease-out backwards;
+  }
+  /* Полоса доли вырастает от нуля до своей ширины. */
+  .aj-bar {
+    animation: aj-bar 900ms var(--ease-out-expo) backwards;
+    transition: width 500ms var(--ease-out-expo);
   }
   /* Сразу при показе. Задержка лесенки: style={{ '--i': номер }}. */
   .aj-rise {

@@ -131,6 +131,7 @@ export type IconName =
   | 'play'
   | 'pause'
   | 'rotate'
+  | 'refresh'
   | 'fit';
 
 /**
@@ -569,6 +570,7 @@ const EXTRA_PATHS: Partial<Record<IconName, string>> = {
   'play': '<path d="M8 5.6v12.8a.9.9 0 0 0 1.4.8l9.4-6.4a.9.9 0 0 0 0-1.6L9.4 4.8a.9.9 0 0 0-1.4.8Z"/>',
   'pause': '<path d="M8.5 5v14M15.5 5v14" stroke-width="2.6"/>',
   'rotate': '<path d="M9.2 15.8C5.6 15.3 3 13.8 3 12c0-2.3 4-4.2 9-4.2s9 1.9 9 4.2-4 4.2-9 4.2"/><path d="m14.4 13.6-2.6 2.6 2.6 2.6"/><path d="M12 3.2v1.4M12 19.4v1.4"/>',
+  'refresh': '<path d="M20 10.5A8.2 8.2 0 0 0 5.6 7L3.5 9.2M3.5 4.4v4.8h4.8M4 13.5A8.2 8.2 0 0 0 18.4 17l2.1-2.2M20.5 19.6v-4.8h-4.8"/>',
   'fit': '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/>',
 };
 

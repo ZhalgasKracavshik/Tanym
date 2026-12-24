@@ -109,8 +109,9 @@ export function Sheet({
         onClose();
       }}
       // Системная кнопка «назад» на Android закрывает окно мимо onCancel.
-      onClose={() => {
-        if (open) onClose();
+      // Закрытие окна, открытого поверх шторки, React тоже приносит сюда.
+      onClose={(event) => {
+        if (open && event.target === event.currentTarget) onClose();
       }}
     >
       <div ref={panelRef} tabIndex={-1} className="aj-sheet-panel" style={{ '--sheet-w': `${width}px` } as React.CSSProperties}>

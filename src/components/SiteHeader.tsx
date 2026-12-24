@@ -1,10 +1,12 @@
 'use client';
 
 /**
- * Шапка лендинга и открытой афиши.
+ * Шапка гостя: лендинг, открытая афиша, приглашение в школу, согласие родителя.
  *
- * Гостю «Войти» и «Создать аккаунт», вошедшему кнопка профиля с меню. На
- * лендинге лежит прямо на картинке города и становится стеклянной, когда
+ * Язык здесь же: ссылку часто открывают из WhatsApp, и человек, который
+ * читает по-казахски, не должен искать переключатель. На телефоне одна
+ * кнопка «Войти»: зарегистрироваться предлагает сама страница и экран входа.
+ * На лендинге шапка лежит на картинке города и становится стеклянной, когда
  * страница прокручена.
  */
 
@@ -14,22 +16,15 @@ import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Dict } from '@/lib/i18n';
 import { Logo } from './Logo';
+import { LanguageMenu } from './Switches';
 import { ThemeToggle } from './ThemeToggle';
 import { ProfileMenu } from './ProfileMenu';
 import { SearchButton } from './SiteTopbar';
 
-const TEXT: Dict<{
-  profile: string;
-  language: string;
-  events: string;
-  archive: string;
-  schools: string;
-  login: string;
-  signup: string;
-}> = {
-  ru: { profile: 'Мой профиль', language: 'Язык интерфейса', events: 'Афиша', archive: 'Архив заданий', schools: 'Для школ', login: 'Войти', signup: 'Создать аккаунт' },
-  kk: { profile: 'Менің профилім', language: 'Интерфейс тілі', events: 'Афиша', archive: 'Тапсырмалар мұрағаты', schools: 'Мектептерге', login: 'Кіру', signup: 'Аккаунт ашу' },
-  en: { profile: 'My profile', language: 'Interface language', events: 'Events', archive: 'Task archive', schools: 'For schools', login: 'Log in', signup: 'Create account' },
+const TEXT: Dict<{ events: string; archive: string; schools: string; login: string; signup: string }> = {
+  ru: { events: 'Афиша', archive: 'Архив заданий', schools: 'Для школ', login: 'Войти', signup: 'Создать аккаунт' },
+  kk: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', schools: 'Мектептерге', login: 'Кіру', signup: 'Аккаунт ашу' },
+  en: { events: 'Events', archive: 'Task archive', schools: 'For schools', login: 'Log in', signup: 'Create account' },
 };
 
 export function SiteHeader() {
@@ -41,6 +36,8 @@ export function SiteHeader() {
   const guest = !loading && !isSignedIn;
   const t = TEXT[state.language];
   const onLanding = pathname === '/';
+  // После входа человек возвращается туда, откуда нажал «Войти».
+  const back = onLanding ? '' : `?next=${encodeURIComponent(pathname)}`;
 
   // Слушатель пассивный и меняет состояние только при переходе через порог.
   const [scrolled, setScrolled] = useState(false);
@@ -56,11 +53,11 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`sticky top-0 z-50 h-16 transition-[background-color,backdrop-filter] duration-300 sm:h-[72px] ${
-        onLanding ? '-mb-16 sm:-mb-[72px]' : ''
+      className={`sticky top-0 z-50 h-[60px] transition-[background-color,backdrop-filter] duration-300 md:h-[68px] ${
+        onLanding ? '-mb-[60px] md:-mb-[68px]' : ''
       } ${scrolled || !onLanding ? 'bg-glass backdrop-blur-xl backdrop-saturate-150' : ''}`}
     >
-      <div className="mx-auto flex h-full max-w-[1360px] items-center gap-2 px-4 sm:px-6">
+      <div className="mx-auto flex h-full max-w-[1360px] items-center gap-2 px-4 md:px-6">
         <Link
           href="/"
           data-press
@@ -81,20 +78,31 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <SearchButton />
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {/* На узком телефоне место отдано языку и входу, поиск есть в самой афише. */}
+          <span className="max-[389px]:hidden">
+            <SearchButton />
+          </span>
+          <LanguageMenu />
           <ThemeToggle className="!bg-transparent hover:!bg-surface/60" />
           {guest ? (
             <>
-              <Link href="/login" data-press className={`${link} sm:inline-flex`}>
+              <Link href={`/login${back}`} data-press className={`${link} sm:inline-flex`}>
                 {t.login}
               </Link>
               <Link
-                href="/register"
+                href={`/register${back}`}
                 data-press
-                className="ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full bg-marker px-4 text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:px-5"
+                className="ml-1 hidden h-11 items-center whitespace-nowrap rounded-full bg-marker px-5 text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:inline-flex"
               >
                 {t.signup}
+              </Link>
+              <Link
+                href={`/login${back}`}
+                data-press
+                className="ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full bg-marker px-[18px] text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand sm:hidden"
+              >
+                {t.login}
               </Link>
             </>
           ) : (

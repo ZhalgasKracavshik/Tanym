@@ -14,7 +14,7 @@ import { useLang, type Dict } from '@/lib/i18n';
 import { PASSWORD_TEXT, passwordRules, type PasswordRule } from '@/lib/security/password';
 import { Icon, type IconName } from './Icon';
 import { Logo } from './Logo';
-import { LanguageSwitch } from './Switches';
+import { LanguageMenu, LanguageSwitch } from './Switches';
 import { ThemeToggle } from './ThemeToggle';
 import { CityArt } from './city/CityArt';
 import { LiveCity } from './city/LiveCity';
@@ -80,7 +80,8 @@ export function AuthShell({
           >
             <Logo size={27} className="text-ink" />
           </Link>
-          <LanguageSwitch />
+          <LanguageSwitch className="max-[359px]:hidden" />
+          <LanguageMenu className="min-[360px]:hidden" />
           <ThemeToggle className="!bg-transparent hover:!bg-surface-2" />
         </div>
         <div className="px-4 pt-3 sm:px-8 lg:hidden">

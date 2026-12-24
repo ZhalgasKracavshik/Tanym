@@ -9,7 +9,7 @@
  * класс сам, и строка пропадёт.
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { createConsentRequest, fetchMyConsent } from '@/lib/supabase/schools';
 import { consentUrl, describeSchoolError } from '@/lib/schools';
@@ -17,6 +17,7 @@ import { Icon } from '@/components/Icon';
 import { Alert, Button, ButtonLink } from '@/components/ui';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { useLang, type Dict } from '@/lib/i18n';
+import { SITE_URL } from '@/lib/site';
 
 const TEXT: Dict<{ title: string; text: string; get: string; send: string; copy: string; ready: string; message: (url: string) => string }> = {
   ru: {
@@ -48,10 +49,7 @@ const TEXT: Dict<{ title: string; text: string; get: string; send: string; copy:
   },
 };
 
-const noSubscribe = () => () => {};
-const readOrigin = () => window.location.origin;
-
-export function ConsentPrompt() {
+export function ConsentPrompt({ className = 'mt-5' }: { className?: string }) {
   const lang = useLang();
   const t = TEXT[lang];
   const { profile } = useSchoolAuth();
@@ -60,12 +58,12 @@ export function ConsentPrompt() {
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const origin = useSyncExternalStore(noSubscribe, readOrigin, () => '');
 
   useEffect(() => {
     if (!student) return;
     let cancelled = false;
     fetchMyConsent().then((consent) => {
+      // Нет связи — не просим о том, что родитель, может быть, уже сделал.
       if (!cancelled) setNeeded(consent === null);
     });
     return () => {
@@ -85,10 +83,10 @@ export function ConsentPrompt() {
     else setError(describeSchoolError(result.error, lang));
   }
 
-  const url = code && origin ? consentUrl(origin, code) : '';
+  const url = code ? consentUrl(SITE_URL, code) : '';
 
   return (
-    <section className="aj-rise mt-5 rounded-[var(--radius-card)] bg-surface p-5">
+    <section className={`aj-rise rounded-[var(--radius-card)] bg-surface p-5 ${className}`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3.5">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-brand-soft text-brand-ink">

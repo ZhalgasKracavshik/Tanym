@@ -458,9 +458,9 @@ function NearestCard({ loading, upcoming }: { loading: boolean; upcoming: School
           </p>
           <Link
             href={`/events/${event.id}`}
-            className="tap mt-4 line-clamp-3 self-start text-pretty rounded-lg text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand"
+            className="tap mt-4 self-start rounded-lg text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand"
           >
-            {event.title}
+            <span className="line-clamp-3 text-pretty">{event.title}</span>
           </Link>
           <p className="mt-1.5 text-[15px] text-ink-2">{t.until(formatEventDate(event.registrationDeadline, lang))}</p>
           {/* На телефоне те же события идут сразу под карточкой, второй раз их не показываем. */}

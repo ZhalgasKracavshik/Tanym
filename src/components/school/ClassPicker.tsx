@@ -4,12 +4,16 @@
  * Выбор класса учеником: параллель и литера.
  *
  * Класс выбирает сам ученик, а не учитель: так списки классов собираются
- * без чьей-либо ручной работы. Литера необязательна — в маленьких школах
- * её нет.
+ * без чьей-либо ручной работы. Литера необязательна, в маленьких школах её
+ * нет. Плашка выбранного переезжает к нажатой плитке.
  */
 
-import { useState } from 'react';
-import { COMMON_LETTERS, SCHOOL_GRADES, normalizeClassLetter } from '@/lib/schools';
+import { useId, useState } from 'react';
+import { NavPill } from '@/components/NavPill';
+import { FieldShell } from '@/components/ui/fields';
+import { haptic } from '@/lib/haptics';
+import { useLang, type Dict } from '@/lib/i18n';
+import { COMMON_LETTERS, SCHOOL_GRADES, describeSchoolError, normalizeClassLetter } from '@/lib/schools';
 
 export interface ClassChoice {
   grade: number | null;
@@ -17,82 +21,103 @@ export interface ClassChoice {
   letter: string | null | undefined;
 }
 
-export function ClassPicker({ value, onChange }: { value: ClassChoice; onChange: (value: ClassChoice) => void }) {
-  const [custom, setCustom] = useState(
-    value.letter && !(COMMON_LETTERS as readonly string[]).includes(value.letter) ? value.letter : '',
-  );
+export function classChosen(value: ClassChoice): value is { grade: number; letter: string | null } {
+  return value.grade != null && value.letter !== undefined;
+}
 
-  const chip = (active: boolean) =>
-    `min-h-11 rounded-[var(--radius-control)] border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-      active ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface text-ink-900 hover:bg-surface-2'
+const TEXT: Dict<{ grade: string; gradeName: (n: number) => string; letter: string; none: string; other: string; otherLabel: string }> = {
+  ru: { grade: 'Класс', gradeName: (n) => `${n} класс`, letter: 'Литера', none: 'Нет', other: 'Другая', otherLabel: 'Другая литера' },
+  kk: { grade: 'Сынып', gradeName: (n) => `${n}-сынып`, letter: 'Литер', none: 'Жоқ', other: 'Басқа', otherLabel: 'Басқа литер' },
+  en: { grade: 'Grade', gradeName: (n) => `Grade ${n}`, letter: 'Class letter', none: 'None', other: 'Other', otherLabel: 'Another letter' },
+};
+
+export function ClassPicker({
+  value,
+  onChange,
+  checked = false,
+}: {
+  value: ClassChoice;
+  onChange: (value: ClassChoice) => void;
+  /** Уже нажали «Сохранить»: показать, чего не хватает. */
+  checked?: boolean;
+}) {
+  const lang = useLang();
+  const t = TEXT[lang];
+  const id = useId();
+  const common = (COMMON_LETTERS as readonly string[]).includes(value.letter ?? '');
+  const [custom, setCustom] = useState(value.letter && !common ? value.letter : '');
+  const noGrade = checked && value.grade == null;
+
+  const tile = (active: boolean) =>
+    `relative isolate h-12 rounded-[14px] text-base font-bold tabular-nums outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
+      active ? 'text-on-marker' : 'bg-surface-2 text-ink-2 hover:bg-line hover:text-ink'
     }`;
+  const pickLetter = (letter: string | null) => {
+    haptic();
+    setCustom('');
+    onChange({ ...value, letter });
+  };
 
   return (
-    <div className="space-y-4">
-      <fieldset>
-        <legend className="text-sm font-semibold text-ink-900">Класс</legend>
-        <div className="mt-2 grid grid-cols-6 gap-1.5">
-          {SCHOOL_GRADES.map((grade) => (
-            <button
-              key={grade}
-              type="button"
-              aria-pressed={value.grade === grade}
-              onClick={() => onChange({ ...value, grade })}
-              className={chip(value.grade === grade)}
-            >
-              {grade}
-            </button>
-          ))}
+    <div className="space-y-5">
+      <FieldShell id={`${id}-grade`} group label={t.grade} error={noGrade ? describeSchoolError('bad_grade', lang) : null}>
+        <div tabIndex={-1} data-invalid={noGrade || undefined} className="grid grid-cols-6 gap-1.5 outline-none">
+          {SCHOOL_GRADES.map((grade) => {
+            const active = value.grade === grade;
+            return (
+              <button
+                key={grade}
+                type="button"
+                aria-pressed={active}
+                aria-label={t.gradeName(grade)}
+                onClick={() => {
+                  haptic();
+                  onChange({ ...value, grade });
+                }}
+                className={tile(active)}
+              >
+                {active && <NavPill id={`${id}-grade`} className="rounded-[14px]" />}
+                {grade}
+              </button>
+            );
+          })}
         </div>
-      </fieldset>
+      </FieldShell>
 
-      <fieldset>
-        <legend className="text-sm font-semibold text-ink-900">
-          Литера <span className="font-normal text-ink-3">— если есть</span>
-        </legend>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            aria-pressed={value.letter === null}
-            onClick={() => {
-              setCustom('');
-              onChange({ ...value, letter: null });
-            }}
-            className={`${chip(value.letter === null)} px-3`}
-          >
-            Нет
+      <FieldShell id={`${id}-letter`} group label={t.letter} optional error={value.letter === undefined ? describeSchoolError('bad_letter', lang) : null}>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" aria-pressed={value.letter === null} onClick={() => pickLetter(null)} className={`${tile(value.letter === null)} px-4`}>
+            {value.letter === null && <NavPill id={`${id}-letter`} className="rounded-[14px]" />}
+            {t.none}
           </button>
-          {COMMON_LETTERS.map((letter) => (
-            <button
-              key={letter}
-              type="button"
-              aria-pressed={value.letter === letter}
-              onClick={() => {
-                setCustom('');
-                onChange({ ...value, letter });
+          {COMMON_LETTERS.map((letter) => {
+            const active = value.letter === letter;
+            return (
+              <button key={letter} type="button" aria-pressed={active} onClick={() => pickLetter(letter)} className={`${tile(active)} w-12`}>
+                {active && <NavPill id={`${id}-letter`} className="rounded-[14px]" />}
+                {letter}
+              </button>
+            );
+          })}
+          <span className="w-[104px]">
+            <input
+              value={custom}
+              onChange={(event) => {
+                const next = event.target.value.trim().slice(0, 2).toLocaleUpperCase();
+                setCustom(next);
+                onChange({ ...value, letter: normalizeClassLetter(next) });
               }}
-              className={`${chip(value.letter === letter)} w-11`}
-            >
-              {letter}
-            </button>
-          ))}
-          <input
-            value={custom}
-            onChange={(event) => {
-              const next = event.target.value.slice(0, 2);
-              setCustom(next);
-              onChange({ ...value, letter: next.trim() ? normalizeClassLetter(next) : null });
-            }}
-            maxLength={2}
-            placeholder="Другая"
-            aria-label="Другая литера"
-            className="min-h-11 w-24 rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-3 text-sm uppercase text-ink-900 placeholder:normal-case placeholder:text-ink-3 focus:border-brand focus:outline-none"
-          />
+              maxLength={2}
+              autoComplete="off"
+              autoCapitalize="characters"
+              aria-label={t.otherLabel}
+              aria-invalid={value.letter === undefined || undefined}
+              placeholder={t.other}
+              className={`aj-field !min-h-12 !rounded-[14px] !px-3 !py-0 text-center font-bold ${custom && value.letter ? '!bg-marker !text-on-marker' : ''}`}
+            />
+          </span>
         </div>
-        {value.letter === undefined && (
-          <p className="mt-1.5 text-xs font-semibold text-hot">Одна или две буквы, например «Б» или «Ә».</p>
-        )}
-      </fieldset>
+      </FieldShell>
     </div>
   );
 }

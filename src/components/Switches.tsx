@@ -6,11 +6,12 @@
  */
 
 import { useSyncExternalStore } from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useStore } from './StoreProvider';
 import { LANGUAGES } from '@/lib/i18n-shared';
 import { applyTheme, readThemeCookie, type ThemeChoice } from '@/lib/theme';
 import type { Dict, Language } from '@/lib/i18n';
-import type { IconName } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Segmented } from './ui/Segmented';
 
 const TEXT: Dict<{ language: string; theme: string; themes: Record<ThemeChoice, string> }> = {
@@ -40,6 +41,42 @@ export function LanguageSwitch({ withLabels = false, fill, size = 'sm', classNam
       fill={fill}
       className={className}
     />
+  );
+}
+
+/** Язык одной кнопкой: в шапке гостя, где трём кнопкам нет места. */
+export function LanguageMenu({ className = '' }: { className?: string }) {
+  const { state, setLanguage } = useStore();
+  const label = TEXT[state.language].language;
+  const current = LANGUAGES.find((item) => item.id === state.language) ?? LANGUAGES[0];
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        aria-label={`${label}: ${current.title}`}
+        className={`grid h-11 min-w-11 shrink-0 place-items-center rounded-full px-2 text-[14px] font-bold text-ink-2 outline-none [--press:.88] hover:bg-surface/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand data-[state=open]:bg-surface data-[state=open]:text-ink ${className}`}
+      >
+        {current.label}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={8} collisionPadding={12} className="aj-popover z-[70] w-48 origin-top-right rounded-[22px] bg-raised p-1.5">
+          <DropdownMenu.RadioGroup value={state.language} onValueChange={(next) => setLanguage(next as Language)} aria-label={label}>
+            {LANGUAGES.map((item) => (
+              <DropdownMenu.RadioItem
+                key={item.id}
+                value={item.id}
+                lang={item.id}
+                className="flex h-12 cursor-pointer select-none items-center justify-between gap-3 rounded-2xl px-3.5 text-[15px] font-semibold text-ink outline-none data-[highlighted]:bg-surface-2"
+              >
+                {item.title}
+                <DropdownMenu.ItemIndicator className="text-brand-ink">
+                  <Icon name="check" size={18} />
+                </DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

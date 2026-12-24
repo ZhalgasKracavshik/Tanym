@@ -5,10 +5,13 @@
  *
  * Обёртка над Radix DropdownMenu: фокус, стрелки, Escape и нажатие вне меню
  * работают сами. Кнопка-триггер передаётся как children.
+ *
+ * Внутри шторки меню открывается в самой шторке: всё, что лежит в body, под
+ * модальным <dialog> не нажимается.
  */
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import type { ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { Icon, type IconName } from '@/components/Icon';
 
 export interface MenuAction {
@@ -19,10 +22,14 @@ export interface MenuAction {
 }
 
 export function Menu({ children, actions, align = 'end' }: { children: ReactElement; actions: MenuAction[]; align?: 'start' | 'center' | 'end' }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
+    <DropdownMenu.Root modal={false} onOpenChange={(open) => open && setHost(trigger.current?.closest('dialog') ?? null)}>
+      <DropdownMenu.Trigger asChild ref={trigger}>
+        {children}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal container={host}>
         <DropdownMenu.Content
           align={align}
           sideOffset={8}

@@ -13,6 +13,13 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tanym-alph
 export const SITE_NAME = 'AltynJol';
 
 /**
+ * Куда писать команде: номер, почта или @имя. Родителю он нужен, чтобы
+ * отозвать согласие, учителю, чтобы получить роль. Пока не задан, кнопки
+ * «Написать нам» на сайте нет.
+ */
+export const SUPPORT_CONTACT = (process.env.NEXT_PUBLIC_SUPPORT_CONTACT ?? '').trim();
+
+/**
  * Все написания, которыми название ищут: слитно и раздельно, через J и Zh,
  * кириллицей. Google склеивает их не всегда, поэтому они есть в тексте
  * страниц и в alternateName разметки.

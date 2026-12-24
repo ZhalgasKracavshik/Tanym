@@ -10,12 +10,24 @@ import type { Language } from './types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+/** Русские буквы, неотличимые от латинских: на русской раскладке код набирают ими. */
+const LOOKALIKE: Record<string, string> = { А: 'A', В: 'B', Е: 'E', К: 'K', М: 'M', Н: 'H', Р: 'P', С: 'C', Т: 'T', У: 'Y', Х: 'X' };
+
 /** Вытащить код из того, что вставили: сам код, «ABCD-EFGH» или целая ссылка /s/<код>. */
 export function normalizeSchoolCode(input: string): string {
   const raw = input.trim();
   const fromLink = raw.match(/\/s\/([A-Za-z0-9-]+)/);
   const source = fromLink ? fromLink[1] : raw;
-  return source.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return source
+    .toUpperCase()
+    .replace(/[АВЕКМНРСТУХ]/g, (letter) => LOOKALIKE[letter])
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+/** То же для поля ввода: лишнее отрезано, посередине пробел. */
+export function typedSchoolCode(input: string): string {
+  const code = normalizeSchoolCode(input).slice(0, 8);
+  return code.length > 4 ? `${code.slice(0, 4)} ${code.slice(4)}` : code;
 }
 
 export function isSchoolCode(code: string): boolean {
@@ -59,6 +71,13 @@ export function classLabel(grade: number | null, letter: string | null): string 
   return letter ? `${grade} ${letter}` : String(grade);
 }
 
+/** «9 Б класс», «9 «Б» сыныбы», «Grade 9 Б»: класс в строке о человеке. */
+export function className(grade: number | null, letter: string | null, language: Language): string {
+  if (grade == null) return '';
+  if (language === 'kk') return letter ? `${grade} «${letter}» сыныбы` : `${grade}-сынып`;
+  return language === 'en' ? `Grade ${classLabel(grade, letter)}` : `${classLabel(grade, letter)} класс`;
+}
+
 type Texts = Record<Language, string>;
 
 /** Код ошибки из функций базы и что он значит для человека. */
@@ -75,9 +94,9 @@ const SCHOOL_ERRORS: readonly (readonly [string, Texts])[] = [
   }],
   ['teachers_only', { ru: 'Это действие доступно учителям.', kk: 'Бұл әрекет мұғалімдерге ғана қолжетімді.', en: 'Only teachers can do this.' }],
   ['leave_first', {
-    ru: 'Вы сейчас в школе как ученик. Сначала выйдите из неё в настройках, раздел «Школа».',
-    kk: 'Сіз қазір мектепте оқушы ретінде тұрсыз. Алдымен баптаулардағы «Мектеп» бөлімінен шығыңыз.',
-    en: 'You are in a school as a student. Leave it first in Settings, section “School”.',
+    ru: 'Сейчас вы в школе как ученик. Чтобы присоединиться как учитель, сначала выйдите из неё в разделе «Школа».',
+    kk: 'Қазір сіз мектепте оқушы ретіндесіз. Мұғалім болып қосылу үшін алдымен «Мектеп» бөлімінде одан шығыңыз.',
+    en: 'You are in a school as a student. To join as a teacher, leave it first in the School section.',
   }],
   ['owner_cannot_switch', {
     ru: 'Вы владелец другой школы. Перейти можно, когда в ней никого не останется.',
@@ -159,9 +178,16 @@ export function writePendingSchoolCode(code: string | null) {
   }
 }
 
-/** Кому адресована рекомендация: «всей школе», «9 параллели», «9 Б». */
+/** Кому адресована рекомендация: «всей школе», «всем 9 классам», «9 Б». */
 export function targetLabel(grade: number | null, letter: string | null, language: Language = 'ru'): string {
   if (grade == null) return { ru: 'всей школе', kk: 'бүкіл мектепке', en: 'the whole school' }[language];
   if (letter) return `${grade} ${letter}`;
-  return { ru: `${grade} параллели`, kk: `барлық ${grade}-сыныпқа`, en: `all of grade ${grade}` }[language];
+  return { ru: `всем ${grade} классам`, kk: `барлық ${grade}-сыныпқа`, en: `all of grade ${grade}` }[language];
+}
+
+/** Для кого рекомендация, именем в списке: «вся школа», «все 9 классы», «9 А». */
+export function audienceLabel(grade: number | null, letter: string | null, language: Language = 'ru'): string {
+  if (grade == null) return { ru: 'Вся школа', kk: 'Бүкіл мектеп', en: 'Whole school' }[language];
+  if (letter) return `${grade} ${letter}`;
+  return { ru: `Все ${grade} классы`, kk: `Барлық ${grade}-сынып`, en: `All of grade ${grade}` }[language];
 }

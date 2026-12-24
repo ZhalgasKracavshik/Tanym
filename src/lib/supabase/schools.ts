@@ -69,53 +69,69 @@ function fail(error: { message?: string } | null): Result {
   return error ? { ok: false, error: error.message ?? 'unknown' } : { ok: true };
 }
 
-/** Моя школа. school === undefined — ещё грузим, null — не в школе. */
+async function fetchMySchool(): Promise<MySchool | null | 'failed'> {
+  const { data, error } = await createClient().rpc('my_school');
+  if (error) return 'failed';
+  const row = Array.isArray(data) ? (data[0] as MySchoolRow | undefined) : undefined;
+  if (!row) return null;
+  return {
+    schoolId: row.school_id,
+    name: row.school_name,
+    city: row.city,
+    role: row.my_role,
+    status: row.my_status,
+    grade: row.grade,
+    classLetter: row.class_letter,
+    trustTeacherLink: row.trust_teacher_link,
+    studentCode: row.student_code,
+    teacherCode: row.teacher_code,
+    students: row.students,
+    teachers: row.teachers,
+    pendingTeachers: row.pending_teachers,
+  };
+}
+
+/**
+ * Моя школа. school === undefined — ещё грузим или нет связи (failed),
+ * null — точно не в школе: одно за другое выдавать нельзя, иначе при сбое
+ * сети ученик видит «ты не в школе».
+ */
 export function useMySchool() {
   const { profile } = useSchoolAuth();
   const userId = profile && profile.role !== 'parent' ? profile.id : null;
   const [school, setSchool] = useState<MySchool | null | undefined>(undefined);
-  const [tick, setTick] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  const apply = useCallback((result: MySchool | null | 'failed') => {
+    setFailed(result === 'failed');
+    if (result !== 'failed') setSchool(result);
+    return result;
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    createClient()
-      .rpc('my_school')
-      .then(({ data, error }) => {
-        if (cancelled) return;
-        const row = !error && Array.isArray(data) ? (data[0] as MySchoolRow | undefined) : undefined;
-        setSchool(
-          row
-            ? {
-                schoolId: row.school_id,
-                name: row.school_name,
-                city: row.city,
-                role: row.my_role,
-                status: row.my_status,
-                grade: row.grade,
-                classLetter: row.class_letter,
-                trustTeacherLink: row.trust_teacher_link,
-                studentCode: row.student_code,
-                teacherCode: row.teacher_code,
-                students: row.students,
-                teachers: row.teachers,
-                pendingTeachers: row.pending_teachers,
-              }
-            : null,
-        );
-      });
+    void fetchMySchool().then((result) => {
+      if (!cancelled) apply(result);
+    });
     return () => {
       cancelled = true;
     };
-  }, [userId, tick]);
+  }, [userId, apply]);
 
-  const reload = useCallback(() => setTick((value) => value + 1), []);
-  return { school: userId ? school : null, reload };
+  /** Спросить ещё раз. Прежние данные остаются на экране, пока идёт запрос. */
+  const reload = useCallback(() => {
+    setFailed(false);
+    return fetchMySchool().then(apply);
+  }, [apply]);
+  return { school: userId ? school : null, failed: Boolean(userId) && failed && school === undefined, reload };
 }
 
-export async function fetchSchoolPreview(code: string): Promise<SchoolPreview | null> {
+/** null — такой ссылки нет, 'failed' — не удалось спросить. */
+export async function fetchSchoolPreview(code: string): Promise<SchoolPreview | null | 'failed'> {
   const { data, error } = await createClient().rpc('school_preview', { p_code: code });
-  const row = !error && Array.isArray(data) ? data[0] : undefined;
+  if (error) return 'failed';
+  const row = Array.isArray(data) ? data[0] : undefined;
   if (!row) return null;
   return { schoolId: row.school_id, name: row.school_name, city: row.city, kind: row.kind, students: row.students };
 }
@@ -159,9 +175,10 @@ export async function setSchoolTrust(trust: boolean): Promise<Result> {
   return fail(error);
 }
 
-export async function fetchSchoolTeachers(): Promise<SchoolTeacher[]> {
+/** null — не удалось спросить. Так же отвечают и остальные списки ниже. */
+export async function fetchSchoolTeachers(): Promise<SchoolTeacher[] | null> {
   const { data, error } = await createClient().rpc('school_teachers');
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) return null;
   return data.map((row) => ({
     userId: row.user_id,
     name: row.name,
@@ -228,9 +245,9 @@ export async function removeRecommendation(id: string): Promise<Result> {
   return fail(error);
 }
 
-export async function fetchMyRecommendations(): Promise<StudentRecommendation[]> {
+export async function fetchMyRecommendations(): Promise<StudentRecommendation[] | null> {
   const { data, error } = await createClient().rpc('my_recommendations');
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) return null;
   return data.map((row) => ({
     id: row.id,
     eventId: row.event_id,
@@ -242,9 +259,9 @@ export async function fetchMyRecommendations(): Promise<StudentRecommendation[]>
   }));
 }
 
-export async function fetchSchoolRecommendations(): Promise<SchoolRecommendation[]> {
+export async function fetchSchoolRecommendations(): Promise<SchoolRecommendation[] | null> {
   const { data, error } = await createClient().rpc('school_recommendations_list');
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) return null;
   return data.map((row) => ({
     id: row.id,
     eventId: row.event_id,
@@ -261,9 +278,9 @@ export async function fetchSchoolRecommendations(): Promise<SchoolRecommendation
   }));
 }
 
-export async function fetchSchoolSummary(): Promise<ClassSummary[]> {
+export async function fetchSchoolSummary(): Promise<ClassSummary[] | null> {
   const { data, error } = await createClient().rpc('school_summary');
-  if (error || !Array.isArray(data)) return [];
+  if (error || !Array.isArray(data)) return null;
   return data.map((row) => ({
     grade: row.grade,
     classLetter: row.class_letter,
@@ -290,11 +307,12 @@ export interface ConsentPreview {
   confirmed: boolean;
 }
 
-/** null — согласия ещё нет; undefined не бывает: ошибку чтения считаем «нет». */
-export async function fetchMyConsent(): Promise<MyConsent | null> {
+/** null — согласия ещё нет, 'failed' — не удалось спросить. */
+export async function fetchMyConsent(): Promise<MyConsent | null | 'failed'> {
   const { data, error } = await createClient().rpc('my_consent');
+  if (error) return 'failed';
   const row = Array.isArray(data) ? data[0] : null;
-  if (error || !row) return null;
+  if (!row) return null;
   return { method: row.method, parentName: row.parent_name ?? null, confirmedAt: row.confirmed_at };
 }
 
@@ -304,10 +322,12 @@ export async function createConsentRequest(): Promise<{ ok: true; code: string }
   return { ok: true, code: data };
 }
 
-export async function fetchConsentPreview(code: string): Promise<ConsentPreview | null> {
+/** null — ссылка устарела или уже использована, 'failed' — не удалось спросить. */
+export async function fetchConsentPreview(code: string): Promise<ConsentPreview | null | 'failed'> {
   const { data, error } = await createClient().rpc('consent_preview', { p_code: code });
+  if (error) return 'failed';
   const row = Array.isArray(data) ? data[0] : null;
-  if (error || !row) return null;
+  if (!row) return null;
   return { childName: row.child_name, grade: row.grade ?? null, schoolName: row.school_name ?? null, confirmed: Boolean(row.confirmed) };
 }
 
