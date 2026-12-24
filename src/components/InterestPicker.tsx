@@ -59,12 +59,15 @@ export function InterestPicker({
   onChange,
   lang,
   onSurface = true,
+  own = true,
 }: {
   value: string[];
   onChange: (next: string[]) => void;
   lang: Language;
   /** Чипы лежат на карточке, а не на фоне страницы. */
   onSurface?: boolean;
+  /** Можно дописать своё. У предметов учителя нельзя: по своим словам ничего не подобрать. */
+  own?: boolean;
 }) {
   const t = TEXT[lang];
   const [adding, setAdding] = useState(false);
@@ -109,7 +112,7 @@ export function InterestPicker({
     <div>
       <div className="flex flex-wrap gap-2">
         {INTERESTS.map((item) => (
-          <Chip key={item.id} selected={value.includes(item.id)} onSurface={onSurface} onClick={() => toggle(item.id)}>
+          <Chip key={item.id} steady selected={value.includes(item.id)} onSurface={onSurface} onClick={() => toggle(item.id)}>
             {interestTitle(item.id, lang)}
           </Chip>
         ))}
@@ -127,7 +130,7 @@ export function InterestPicker({
           </button>
         ))}
 
-        {adding ? (
+        {own && adding ? (
           <span className={`inline-flex min-h-10 items-center rounded-full pl-4 pr-1 ring-2 ring-brand pointer-coarse:min-h-11 ${onSurface ? 'bg-surface-2' : 'bg-surface'}`}>
             <input
               ref={inputRef}
@@ -175,7 +178,7 @@ export function InterestPicker({
               <Icon name="plus" size={18} strokeWidth={2.4} />
             </button>
           </span>
-        ) : (
+        ) : own ? (
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -184,7 +187,7 @@ export function InterestPicker({
             <Icon name="plus" size={18} strokeWidth={2.2} />
             {t.add}
           </button>
-        )}
+        ) : null}
       </div>
       <div className="aj-note" data-show={!!error}>
         <div>

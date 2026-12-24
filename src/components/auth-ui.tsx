@@ -17,6 +17,8 @@ import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { AuthBar } from './AuthBar';
 import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
+import { KeptEvent } from './KeptEvent';
+import { PreviewLoginNote } from './PreviewTag';
 import { homeHref } from './nav';
 import { CityArt } from './city/CityArt';
 import { LiveCity } from './city/LiveCity';
@@ -157,6 +159,7 @@ export function AuthShell({
           <div className="aj-rise w-full max-w-[420px]">
             <h1 className="text-[36px] leading-[1.05] text-ink sm:text-[44px]">{title}</h1>
             <p className="mt-2.5 text-pretty text-[16px] leading-relaxed text-ink-2">{subtitle}</p>
+            <KeptEvent />
             <div className="mt-6">{children}</div>
             {footer && <div className="mt-5 text-center text-[15px] text-ink-2">{footer}</div>}
           </div>
@@ -501,6 +504,7 @@ export function ProviderButtons({
         <GoogleMark />
         {t.google}
       </Button>
+      <PreviewLoginNote />
     </div>
   );
 }

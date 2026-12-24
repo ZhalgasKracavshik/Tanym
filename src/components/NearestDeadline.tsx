@@ -47,8 +47,8 @@ const TEXT: Dict<{
   guestSave: string;
 }> = {
   ru: {
-    nearest: 'Ближайший дедлайн',
-    nearestSaved: 'Ближайший дедлайн в ваших событиях',
+    nearest: 'Ближайший срок',
+    nearestSaved: 'Ближайший срок в ваших событиях',
     daysWord: daysWordRu,
     lastDay: 'Сегодня последний день',
     registerBy: 'Регистрация до',

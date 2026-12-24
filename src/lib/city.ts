@@ -1,6 +1,8 @@
 /** The indices match the seven plots in the renderer. Plot 7 is the central tower. */
 export type District = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const CITY_CATEGORIES = ['academy', 'science', 'tech', 'arts', 'sport', 'eco', 'volunteer'] as const;
+/** Значки по номеру участка, последний — башня. */
+export const SITE_ICONS = ['cap', 'star', 'code', 'palette', 'trophy', 'biology', 'heart', 'building'] as const;
 
 export type CityEntry = {
   title: string;

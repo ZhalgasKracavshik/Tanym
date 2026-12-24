@@ -130,7 +130,7 @@ export const loadModel = async (name) => (await load(name))[0];
 
 /**
  * Вершины модели вместе с деревьями, фонарями и скамейками, которые на ней
- * стоят. Один буфер — один вызов отрисовки на район.
+ * стоят. Один буфер — один вызов отрисовки на район. top — высота самого здания.
  */
 export function assemble(main, props) {
   const items = main.spots.map(([kind, ...rest]) => [props[kind], ...rest]);
@@ -150,7 +150,8 @@ export function assemble(main, props) {
     words = new Uint32Array(data),
     index = new Uint32Array(k);
   let v = 0,
-    e = 0;
+    e = 0,
+    top = 0;
   function put(m, x, y, z, s, yaw, tint) {
     const c = Math.cos(yaw),
       q = Math.sin(yaw),
@@ -167,6 +168,7 @@ export function assemble(main, props) {
         pz = m.pos[o + 2] * unit + m.mid[2] * s;
       shorts[v * 8] = (px * c + pz * q + x - main.mid[0]) * out;
       shorts[v * 8 + 1] = (py + y - main.mid[1]) * out;
+      if (m === main && py > top) top = py;
       shorts[v * 8 + 2] = (pz * c - px * q + z - main.mid[2]) * out;
       bytes[v * 16 + 6] = m.light[o];
       bytes[v * 16 + 7] = m.light[o + 2];
@@ -198,5 +200,5 @@ export function assemble(main, props) {
   }
   put(main, 0, 0, 0, 1, 0, 0);
   for (const [p, x, y, z, s, yaw, tint] of items) put(p, x, y, z, s, yaw, tint);
-  return { data, index, mid: main.mid, span, map: main.map };
+  return { data, index, mid: main.mid, span, top, map: main.map };
 }

@@ -9,9 +9,11 @@ import { LEARNING_ENABLED } from '@/lib/pilot';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
 const LearningDashboard = dynamic(() => import('./LearningDashboard').then((module) => module.LearningDashboard));
+const TeacherHome = dynamic(() => import('@/components/TeacherHome').then((module) => module.TeacherHome));
 
 /**
- * На пилоте домашний экран — «Мой путь» (сохранённые события и дедлайны).
+ * На пилоте домашний экран ученика — «Мой путь» (сохранённые события и
+ * сроки), у учителя своя главная: что рекомендовать классам.
  * Учебный кабинет возвращается вместе с учебным модулем (LEARNING_ENABLED в
  * lib/pilot.ts). Он лежит отдельным файлом: с ним приходят все задания
  * курса, а это 700 КБ, которые телефон ученика скачивал зря.
@@ -26,5 +28,6 @@ export default function DashboardPage() {
     if (elsewhere) router.replace(home);
   }, [elsewhere, home, router]);
   if (elsewhere) return null;
-  return LEARNING_ENABLED ? <LearningDashboard /> : <MyPath />;
+  if (LEARNING_ENABLED) return <LearningDashboard />;
+  return profile?.role === 'teacher' ? <TeacherHome /> : <MyPath />;
 }

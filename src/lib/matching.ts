@@ -1,5 +1,6 @@
 /**
- * Подбор событий под ученика: класс и интересы.
+ * Подбор событий под ученика: класс и интересы. У учителя вместо интересов
+ * предметы, правило то же.
  *
  * Одно правило на всё приложение. Первый вход обещает «по ним подберём
  * события», и главная обязана показывать то же самое, а не просто
@@ -34,6 +35,11 @@ const SUBJECTS: Partial<Record<InterestId, string[]>> = {
 const subjectsOf = (interests: readonly string[]) => new Set(interests.flatMap((id) => SUBJECTS[id as InterestId] ?? []));
 
 const byDeadline = (a: SchoolEvent, b: SchoolEvent) => a.registrationDeadline.localeCompare(b.registrationDeadline);
+
+/** Событие ровно по выбранным темам: не общее и не по чужому предмету. */
+export function onTopic(event: SchoolEvent, interests: readonly string[]): boolean {
+  return Boolean(event.subjectId && subjectsOf(interests).has(event.subjectId));
+}
 
 /** Пустой список классов у события значит «для всех». */
 export function fitsGrade(event: SchoolEvent, grade: number | null | undefined): boolean {

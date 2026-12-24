@@ -8,8 +8,8 @@
 
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
-import { Icon, type IconName } from '@/components/Icon';
-import { CITY_CATEGORIES, type CityEntry, type cityProgress } from '@/lib/city';
+import { Icon } from '@/components/Icon';
+import { CITY_CATEGORIES, SITE_ICONS, type CityEntry, type cityProgress } from '@/lib/city';
 import { formatEventDate, type SchoolEvent } from '@/lib/events';
 import Link from '@/lib/navigation';
 import type { Language } from '@/lib/types';
@@ -22,8 +22,6 @@ import s from './city.module.css';
 /** Та же граница, с которой камера ставит здание над шторкой (scene.js). */
 const SHEET = '(max-width: 720px)';
 const TOWER = 7;
-
-export const SITE_ICONS: IconName[] = ['cap', 'star', 'code', 'palette', 'trophy', 'biology', 'heart', 'building'];
 
 /** Ссылка на форму: направление района выбрано заранее. */
 export const submitHref = (site: number) => {

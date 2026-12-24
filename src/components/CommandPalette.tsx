@@ -14,9 +14,10 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useRouter } from '@/lib/navigation';
 import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { EVENT_KIND, daysLeftUntil, eventStatus, eventSubjectTitle, type SchoolEvent } from '@/lib/events';
+import { daysLeftUntil, isRunning, type SchoolEvent } from '@/lib/events';
 import { eventShot } from '@/lib/cityShot';
 import { canPropose } from '@/lib/roles';
+import { eventScore, finder } from '@/lib/search';
 import type { Dict } from '@/lib/i18n';
 import { useStore } from './StoreProvider';
 import { useResolvedTheme } from './Switches';
@@ -101,7 +102,23 @@ const TEXT: Dict<{
   },
 };
 
-const plain = (text: string) => text.toLowerCase().replace(/ё/g, 'е');
+/** По каким ещё словам находят раздел: человек ищет «пароль», а не «Настройки». */
+const SECTION_WORDS: Record<string, string> = {
+  '/dashboard': 'кабинет главная сроки басты бет home deadlines',
+  '/events': 'олимпиады конкурсы курсы байқау olympiads contests',
+  '/archive': 'задания задачи ЕНТ ҰБТ SAT IELTS БЖБ ТЖБ СОР СОЧ материалы тапсырмалар tasks',
+  '/city': 'город районы карта 3D қала map',
+  '/school': 'класс ученики код ссылка сынып class students code',
+  '/family': 'дети ребёнок бала children',
+  '/friends': 'друзья пригласить достар invite',
+  '/marketplace': 'кружки курсы репетитор үйірме clubs tutor',
+  '/profile': 'портфолио достижения награды фото жетістік portfolio awards photo',
+  '/admin/moderation': 'заявки проверка тексеру review requests',
+  '/admin/content': 'события объявления материалы исправить удалить events listings delete',
+  '/admin/users': 'пользователи ученики роли назначить пайдаланушылар users roles',
+  '/publish': 'добавить событие объявление материал қосу add',
+  [SETTINGS_HREF]: 'пароль почта язык тема уведомления письма приватность удалить аккаунт құпия сөз тіл хабарлама password email language theme notifications privacy delete',
+};
 
 interface Row {
   id: string;
@@ -168,30 +185,24 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const q = plain(query.trim());
+  const q = query.trim();
 
   const rows = useMemo<Row[]>(() => {
     const go = (href: string) => () => {
       onClose();
       router.push(href);
     };
-    const running = (events ?? []).filter((event) => {
-      const status = eventStatus(event);
-      return status === 'open' || status === 'closing-soon';
-    });
+    const running = (events ?? []).filter((event) => isRunning(event));
     const mine = running.filter((event) => ids?.has(event.id));
-    const words = q.split(/\s+/).filter(Boolean);
+    const find = finder(q);
+    // Сортировка устойчивая: при равном сходстве остаётся порядок по сроку.
     const found = q
       ? running
-          .filter((event) => {
-            const text = plain(
-              [event.title, event.organizer, event.location, eventSubjectTitle(event.subjectId, lang), EVENT_KIND[event.type][lang]]
-                .filter(Boolean)
-                .join(' '),
-            );
-            return words.every((word) => text.includes(word));
-          })
+          .map((event) => ({ event, score: Math.round(eventScore(event, find) * 10) }))
+          .filter(({ score }) => score > 0)
+          .sort((a, b) => b.score - a.score)
           .slice(0, 6)
+          .map(({ event }) => event)
       : (mine.length ? mine : running).slice(0, 4);
     const group = q ? t.found : mine.length ? t.mine : t.soon;
 
@@ -215,7 +226,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       },
       ...(isSignedIn ? [] : [{ id: 'login', group: t.actions, label: t.login, icon: 'user' as const, run: go('/login') }]),
     ];
-    const match = (row: Row) => !q || plain(row.label).includes(q);
+    const match = (row: Row) => !q || find([row.label, SECTION_WORDS[row.id]]) > 0;
 
     return [
       ...found.map<Row>((event) => ({
@@ -229,10 +240,10 @@ function Palette({ onClose }: { onClose: () => void }) {
       ...sections.filter(match),
       ...actions.filter(match),
       ...(q
-        ? [{ id: 'all', group: t.actions, label: t.all, icon: 'search' as const, run: go(`/events?q=${encodeURIComponent(query.trim())}`) }]
+        ? [{ id: 'all', group: t.actions, label: t.all, icon: 'search' as const, run: go(`/events?q=${encodeURIComponent(q)}`) }]
         : []),
     ];
-  }, [events, ids, isSignedIn, lang, onClose, profile?.role, q, query, router, setTheme, t, theme]);
+  }, [events, ids, isSignedIn, lang, onClose, profile?.role, q, router, setTheme, t, theme]);
 
   const current = Math.min(active, rows.length - 1);
   const nothing = q && events && !rows.some((row) => row.event);
@@ -278,15 +289,16 @@ function Palette({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg bg-surface-2 px-2 py-1 text-xs font-semibold text-ink-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand"
+          className="grid shrink-0 place-items-center rounded-lg text-xs font-semibold text-ink-3 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand pointer-fine:bg-surface-2 pointer-fine:px-2 pointer-fine:py-1 pointer-coarse:-mr-3 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:rounded-full"
         >
-          Esc
-          <span className="sr-only">, {t.close}</span>
+          <span aria-hidden className="pointer-coarse:hidden">Esc</span>
+          <Icon name="close" size={20} className="pointer-fine:hidden" />
+          <span className="sr-only">{t.close}</span>
         </button>
       </div>
 
       <div ref={list} id={listId} role="listbox" aria-label={t.title} className="max-h-[min(58dvh,480px)] overflow-y-auto overscroll-contain border-t border-line p-2">
-        {nothing && <p className="px-3 py-4 text-sm text-ink-2">{t.empty(query.trim())}</p>}
+        {nothing && <p className="px-3 py-4 text-sm text-ink-2">{t.empty(q)}</p>}
         {rows.map((row, index) => (
           <div key={`${row.group}-${row.id}`} role="presentation">
             {row.group !== rows[index - 1]?.group && (

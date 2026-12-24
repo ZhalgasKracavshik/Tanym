@@ -46,7 +46,8 @@ const TEXT: Dict<{
 };
 
 const EMPTY = [0, 0, 0, 0, 0, 0, 0, 1];
-const VIEW = { angle: 0.39, incline: 0.62, zoom: 1.2, aim: [0, 1.2, 0] as [number, number, number] };
+/** Смотрим чуть выше города: сверху остаётся море, и подпись стоит на нём, а не на деревьях. */
+const VIEW = { angle: 0.39, incline: 0.62, zoom: 1.28, aim: [0, 6, 0] as [number, number, number] };
 
 export function MyCityCard({ lang, className = '' }: { lang: Language; className?: string }) {
   const t = TEXT[lang];
@@ -57,12 +58,12 @@ export function MyCityCard({ lang, className = '' }: { lang: Language; className
     <Link
       href="/city"
       prefetch={false}
-      className={`aj-card group relative isolate flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[28px] bg-sea p-5 outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${className}`}
+      className={`aj-card group relative isolate flex min-h-[340px] flex-col justify-between overflow-hidden rounded-[28px] bg-sea p-5 outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg ${className}`}
     >
       <span aria-hidden className="absolute inset-0 -z-10">
         {settled && <CityArt shot={`grow${level}` as CityShot} sizes="(min-width: 1024px) 640px, 92vw" className="aj-fade absolute inset-0" />}
         <LiveCity tiers={tiers} view={VIEW} always />
-        <span className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_42%)]" />
+        <span className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze)_18%,transparent_46%)]" />
       </span>
       <span>
         <span className="block font-display text-[26px] font-extrabold leading-none tracking-[-0.03em] text-ink">{t.title}</span>

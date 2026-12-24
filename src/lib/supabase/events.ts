@@ -14,6 +14,7 @@ import { useSchoolAuth } from './useSchoolAuth';
 import { useStore } from '@/components/StoreProvider';
 import { toast } from '@/components/ui/Toast';
 import { haptic } from '@/lib/haptics';
+import { usePathname } from '@/lib/navigation';
 import type { Dict } from '@/lib/i18n';
 import type { EventType, SchoolEvent } from '@/lib/events';
 import { addDaysIso, almatyDateIso } from '@/lib/date';
@@ -170,13 +171,9 @@ function useRetryOnline(failed: boolean, retry: () => void) {
 /**
  * «Мои события» — сохранённые учеником события, таблица event_saves.
  *
- * Раньше отметка жила в localStorage (state.eventRegistrations) и терялась
- * при входе с другого устройства, а ближайший дедлайн в кабинете считался
- * только в том браузере, где её поставили. Теперь источник правды — база.
- *
- * Старые локальные отметки переносятся один раз: при первой загрузке они
- * вставляются в event_saves и стираются из хранилища. Событие, которого
- * больше нет, политика просто не вставит — и это правильно.
+ * Источник правды — база. В браузере (state.eventRegistrations) лежит только
+ * то, что гость попросил напомнить до входа: при первой загрузке после входа
+ * эти события переезжают в базу и стираются из хранилища.
  *
  * ids === null — ещё грузим (или гость): кнопку сохранения не показываем,
  * чем показать её не в том состоянии. Список не пришёл — то же самое, и
@@ -211,39 +208,45 @@ const SAVE_TEXT: Dict<{ saved: string; removed: string; undo: string; failed: st
 
 function useSavedEventsState() {
   const { profile } = useSchoolAuth();
-  const { state, clearEventRegistrations } = useStore();
+  const { state, hydrated, clearEventRegistrations } = useStore();
   const text = SAVE_TEXT[state.language];
   const userId = profile?.id ?? null;
+  const leaving = /^\/(login|register)$/.test(usePathname());
   const [loaded, setLoaded] = useState<{
     userId: string;
     ids: Set<string>;
     statuses: Map<string, SaveStatus>;
   } | null>(null);
-  const migrated = useRef(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  // Локальные отметки читаются один раз — для переноса, а не как состояние.
-  const legacyIds = useRef(state.eventRegistrations);
+  // Нужны один раз, при загрузке, поэтому ссылкой: новая отметка гостя её не повторяет.
+  const waiting = useRef(state.eventRegistrations);
+  const savedText = useRef(text.saved);
+  useEffect(() => {
+    waiting.current = state.eventRegistrations;
+    savedText.current = text.saved;
+  }, [state.eventRegistrations, text]);
 
   useEffect(() => {
-    if (!userId) return;
+    // Хранилище браузера читается после первого кадра: раньше него переносить нечего.
+    // Со страницы входа браузер сразу уходит дальше: там о сохранённом и скажем.
+    if (!userId || !hydrated || leaving) return;
     const supabase = createClient();
     let cancelled = false;
 
     async function load() {
-      if (!migrated.current && legacyIds.current.length > 0) {
-        migrated.current = true;
-        const { error: migrateError } = await supabase
-          .from('event_saves')
-          .upsert(
-            legacyIds.current.map((eventId) => ({ user_id: userId, event_id: eventId })),
-            { onConflict: 'user_id,event_id', ignoreDuplicates: true },
-          );
-        // Локальные отметки стираем только когда они точно легли в базу:
-        // при сбое сети перенос повторится при следующем открытии.
-        if (migrateError) migrated.current = false;
-        else clearEventRegistrations();
+      const ids = waiting.current.slice(-20);
+      if (ids.length > 0) {
+        // По одному: событие, которое успели снять, не помешает остальным.
+        const results = await Promise.all(
+          ids.map((eventId) =>
+            supabase.from('event_saves').upsert({ user_id: userId, event_id: eventId }, { onConflict: 'user_id,event_id', ignoreDuplicates: true }),
+          ),
+        );
+        // Отказ базы приходит с кодом. Без кода — не было связи: повторим при следующем открытии.
+        if (results.every(({ error }) => !error || error.code)) clearEventRegistrations();
+        if (!cancelled && results.some(({ error }) => !error)) toast(savedText.current, { icon: 'bell' });
       }
 
       /*
@@ -274,7 +277,7 @@ function useSavedEventsState() {
     return () => {
       cancelled = true;
     };
-  }, [userId, attempt, clearEventRegistrations]);
+  }, [userId, hydrated, leaving, attempt, clearEventRegistrations]);
 
   const retry = useCallback(() => {
     setFailed(false);

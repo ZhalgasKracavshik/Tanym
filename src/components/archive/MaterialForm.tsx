@@ -520,7 +520,7 @@ export function MaterialForm({
           <FieldShell id="material-category" group label={t.category}>
             <div className="flex flex-wrap gap-2">
               {ARCHIVE_CATEGORIES.map(({ id, title }) => (
-                <Chip key={id} onSurface selected={draft.category === id} onClick={() => patch({ category: id })}>
+                <Chip key={id} steady onSurface selected={draft.category === id} onClick={() => patch({ category: id })}>
                   {title[language]}
                 </Chip>
               ))}

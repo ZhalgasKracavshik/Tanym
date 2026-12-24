@@ -15,6 +15,7 @@
  */
 
 import { useId } from 'react';
+import { PreviewTag } from '@/components/PreviewTag';
 import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
@@ -71,10 +72,11 @@ export function Logo({ size = 32, className = '', showText = true }: LogoProps) 
       <LogoMark size={size} />
       {showText && (
         <span
-          className="select-none font-display text-[1.35rem] font-extrabold leading-none tracking-[-0.03em]"
+          className="relative select-none font-display text-[1.35rem] font-extrabold leading-none tracking-[-0.03em]"
           style={{ fontSize: size * 0.68 }}
         >
           {SITE_NAME}
+          <PreviewTag />
         </span>
       )}
     </span>

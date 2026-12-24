@@ -9,6 +9,7 @@ import { useEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { CityArt } from '@/components/city/CityArt';
 import { EventCard } from '@/components/EventCard';
 import { Icon } from '@/components/Icon';
+import { NAV_TEXT } from '@/components/nav';
 import { useStore } from '@/components/StoreProvider';
 import { SuccessCheckMark } from '@/components/SuccessCheckMark';
 import { Alert, ButtonLink } from '@/components/ui';
@@ -99,7 +100,7 @@ export function DoneScreen({
       {!leaving && (
         <ActionBar wide="row">
           <ButtonLink href="/dashboard" size="lg" variant="secondary" className="shrink-0 max-lg:!px-5 lg:order-2 lg:!bg-surface">
-            {t.toHome}
+            {profile?.role === 'teacher' ? NAV_TEXT[lang].home : t.toHome}
           </ButtonLink>
           <ButtonLink href={teacher && LEARNING_ENABLED ? '/teacher' : '/events'} size="lg" className="min-w-0 max-lg:flex-1 max-lg:!px-4">
             {teacher && LEARNING_ENABLED ? t.toTeacher : t.toEvents}

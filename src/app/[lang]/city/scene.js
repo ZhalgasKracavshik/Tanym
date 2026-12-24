@@ -19,11 +19,13 @@ const PLOT = [8.4, 7.2];
  * промиса: вызывающий оставляет картинку.
  */
 export async function createScene(canvas, onSelect, pins, onFailure, onStop, options = {}) {
-  // ambient: декоративный город в карточке или на первом экране. Он не ловит
-  // указатель и колесо, рисуется реже и держит заданный ракурс view.
+  // ambient: город внутри страницы. Он не ловит указатель и колесо и держит
+  // заданный ракурс view. С turn его можно вращать вбок и нажимать на здания, а
+  // вертикальный жест остаётся прокруткой страницы. fps: сколько кадров нужно
+  // спокойному городу; пока камера движется, рисуются все.
   // onHover: район под курсором мыши (или -1). onMoved: камеру увели от общего
   // вида или вернули обратно. tiers: с чем город появится.
-  const { ambient = false, fps = 48, view = null, onHover = null, onMoved = null, tiers: first = [0, 0, 0, 0, 0, 0, 0, 1] } = options;
+  const { ambient = false, turn = false, fps = 30, view = null, onHover = null, onMoved = null, tiers: first = [0, 0, 0, 0, 0, 0, 0, 1] } = options;
   // Plot order matches src/lib/city.ts.
   const sites = [
     { x: -9.8, z: -0.08, y: 3 },
@@ -35,11 +37,20 @@ export async function createScene(canvas, onSelect, pins, onFailure, onStop, opt
     { x: -9.37, z: 10.78, y: 3.15 },
     { x: 0, z: 0, y: 6.1 },
   ];
+  // Без видеокарты город рисовал бы процессор, и страница вставала бы: внутри
+  // страницы тогда остаётся картинка. У автопроверки видеокарты нет никогда.
+  const strict = ambient && !navigator.webdriver;
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    powerPreference: 'default',
+    failIfMajorPerformanceCaveat: strict,
+  });
+  const card = gl?.getExtension('WEBGL_debug_renderer_info');
+  if (!gl || (strict && /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER))))
+    throw Error('WebGL 2');
   const [props, land] = await Promise.all([loadProps(), loadModel('ground'), ...first.map((level, i) => loadModel(`s${i}${level}`))]);
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default' });
-  if (!gl) throw Error('WebGL 2');
   let active = -1,
-    construction = null,
     spin = false,
     last = 0,
     frame,
@@ -61,7 +72,7 @@ export async function createScene(canvas, onSelect, pins, onFailure, onStop, opt
   const rgb = (code) => [(code >> 16) & 255, (code >> 8) & 255, code & 255].map((v) => v / 255);
 
   // Отправляет собранную модель в видеопамять.
-  function upload({ data, index, mid, span, map = null }) {
+  function upload({ data, index, mid, span, top = 0, map = null }) {
     const vao = gl.createVertexArray(),
       b = gl.createBuffer(),
       e = gl.createBuffer();
@@ -80,7 +91,7 @@ export async function createScene(canvas, onSelect, pins, onFailure, onStop, opt
       gl.vertexAttribPointer(at, size, type, true, VERTEX, start);
     }
     gl.bindVertexArray(null);
-    return { vao, n: index.length, mid, span, map };
+    return { vao, n: index.length, mid, span, top, map };
   }
   /** Простые тела, которым расчёт света не нужен: искры, кольцо, тень, море. */
   function shape(fn) {
@@ -526,6 +537,15 @@ void main(){
     zTo = 1,
     aim = [0, 1.65, 0],
     aimTo = [0, 1.65, 0],
+    // В какой точке холста стоит aim (доли ширины и высоты) и что в итоге в середине.
+    place = [0.5, 0.5],
+    placeTo = [0.5, 0.5],
+    focus = aim,
+    // Город сам чуть поворачивается туда и обратно: размах в радианах и когда его трогали.
+    swing = 0,
+    touched = 0,
+    // Масштаб в пикселях на единицу города: не зависит от размера холста. null — задан zoom.
+    grain = null,
     night = 0,
     nightTo = 0,
     viewRight,
@@ -535,7 +555,9 @@ void main(){
     halfH,
     needShadow = true,
     quality = 1,
-    slow = 0;
+    slow = 0,
+    crawl = 0,
+    pinTop = 0;
   function resize() {
     width = canvas.clientWidth || innerWidth;
     height = canvas.clientHeight || innerHeight;
@@ -548,20 +570,26 @@ void main(){
   }
   resize();
   function project(x, y, z) {
-    let q = sub([x, y, z], aim);
+    let q = sub([x, y, z], focus);
     return [
       (1 + dot(q, viewRight) / halfW) * width * 0.5,
       (1 - dot(q, viewUp) / halfH) * height * 0.5,
       dot(q, eyeVec),
     ];
   }
+  /** Сколько единиц города помещается в половину ширины холста при zoom 1. */
+  function reach() {
+    const ratio = width / height;
+    return max(ratio < 0.76 ? 20.85 : 22.2, ratio * (height < 720 ? 17.5 : 16.4));
+  }
   function render(time) {
     let ratio = canvas.width / canvas.height;
-    halfW = max(ratio < 0.76 ? 20.85 : 22.2, ratio * (height < 720 ? 17.5 : 16.4)) / zoom;
+    halfW = reach() / zoom;
     halfH = halfW / ratio;
     eyeVec = [sin(angle) * cos(incline), sin(incline), cos(angle) * cos(incline)];
     viewRight = [cos(angle), 0, -sin(angle)];
     viewUp = cross(eyeVec, viewRight);
+    focus = add(aim, add(mul(viewRight, (1 - 2 * place[0]) * halfW), mul(viewUp, (2 * place[1] - 1) * halfH)));
     gl.enable(gl.DEPTH_TEST);
     for (let sh of needShadow ? [true, false] : [false]) {
       let p = sh ? shadow : paint;
@@ -581,7 +609,7 @@ void main(){
         rightV: viewRight,
         upV: viewUp,
         eye: eyeVec,
-        focus: aim,
+        focus,
         lightV: sun,
         lr: sr,
         lu: su,
@@ -634,10 +662,18 @@ void main(){
     sites[i].tier = level;
     needShadow = true;
   }
-  const build = (id) => {
-    construction = motion.matches ? null : { id, t: performance.now() * 0.001 };
-  };
-  async function deliver(i, level, grow) {
+  /** Высота того, что построено на участке. Колесо обозрения крутится отдельной моделью. */
+  const roof = (i) => (i === 6 && sites[i].tier > 0 ? 5.1 : sites[i].model.top);
+  /**
+   * Здания в движении: участок → когда начал и как. Растёт с земли, а перед этим
+   * уходит в неё (sink), или только подпрыгивает (hop), если не растёт уже сейчас.
+   */
+  const rising = new Map();
+  function raise(id, { hop = false, sink = 0, after = sink } = {}) {
+    if (motion.matches || (hop && rising.has(id))) return;
+    rising.set(id, { hop, sink, t: performance.now() * 0.001 + after });
+  }
+  async function deliver(i, level, order) {
     const id = i + ':' + level;
     if (!models.has(id)) {
       const model = await loadModel(`s${i}${level}`);
@@ -647,13 +683,15 @@ void main(){
       if (wanted[i] !== level) return;
     }
     settle(i, level);
-    if (grow) build(i);
+    if (order >= 0) raise(i, { after: order * 0.14 });
   }
+  /** animate — участок или несколько участков, которые вырастут на глазах по очереди. */
   function update(tiers, animate = -1) {
     wanted = tiers;
-    construction = null;
-    const changed = tiers.map((level, i) => (sites[i].tier === level ? null : deliver(i, level, animate === i)));
-    if (animate >= 0 && !changed[animate]) build(animate);
+    rising.clear();
+    const grown = [animate].flat();
+    const changed = tiers.map((level, i) => (sites[i].tier === level ? null : deliver(i, level, grown.indexOf(i))));
+    for (const i of grown) if (i >= 0 && !changed[i]) raise(i);
     // Сеть пропала — район остаётся прежним, город продолжает жить.
     void Promise.allSettled(changed).then(() => !stopped && drawChart());
   }
@@ -667,13 +705,15 @@ void main(){
     if (!shadow) draw(sea);
     draw(ground);
     for (let i = 0; i < sites.length; i++) {
-      let a = sites[i],
-        h = 1;
-      if (i === construction?.id) {
-        let u = clamp((t - construction.t) / 1.15);
+      const a = sites[i],
+        move = rising.get(i);
+      let h = 1;
+      if (move) {
+        const u = clamp((t - move.t) / 1.15);
         // Не ноль: газон района в той же модели, без неё в первый кадр зияла яма.
-        h = max(0.02, 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2);
-        if (!shadow && u < 1)
+        h = move.hop ? 1 + 0.2 * sin(u * PI * 3) * (1 - u) ** 2 : max(0.02, 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2);
+        if (move.sink && t < move.t) h = max(0.02, clamp((move.t - t) / move.sink) ** 1.6);
+        if (!shadow && !move.hop && u > 0 && u < 1)
           for (let k = 0; k < 26; k++)
             draw(
               spark,
@@ -683,8 +723,8 @@ void main(){
               k,
               1 - u,
             );
-        if (!shadow && u < 1) for (const q of [0, 0.16, 0.32]) if (u > q) draw(halo, a.x, 0.24, a.z, 0, 1, 0, 0.6 + (u - q) * 6);
-        if (u === 1) construction = null;
+        if (!shadow && !move.hop && u < 1) for (const q of [0, 0.16, 0.32]) if (u > q) draw(halo, a.x, 0.24, a.z, 0, 1, 0, 0.6 + (u - q) * 6);
+        if (u === 1) rising.delete(i);
       }
       draw(a.model, a.x, i === 7 ? 0.175 : 0.11, a.z, 0, shadow ? 1 : h);
       if (i === 6 && a.tier > 0) {
@@ -883,7 +923,7 @@ void main(){
     const r = width / (2 * halfW);
     for (let [i, s] of sites.entries())
       for (let h of [0, 0.4, 0.85]) {
-        let [x, y] = project(s.x, 0.3 + (s.tier > 0 ? s.y : 0) * h, s.z);
+        let [x, y] = project(s.x, 0.3 + (s.tier > 0 ? roof(i) : 0) * h, s.z);
         let score = Math.hypot((x - at[0]) / (r * (i === 7 ? 2.35 : 3.75)), (y - at[1]) / (r * 2.92));
         if (score < best) {
           best = score;
@@ -899,47 +939,60 @@ void main(){
     canvas.style.cursor = index >= 0 ? 'pointer' : '';
     onHover?.(index);
   }
-  if (!ambient) {
-  canvas.onpointerleave = () => hover(-1);
-  canvas.onpointerdown = (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, local(e));
-    begin = pointers.size === 1 ? local(e) : null;
-    if (pointers.size === 2) spacing = distance();
-    spin = false;
-    onStop();
-  };
-  canvas.onpointermove = (e) => {
-    let a = pointers.get(e.pointerId);
-    if (!a) {
-      if (e.pointerType === 'mouse') hover(siteAt(local(e)));
-      return;
-    }
-    hover(-1);
-    pointers.set(e.pointerId, local(e));
-    if (pointers.size === 2) {
-      let d = distance();
-      if (spacing > 2) scale(d / spacing);
-      spacing = d;
-      return;
-    }
-    if (begin && Math.hypot(...sub(local(e), begin)) > 4) begin = null;
-    const at = local(e);
-    angleTo -= (at[0] - a[0]) * 0.0065;
-    incTo = clamp(incTo + (at[1] - a[1]) * 0.004, 0.28, 1.32);
-  };
-  canvas.onpointercancel = (e) => {
-    pointers.delete(e.pointerId);
-    begin = null;
-  };
-  canvas.onpointerup = (e) => {
-    pointers.delete(e.pointerId);
-    if (!begin) return;
-    begin = null;
-
-    const at = local(e);
-    onSelect(siteAt(at));
-  };
+  // Скорость пальца, пикселей в миллисекунду: отпустили на ходу — город докрутится сам.
+  let speed = 0,
+    dragged = 0;
+  if (!ambient || turn) {
+    canvas.onpointerleave = () => hover(-1);
+    canvas.onpointerdown = (e) => {
+      // На странице хватает одного пальца, правая кнопка мыши — это меню браузера.
+      if (e.button > 0 || (turn && !e.isPrimary)) return;
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, local(e));
+      begin = pointers.size === 1 ? local(e) : null;
+      if (pointers.size === 2) spacing = distance();
+      spin = false;
+      speed = 0;
+      // Взялись за город — он останавливается под пальцем там, где стоял.
+      angleTo = angle;
+      onStop();
+    };
+    canvas.onpointermove = (e) => {
+      const a = pointers.get(e.pointerId),
+        at = local(e);
+      if (!a) {
+        if (e.pointerType === 'mouse') hover(siteAt(at));
+        return;
+      }
+      hover(-1);
+      pointers.set(e.pointerId, at);
+      if (pointers.size === 2) {
+        const d = distance();
+        if (spacing > 2) scale(d / spacing);
+        spacing = d;
+        speed = 0;
+        return;
+      }
+      if (begin && Math.hypot(...sub(at, begin)) > 4) begin = null;
+      const across = at[0] - a[0];
+      speed = mix(speed, across / max(1, e.timeStamp - dragged), 0.5);
+      dragged = e.timeStamp;
+      angleTo -= across * 0.0065;
+      if (!turn) incTo = clamp(incTo + (at[1] - a[1]) * 0.004, 0.28, 1.32);
+    };
+    canvas.onpointercancel = (e) => {
+      pointers.delete(e.pointerId);
+      begin = null;
+      touched = last;
+    };
+    canvas.onpointerup = (e) => {
+      if (!pointers.delete(e.pointerId)) return;
+      touched = last;
+      if (begin) {
+        begin = null;
+        onSelect(siteAt(local(e)));
+      } else if (!pointers.size && e.timeStamp - dragged < 90 && !motion.matches) angleTo -= clamp(speed * 1.5, -1.5, 1.5);
+    };
   }
 
   const events = new AbortController();
@@ -952,21 +1005,26 @@ void main(){
     },
     { passive: false, signal },
   );
-  window.addEventListener(
-    'resize',
-    () => {
-      try {
-        resize();
-        if (view) return;
-        if (active >= 0) align(active);
-        else if (covered) viewAll();
-        else incTo = mob() ? 0.83 : 0.625;
-      } catch {
-        onFailure();
-      }
-    },
-    { signal },
-  );
+  // Следим за самим холстом: в Safari окно меняет высоту при каждой прокрутке,
+  // а пересобирать кадр нужно, только когда изменился город.
+  const fitted = () => canvas.clientWidth + 'x' + canvas.clientHeight + '@' + devicePixelRatio;
+  let fit = fitted();
+  function refit() {
+    if (stopped || !canvas.clientWidth || fit === fitted()) return;
+    fit = fitted();
+    try {
+      resize();
+      if (view) return;
+      if (active >= 0) align(active);
+      else if (covered) viewAll();
+      else incTo = mob() ? 0.83 : 0.625;
+    } catch {
+      onFailure();
+    }
+  }
+  const frameWatch = new ResizeObserver(refit);
+  frameWatch.observe(canvas);
+  window.addEventListener('resize', refit, { signal });
   canvas.addEventListener(
     'webglcontextlost',
     () => {
@@ -974,28 +1032,49 @@ void main(){
     },
     { signal },
   );
+  /** Камера едет, здание растёт или город крутят: нужен каждый кадр экрана. */
+  const busy = (turnTo) =>
+    spin ||
+    pointers.size > 0 ||
+    rising.size > 0 ||
+    abs(turnTo - angle) > 0.02 ||
+    abs(incTo - incline) + abs(zTo - zoom) + abs(nightTo - night) > 0.01 ||
+    Math.hypot(...sub(aimTo, aim)) > 0.02 ||
+    Math.hypot(...sub(placeTo, place)) > 0.002;
   function loop(ms) {
     if (stopped) return;
     frame = requestAnimationFrame(loop);
-    let t = ms * 0.001,
-      dt = min(0.09, t - last);
-    if (document.hidden || dt < 1 / fps) return;
-    // Слабая видеокарта: снижаем чёткость, а не плавность.
-    slow = clamp(slow + (dt > 0.042 ? 1 : -1.5), 0, 40);
+    const t = ms * 0.001;
+    if (grain) zTo = (grain * 2 * reach()) / width;
+    const turnTo = angleTo + (pointers.size || motion.matches ? 0 : swing * sin((t - touched) * 0.38));
+    // «Уменьшить движение»: город стоит, хватает редких кадров на случай новой модели.
+    const pace = busy(turnTo) ? 60 : motion.matches ? 4 : fps;
+    if (document.hidden || t - last < 1 / pace - 0.005) return;
+    const gap = t - last,
+      dt = min(0.09, gap);
+    last = t;
+    // Слабая видеокарта: снижаем чёткость, а не плавность. Чем дольше кадр, тем скорее.
+    if (pace > 4) slow = clamp(slow + (gap > 0.042 ? min(14, gap * 24) : -1.5), 0, 40);
     if (slow === 40 && quality > 0.5) {
       slow = 0;
-      quality *= 0.8;
+      quality *= gap > 0.2 ? 0.5 : 0.8;
       resize();
     }
-    last = t;
+    // Не помогло, кадры всё ещё тянутся: город внутри страницы уступает место картинке.
+    crawl = gap > 0.12 && quality <= 0.5 ? crawl + 1 : 0;
+    if (crawl > 5 && strict) {
+      cancelAnimationFrame(frame);
+      return onFailure('slow');
+    }
     if (spin) angleTo += dt * 0.158;
     if (!ambient) watchView();
-    let k = motion.matches ? 1 : 1 - exp(-dt * 8);
-    angle = mix(angle, angleTo, k);
+    const k = motion.matches ? 1 : 1 - exp(-dt * 8);
+    angle = mix(angle, turnTo, k);
     incline = mix(incline, incTo, k);
     zoom = mix(zoom, zTo, k);
     night = mix(night, nightTo, k);
     aim = aim.map((x, j) => mix(x, aimTo[j], k));
+    place = place.map((x, j) => mix(x, placeTo[j], k));
     try {
       render(motion.matches ? 0 : t);
     } catch {
@@ -1016,7 +1095,8 @@ void main(){
         lifts[i] = 0;
         continue;
       }
-      const [x, y] = project(site.x, site.tier > 0 ? site.y + 0.7 : 1.23, site.z);
+      // На телефоне и планшете подпись стоит у верхних этажей башни: над крышей она легла бы на заголовок.
+      const [x, y] = project(site.x, site.tier > 0 ? min(roof(i), width < 1024 ? 4.4 : 99) + 0.6 : 1.23, site.z);
       const w = pin.offsetWidth / 2;
       shown.push({ i, pin, x: clamp(x, w + 8, max(w + 8, width - w - 8)), y, w, h: pin.offsetHeight, up: 0 });
     }
@@ -1029,20 +1109,44 @@ void main(){
       }
     for (const { i, pin, x, y, up } of shown) {
       lifts[i] = mix(lifts[i], up, k);
-      pin.style.transform = 'translate(' + round(x) + 'px,' + round(y - lifts[i]) + 'px) translate(-50%,-100%)';
+      pin.style.transform = 'translate(' + round(x) + 'px,' + round(max(y - lifts[i], pinTop + pin.offsetHeight)) + 'px) translate(-50%,-100%)';
     }
   }
-  /** Ракурс для декоративного города: угол, наклон, масштаб и точка взгляда. */
+  /** Сколько единиц города занимают на экране здание и его газон, и где середина этого места. */
+  function lot(id) {
+    const c = cos(incTo),
+      deep = (PLOT[0] * abs(sin(angleTo)) + PLOT[1] * abs(cos(angleTo))) * sin(incTo) * 0.5,
+      high = max(deep, roof(id) * c);
+    return { w: PLOT[0] * abs(cos(angleTo)) + PLOT[1] * abs(sin(angleTo)), h: high + deep, y: (high - deep) / 2 / c };
+  }
+  /**
+   * Ракурс города внутри страницы. aim — точка, на которую смотрит камера, site
+   * вместо неё — середина здания, fit — окно в пикселях, в которое здание с
+   * газоном помещается целиком. place — где на холсте эта точка стоит, доли
+   * ширины и высоты. unit вместо zoom — сколько пикселей в единице города.
+   * swing — насколько город покачивается сам, радианы. pinTop — выше этой
+   * линии холста, в пикселях, подписи не поднимаются.
+   */
   function look(next, instant = false) {
-    if (next.angle !== undefined) angleTo = next.angle;
+    if (next.angle !== undefined) angleTo = instant ? next.angle : angle + Math.atan2(sin(next.angle - angle), cos(next.angle - angle));
     if (next.incline !== undefined) incTo = next.incline;
-    if (next.zoom !== undefined) zTo = next.zoom;
-    if (next.aim) aimTo = next.aim;
+    const box = next.site === undefined ? null : lot(next.site);
+    if (box && next.fit) grain = min(next.fit[0] / box.w, next.fit[1] / box.h);
+    else if (next.zoom !== undefined || next.unit !== undefined) grain = next.unit ?? null;
+    if (grain) zTo = (grain * 2 * reach()) / width;
+    else if (next.zoom !== undefined) zTo = next.zoom;
+    if (next.swing !== undefined) swing = next.swing;
+    if (next.place) placeTo = next.place;
+    pinTop = next.pinTop ?? 0;
+    if (box) aimTo = [sites[next.site].x, box.y, sites[next.site].z];
+    else if (next.aim) aimTo = next.aim;
+    touched = last;
     if (!instant) return;
     angle = angleTo;
     incline = incTo;
     zoom = zTo;
     aim = aimTo;
+    place = placeTo;
   }
   if (view) look(view, true);
   else if (mob()) incline = incTo = 0.83;
@@ -1055,6 +1159,7 @@ void main(){
       if (on && !stopped) frame = requestAnimationFrame(loop);
     },
     update,
+    raise,
     select,
     scale,
     night(value, instant = false) {
@@ -1073,6 +1178,7 @@ void main(){
       stopped = true;
       cancelAnimationFrame(frame);
       events.abort();
+      frameWatch.disconnect();
       canvas.onpointerdown = canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = null;
       models.clear();
       gl.getExtension('WEBGL_lose_context')?.loseContext();

@@ -77,6 +77,8 @@ const TEXT: Dict<{
   socials: string;
   privacy: string;
   privacyHint: string;
+  /** Взрослому без друзей, интересов и «ищу команду». */
+  adult: { subjects: string; subjectsHint: string; phoneHint: string; privacyHint: string };
   preview: string;
   hidden: string;
   save: string;
@@ -121,6 +123,12 @@ const TEXT: Dict<{
     socials: 'Соцсети',
     privacy: 'Приватность',
     privacyHint: 'Кто видит профиль, события и друзей',
+    adult: {
+      subjects: 'Ваши предметы',
+      subjectsHint: 'Олимпиады и конкурсы по ним стоят первыми на главной.',
+      phoneHint: 'Номер никому не показывается.',
+      privacyHint: 'Кто видит имя, фото и телефон',
+    },
     preview: 'Так увидят другие',
     hidden: 'Телефон, уровень и код для родителей другие не видят.',
     save: 'Сохранить',
@@ -165,6 +173,12 @@ const TEXT: Dict<{
     socials: 'Әлеуметтік желілер',
     privacy: 'Құпиялық',
     privacyHint: 'Профильді, іс-шаралар мен достарды кім көреді',
+    adult: {
+      subjects: 'Сіздің пәндеріңіз',
+      subjectsHint: 'Солар бойынша олимпиадалар мен байқаулар басты бетте бірінші тұрады.',
+      phoneHint: 'Нөмір ешкімге көрсетілмейді.',
+      privacyHint: 'Атыңызды, фотоңызды және телефоныңызды кім көреді',
+    },
     preview: 'Басқалар осылай көреді',
     hidden: 'Телефонды, деңгейді және ата-анаға арналған кодты басқалар көрмейді.',
     save: 'Сақтау',
@@ -209,6 +223,12 @@ const TEXT: Dict<{
     socials: 'Social links',
     privacy: 'Privacy',
     privacyHint: 'Who sees your profile, events and friends',
+    adult: {
+      subjects: 'Your subjects',
+      subjectsHint: 'Olympiads and contests in these come first on your home page.',
+      phoneHint: 'The number is not shown to anyone.',
+      privacyHint: 'Who sees your name, photo and phone',
+    },
     preview: 'How others will see it',
     hidden: 'Others never see the phone, the level or the parent code.',
     save: 'Save',
@@ -275,7 +295,7 @@ function Editor({ profile }: { profile: SchoolProfile }) {
   useHashTarget();
 
   const isStudent = profile.role === 'student';
-  const isParent = profile.role === 'parent';
+  const isTeacher = profile.role === 'teacher';
   const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
 
   // Соцсеть, которую набрали, но не подтвердили «Готово», тоже часть формы. null: с ошибкой.
@@ -406,8 +426,9 @@ function Editor({ profile }: { profile: SchoolProfile }) {
                   })}
                 />
               )}
-              {!isParent && (
-                <TextArea label={t.bio} value={draft.bio} onChange={(bio) => patch({ bio })} maxLength={BIO_MAX} rows={4} placeholder={t.bioPlaceholder} />
+              {/* Взрослым рассказ и соцсети не нужны. Заполненные раньше остаются, чтобы их можно было убрать. */}
+              {(isStudent || profile.bio) && (
+                <TextArea label={t.bio} value={draft.bio} onChange={(bio) => patch({ bio })} maxLength={BIO_MAX} rows={4} placeholder={isStudent ? t.bioPlaceholder : undefined} />
               )}
               {isStudent && (
                 <TextField label={t.availability} value={draft.availability} onChange={(availability) => patch({ availability })} maxLength={200} placeholder={t.availabilityPlaceholder} hint={t.availabilityHint} />
@@ -415,10 +436,10 @@ function Editor({ profile }: { profile: SchoolProfile }) {
             </FormSection>
           </Anchor>
 
-          {!isParent && (
+          {(isStudent || isTeacher) && (
             <Anchor id="interests">
-              <FormSection title={t.interests} hint={t.interestsHint}>
-                <InterestPicker value={draft.interests} onChange={(interests) => patch({ interests })} lang={lang} />
+              <FormSection title={isTeacher ? t.adult.subjects : t.interests} hint={isTeacher ? t.adult.subjectsHint : t.interestsHint}>
+                <InterestPicker value={draft.interests} onChange={(interests) => patch({ interests })} lang={lang} own={isStudent} />
               </FormSection>
             </Anchor>
           )}
@@ -427,7 +448,7 @@ function Editor({ profile }: { profile: SchoolProfile }) {
             <FormSection title={t.contacts}>
               <TextField
                 label={t.phone}
-                hint={t.phoneHint}
+                hint={isStudent ? t.phoneHint : t.adult.phoneHint}
                 error={checked && phoneWrong ? t.phoneBad : null}
                 icon="phone"
                 type="tel"
@@ -437,9 +458,11 @@ function Editor({ profile }: { profile: SchoolProfile }) {
                 onChange={(phone) => patch({ phone })}
                 placeholder="+7 700 000 00 00"
               />
-              <FieldShell id="socials" group label={t.socials}>
-                <SocialLinksEditor links={draft.socials} onChange={(next) => patch({ socials: next })} edit={social} onEdit={setSocial} />
-              </FieldShell>
+              {(isStudent || before.socials.length > 0) && (
+                <FieldShell id="socials" group label={t.socials}>
+                  <SocialLinksEditor links={draft.socials} onChange={(next) => patch({ socials: next })} edit={social} onEdit={setSocial} />
+                </FieldShell>
+              )}
             </FormSection>
           </Anchor>
 
@@ -453,7 +476,7 @@ function Editor({ profile }: { profile: SchoolProfile }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-extrabold leading-snug tracking-[-0.01em] text-ink">{t.privacy}</span>
-              <span className="block text-[15px] leading-snug text-ink-3">{t.privacyHint}</span>
+              <span className="block text-[15px] leading-snug text-ink-3">{isStudent ? t.privacyHint : t.adult.privacyHint}</span>
             </span>
             <Icon name="chevron-right" size={19} className="shrink-0 text-ink-3" />
           </Link>

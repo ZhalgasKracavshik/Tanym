@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * «Мой путь» — домашний экран ученика (и учителя) на пилоте.
+ * «Мой путь» — домашний экран ученика. У учителя своя главная, TeacherHome.
  *
  * Отвечает на один вопрос: «куда мне успеть?». Главный факт, ближайший
  * срок, стоит первым: картинка события, крупное число дней и одно действие.
@@ -16,16 +16,14 @@
 import { dateFormat } from '@/lib/dateFormat';
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
-import { TeacherPicks } from '@/components/school/TeacherPicks';
+import { TeacherNote, TeacherPicks, useTeacherPicks, type TeacherPick } from '@/components/school/TeacherPicks';
 import Link from '@/lib/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
   daysLeftUntil,
-  formatEventDate,
   gradesLabel,
   isRunning,
-  kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
@@ -35,11 +33,12 @@ import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { canPropose } from '@/lib/roles';
+import { useLeaveToApply } from './AskApplied';
 import { DeadlineCalendar } from './DeadlineCalendar';
 import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
 import { EventMini } from './EventMini';
+import { BigDays, DaysCaption, HomeHeader, QuickTiles, SectionHead } from './HomeParts';
 import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
 import { LoadFailed } from './LoadFailed';
@@ -50,18 +49,13 @@ import { ENTER } from '@/lib/motion-config';
 import { celebrate } from '@/lib/celebrate';
 import { glue } from '@/lib/typo';
 import { useStore } from './StoreProvider';
-import { Button, ButtonLink, EmptyState, MoreLink, Skeleton } from './ui';
+import { Button, ButtonLink, EmptyState, Skeleton } from './ui';
 import { Segmented } from './ui/Segmented';
 
 const TEXT: Dict<{
   hello: (name: string) => string;
   nearest: string;
   nearestOpen: string;
-  until: (date: string) => string;
-  /** Срок сегодня: вместо «0 дней». */
-  today: string;
-  lastDay: string;
-  daysWord: (n: number) => string;
   apply: string;
   save: string;
   already: string;
@@ -96,18 +90,14 @@ const TEXT: Dict<{
   forYouEmpty: string;
   fresh: string;
   freshSub: (n: number) => string;
-  quick: { events: string; archive: string; school: string; propose: string; parent: string };
+  quick: { events: string; archive: string; propose: string; parent: string };
   reminders: string;
   setup: string;
 }> = {
   ru: {
     hello: (name) => `Сәлем, ${name}`,
-    nearest: 'Ближайший дедлайн',
-    nearestOpen: 'Ближайший дедлайн в афише',
-    until: (date) => `до ${date}`,
-    today: 'Сегодня',
-    lastDay: 'последний день регистрации',
-    daysWord: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    nearest: 'Ближайший срок',
+    nearestOpen: 'Ближайший срок в афише',
     apply: 'Подать заявку на сайте',
     save: 'Сохранить себе',
     already: 'Уже подано',
@@ -145,7 +135,7 @@ const TEXT: Dict<{
     forYouEmpty: 'Всё подходящее уже у тебя в списке.',
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
-    quick: { events: 'Афиша', archive: 'Архив заданий', school: 'Моя школа', propose: 'Предложить событие', parent: 'Код для родителя' },
+    quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
     reminders: 'Напоминания приходят на почту за неделю и за день до конца регистрации.',
     setup: 'Настроить',
   },
@@ -153,10 +143,6 @@ const TEXT: Dict<{
     hello: (name) => `Сәлем, ${name}`,
     nearest: 'Ең жақын мерзім',
     nearestOpen: 'Афишадағы ең жақын мерзім',
-    until: (date) => kkUntil(date),
-    today: 'Бүгін',
-    lastDay: 'тіркеудің соңғы күні',
-    daysWord: () => 'күн',
     apply: 'Сайтта өтінім беру',
     save: 'Өзіме сақтау',
     already: 'Өтінім бердім',
@@ -194,7 +180,7 @@ const TEXT: Dict<{
     forYouEmpty: 'Саған сайдың бәрі тізімде.',
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
-    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', school: 'Менің мектебім', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
+    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
     reminders: 'Еске салулар поштаға тіркеу аяқталуына 7 күн және 1 күн қалғанда келеді.',
     setup: 'Баптау',
   },
@@ -202,10 +188,6 @@ const TEXT: Dict<{
     hello: (name) => `Hi, ${name}`,
     nearest: 'Nearest deadline',
     nearestOpen: 'Nearest deadline in events',
-    until: (date) => `by ${date}`,
-    today: 'Today',
-    lastDay: 'the last day to register',
-    daysWord: (n) => (n === 1 ? 'day' : 'days'),
     apply: 'Apply on the website',
     save: 'Save it',
     already: 'Already applied',
@@ -243,55 +225,13 @@ const TEXT: Dict<{
     forYouEmpty: 'Everything that fits is already on your list.',
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
-    quick: { events: 'Events', archive: 'Task archive', school: 'My school', propose: 'Suggest an event', parent: 'Code for a parent' },
+    quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
     reminders: 'Reminders come by email a week and a day before registration closes.',
     setup: 'Settings',
   },
 };
 
 type T = (typeof TEXT)['ru'];
-
-/** Учителю и другим взрослым те же фразы на «вы». */
-const ADULT: Dict<Pick<T, 'noDeadlineText' | 'emptyColumn' | 'myEmptyTitle' | 'myEmpty' | 'hint' | 'forYou' | 'forYouEmpty' | 'confirmText'>> = {
-  ru: {
-    confirmText: TEXT.ru.confirmText,
-    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише. Сохраняйте их, и сроки будут здесь.',
-    emptyColumn: {
-      saved: 'Сохраняйте события из афиши закладкой',
-      applied: 'Сюда попадёт событие, когда отметите заявку',
-      participated: 'Сюда попадёт событие, когда отметите участие',
-    },
-    myEmptyTitle: 'Здесь будут ваши сроки',
-    myEmpty: 'Сохраните олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
-    hint: 'Заявка подана? Отметьте это, и напоминания по событию прекратятся.',
-    forYou: 'Стоит посмотреть',
-    forYouEmpty: 'Всё подходящее уже в вашем списке.',
-  },
-  kk: {
-    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессеңіз, болдырмауға болады.',
-    noDeadlineText: 'Жаңа олимпиадалар мен байқаулар афишада пайда болады. Сақтап қойыңыз, мерзімдері осында болады.',
-    emptyColumn: {
-      saved: 'Афишадағы іс-шараларды бетбелгімен сақтаңыз',
-      applied: 'Өтінімді белгілегенде іс-шара осында түседі',
-      participated: 'Қатысуды белгілегенде іс-шара осында түседі',
-    },
-    myEmptyTitle: 'Мерзімдеріңіз осында болады',
-    myEmpty: 'Афишадан олимпиада не байқауды сақтаңыз, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
-    hint: 'Өтінім бердіңіз бе? Белгілеңіз, сонда еске салғыштар тоқтайды.',
-    forYou: 'Назар аударыңыз',
-    forYouEmpty: 'Сізге сайдың бәрі тізімде.',
-  },
-  en: {
-    confirmText: TEXT.en.confirmText,
-    noDeadlineText: TEXT.en.noDeadlineText,
-    emptyColumn: TEXT.en.emptyColumn,
-    myEmptyTitle: TEXT.en.myEmptyTitle,
-    myEmpty: TEXT.en.myEmpty,
-    hint: TEXT.en.hint,
-    forYou: TEXT.en.forYou,
-    forYouEmpty: TEXT.en.forYouEmpty,
-  },
-};
 
 /** ГГГГ-ММ-ДД ± n дней, без часовых поясов. */
 function shiftIso(iso: string, days: number): string {
@@ -303,11 +243,12 @@ function shiftIso(iso: string, days: number): string {
 export function MyPath() {
   const { state } = useStore();
   const lang = state.language;
+  const t = TEXT[lang];
   const { profile } = useSchoolAuth();
   const student = profile?.role === 'student';
-  const t: T = !profile || student ? TEXT[lang] : { ...TEXT[lang], ...ADULT[lang] };
   const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
   const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
+  const picks = useTeacherPicks(events);
   const today = almatyDateIso();
 
   /*
@@ -325,7 +266,7 @@ export function MyPath() {
     return () => window.clearTimeout(timer);
   }, []);
   const failed = eventsFailed || savesFailed;
-  const ready = events !== null && savedIds !== null && ((schoolKnown && consentKnown) || waited);
+  const ready = events !== null && savedIds !== null && ((schoolKnown && consentKnown && picks !== null) || waited);
 
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
   const grade = profile?.role === 'student' ? profile.grade : null;
@@ -334,13 +275,6 @@ export function MyPath() {
     .slice(0, 3)
     .join(', ')
     .toLocaleLowerCase();
-
-  const dateLine = dateFormat(lang, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'Asia/Almaty',
-  }).format(new Date());
 
   const all = useMemo(() => events ?? [], [events]);
   /*
@@ -353,11 +287,13 @@ export function MyPath() {
   const saved = all.filter((event) => savedIds?.has(event.id));
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
 
-  // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — в афише.
+  // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — среди советов учителя; иначе — в афише.
   const pending = saved.filter((event) => isRunning(event) && statusOf(event) === 'saved').sort(byDeadline);
   const openAll = all.filter(isRunning).sort(byDeadline);
   const pinned = pinnedId ? all.find((event) => event.id === pinnedId) ?? null : null;
-  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id) && fitsGrade(event, grade)) ?? null;
+  const advised = (picks ?? []).map((pick) => pick.event).filter((event) => isRunning(event) && !savedIds?.has(event.id)).sort(byDeadline);
+  const hero = pinned ?? pending[0] ?? advised[0] ?? openAll.find((event) => !savedIds?.has(event.id) && fitsGrade(event, grade)) ?? null;
+  const heroPick = picks?.find((pick) => pick.eventId === hero?.id) ?? null;
   const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
   const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
@@ -367,7 +303,9 @@ export function MyPath() {
   const thisWeek = mineRunning.filter((event) => event.registrationDeadline <= weekEnd);
 
   // Сначала по интересам, потом общие, потом остальные: на первом входе обещали именно это.
-  const forYou = rankEvents(all, grade, profile?.interests ?? []).filter((event) => !savedIds?.has(event.id));
+  const forYou = rankEvents(all, grade, profile?.interests ?? []).filter(
+    (event) => !savedIds?.has(event.id) && !picks?.some((pick) => pick.eventId === event.id),
+  );
   const weekAgo = shiftIso(today, -7);
   const fresh = openAll
     .filter((event) => (event.createdAt ?? '').slice(0, 10) >= weekAgo)
@@ -375,10 +313,7 @@ export function MyPath() {
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
-      <header>
-        <h1 className="text-[36px] leading-none text-ink sm:text-[52px]">{t.hello(firstName)}</h1>
-        <p className="mt-2.5 text-[15px] text-ink-3 first-letter:uppercase">{dateLine}</p>
-      </header>
+      <HomeHeader title={t.hello(firstName)} lang={lang} />
 
       <div hidden={!ready && !failed}>
         <SchoolPrompt onSettled={knowSchool} />
@@ -415,6 +350,7 @@ export function MyPath() {
                 <DeadlineHero
                   event={hero}
                   saved={heroSaved}
+                  pick={heroPick}
                   next={heroNext}
                   lang={lang}
                   t={t}
@@ -431,13 +367,17 @@ export function MyPath() {
                 />
               </motion.div>
             </AnimatePresence>
+            {/* Совет учителя важнее города, поэтому на телефоне он выше. На компьютере стоит под обеими карточками. */}
+            <TeacherPicks
+              picks={picks?.filter((pick) => pick !== heroPick) ?? null}
+              lang={lang}
+              className="max-lg:mb-5 max-lg:mt-6 lg:order-last lg:col-span-2 lg:mt-5"
+            />
             {student && <MyCityCard lang={lang} />}
           </div>
 
           <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
             <div className="min-w-0 space-y-12">
-              <TeacherPicks events={all} lang={lang} />
-
               <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
 
               <section>
@@ -502,7 +442,14 @@ export function MyPath() {
               <div className="hidden lg:block">
                 <DeadlineCalendar events={mineRunning} />
               </div>
-              <QuickActions t={t} role={profile?.role} />
+              <QuickTiles
+                items={[
+                  { href: '/events', label: t.quick.events, icon: 'calendar' },
+                  { href: '/archive', label: t.quick.archive, icon: 'folder' },
+                  { href: '/events/new', label: t.quick.propose, icon: 'plus' },
+                  { href: '/settings/family', label: t.quick.parent, icon: 'key' },
+                ]}
+              />
               <p className="flex gap-2.5 px-2 text-[13px] leading-relaxed text-ink-3">
                 <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
                 <span>
@@ -524,18 +471,6 @@ function byDeadline(a: SchoolEvent, b: SchoolEvent) {
   return a.registrationDeadline.localeCompare(b.registrationDeadline);
 }
 
-function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: ReactNode } }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 text-[22px] font-extrabold tracking-[-0.02em] text-ink sm:text-[26px]">
-        {title}
-        {sub && <span className="text-[15px] font-medium tracking-normal text-ink-3">{sub}</span>}
-      </h2>
-      {link && <MoreLink href={link.href}>{link.label}</MoreLink>}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 /*  Ближайший дедлайн                                                  */
 /* ------------------------------------------------------------------ */
@@ -543,6 +478,7 @@ function SectionHead({ title, sub, link }: { title: string; sub?: string; link?:
 function DeadlineHero({
   event,
   saved,
+  pick,
   next,
   lang,
   t,
@@ -553,6 +489,8 @@ function DeadlineHero({
 }: {
   event: SchoolEvent | null;
   saved: boolean;
+  /** Это событие советует учитель. */
+  pick: TeacherPick | null;
   next: SchoolEvent | null;
   lang: Language;
   t: T;
@@ -564,6 +502,7 @@ function DeadlineHero({
 }) {
   const [step, setStep] = useState<'idle' | 'confirm' | 'done'>('idle');
   const [left, setLeft] = useState(8);
+  const leave = useLeaveToApply();
   // Через ref: новая стрелка onSettled на каждом рендере родителя не должна сбрасывать отсчёт.
   const settledRef = useRef(onSettled);
   useEffect(() => {
@@ -600,7 +539,6 @@ function DeadlineHero({
     );
   }
 
-  const days = daysLeftUntil(event.registrationDeadline);
   const url = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
   const meta = [event.organizer, event.online ? null : event.location, gradesLabel(event.grades, lang === 'en' ? 'gr.' : lang === 'kk' ? 'сын' : 'кл')]
     .filter(Boolean)
@@ -664,31 +602,16 @@ function DeadlineHero({
               </>
             ) : (
               <>
-                <p className="flex items-center gap-2.5 text-[15px] font-bold text-ink-2">
-                  <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${days <= 3 ? 't-live-dot bg-hot' : 'bg-gold'}`} />
-                  {saved ? t.nearest : t.nearestOpen}
-                </p>
-                {days <= 0 ? (
-                  <div className="mt-4">
-                    <span className="block font-display text-[52px] font-extrabold leading-[0.95] tracking-[-0.045em] text-hot sm:text-[72px]">{t.today}</span>
-                    <span className="mt-2 block text-[15px] text-ink-3">{t.lastDay}</span>
-                  </div>
-                ) : (
-                  <div className="mt-4 flex items-end gap-3">
-                    <span className={`font-display text-[88px] font-extrabold leading-[0.8] tracking-[-0.05em] sm:text-[112px] ${days <= 3 ? 'text-hot' : 'text-ink'}`}>{days}</span>
-                    <span className="pb-0.5">
-                      <span className="block text-[20px] font-extrabold leading-tight text-ink">{t.daysWord(days)}</span>
-                      <span className="block text-[15px] text-ink-3">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
-                    </span>
-                  </div>
-                )}
+                <DaysCaption deadline={event.registrationDeadline}>{saved || pick ? t.nearest : t.nearestOpen}</DaysCaption>
+                <BigDays deadline={event.registrationDeadline} lang={lang} />
                 <Link href={`/events/${event.id}`} className="mt-6 block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
                   {glue(event.title)}
                 </Link>
                 {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
+                {pick && <TeacherNote pick={pick} lang={lang} className="mt-3 text-[15px]" />}
 
                 <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6 max-sm:*:grow">
-                  <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} size="lg">
+                  <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} onClick={url ? () => leave(event) : undefined} size="lg">
                     {url ? t.apply : t.openEvent}
                     <Icon name={url ? 'external' : 'arrow-right'} size={17} />
                   </ButtonLink>
@@ -877,29 +800,5 @@ function MyEvents({
         {t.hint}
       </p>
     </section>
-  );
-}
-
-function QuickActions({ t, role, className = '' }: { t: T; role: string | undefined; className?: string }) {
-  const items: { href: string; label: string; icon: IconName }[] = [
-    { href: '/events', label: t.quick.events, icon: 'calendar' },
-    { href: '/archive', label: t.quick.archive, icon: 'folder' },
-    ...(role === 'teacher' ? [{ href: '/school', label: t.quick.school, icon: 'school' as IconName }] : []),
-    ...(canPropose(role) ? [{ href: '/events/new', label: t.quick.propose, icon: 'plus' as IconName }] : []),
-    ...(role === 'student' ? [{ href: '/settings/family', label: t.quick.parent, icon: 'key' as IconName }] : []),
-  ];
-  return (
-    <div className={`grid grid-cols-2 gap-2 ${className}`}>
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="aj-card flex min-h-[104px] flex-col justify-between gap-3 rounded-[var(--radius-card)] bg-surface p-4 text-[15px] font-bold leading-[1.2] text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          <Icon name={item.icon} size={22} className="text-brand-ink" />
-          {item.label}
-        </Link>
-      ))}
-    </div>
   );
 }

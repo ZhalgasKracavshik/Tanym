@@ -39,7 +39,7 @@ import { SchoolInvite, SchoolInviteSheet } from './SchoolInvite';
 import { CreateSchool, JoinByCode } from './SchoolJoin';
 import { SchoolSummary } from './SchoolSummary';
 import { SchoolRequests, SchoolTeachers, useSchoolTeachers } from './SchoolTeachers';
-import { TeacherPicks } from './TeacherPicks';
+import { TeacherPicks, useTeacherPicks } from './TeacherPicks';
 
 const TEXT: Dict<{
   title: string;
@@ -123,7 +123,7 @@ const TEXT: Dict<{
     save: 'Сохранить',
     classSaved: (name) => `Готово: ${name}`,
     pendingTitle: 'Ждём подтверждения',
-    pendingText: 'Владелец школы увидит вашу заявку в этом же разделе и подтвердит её одним нажатием. После этого здесь появятся сводка по классам и ссылка для учеников.',
+    pendingText: 'Владелец школы увидит вашу заявку в разделе «Школа» и подтвердит её одним нажатием. После этого здесь появятся сводка по классам и ссылка для учеников.',
     check: 'Проверить',
     stillPending: 'Пока не подтвердили',
     confirmed: 'Вас подтвердили',
@@ -182,7 +182,7 @@ const TEXT: Dict<{
     save: 'Сақтау',
     classSaved: (name) => `Дайын: ${name}`,
     pendingTitle: 'Растауды күтіп тұрмыз',
-    pendingText: 'Мектеп иесі өтініміңізді осы бөлімнен көріп, бір басу арқылы растайды. Содан кейін мұнда сыныптар бойынша жиынтық пен оқушыларға арналған сілтеме шығады.',
+    pendingText: 'Мектеп иесі өтініміңізді «Мектеп» бөлімінен көріп, бір басу арқылы растайды. Содан кейін мұнда сыныптар бойынша жиынтық пен оқушыларға арналған сілтеме шығады.',
     check: 'Тексеру',
     stillPending: 'Әзірге растаған жоқ',
     confirmed: 'Сізді растады',
@@ -241,7 +241,7 @@ const TEXT: Dict<{
     save: 'Save',
     classSaved: (name) => `Done: ${name}`,
     pendingTitle: 'Waiting to be confirmed',
-    pendingText: 'The school owner sees your request in this same section and confirms it with one tap. After that you get the class summary and the student link here.',
+    pendingText: 'The school owner sees your request in the School section and confirms it with one tap. After that you get the class summary and the student link here.',
     check: 'Check again',
     stillPending: 'Not confirmed yet',
     confirmed: 'You have been confirmed',
@@ -390,6 +390,18 @@ function StaffSide({ school, onChange }: { school: MySchool; onChange: () => voi
 
 /** Учитель открыл ссылку, владелец ещё не подтвердил. */
 function PendingSide({ school, onCheck, onChange }: { school: MySchool; onCheck: () => Promise<MySchool | null | 'failed'>; onChange: () => void }) {
+  const t = TEXT[useLang()];
+  return (
+    <div className="space-y-4">
+      <Hero school={school} subtitle={t.asked} />
+      <PendingCard onCheck={onCheck} />
+      <Leave school={school} onChange={onChange} />
+    </div>
+  );
+}
+
+/** «Ждём подтверждения»: та же карточка стоит и на главной учителя. */
+export function PendingCard({ onCheck }: { onCheck: () => Promise<MySchool | null | 'failed'> }) {
   const lang = useLang();
   const t = TEXT[lang];
   const [checking, setChecking] = useState(false);
@@ -404,22 +416,18 @@ function PendingSide({ school, onCheck, onChange }: { school: MySchool; onCheck:
   }
 
   return (
-    <div className="space-y-4">
-      <Hero school={school} subtitle={t.asked} />
-      <section className="aj-rise flex flex-col gap-5 rounded-[28px] bg-surface p-5 sm:p-7 md:flex-row md:items-center">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-gold-soft text-gold-ink">
-          <Icon name="clock" size={26} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[21px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{t.pendingTitle}</h2>
-          <p className="mt-1.5 max-w-[62ch] text-pretty text-[15px] leading-snug text-ink-2">{t.pendingText}</p>
-        </div>
-        <Button size="lg" variant="soft" loading={checking} onClick={() => void check()} className="shrink-0">
-          {t.check}
-        </Button>
-      </section>
-      <Leave school={school} onChange={onChange} />
-    </div>
+    <section className="aj-rise flex flex-col gap-5 rounded-[28px] bg-surface p-5 sm:p-7 md:flex-row md:items-center">
+      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] bg-gold-soft text-gold-ink">
+        <Icon name="clock" size={26} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[21px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{t.pendingTitle}</h2>
+        <p className="mt-1.5 max-w-[62ch] text-pretty text-[15px] leading-snug text-ink-2">{t.pendingText}</p>
+      </div>
+      <Button size="lg" variant="soft" loading={checking} onClick={() => void check()} className="shrink-0">
+        {t.check}
+      </Button>
+    </section>
   );
 }
 
@@ -430,7 +438,7 @@ function PendingSide({ school, onCheck, onChange }: { school: MySchool; onCheck:
 function StudentSide({ school, onChange }: { school: MySchool; onChange: () => void }) {
   const lang = useLang();
   const t = TEXT[lang];
-  const events = usePublishedEvents();
+  const picks = useTeacherPicks(usePublishedEvents());
   const [editing, setEditing] = useState(false);
 
   return (
@@ -445,7 +453,7 @@ function StudentSide({ school, onChange }: { school: MySchool; onChange: () => v
       <div className={columns}>
         <div className="min-w-0 pt-2">
           <TeacherPicks
-            events={events}
+            picks={picks}
             lang={lang}
             empty={
               <section className="flex flex-col items-start gap-4 rounded-[28px] bg-surface p-5 sm:p-7">

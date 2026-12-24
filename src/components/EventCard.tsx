@@ -22,6 +22,7 @@ import {
   daysLeftUntil,
   eventStatus,
   gradesLabel,
+  isRunning,
   kkUntil,
   type SchoolEvent,
 } from '@/lib/events';
@@ -30,6 +31,7 @@ import { pluralRu } from '@/lib/plural';
 import { glue } from '@/lib/typo';
 import { Icon } from './Icon';
 import { EventCover } from './EventCover';
+import { useGuest, useGuestReminder } from './Remind';
 
 const TEXT: Dict<{
   days: (n: number) => string;
@@ -149,23 +151,37 @@ export function SaveButton({
   saved,
   onToggle,
   lang,
-  eventId,
+  event,
   className = '',
 }: {
+  /** null: гость или ещё грузим. */
   saved: boolean | null;
   onToggle?: () => void;
   lang: Language;
-  eventId: string;
+  event: SchoolEvent;
   className?: string;
 }) {
   const t = TEXT[lang];
   const [burst, setBurst] = useState(0);
+  const guest = useGuest();
+  const { ask, sheet } = useGuestReminder(event);
   const base = `grid h-10 w-10 shrink-0 place-items-center rounded-full outline-none [--press:.88] focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:h-11 pointer-coarse:w-11 ${className}`;
   if (saved === null) {
+    // Напоминать о закрывшейся регистрации не о чем: гость может только войти и сохранить.
+    if (!isRunning(event)) {
+      return (
+        <Link href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} aria-label={t.saveLogin} data-tip={t.saveLogin} data-tip-align="end" data-press className={base}>
+          <Icon name="bookmark" size={18} />
+        </Link>
+      );
+    }
     return (
-      <Link href={`/login?next=${encodeURIComponent(`/events/${eventId}`)}`} aria-label={t.saveLogin} data-tip={t.saveLogin} data-tip-align="end" data-press className={base}>
-        <Icon name="bookmark" size={18} />
-      </Link>
+      <>
+        <button type="button" disabled={!guest} onClick={ask} aria-haspopup="dialog" aria-label={t.save} data-tip={t.save} data-tip-align="end" className={`${base} disabled:!opacity-100`}>
+          <Icon name="bookmark" size={18} />
+        </button>
+        {sheet}
+      </>
     );
   }
   return (
@@ -267,7 +283,7 @@ export function EventCard({
 }: {
   event: SchoolEvent;
   lang: Language;
-  /** null: гость или ещё грузим, вместо кнопки ссылка на вход. */
+  /** null: гость или ещё грузим. */
   saved: boolean | null;
   onToggleSave?: () => void;
   variant?: 'card' | 'row' | 'auto' | 'wide';
@@ -343,7 +359,7 @@ export function EventCard({
         </p>
       )}
 
-      <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} eventId={event.id} className={`!absolute z-10 ${css.save}`} />
+      <SaveButton saved={saved} onToggle={onToggleSave} lang={lang} event={event} className={`!absolute z-10 ${css.save}`} />
     </article>
   );
 }

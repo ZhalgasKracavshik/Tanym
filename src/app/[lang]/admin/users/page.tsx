@@ -29,10 +29,11 @@ import { useSearchParams } from '@/lib/navigation';
 import { pluralEn, pluralRu } from '@/lib/plural';
 import { ASSIGNABLE_ROLES, ROLE_LABELS, isStaff, type SchoolRole } from '@/lib/roles';
 import { smooth } from '@/lib/scroll';
+import { finder } from '@/lib/search';
 import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
 import { createClient } from '@/lib/supabase/client';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { AdminShell, agoText, capital, personLine, plain, setAddress, useSearchText } from '../parts';
+import { AdminShell, agoText, capital, personLine, setAddress, useSearchText } from '../parts';
 
 type Assignable = (typeof ASSIGNABLE_ROLES)[number];
 
@@ -281,11 +282,11 @@ function List({
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const needle = plain(text.trim());
-  const found = useMemo(
-    () => (needle ? people.filter((person) => plain(`${person.name ?? ''} ${person.email ?? ''} ${ROLE_LABELS[person.role]?.[lang] ?? ''}`).includes(needle)) : people),
-    [people, needle, lang],
-  );
+  const needle = text.trim();
+  const found = useMemo(() => {
+    const find = finder(needle);
+    return needle ? people.filter((person) => find([person.name, person.email, ROLE_LABELS[person.role]?.[lang]]) > 0) : people;
+  }, [people, needle, lang]);
   const roles = ROLES.filter((role) => people.some((person) => person.role === role));
   const role = roles.find((entry) => entry === search.get('role')) ?? 'all';
   const shown = role === 'all' ? found : found.filter((person) => person.role === role);

@@ -38,9 +38,9 @@ interface BondRow {
 const STALE_MS = 30_000;
 
 /** Связанные аккаунты: для родителя — дети, для ученика — родители. */
-export function useFamily() {
+export function useFamily(enabled = true) {
   const { profile } = useSchoolAuth();
-  const userId = profile?.id ?? null;
+  const userId = (enabled && profile?.id) || null;
   const isParent = profile?.role === 'parent';
   const [members, setMembers] = useState<FamilyMember[] | null>(null);
   const [failed, setFailed] = useState(false);
