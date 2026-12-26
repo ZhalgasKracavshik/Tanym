@@ -9,7 +9,7 @@
  * не меняя: политика на event_saves даёт ему только чтение.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient } from './client';
 import { useSchoolAuth } from './useSchoolAuth';
 import { rowToEvent, type PublishedEventRow, type SaveStatus } from './events';
@@ -34,12 +34,16 @@ interface BondRow {
   created_at: string;
 }
 
+/** Отлучились дольше — список перечитываем. */
+const STALE_MS = 30_000;
+
 /** Связанные аккаунты: для родителя — дети, для ученика — родители. */
-export function useFamily() {
+export function useFamily(enabled = true) {
   const { profile } = useSchoolAuth();
-  const userId = profile?.id ?? null;
+  const userId = (enabled && profile?.id) || null;
   const isParent = profile?.role === 'parent';
   const [members, setMembers] = useState<FamilyMember[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saves, setSaves] = useState<Map<string, ChildSave[]>>(new Map());
   const [version, setVersion] = useState(0);
 
@@ -49,27 +53,37 @@ export function useFamily() {
     let cancelled = false;
 
     async function load() {
-      const { data: bonds } = await supabase.from('family_bonds').select('parent_id, child_id, created_at');
+      const { data: bonds, error } = await supabase.from('family_bonds').select('parent_id, child_id, created_at');
+      if (cancelled) return;
+      if (error) {
+        console.error('family_bonds:', error.message);
+        setFailed(true);
+        return;
+      }
+      setFailed(false);
       const rows = (bonds ?? []) as BondRow[];
       const otherIds = rows.map((row) => (isParent ? row.child_id : row.parent_id));
       if (otherIds.length === 0) {
-        if (!cancelled) {
-          setMembers([]);
-          setSaves(new Map());
-        }
+        setMembers([]);
+        setSaves(new Map());
         return;
       }
 
-      const [{ data: people }, savesResult] = await Promise.all([
+      const [{ data: people, error: peopleError }, savesResult] = await Promise.all([
         supabase.from('profiles').select('id, name, grade, avatar_color').in('id', otherIds),
         isParent
           ? supabase
               .from('event_saves')
               .select('user_id, status, event:published_events(*)')
               .in('user_id', otherIds)
-          : Promise.resolve({ data: [] }),
+          : Promise.resolve({ data: [], error: null }),
       ]);
       if (cancelled) return;
+      if (peopleError || savesResult.error) {
+        console.error('family:', (peopleError ?? savesResult.error)?.message);
+        setFailed(true);
+        return;
+      }
 
       const byId = new Map(
         ((people ?? []) as { id: string; name: string; grade: number | null; avatar_color: string | null }[]).map(
@@ -113,7 +127,21 @@ export function useFamily() {
     };
   }, [userId, isParent, version]);
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(() => {
+    setFailed(false);
+    setVersion((value) => value + 1);
+  }, []);
+
+  // Вернулись на вкладку: за это время ребёнок мог отметить заявку, а родитель ввести код.
+  useEffect(() => {
+    let leftAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') leftAt = Date.now();
+      else if (leftAt && Date.now() - leftAt > STALE_MS) setVersion((value) => value + 1);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   /** Разорвать связь. Может любая из сторон. */
   const unlink = useCallback(
@@ -130,15 +158,83 @@ export function useFamily() {
     [userId, isParent, reload],
   );
 
-  return { members: userId ? members : null, saves, reload, unlink };
+  const list = userId ? members : null;
+  // Сбой обновления не прячет уже показанный список.
+  return { members: list, failed: failed && !list, saves, reload, unlink };
 }
 
-/** Новый код для родителя. Прежний неиспользованный код при этом гаснет. */
-export async function createParentInvite(): Promise<{ code: string; expiresAt: string } | null> {
-  const { data, error } = await createClient().rpc('create_parent_invite').single();
-  if (error || !data) return null;
-  const row = data as { code: string; expires_at: string };
-  return { code: row.code, expiresAt: row.expires_at };
+export interface ParentInvite {
+  code: string;
+  expiresAt: string;
+}
+
+/** Столько код живёт в базе (create_parent_invite). */
+const INVITE_LIFE_MS = 24 * 60 * 60 * 1000;
+const INVITE_PREFIX = 'altynjol:parent-code:';
+const invites = new Map<string, ParentInvite>();
+const inviteListeners = new Set<() => void>();
+
+function subscribeInvites(listener: () => void) {
+  inviteListeners.add(listener);
+  return () => inviteListeners.delete(listener);
+}
+
+/** Код, который ещё действует. Один и тот же объект, пока код не сменился. */
+function keptInvite(userId: string): ParentInvite | null {
+  let kept = invites.get(userId);
+  if (!kept) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(INVITE_PREFIX + userId) ?? 'null') as Partial<ParentInvite> | null;
+      if (!saved?.code || !saved.expiresAt) return null;
+      kept = { code: saved.code, expiresAt: saved.expiresAt };
+      invites.set(userId, kept);
+    } catch {
+      return null;
+    }
+  }
+  return Date.parse(kept.expiresAt) > Date.now() ? kept : null;
+}
+
+/**
+ * Код для родителя, созданный в этой вкладке.
+ *
+ * База показывает код один раз, а новый гасит прежний. Поэтому ученик,
+ * который вернулся из WhatsApp, должен увидеть отправленный код, а не
+ * кнопку «Создать». Код пропадает сам, когда истёк или когда по нему
+ * уже привязался родитель.
+ */
+export function useParentInvite(parents: FamilyMember[] | null) {
+  const { profile } = useSchoolAuth();
+  const userId = profile?.id ?? null;
+  const kept = useSyncExternalStore(
+    subscribeInvites,
+    () => (userId ? keptInvite(userId) : null),
+    () => null,
+  );
+  const created = kept ? Date.parse(kept.expiresAt) - INVITE_LIFE_MS : 0;
+  const used = parents?.some((parent) => Date.parse(parent.linkedAt) > created);
+
+  /** Новый код. Прежний неиспользованный при этом гаснет. */
+  const create = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
+    const { data, error } = await createClient().rpc('create_parent_invite').single();
+    if (error || !data) {
+      console.error('create_parent_invite:', error?.message);
+      return false;
+    }
+    const row = data as { code: string; expires_at: string };
+    const next: ParentInvite = { code: row.code, expiresAt: row.expires_at };
+    invites.set(userId, next);
+    try {
+      sessionStorage.setItem(INVITE_PREFIX + userId, JSON.stringify(next));
+    } catch {
+      // Хранилище закрыто: код доживёт до перезагрузки страницы.
+    }
+    inviteListeners.forEach((listener) => listener());
+    return true;
+  }, [userId]);
+
+  return { invite: used ? null : kept, create };
 }
 
 /** Родитель добавляет ещё одного ребёнка по коду. Возвращает имя ребёнка или код ошибки. */
@@ -146,7 +242,8 @@ export async function redeemParentInvite(code: string): Promise<{ ok: true; chil
   const { data, error } = await createClient().rpc('redeem_parent_invite', { p_code: code });
   if (error) {
     const known = ['invite_invalid', 'invite_own', 'parents_only'].find((key) => error.message.includes(key));
-    return { ok: false, error: known ?? 'profile_create_failed' };
+    if (!known) console.error('redeem_parent_invite:', error.message);
+    return { ok: false, error: known ?? 'link_failed' };
   }
   return { ok: true, childName: (data as string | null) ?? '' };
 }

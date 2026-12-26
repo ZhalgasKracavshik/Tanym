@@ -34,7 +34,7 @@ export function LinkifiedText({ text, className = '' }: { text: string; classNam
               href={href}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
-              className="font-medium text-brand-600 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-500"
+              className="font-semibold text-brand-ink underline decoration-brand/35 underline-offset-[3px] transition-[text-decoration-color] hover:decoration-brand"
             >
               {raw.replace(/^https?:\/\//, '')}
             </a>

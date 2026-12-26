@@ -16,7 +16,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
-import { LiftCard, PressLink, Reveal, StaggerGroup, StaggerItem } from './motion';
+import { Reveal } from './motion';
 import { Logo } from './Logo';
 import Link from '@/lib/navigation';
 
@@ -57,17 +57,17 @@ export function PartnerPage({
       {/* Своя шапка: партнёрская страница открывается без входа, а обычная
           шапка продукта увела бы читателя в ученические разделы. */}
       <header className="border-b border-ink-200 bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between px-6">
           <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
             <Logo size={26} />
           </Link>
           <div className="flex items-center gap-2">
-            <PressLink
+            <Link data-press
               href="/login"
-              className="rounded-[var(--radius-control)] border border-ink-200 px-4 py-2 text-sm font-semibold text-ink-700"
+              className="rounded-[var(--radius-control)] bg-surface-2 px-4 py-2 text-sm font-semibold text-ink-700"
             >
               Войти
-            </PressLink>
+            </Link>
           </div>
         </div>
       </header>
@@ -76,27 +76,27 @@ export function PartnerPage({
       <section className="relative isolate overflow-hidden border-b border-ink-200/70 bg-surface">
         <div className="mx-auto max-w-4xl px-6 py-20 text-center sm:py-24">
           <Reveal immediate>
-            <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-brand-200 bg-brand-50/80 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">
+            <span className="inline-flex items-center gap-2 rounded-[var(--radius-pill)] border border-brand-200 bg-brand-50/80 px-4 py-1.5 text-[13px] font-semibold text-brand-700">
               {kicker}
             </span>
           </Reveal>
-          <Reveal immediate delay={0.06}>
+          <Reveal immediate index={1}>
             <h1 className="mx-auto mt-6 max-w-3xl text-[2.4rem] font-medium leading-[1.08] tracking-tight text-ink-900 sm:text-5xl">
               {title}
             </h1>
           </Reveal>
-          <Reveal immediate delay={0.12}>
+          <Reveal immediate index={2}>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink-500">{intro}</p>
           </Reveal>
-          <Reveal immediate delay={0.18}>
+          <Reveal immediate index={3}>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
-              <PressLink
+              <Link data-press
                 href={`mailto:${contactEmail}`}
-                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
+                className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium bg-marker text-on-marker t-lift shadow-[var(--shadow-rest)]"
                         >
                 Обсудить сотрудничество
                 <Icon name="arrowRight" size={18} />
-              </PressLink>
+              </Link>
             </div>
           </Reveal>
         </div>
@@ -104,73 +104,73 @@ export function PartnerPage({
 
       {/* Проблемы аудитории */}
       <section className="border-b border-ink-200/70 bg-ink-50/60">
-        <div className="mx-auto max-w-6xl px-6 py-20">
+        <div className="mx-auto max-w-[1360px] px-6 py-20">
           <Reveal>
-            <h2 className="text-center text-3xl font-medium text-ink-900 sm:text-4xl">
+            <h2 className="text-center text-[32px] leading-[1.05] sm:text-[44px]">
               Знакомая ситуация
             </h2>
           </Reveal>
-          <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-3">
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
             {problems.map((item) => (
-              <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] bg-surface p-7 shadow-[var(--shadow-rest)]">
+              <Reveal key={item.title}>
+                <div className="aj-card h-full rounded-[var(--radius-card)] bg-surface p-7">
                   <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] bg-ink-100 text-ink-600">
                     <Icon name={item.icon} size={22} />
                   </span>
                   <h3 className="mt-5 font-medium text-ink-900">{item.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink-500">{item.text}</p>
-                </LiftCard>
-              </StaggerItem>
+                </div>
+              </Reveal>
             ))}
-          </StaggerGroup>
+          </div>
         </div>
       </section>
 
       {/* Что получает партнёр */}
       <section className="border-b border-ink-200/70 bg-surface">
-        <div className="mx-auto max-w-6xl px-6 py-20">
+        <div className="mx-auto max-w-[1360px] px-6 py-20">
           <Reveal>
-            <h2 className="text-center text-3xl font-medium text-ink-900 sm:text-4xl">
+            <h2 className="text-center text-[32px] leading-[1.05] sm:text-[44px]">
               Что вы получаете
             </h2>
           </Reveal>
-          <StaggerGroup className="mt-12 grid gap-5 md:grid-cols-2">
+          <div className="mt-12 grid gap-5 md:grid-cols-2">
             {offers.map((item) => (
-              <StaggerItem key={item.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] bg-surface p-7 shadow-[var(--shadow-rest)]">
+              <Reveal key={item.title}>
+                <div className="aj-card h-full rounded-[var(--radius-card)] bg-surface p-7">
                   <span
-                    className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-ink-900 text-bg transition-colors hover:bg-ink-800"
+                    className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-pill)] bg-marker text-on-marker t-lift"
                                 >
                     <Icon name={item.icon} size={22} />
                   </span>
                   <h3 className="mt-5 font-medium text-ink-900">{item.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink-500">{item.text}</p>
-                </LiftCard>
-              </StaggerItem>
+                </div>
+              </Reveal>
             ))}
-          </StaggerGroup>
+          </div>
         </div>
       </section>
 
       {/* Как начать */}
       <section className="border-b border-ink-200/70 bg-ink-50/60">
-        <div className="mx-auto max-w-6xl px-6 py-20">
+        <div className="mx-auto max-w-[1360px] px-6 py-20">
           <Reveal>
-            <h2 className="text-center text-3xl font-medium text-ink-900 sm:text-4xl">Как начать</h2>
+            <h2 className="text-center text-[32px] leading-[1.05] sm:text-[44px]">Как начать</h2>
           </Reveal>
-          <StaggerGroup className="mt-12 grid gap-5 sm:grid-cols-3">
+          <div className="mt-12 grid gap-5 sm:grid-cols-3">
             {steps.map((step, index) => (
-              <StaggerItem key={step.title}>
-                <LiftCard className="h-full rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-rest)]">
+              <Reveal key={step.title}>
+                <div className="aj-card h-full rounded-[var(--radius-card)] bg-surface p-6">
                   <span className="text-4xl font-medium tabular-nums text-brand-200">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <h3 className="mt-3 font-medium text-ink-900">{step.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-ink-500">{step.text}</p>
-                </LiftCard>
-              </StaggerItem>
+                </div>
+              </Reveal>
             ))}
-          </StaggerGroup>
+          </div>
         </div>
       </section>
 
@@ -183,7 +183,7 @@ export function PartnerPage({
               style={{ background: 'var(--color-ink-900)' }}
             >
               <div className="relative">
-                <h2 className="text-3xl font-medium sm:text-4xl">{ctaTitle}</h2>
+                <h2 className="text-[32px] leading-[1.05] sm:text-[44px]">{ctaTitle}</h2>
                 <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/70">{ctaText}</p>
                 {/*
                   Когда есть самостоятельная регистрация, она идёт первой,
@@ -192,15 +192,15 @@ export function PartnerPage({
                 */}
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
                   {signUpHref && (
-                    <PressLink
+                    <Link data-press
                       href={signUpHref}
                       className="inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] bg-surface px-8 text-base font-medium text-ink-900"
                     >
                       {signUpLabel}
                       <Icon name="arrow-right" size={18} />
-                    </PressLink>
+                    </Link>
                   )}
-                  <PressLink
+                  <Link data-press
                     href={`mailto:${contactEmail}`}
                     className={`inline-flex h-14 items-center gap-2 rounded-[var(--radius-pill)] px-8 text-base font-medium ${
                       signUpHref
@@ -210,7 +210,7 @@ export function PartnerPage({
                   >
                     {contactEmail}
                     <Icon name="mail" size={18} />
-                  </PressLink>
+                  </Link>
                 </div>
               </div>
             </div>

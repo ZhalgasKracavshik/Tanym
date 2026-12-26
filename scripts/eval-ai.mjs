@@ -189,7 +189,6 @@ console.log('\n');
 /* ------------------------------------------------------------------ */
 
 const answered = results.filter((item) => item.text && item.text.trim() !== '');
-const share = (count) => (answered.length === 0 ? 0 : Math.round((count / answered.length) * 100));
 
 const checks = [
   ['ответ получен', results.filter((r) => r.text && r.text.trim()).length, results.length],

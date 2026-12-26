@@ -1,58 +1,71 @@
 'use client';
 
-/**
- * Публикация в раздел возможностей.
- *
- * Одна страница на две формы, а не две страницы: с точки зрения человека
- * действие одно — «разместить здесь карточку», — и развилка проходит не по
- * его намерению, а по его роли, которую он и так знает про себя.
- *
- * Формы при этом разные по смыслу, а не по оформлению. Ученик и учитель
- * размещают своё предложение, и оно уходит на модерацию. Администрация
- * публикует карточку от имени школы — официальную секцию или внешний
- * центр, — и она появляется сразу проверенной.
- */
+/** Новое объявление: своё (на проверку) или от имени школы (сразу). */
 
-import { startNav } from '@/lib/navPending';
-import { isStaff } from '@/lib/roles';
-import { useRouter } from '@/lib/navigation';
-import { useStore } from '@/components/StoreProvider';
 import { CreatePageShell } from '@/components/CreatePageShell';
-import { ListingPublishForm } from '@/components/ListingPublishForm';
-import { PublishForm } from '../PublishForm';
+import { ListingForm } from '@/components/ListingForm';
+import { useStore } from '@/components/StoreProvider';
+import { toast } from '@/components/ui/Toast';
+import type { Dict } from '@/lib/i18n';
+import { startNav } from '@/lib/navPending';
+import { useRouter } from '@/lib/navigation';
+import { isStaff } from '@/lib/roles';
+
+const TEXT: Dict<{ back: string; title: string; description: string; published: string; open: string; sent: string }> = {
+  ru: {
+    back: 'Возможности',
+    title: 'Новое объявление',
+    description: 'Курс, кружок, помощь с предметом или волонтёрство.',
+    published: 'Объявление опубликовано',
+    open: 'Открыть',
+    sent: 'Отправлено на проверку',
+  },
+  kk: {
+    back: 'Мүмкіндіктер',
+    title: 'Жаңа хабарландыру',
+    description: 'Курс, үйірме, пәннен көмек немесе еріктілік.',
+    published: 'Хабарландыру жарияланды',
+    open: 'Ашу',
+    sent: 'Тексеруге жіберілді',
+  },
+  en: {
+    back: 'Opportunities',
+    title: 'New offer',
+    description: 'A course, a club, help with a subject or volunteering.',
+    published: 'The offer is live',
+    open: 'Open',
+    sent: 'Sent for review',
+  },
+};
 
 export default function NewListingPage() {
   const { state } = useStore();
   const router = useRouter();
+  const t = TEXT[state.language];
+
+  const go = (to: string) => {
+    startNav(to);
+    router.push(to);
+  };
 
   return (
-    <CreatePageShell
-      backHref="/marketplace"
-      backLabel="К возможностям"
-      kicker="Возможности"
-      title="Разместить карточку"
-      requireRole={['student', 'teacher', 'moderator', 'admin']}
-    >
-      {(profile) =>
-        isStaff(profile.role) ? (
-          <ListingPublishForm
-            language={state.language}
-            adminId={profile.id}
-            onPublished={() => { startNav('/marketplace'); router.push('/marketplace'); }}
-          />
-        ) : (
-          <PublishForm
-            language={state.language}
-            profile={{
-              id: profile.id,
-              name: profile.name,
-              role: profile.role,
-              grade: profile.grade,
-            }}
-            defaultContact={profile.org_contact}
-          />
-        )
-      }
+    <CreatePageShell backHref="/marketplace" backLabel={t.back} title={t.title} description={t.description} requireRole={['student', 'teacher', 'center', 'moderator', 'admin']} wide>
+      {(profile) => (
+        <ListingForm
+          profile={profile}
+          // Как в афише: модератора — к списку, остальных — на своё объявление, там видно, что оно дошло.
+          onDone={(listingId) => {
+            const page = `/marketplace/${listingId}`;
+            if (isStaff(profile.role)) {
+              toast(t.published, { action: { label: t.open, onClick: () => go(page) } });
+              go('/marketplace');
+            } else {
+              toast(t.sent);
+              go(page);
+            }
+          }}
+        />
+      )}
     </CreatePageShell>
   );
 }

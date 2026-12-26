@@ -1,57 +1,72 @@
 'use client';
 
 /**
- * «Мой путь» — домашний экран ученика (и учителя) на пилоте.
+ * «Мой путь» — домашний экран ученика. У учителя своя главная, TeacherHome.
  *
- * Отвечает на один вопрос: «куда мне успеть?». Главный факт —
- * ближайший дедлайн: единственная тёмная плашка экрана, число дней набрано
- * золотом. Рядом сводка недели, ниже — мои события по статусам, подборка
- * «для тебя» и новое в афише. На ПК справа календарь месяца и лента сроков.
+ * Отвечает на один вопрос: «куда мне успеть?». Главный факт, ближайший
+ * срок, стоит первым: картинка события, крупное число дней и одно действие.
+ * Рядом живой 3D-город ученика, ниже мои события по статусам, подборка «для
+ * тебя» и новое в афише. Справа неделя, календарь месяца и лента сроков.
  *
- * Защита от случайного нажатия: «Я подал(а)» — не большая кнопка рядом с
- * «Подать заявку», а тихая ссылка «Уже подала? Отметить». По ней — вопрос
- * с понятными ответами, а после «Да» ещё 8 секунд на «Отменить».
+ * Защита от случайного нажатия: «Уже подано» стоит тихой кнопкой рядом с
+ * «Подать заявку на сайте». По ней вопрос с понятными ответами, а после
+ * «Да» ещё 8 секунд на «Отменить».
  */
 
+import { dateFormat } from '@/lib/dateFormat';
 import { SchoolPrompt } from '@/components/school/SchoolPrompt';
 import { ConsentPrompt } from '@/components/school/ConsentPrompt';
-import { TeacherPicks } from '@/components/school/TeacherPicks';
+import { TeacherNote, TeacherPicks, useTeacherPicks, type TeacherPick } from '@/components/school/TeacherPicks';
 import Link from '@/lib/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { almatyDateIso } from '@/lib/date';
 import {
-  EVENT_KIND,
+  byKeyDate,
   daysLeftUntil,
-  eventStatus,
-  formatEventDate,
-  formatShortDate,
   gradesLabel,
+  isRunning,
+  keyDate,
+  type KeyDate,
   type SchoolEvent,
 } from '@/lib/events';
 import type { Dict, Language } from '@/lib/i18n';
 import { pluralRu } from '@/lib/plural';
-import { INTERESTS } from '@/lib/profileFields';
+import type { AchievementStatus } from '@/lib/portfolio';
+import { fitsGrade, rankEvents } from '@/lib/matching';
+import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
-import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { useMyCity } from '@/lib/supabase/myCity';
+import { useEventResults } from '@/lib/supabase/results';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { canPropose } from '@/lib/roles';
-import { DaysChip, EventCard } from './EventCard';
+import { useLeaveToApply } from './AskApplied';
+import { AskTookPart } from './AskTookPart';
+import { DeadlineCalendar } from './DeadlineCalendar';
+import { EventCard } from './EventCard';
 import { EventCover } from './EventCover';
+import { EventMini } from './EventMini';
+import { BigDays, DaysCaption, HomeHeader, QuickTiles, SectionHead } from './HomeParts';
+import { CityArt } from './city/CityArt';
 import { Icon, type IconName } from './Icon';
+import { LoadFailed } from './LoadFailed';
+import { MyCityCard } from './MyCityCard';
+import { ResultReturned } from './ResultReturned';
+import { Reveal, SuccessCheck } from './motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ENTER } from '@/lib/motion-config';
+import { celebrate } from '@/lib/celebrate';
+import { glue } from '@/lib/typo';
 import { useStore } from './StoreProvider';
-import { Skeleton } from './ui';
+import { Button, ButtonLink, EmptyState, Skeleton } from './ui';
+import { Segmented } from './ui/Segmented';
 
 const TEXT: Dict<{
   hello: (name: string) => string;
-  search: string;
   nearest: string;
   nearestOpen: string;
-  until: (date: string) => string;
-  daysWord: (n: number) => string;
   apply: string;
   save: string;
   already: string;
-  mark: string;
   confirmTitle: string;
   confirmText: string;
   yes: string;
@@ -63,198 +78,198 @@ const TEXT: Dict<{
   noDeadlineTitle: string;
   noDeadlineText: string;
   openEvents: string;
+  openEvent: string;
+  weekTitle: string;
   week: (n: number) => string;
+  /** Среди дат недели есть день самого события, а не только сроки. */
+  weekDates: (n: number) => string;
+  eventDay: string;
   weekEmpty: string;
   weekLater: (n: number) => string;
   myEvents: string;
-  all: (n: number) => string;
+  all: () => string;
   steps: Record<SaveStatus, string>;
+  /** Короткие подписи: три вкладки с числами в ширину телефона. */
+  tabs: Record<SaveStatus, string>;
   emptyColumn: Record<SaveStatus, string>;
+  myEmptyTitle: string;
   myEmpty: string;
-  hint: string;
+  /** Строка под списком: что будет дальше с событиями этой вкладки. */
+  hints: Record<SaveStatus, string>;
+  addResult: string;
+  result: { pending: string; rejected: string };
   forYou: string;
   forYouSub: (grade: number | null, interests: string) => string;
   more: (n: number) => string;
   forYouEmpty: string;
   fresh: string;
   freshSub: (n: number) => string;
-  freshEmpty: string;
-  calendar: string;
-  timeline: string;
-  timelineEmpty: string;
-  quick: { city: string; events: string; archive: string; propose: string; parent: string };
+  quick: { events: string; archive: string; propose: string; parent: string };
   reminders: string;
   setup: string;
-  prev: string;
-  nextMonth: string;
-  weekdays: string[];
 }> = {
   ru: {
     hello: (name) => `Сәлем, ${name}`,
-    search: 'Олимпиада, конкурс, организатор',
-    nearest: 'Ближайший дедлайн',
-    nearestOpen: 'Ближайший дедлайн в афише',
-    until: (date) => `до ${date}`,
-    daysWord: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    nearest: 'Ближайший срок',
+    nearestOpen: 'Ближайший срок в афише',
     apply: 'Подать заявку на сайте',
     save: 'Сохранить себе',
-    already: 'Заявка уже подана?',
-    mark: 'Отметить',
+    already: 'Уже подано',
     confirmTitle: 'Заявка уже отправлена организатору?',
-    confirmText: 'Отметим «Заявка подана» и выключим напоминания по этому событию. Если ошибка — можно отменить.',
+    confirmText: 'Отметим «Заявка подана» и выключим напоминания по этому событию. Если это ошибка, всё можно отменить.',
     yes: 'Да, подана',
     notYet: 'Ещё нет',
-    appliedTitle: (title) => `${title} — в разделе «Подана»`,
+    appliedTitle: (title) => `${title} теперь в разделе «Подана»`,
     appliedText: 'Напоминания по этому событию выключены',
     undo: (n) => `Отменить · ${n} с`,
-    next: (title, days) => `Следующий: ${title} — через ${days} ${pluralRu(days, 'день', 'дня', 'дней')}`,
+    next: (title, days) => `Следующий срок ${days === 0 ? 'сегодня' : `через ${days} ${pluralRu(days, 'день', 'дня', 'дней')}`}: ${title}`,
     noDeadlineTitle: 'Сейчас нет открытых регистраций',
-    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише — сохраняй их, и сроки будут здесь.',
+    noDeadlineText: 'Новые олимпиады и конкурсы появятся в афише. Сохраняй их, и сроки будут здесь.',
     openEvents: 'Открыть афишу',
+    openEvent: 'Открыть событие',
+    weekTitle: 'Эта неделя',
     week: (n) => `${pluralRu(n, 'регистрация закрывается', 'регистрации закрываются', 'регистраций закрываются')} на этой неделе`,
-    weekEmpty: 'На этой неделе сроков нет — можно спокойно готовиться.',
-    weekLater: (n) => `Ещё ${n} — позже`,
+    weekDates: (n) => `${pluralRu(n, 'дата', 'даты', 'дат')} на этой неделе`,
+    eventDay: 'день события',
+    weekEmpty: 'Сроков нет, можно спокойно готовиться.',
+    weekLater: (n) => `Ещё ${n} позже`,
     myEvents: 'Мои события',
-    all: (n) => `Все ${n}`,
+    all: () => 'Вся афиша',
     steps: { saved: 'Сохранено', applied: 'Заявка подана', participated: 'Участие' },
+    tabs: { saved: 'Сохранено', applied: 'Подана', participated: 'Участие' },
     emptyColumn: {
-      saved: 'Сохраняй события из афиши звёздочкой',
+      saved: 'Сохраняй события из афиши закладкой',
       applied: 'Сюда попадёт событие, когда отметишь заявку',
-      participated: 'Отмечай участие на странице события — так собирается портфолио',
+      participated: 'Отмечай участие на странице события, так собирается портфолио',
     },
-    myEmpty: 'Сохраняй олимпиады и конкурсы из афиши — здесь будут их сроки, чтобы ничего не пропустить.',
-    hint: 'Заявка подана? Отметь — и напоминания по событию прекратятся.',
+    myEmptyTitle: 'Здесь будут твои сроки',
+    myEmpty: 'Сохрани олимпиаду или конкурс из афиши, и мы напомним о заявке за неделю и за день.',
+    hints: {
+      saved: 'Заявка подана? Отметь это, и напоминания по событию прекратятся.',
+      applied: 'На следующий день после события спросим, было ли участие.',
+      participated: 'Подтверждённый результат становится зданием в твоём городе.',
+    },
+    addResult: 'Добавить результат',
+    result: { pending: 'Результат на проверке', rejected: 'Исправить результат' },
     forYou: 'Для тебя',
     forYouSub: (grade, interests) => [grade ? `${grade} класс` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Ещё ${n}`,
     forYouEmpty: 'Всё подходящее уже у тебя в списке.',
     fresh: 'Новое в афише',
     freshSub: (n) => `за неделю · ${n}`,
-    freshEmpty: 'За неделю новых событий не было.',
-    calendar: 'Календарь сроков',
-    timeline: 'По порядку',
-    timelineEmpty: 'Сохранённых сроков пока нет.',
-    quick: { city: 'Мой город в 3D', events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
-    reminders: 'Напоминания на почту — за 7 дней и за 1 день до конца регистрации.',
+    quick: { events: 'Афиша', archive: 'Архив заданий', propose: 'Предложить событие', parent: 'Код для родителя' },
+    reminders: 'Напоминания приходят на почту за неделю и за день до конца регистрации.',
     setup: 'Настроить',
-    prev: 'Предыдущий месяц',
-    nextMonth: 'Следующий месяц',
-    weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
   },
   kk: {
     hello: (name) => `Сәлем, ${name}`,
-    search: 'Олимпиада, байқау, ұйымдастырушы',
     nearest: 'Ең жақын мерзім',
     nearestOpen: 'Афишадағы ең жақын мерзім',
-    until: (date) => `${date} дейін`,
-    daysWord: () => 'күн',
     apply: 'Сайтта өтінім беру',
     save: 'Өзіме сақтау',
-    already: 'Өтінім бердіңіз бе?',
-    mark: 'Белгілеу',
+    already: 'Өтінім бердім',
     confirmTitle: 'Өтінім ұйымдастырушыға жіберілді ме?',
-    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессеңіз — болдырмауға болады.',
+    confirmText: '«Өтінім берілді» деп белгілеп, еске салғыштарды өшіреміз. Қателессең, болдырмауға болады.',
     yes: 'Иә, бердім',
     notYet: 'Әлі жоқ',
-    appliedTitle: (title) => `${title} — «Берілді» бөлімінде`,
+    appliedTitle: (title) => `${title} енді «Берілді» бөлімінде`,
     appliedText: 'Бұл іс-шара бойынша еске салғыштар өшірілді',
     undo: (n) => `Болдырмау · ${n} с`,
-    next: (title, days) => `Келесі: ${title} — ${days} күннен кейін`,
+    next: (title, days) => `Келесі мерзім ${days === 0 ? 'бүгін' : `${days} күннен кейін`}: ${title}`,
     noDeadlineTitle: 'Қазір ашық тіркеу жоқ',
-    noDeadlineText: 'Жаңа олимпиадалар афишада пайда болады — сақтаңыз, мерзімдері осында болады.',
+    noDeadlineText: 'Жаңа олимпиадалар мен байқаулар афишада пайда болады. Сақтап қой, мерзімдері осында болады.',
     openEvents: 'Афишаны ашу',
+    openEvent: 'Іс-шараны ашу',
+    weekTitle: 'Осы апта',
     week: () => 'тіркеу осы аптада жабылады',
-    weekEmpty: 'Осы аптада мерзім жоқ — асықпай дайындалуға болады.',
-    weekLater: (n) => `Тағы ${n} — кейінірек`,
+    weekDates: () => 'маңызды күн осы аптада',
+    eventDay: 'іс-шара күні',
+    weekEmpty: 'Мерзім жоқ, асықпай дайындалуға болады.',
+    weekLater: (n) => `Тағы ${n} кейінірек`,
     myEvents: 'Менің іс-шараларым',
-    all: (n) => `Барлығы ${n}`,
+    all: () => 'Бүкіл афиша',
     steps: { saved: 'Сақталды', applied: 'Өтінім берілді', participated: 'Қатысу' },
+    tabs: { saved: 'Сақталды', applied: 'Берілді', participated: 'Қатысу' },
     emptyColumn: {
-      saved: 'Афишадан жұлдызшамен сақтаңыз',
+      saved: 'Афишадағы іс-шараларды бетбелгімен сақта',
       applied: 'Өтінімді белгілегенде іс-шара осында түседі',
-      participated: 'Қатысқан іс-шараларыңыз осында болады',
+      participated: 'Іс-шара бетінде қатысқаныңды белгіле, портфолио осылай жиналады',
     },
-    myEmpty: 'Афишадан олимпиадалар мен байқауларды сақтаңыз — мерзімдері осында болады.',
-    hint: 'Өтінім бердіңіз бе? Белгілеңіз — еске салғыштар тоқтайды.',
+    myEmptyTitle: 'Мерзімдерің осында болады',
+    myEmpty: 'Афишадан олимпиада не байқауды сақта, өтінім туралы бір апта және бір күн бұрын еске саламыз.',
+    hints: {
+      saved: 'Өтінім бердің бе? Белгіле, сонда еске салғыштар тоқтайды.',
+      applied: 'Іс-шарадан кейінгі күні қатысқаныңды сұраймыз.',
+      participated: 'Расталған нәтиже қалаңда ғимаратқа айналады.',
+    },
+    addResult: 'Нәтиже қосу',
+    result: { pending: 'Нәтиже тексерілуде', rejected: 'Нәтижені түзету' },
     forYou: 'Саған',
     forYouSub: (grade, interests) => [grade ? `${grade}-сынып` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `Тағы ${n}`,
     forYouEmpty: 'Саған сайдың бәрі тізімде.',
     fresh: 'Афишада жаңа',
     freshSub: (n) => `бір аптада · ${n}`,
-    freshEmpty: 'Бір аптада жаңа іс-шара болмады.',
-    calendar: 'Мерзімдер күнтізбесі',
-    timeline: 'Ретімен',
-    timelineEmpty: 'Сақталған мерзімдер әзірге жоқ.',
-    quick: { city: 'Менің 3D қалам', events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
-    reminders: 'Поштаға еске салу — тіркеу аяқталуына 7 күн және 1 күн қалғанда.',
+    quick: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', propose: 'Іс-шара ұсыну', parent: 'Ата-анаға код' },
+    reminders: 'Еске салулар поштаға тіркеу аяқталуына 7 күн және 1 күн қалғанда келеді.',
     setup: 'Баптау',
-    prev: 'Алдыңғы ай',
-    nextMonth: 'Келесі ай',
-    weekdays: ['Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сн', 'Жс'],
   },
   en: {
     hello: (name) => `Hi, ${name}`,
-    search: 'Olympiad, contest, organiser',
     nearest: 'Nearest deadline',
     nearestOpen: 'Nearest deadline in events',
-    until: (date) => `by ${date}`,
-    daysWord: (n) => (n === 1 ? 'day' : 'days'),
     apply: 'Apply on the website',
     save: 'Save it',
-    already: 'Already applied?',
-    mark: 'Mark it',
+    already: 'Already applied',
     confirmTitle: 'Have you already sent the application?',
     confirmText: 'We’ll mark it “Applied” and stop reminders for this event. Made a mistake? You can undo.',
     yes: 'Yes, applied',
     notYet: 'Not yet',
-    appliedTitle: (title) => `${title} — moved to “Applied”`,
+    appliedTitle: (title) => `${title} moved to “Applied”`,
     appliedText: 'Reminders for this event are off',
     undo: (n) => `Undo · ${n}s`,
-    next: (title, days) => `Next: ${title} — in ${days} ${days === 1 ? 'day' : 'days'}`,
+    next: (title, days) => `Next deadline ${days === 0 ? 'today' : `in ${days} ${days === 1 ? 'day' : 'days'}`}: ${title}`,
     noDeadlineTitle: 'No open registrations right now',
-    noDeadlineText: 'New olympiads and contests will show up in events — save them and their deadlines will appear here.',
+    noDeadlineText: 'New olympiads and contests will show up in events. Save them and their deadlines will appear here.',
     openEvents: 'Open events',
+    openEvent: 'Open the event',
+    weekTitle: 'This week',
     week: (n) => `${n === 1 ? 'registration closes' : 'registrations close'} this week`,
-    weekEmpty: 'No deadlines this week — time to prepare.',
+    weekDates: (n) => `${n === 1 ? 'date' : 'dates'} this week`,
+    eventDay: 'event day',
+    weekEmpty: 'No deadlines, so there is time to prepare.',
     weekLater: (n) => `${n} more later`,
     myEvents: 'My events',
-    all: (n) => `All ${n}`,
+    all: () => 'All events',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
+    tabs: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
     emptyColumn: {
-      saved: 'Save events from the list with the star',
+      saved: 'Save events from the list with the bookmark',
       applied: 'Events land here once you mark the application',
       participated: 'Events you took part in will be here',
     },
-    myEmpty: 'Save olympiads and contests from events — their deadlines will show up here.',
-    hint: 'Applied? Mark it and reminders for that event stop.',
+    myEmptyTitle: 'Your deadlines will live here',
+    myEmpty: 'Save an olympiad or a contest and we will remind you about the application a week and a day before.',
+    hints: {
+      saved: 'Applied? Mark it and reminders for that event stop.',
+      applied: 'The day after the event we’ll ask if you took part.',
+      participated: 'A confirmed result becomes a building in your city.',
+    },
+    addResult: 'Add my result',
+    result: { pending: 'Result under review', rejected: 'Fix my result' },
     forYou: 'For you',
     forYouSub: (grade, interests) => [grade ? `Grade ${grade}` : null, interests].filter(Boolean).join(' · '),
     more: (n) => `${n} more`,
     forYouEmpty: 'Everything that fits is already on your list.',
     fresh: 'New in events',
     freshSub: (n) => `this week · ${n}`,
-    freshEmpty: 'No new events this week.',
-    calendar: 'Deadline calendar',
-    timeline: 'In order',
-    timelineEmpty: 'No saved deadlines yet.',
-    quick: { city: 'My 3D city', events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
-    reminders: 'Email reminders — 7 days and 1 day before registration closes.',
+    quick: { events: 'Events', archive: 'Task archive', propose: 'Suggest an event', parent: 'Code for a parent' },
+    reminders: 'Reminders come by email a week and a day before registration closes.',
     setup: 'Settings',
-    prev: 'Previous month',
-    nextMonth: 'Next month',
-    weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
   },
 };
 
 type T = (typeof TEXT)['ru'];
-
-const locale = (lang: Language) => (lang === 'kk' ? 'kk-KZ' : lang === 'en' ? 'en-GB' : 'ru-RU');
-
-const running = (event: SchoolEvent) => {
-  const status = eventStatus(event);
-  return status === 'open' || status === 'closing-soon';
-};
 
 /** ГГГГ-ММ-ДД ± n дней, без часовых поясов. */
 function shiftIso(iso: string, days: number): string {
@@ -268,25 +283,36 @@ export function MyPath() {
   const lang = state.language;
   const t = TEXT[lang];
   const { profile } = useSchoolAuth();
-  const events = usePublishedEvents();
-  const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
+  const student = profile?.role === 'student';
+  const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
+  const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
+  const picks = useTeacherPicks(events);
+  const { city, returned, settled: cityKnown, markSeen } = useMyCity();
   const today = almatyDateIso();
+
+  /*
+    Просьбы о школе и согласии стоят над главной карточкой. Пока не известно,
+    нужны ли они, страница держит заглушку: иначе карточка уезжала вниз из-под
+    пальца. Дольше полутора секунд их не ждём.
+  */
+  const [schoolKnown, setSchoolKnown] = useState(false);
+  const [consentNeeded, setConsentNeeded] = useState<boolean | null>(null);
+  const [waited, setWaited] = useState(false);
+  const knowSchool = useCallback(() => setSchoolKnown(true), []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const failed = eventsFailed || savesFailed;
+  const ready = events !== null && savedIds !== null && ((schoolKnown && consentNeeded !== null && picks !== null && cityKnown) || waited);
 
   const firstName = (profile?.name ?? '').split(' ')[0] || '';
   const grade = profile?.role === 'student' ? profile.grade : null;
   const interests = (profile?.interests ?? [])
-    .map((id) => INTERESTS.find((item) => item.id === id)?.title)
-    .filter(Boolean)
+    .map((id) => interestLabel(id, lang))
     .slice(0, 3)
     .join(', ')
     .toLocaleLowerCase();
-
-  const dateLine = new Intl.DateTimeFormat(locale(lang), {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'Asia/Almaty',
-  }).format(new Date());
 
   const all = useMemo(() => events ?? [], [events]);
   /*
@@ -298,163 +324,215 @@ export function MyPath() {
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const saved = all.filter((event) => savedIds?.has(event.id));
   const statusOf = (event: SchoolEvent): SaveStatus => statuses?.get(event.id) ?? 'saved';
+  const dateOf = (event: SchoolEvent) => keyDate(event, statusOf(event) !== 'saved');
 
-  // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — в афише.
-  const pending = saved.filter((event) => running(event) && statusOf(event) === 'saved').sort(byDeadline);
-  const openAll = all.filter(running).sort(byDeadline);
+  // Ближайший — среди сохранённых, по которым заявка ещё не подана; иначе — среди советов учителя; иначе — в афише.
+  const pending = saved.filter((event) => isRunning(event) && statusOf(event) === 'saved').sort(byDeadline);
+  const openAll = all.filter(isRunning).sort(byDeadline);
   const pinned = pinnedId ? all.find((event) => event.id === pinnedId) ?? null : null;
-  const hero = pinned ?? pending[0] ?? openAll.find((event) => !savedIds?.has(event.id)) ?? null;
+  const advised = (picks ?? []).map((pick) => pick.event).filter((event) => isRunning(event) && !savedIds?.has(event.id)).sort(byDeadline);
+  const hero = pinned ?? pending[0] ?? advised[0] ?? openAll.find((event) => !savedIds?.has(event.id) && fitsGrade(event, grade)) ?? null;
+  const heroPick = picks?.find((pick) => pick.eventId === hero?.id) ?? null;
   const heroSaved = !!hero && (hero.id === pinnedId || pending[0]?.id === hero.id);
   const heroNext = pending.find((event) => event.id !== hero?.id) ?? null;
 
-  // Неделя: сохранённые сроки на 7 дней вперёд.
+  // Чего ждать: сроки неподанных заявок и дни событий, на которые заявка уже подана.
   const weekEnd = shiftIso(today, 6);
-  const mineRunning = saved.filter(running).sort(byDeadline);
-  const thisWeek = mineRunning.filter((event) => event.registrationDeadline <= weekEnd);
+  const dates: OwnDate[] = saved
+    .map((event) => ({ event, key: dateOf(event) }))
+    .filter(({ key }) => key.ahead)
+    .sort((a, b) => byKeyDate(a.key, b.key));
+  const thisWeek = dates.filter(({ key }) => key.date <= weekEnd);
 
-  const fitsGrade = (event: SchoolEvent) =>
-    !grade || event.grades.length === 0 || event.grades.includes(grade as SchoolEvent['grades'][number]);
-  const forYou = openAll.filter((event) => !savedIds?.has(event.id) && fitsGrade(event));
+  // Сначала по интересам, потом общие, потом остальные: на первом входе обещали именно это.
+  const forYou = rankEvents(all, grade, profile?.interests ?? []).filter(
+    (event) => !savedIds?.has(event.id) && !picks?.some((pick) => pick.eventId === event.id),
+  );
   const weekAgo = shiftIso(today, -7);
   const fresh = openAll
     .filter((event) => (event.createdAt ?? '').slice(0, 10) >= weekAgo)
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 
+  /*
+    Над главной карточкой стоит не больше одной просьбы: согласие родителя, потом
+    результат, который вернули, потом «Участие было?». Остальное ждёт под ней.
+    Выросшее здание — новость, а не просьба: на телефоне оно встаёт первым.
+  */
+  const grown = Boolean(city?.grown.length);
+  const ask = (
+    <>
+      <ResultReturned result={returned} onSeen={markSeen} className="mt-5" />
+      {!returned && <AskTookPart events={saved} statusOf={statusOf} onYes={(id) => void setStatus(id, 'participated')} className="mt-5" />}
+    </>
+  );
+  const askBelow = Boolean(consentNeeded) || grown;
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm text-ink-3 first-letter:uppercase">{dateLine}</p>
-          <h1 className="mt-0.5 text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[30px]">
-            {t.hello(firstName)}
-          </h1>
+    <div className="mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:py-10">
+      <HomeHeader title={t.hello(firstName)} lang={lang} />
+
+      <div hidden={!ready && !failed}>
+        <SchoolPrompt onSettled={knowSchool} />
+        <ConsentPrompt onSettled={setConsentNeeded} />
+      </div>
+
+      {failed ? (
+        // Пустой список при сбое сети выглядел бы как «ничего не сохранено».
+        <div className="mt-6">
+          <LoadFailed
+            onRetry={() => {
+              if (eventsFailed) retryEvents();
+              if (savesFailed) retrySaves();
+            }}
+          />
         </div>
-        <Link
-          href="/events?focus=search"
-          className="hidden h-10 w-72 items-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-3 text-sm text-ink-3 transition-colors lg:flex hover:bg-line"
-        >
-          <Icon name="search" size={16} />
-          {t.search}
-        </Link>
-      </header>
-
-      <SchoolPrompt />
-      <ConsentPrompt />
-
-      {events === null ? (
-        <div className="mt-5 space-y-4">
-          <Skeleton className="h-56 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-40 w-full" />
+      ) : !ready ? (
+        <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+          <Skeleton className="h-80 w-full !rounded-[28px]" />
+          <Skeleton className="h-80 w-full !rounded-[28px]" />
         </div>
       ) : (
-        <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start lg:gap-5">
-          <div className="min-w-0 space-y-7">
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-              <DeadlineHero
+        <>
+          {!askBelow && ask}
+          <div className={`mt-6 grid grid-cols-1 gap-4 sm:gap-5 ${student ? 'lg:grid-cols-[1.55fr_1fr]' : ''}`}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
                 key={hero?.id ?? 'none'}
-                event={hero}
-                saved={heroSaved}
-                next={heroNext}
-                lang={lang}
-                t={t}
-                onSave={() => hero && void toggle(hero.id)}
-                onApplied={(id) => {
-                  setPinnedId(id);
-                  setStatus(id, 'applied');
-                }}
-                onUndo={(id) => {
-                  setPinnedId(null);
-                  setStatus(id, 'saved');
-                }}
-                onSettled={() => setPinnedId(null)}
-              />
-              <WeekCard events={thisWeek} later={mineRunning.length - thisWeek.length} lang={lang} t={t} today={today} statusOf={statusOf} />
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12, transition: { duration: 0.18 } }}
+                transition={ENTER}
+                className="min-w-0"
+              >
+                <DeadlineHero
+                  event={hero}
+                  saved={heroSaved}
+                  pick={heroPick}
+                  next={heroNext}
+                  lang={lang}
+                  t={t}
+                  onSave={() => hero && void toggle(hero.id)}
+                  onApplied={(id) => {
+                    setPinnedId(id);
+                    setStatus(id, 'applied');
+                  }}
+                  onUndo={(id) => {
+                    setPinnedId(null);
+                    setStatus(id, 'saved');
+                  }}
+                  onSettled={() => setPinnedId(null)}
+                />
+              </motion.div>
+            </AnimatePresence>
+            {/* Совет учителя важнее города, поэтому на телефоне он выше. На компьютере стоит под обеими карточками. */}
+            <TeacherPicks
+              picks={picks?.filter((pick) => pick !== heroPick) ?? null}
+              lang={lang}
+              className="max-lg:mb-5 max-lg:mt-6 lg:order-last lg:col-span-2 lg:mt-5"
+            />
+            {student && <MyCityCard lang={lang} city={city} settled={cityKnown} onSeen={markSeen} className={grown ? 'max-lg:order-first' : ''} />}
+          </div>
+          {askBelow && ask}
+
+          <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
+            <div className="min-w-0 space-y-12">
+              <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
+
+              <section>
+                <SectionHead
+                  title={t.forYou}
+                  sub={t.forYouSub(grade, interests)}
+                  link={
+                    forYou.length > 3
+                      ? {
+                          href: '/events',
+                          label: (
+                            <>
+                              <span className="sm:max-xl:hidden">{t.more(forYou.length - 3)}</span>
+                              <span className="hidden sm:max-xl:inline">{forYou.length > 4 ? t.more(forYou.length - 4) : t.quick.events}</span>
+                            </>
+                          ),
+                        }
+                      : undefined
+                  }
+                />
+                {forYou.length === 0 ? (
+                  <p className="text-[15px] text-ink-3">{t.forYouEmpty}</p>
+                ) : (
+                  <div className="aj-rail -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 xl:grid-cols-3">
+                    {/* Четвёртая карточка закрывает пустое место, когда они стоят по две в ряд. */}
+                    {forYou.slice(0, 4).map((event, index) => (
+                      <Reveal
+                        key={event.id}
+                        index={index}
+                        className={`w-[270px] shrink-0 snap-start sm:w-auto ${index === 3 ? 'hidden sm:max-xl:block' : ''}`}
+                      >
+                        <EventCard
+                          event={event}
+                          lang={lang}
+                          variant="card"
+                          morph
+                          saved={savedIds ? savedIds.has(event.id) : null}
+                          onToggleSave={() => void toggle(event.id)}
+                        />
+                      </Reveal>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {fresh.length > 0 && (
+                <section>
+                  <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {fresh.slice(0, 4).map((event, index) => (
+                      <Reveal key={event.id} index={index % 2}>
+                        <EventMini event={event} lang={lang} />
+                      </Reveal>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
 
-            <TeacherPicks events={all} lang={lang} />
-
-            <MyEvents saved={saved} statusOf={statusOf} lang={lang} t={t} />
-
-            <section>
-              <SectionHead
-                title={t.forYou}
-                sub={t.forYouSub(grade, interests)}
-                link={forYou.length > 3 ? { href: '/events', label: t.more(forYou.length - 3) } : undefined}
+            <aside className="space-y-4 lg:sticky lg:top-[92px]">
+              <WeekCard dates={thisWeek} later={dates.length - thisWeek.length} lang={lang} t={t} today={today} />
+              <div className="hidden lg:block">
+                <DeadlineCalendar events={dates.map(({ event }) => event)} dateOf={dateOf} />
+              </div>
+              <QuickTiles
+                items={[
+                  { href: '/events', label: t.quick.events, icon: 'calendar' },
+                  { href: '/archive', label: t.quick.archive, icon: 'folder' },
+                  { href: '/events/new', label: t.quick.propose, icon: 'plus' },
+                  { href: '/settings/family', label: t.quick.parent, icon: 'key' },
+                ]}
               />
-              {forYou.length === 0 ? (
-                <p className="text-sm text-ink-3">{t.forYouEmpty}</p>
-              ) : (
-                <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-                  {forYou.slice(0, 3).map((event) => (
-                    <div key={event.id} className="w-[244px] shrink-0 snap-start sm:w-auto">
-                      <EventCard
-                        event={event}
-                        lang={lang}
-                        variant="card"
-                        saved={savedIds ? savedIds.has(event.id) : null}
-                        onToggleSave={() => void toggle(event.id)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section>
-              <SectionHead title={t.fresh} sub={t.freshSub(fresh.length)} link={{ href: '/events', label: t.quick.events }} />
-              {fresh.length === 0 ? (
-                <p className="text-sm text-ink-3">{t.freshEmpty}</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {fresh.slice(0, 4).map((event) => (
-                    <MiniRow key={event.id} event={event} lang={lang} t={t} />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <QuickActions t={t} role={profile?.role} className="lg:hidden" />
+              <p className="flex gap-2.5 px-2 text-[13px] leading-relaxed text-ink-3">
+                <Icon name="bell" size={16} className="mt-0.5 shrink-0" />
+                <span>
+                  {t.reminders}{' '}
+                  <Link href="/settings/notifications" className="tap inline-block font-semibold text-brand-ink hover:underline">
+                    {t.setup}
+                  </Link>
+                </span>
+              </p>
+            </aside>
           </div>
-
-          <aside className="mt-7 hidden space-y-4 lg:sticky lg:top-6 lg:mt-0 lg:block">
-            <MonthCalendar events={mineRunning} lang={lang} t={t} today={today} />
-            <QuickActions t={t} role={profile?.role} />
-            <p className="flex gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-xs leading-relaxed text-ink-3">
-              <Icon name="bell" size={15} className="mt-px shrink-0" />
-              <span>
-                {t.reminders}{' '}
-                <Link href="/settings" className="font-semibold text-brand-ink hover:underline">
-                  {t.setup}
-                </Link>
-              </span>
-            </p>
-          </aside>
-        </div>
+        </>
       )}
     </div>
   );
+}
+
+/** Дата, которую ученику важно помнить: срок заявки или день события. */
+interface OwnDate {
+  event: SchoolEvent;
+  key: KeyDate;
 }
 
 function byDeadline(a: SchoolEvent, b: SchoolEvent) {
   return a.registrationDeadline.localeCompare(b.registrationDeadline);
-}
-
-function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: string } }) {
-  return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="min-w-0 text-lg font-semibold text-ink-900">
-        {title}
-        {sub && <span className="ml-2 text-sm font-normal text-ink-3">{sub}</span>}
-      </h2>
-      {link && (
-        <Link href={link.href} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
-          {link.label}
-          <Icon name="arrow-right" size={14} />
-        </Link>
-      )}
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -464,6 +542,7 @@ function SectionHead({ title, sub, link }: { title: string; sub?: string; link?:
 function DeadlineHero({
   event,
   saved,
+  pick,
   next,
   lang,
   t,
@@ -474,6 +553,8 @@ function DeadlineHero({
 }: {
   event: SchoolEvent | null;
   saved: boolean;
+  /** Это событие советует учитель. */
+  pick: TeacherPick | null;
   next: SchoolEvent | null;
   lang: Language;
   t: T;
@@ -485,6 +566,7 @@ function DeadlineHero({
 }) {
   const [step, setStep] = useState<'idle' | 'confirm' | 'done'>('idle');
   const [left, setLeft] = useState(8);
+  const leave = useLeaveToApply();
   // Через ref: новая стрелка onSettled на каждом рендере родителя не должна сбрасывать отсчёт.
   const settledRef = useRef(onSettled);
   useEffect(() => {
@@ -503,164 +585,122 @@ function DeadlineHero({
     return () => clearTimeout(timer);
   }, [step, left]);
 
-  const shell =
-    'relative isolate overflow-hidden rounded-[var(--radius-card)] bg-hero p-5 text-hero-ink shadow-[var(--shadow-2)] sm:p-6';
+  const shell = 'h-full overflow-hidden rounded-[28px] bg-surface';
 
   if (!event) {
     return (
-      <section className={shell}>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">{t.nearest}</p>
-        <h2 className="mt-3 text-xl font-semibold">{t.noDeadlineTitle}</h2>
-        <p className="mt-1.5 max-w-md text-sm text-hero-ink-2">{t.noDeadlineText}</p>
-        <Link
-          href="/events"
-          className="mt-5 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
-        >
-          {t.openEvents}
-          <Icon name="arrow-right" size={16} />
-        </Link>
+      <section className={`${shell} grid sm:grid-cols-[1fr_44%]`}>
+        <div className="flex flex-col items-start justify-center p-6 sm:p-8">
+          <h2 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.03em] text-ink">{t.noDeadlineTitle}</h2>
+          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-2">{t.noDeadlineText}</p>
+          <ButtonLink href="/events" className="mt-6">
+            {t.openEvents}
+            <Icon name="arrow-right" size={17} />
+          </ButtonLink>
+        </div>
+        <CityArt shot="d02" className="order-first h-44 sm:order-none sm:h-full" />
       </section>
     );
   }
 
-  const days = daysLeftUntil(event.registrationDeadline);
   const url = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
-  const meta = [event.organizer, event.online ? null : event.location, gradesLabel(event.grades, lang === 'en' ? 'gr.' : 'кл')]
+  const meta = [event.organizer, event.online ? null : event.location, gradesLabel(event.grades, lang === 'en' ? 'gr.' : lang === 'kk' ? 'сын' : 'кл')]
     .filter(Boolean)
     .join(' · ');
 
-  if (step === 'done') {
-    return (
-      <section className={shell}>
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#4ccfa0]">
-          <Icon name="check" size={14} />
-          {t.steps.applied}
-        </p>
-        <div className="mt-3 flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4ccfa0]/15 text-[#4ccfa0]">
-            <Icon name="check" size={22} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-snug">{t.appliedTitle(event.title)}</h2>
-            <p className="mt-0.5 text-sm text-hero-ink-2">{t.appliedText}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            onUndo(event.id);
-            setStep('idle');
-          }}
-          className="mt-4 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] border border-white/20 px-3.5 text-sm font-semibold hover:bg-white/10"
-        >
-          <Icon name="undo" size={15} />
-          {t.undo(left)}
-        </button>
-        {next && (
-          <p className="mt-4 border-t border-white/10 pt-3 text-xs text-hero-ink-2">
-            {t.next(next.title, daysLeftUntil(next.registrationDeadline))}
-          </p>
-        )}
-      </section>
-    );
-  }
-
   return (
-    <section className={shell}>
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-gold">
-        <Icon name="flame" size={14} />
-        {saved ? t.nearest : t.nearestOpen}
-      </p>
-
-      {step === 'confirm' ? (
-        <>
-          <h2 className="mt-3 text-lg font-semibold leading-snug">{event.title}</h2>
-          <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-            <div className="flex gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold/20 text-gold">
-                <Icon name="info" size={16} />
-              </span>
-              <div>
-                <p className="font-semibold">{t.confirmTitle}</p>
-                <p className="mt-1 text-sm text-hero-ink-2">{t.confirmText}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onApplied(event.id);
-                  setLeft(8);
-                  setStep('done');
-                }}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-gold text-sm font-semibold text-[#2a1e04]"
-              >
-                <Icon name="check" size={16} />
-                {t.yes}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep('idle')}
-                className="inline-flex h-10 flex-1 items-center justify-center rounded-[var(--radius-control)] border border-white/20 text-sm font-semibold hover:bg-white/10"
-              >
-                {t.notYet}
-              </button>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="mt-2 flex items-end gap-2">
-            <span className="font-display text-[64px] font-semibold leading-[0.9] tabular-nums text-gold">{days}</span>
-            <span className="pb-1 text-xl font-semibold">{t.daysWord(days)}</span>
-            <span className="pb-1.5 text-sm text-hero-ink-2">{t.until(formatEventDate(event.registrationDeadline, lang))}</span>
-          </div>
-          <Link href={`/events/${event.id}`} className="mt-3 block text-lg font-semibold leading-snug hover:underline">
-            {event.title}
-          </Link>
-          {meta && <p className="mt-1 text-sm text-hero-ink-2">{meta}</p>}
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-            {url ? (
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16] transition-opacity hover:opacity-90"
-              >
-                {t.apply}
-                <Icon name="external" size={15} />
-              </a>
+    <section className={`${shell} grid sm:grid-cols-[1fr_42%]`}>
+      <div className="flex min-w-0 flex-col p-5 sm:p-8">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 18 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -14, transition: { duration: 0.14 } }}
+            transition={ENTER}
+            className="flex flex-1 flex-col"
+          >
+            {step === 'done' ? (
+              <>
+                <span className="grid h-14 w-14 place-items-center rounded-2xl bg-ok-soft text-ok">
+                  <SuccessCheck size={28} />
+                </span>
+                <h2 className="mt-5 text-[22px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[26px]">{t.appliedTitle(event.title)}</h2>
+                <p className="mt-2 text-[15px] text-ink-2">{t.appliedText}</p>
+                <div className="mt-6">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      onUndo(event.id);
+                      setStep('idle');
+                    }}
+                  >
+                    <Icon name="undo" size={16} />
+                    {t.undo(left)}
+                  </Button>
+                </div>
+                {next && <p className="mt-auto pt-5 text-sm text-ink-3">{t.next(next.title, daysLeftUntil(next.registrationDeadline))}</p>}
+              </>
+            ) : step === 'confirm' ? (
+              <>
+                <h2 className="text-[22px] font-extrabold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[26px]">{t.confirmTitle}</h2>
+                <p className="mt-2 text-[15px] font-semibold text-ink-2">{event.title}</p>
+                <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{t.confirmText}</p>
+                <div className="mt-6 flex flex-wrap gap-2.5 max-sm:*:grow">
+                  <Button
+                    size="lg"
+                    onClick={(click) => {
+                      void celebrate(click.currentTarget);
+                      onApplied(event.id);
+                      setLeft(8);
+                      setStep('done');
+                    }}
+                  >
+                    <Icon name="check" size={18} />
+                    {t.yes}
+                  </Button>
+                  <Button size="lg" variant="secondary" onClick={() => setStep('idle')}>
+                    {t.notYet}
+                  </Button>
+                </div>
+              </>
             ) : (
-              <Link
-                href={`/events/${event.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-white px-4 text-sm font-semibold text-[#1e1b16]"
-              >
-                {t.openEvents}
-              </Link>
+              <>
+                <DaysCaption deadline={event.registrationDeadline}>{saved || pick ? t.nearest : t.nearestOpen}</DaysCaption>
+                <BigDays deadline={event.registrationDeadline} lang={lang} />
+                <h2 className="mt-6">
+                  <Link href={`/events/${event.id}`} className="block rounded-[10px] text-[20px] font-extrabold leading-[1.22] tracking-[-0.02em] text-ink outline-none hover:text-brand-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-surface sm:text-[22px]">
+                    {glue(event.title)}
+                  </Link>
+                </h2>
+                {meta && <p className="mt-1.5 text-[15px] text-ink-2">{meta}</p>}
+                {pick && <TeacherNote pick={pick} lang={lang} className="mt-3 text-[15px]" />}
+
+                <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-6 max-sm:*:grow">
+                  <ButtonLink href={url ?? `/events/${event.id}`} external={Boolean(url)} onClick={url ? () => leave(event) : undefined} size="lg">
+                    {url ? t.apply : t.openEvent}
+                    <Icon name={url ? 'external' : 'arrow-right'} size={17} />
+                  </ButtonLink>
+                  {saved ? (
+                    <Button size="lg" variant="ghost" onClick={() => setStep('confirm')} className="!px-4">
+                      <Icon name="check" size={17} />
+                      {t.already}
+                    </Button>
+                  ) : (
+                    <Button size="lg" variant="secondary" onClick={onSave}>
+                      <Icon name="bookmark" size={17} />
+                      {t.save}
+                    </Button>
+                  )}
+                </div>
+              </>
             )}
-            {!saved && (
-              <button
-                type="button"
-                onClick={onSave}
-                className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] border border-white/20 px-4 text-sm font-semibold hover:bg-white/10"
-              >
-                <Icon name="star" size={15} />
-                {t.save}
-              </button>
-            )}
-          </div>
-          {saved && (
-            <p className="mt-4 flex items-center gap-1.5 border-t border-white/10 pt-3 text-sm text-hero-ink-2">
-              <Icon name="check" size={14} />
-              {t.already}{' '}
-              <button type="button" onClick={() => setStep('confirm')} className="font-semibold text-hero-ink underline underline-offset-2">
-                {t.mark}
-              </button>
-            </p>
-          )}
-        </>
-      )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <Link href={`/events/${event.id}`} tabIndex={-1} aria-hidden className="aj-card order-first block p-2.5 pb-0 hover:!translate-y-0 hover:!shadow-none sm:order-none sm:p-3 sm:pl-0">
+        <EventCover event={event} className="h-44 rounded-[20px] sm:h-full" />
+      </Link>
     </section>
   );
 }
@@ -669,66 +709,63 @@ function DeadlineHero({
 /*  Неделя                                                             */
 /* ------------------------------------------------------------------ */
 
-function WeekCard({
-  events,
-  later,
-  lang,
-  t,
-  today,
-  statusOf,
-}: {
-  events: SchoolEvent[];
-  later: number;
-  lang: Language;
-  t: T;
-  today: string;
-  statusOf: (event: SchoolEvent) => SaveStatus;
-}) {
+function WeekCard({ dates, later, lang, t, today }: { dates: OwnDate[]; later: number; lang: Language; t: T; today: string }) {
   const days = Array.from({ length: 7 }, (_, i) => shiftIso(today, i));
-  const fmtDay = new Intl.DateTimeFormat(locale(lang), { weekday: 'short', timeZone: 'UTC' });
+  const fmtDay = dateFormat(lang, { weekday: 'short', timeZone: 'UTC' });
+  const weekday = (iso: string) => fmtDay.format(new Date(`${iso}T00:00:00Z`)).replace('.', '');
   return (
-    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-4">
-      <div className="flex items-center gap-3">
-        <span className="font-display text-[34px] font-semibold leading-none text-ink-900">{events.length}</span>
-        <p className="text-sm leading-snug text-ink-2">{t.week(events.length)}</p>
-      </div>
+    <section className="flex flex-col rounded-[var(--radius-card)] bg-surface p-5">
+      {dates.length > 0 ? (
+        <div className="flex items-center gap-3">
+          <span className="font-display text-[44px] font-extrabold leading-none tracking-[-0.04em] text-ink">{dates.length}</span>
+          <h2 className="text-[15px] font-semibold leading-snug text-ink-2">{(dates.some(({ key }) => key.kind === 'start') ? t.weekDates : t.week)(dates.length)}</h2>
+        </div>
+      ) : (
+        <div>
+          <h2 className="text-[17px] font-bold text-ink">{t.weekTitle}</h2>
+          <p className="mt-0.5 text-[15px] text-ink-3">{t.weekEmpty}</p>
+        </div>
+      )}
 
-      {/* Полоска из 7 дней: цвет дня — срочность. */}
-      <div className="mt-3 grid grid-cols-7 gap-1">
+      {/* Полоска из 7 дней: цвет дня — срочность срока, бирюзовый — день события, сегодня обведено. */}
+      <div className="mt-4 grid grid-cols-7 gap-1">
         {days.map((day, index) => {
-          const has = events.filter((event) => event.registrationDeadline === day);
-          const tone = has.length ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : 'text-ink-2';
+          const own = dates.filter(({ key }) => key.date === day);
+          const has = own.length > 0;
+          const due = own.some(({ key }) => key.kind === 'deadline');
+          const tone = due ? (index <= 3 ? 'bg-hot-soft text-hot' : 'bg-gold-soft text-gold-ink') : has ? 'bg-brand-soft text-brand-ink' : index === 0 ? 'bg-surface-2 text-ink' : 'text-ink-3';
           return (
-            <div key={day} className={`flex flex-col items-center rounded-lg py-1.5 ${tone}`}>
-              <span className="text-[10px] capitalize opacity-80">{fmtDay.format(new Date(`${day}T00:00:00Z`)).replace('.', '')}</span>
-              <span className="text-sm font-semibold tabular-nums">{Number(day.slice(8))}</span>
-              <span className={`mt-0.5 h-1 w-1 rounded-full ${has.length ? 'bg-current' : 'bg-transparent'}`} />
+            <div key={day} className={`flex flex-col items-center rounded-[14px] pb-1.5 pt-2 ${tone}`}>
+              <span className="text-[12px] capitalize">{weekday(day)}</span>
+              <span className={`text-[15px] ${has || index === 0 ? 'font-bold' : 'font-medium'}`}>{Number(day.slice(8))}</span>
+              <span className={`mt-1 h-1 w-1 rounded-full ${has ? 'bg-current' : 'bg-transparent'}`} />
             </div>
           );
         })}
       </div>
 
-      {events.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-3">{t.weekEmpty}</p>
-      ) : (
-        <ul className="mt-3 space-y-1.5">
-          {events.slice(0, 4).map((event) => (
+      {dates.length > 0 && (
+        <ul className="-mx-2 mt-3">
+          {dates.slice(0, 4).map(({ event, key: { kind, date } }) => (
             <li key={event.id}>
-              <Link href={`/events/${event.id}`} className="flex items-center gap-2 rounded-lg py-1 text-sm hover:bg-surface-2">
-                <span className="w-14 shrink-0 text-xs font-semibold capitalize text-hot">
-                  {fmtDay.format(new Date(`${event.registrationDeadline}T00:00:00Z`)).replace('.', '')},{' '}
-                  {Number(event.registrationDeadline.slice(8))}
+              <Link
+                href={`/events/${event.id}`}
+                data-press
+                className="flex min-h-11 items-center gap-2.5 rounded-[14px] px-2 text-[15px] outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                <span className={`w-12 shrink-0 text-[14px] font-bold capitalize ${kind === 'start' ? 'text-brand-ink' : days.indexOf(date) <= 3 ? 'text-hot' : 'text-gold-ink'}`}>
+                  {weekday(date)}, {Number(date.slice(8))}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-ink-900">{event.title}</span>
-                {statusOf(event) === 'applied' && (
-                  <span className="shrink-0 rounded-full bg-ok-soft px-1.5 py-0.5 text-[10px] font-semibold text-ok">{t.steps.applied}</span>
-                )}
+                <span className="min-w-0 flex-1 py-1.5">
+                  <span className="block truncate font-medium leading-snug text-ink">{event.title}</span>
+                  {kind === 'start' && <span className="block text-[13px] leading-snug text-ink-3">{t.eventDay}</span>}
+                </span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {later > 0 && <p className="mt-auto pt-3 text-xs text-ink-3">{t.weekLater(later)}</p>}
+      {later > 0 && <p className="mt-3 text-[14px] text-ink-3">{t.weekLater(later)}</p>}
     </section>
   );
 }
@@ -738,7 +775,7 @@ function WeekCard({
 /* ------------------------------------------------------------------ */
 
 const STEPS: { id: SaveStatus; icon: IconName; tone: string }[] = [
-  { id: 'saved', icon: 'star', tone: 'text-brand-ink' },
+  { id: 'saved', icon: 'bookmark', tone: 'text-brand-ink' },
   { id: 'applied', icon: 'check', tone: 'text-ok' },
   { id: 'participated', icon: 'trophy', tone: 'text-gold-ink' },
 ];
@@ -757,216 +794,91 @@ function MyEvents({
   const [tab, setTab] = useState<SaveStatus>('saved');
   const columns = STEPS.map((step) => ({
     ...step,
-    list: saved.filter((event) => statusOf(event) === step.id).sort(byDeadline),
+    list: saved.filter((event) => statusOf(event) === step.id).sort((a, b) => byKeyDate(keyDate(a, step.id !== 'saved'), keyDate(b, step.id !== 'saved'))),
   }));
+  const finished = (event: SchoolEvent) => statusOf(event) === 'participated' && keyDate(event, true).days < 0;
+  const resultOf = useEventResults(saved.some(finished));
+
+  if (saved.length === 0) {
+    return (
+      <section>
+        <SectionHead title={t.myEvents} />
+        <EmptyState
+          icon="bookmark"
+          title={t.myEmptyTitle}
+          description={t.myEmpty}
+          action={
+            <ButtonLink href="/events">
+              {t.openEvents}
+              <Icon name="arrow-right" size={18} />
+            </ButtonLink>
+          }
+        />
+      </section>
+    );
+  }
 
   return (
-    <section>
-      <SectionHead title={t.myEvents} link={saved.length ? { href: '/events', label: t.all(saved.length) } : undefined} />
-      {saved.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] border border-dashed border-line-2 px-5 py-6">
-          <p className="text-sm text-ink-3">{t.myEmpty}</p>
-          <Link href="/events" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-ink hover:underline">
-            {t.openEvents}
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        </div>
-      ) : (
-        <>
-          <div className="mb-3 flex rounded-[10px] bg-surface-2 p-0.5 sm:hidden" role="tablist">
-            {columns.map((column) => (
-              <button
-                key={column.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === column.id}
-                onClick={() => setTab(column.id)}
-                className={`h-9 flex-1 rounded-[8px] text-xs font-semibold ${
-                  tab === column.id ? 'bg-raised text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-3'
-                }`}
-              >
-                {t.steps[column.id]} {column.list.length}
-              </button>
-            ))}
+    <section className="@container">
+      <SectionHead title={t.myEvents} link={{ href: '/events', label: t.all() }} />
+      <Segmented
+        tabs
+        fill
+        size="sm"
+        label={t.myEvents}
+        value={tab}
+        onChange={setTab}
+        options={columns.map((column) => ({ value: column.id, label: t.tabs[column.id], count: column.list.length }))}
+        className="mb-3 @min-[820px]:hidden"
+      />
+      <div className="grid grid-cols-1 gap-4 @min-[820px]:grid-cols-3">
+        {columns.map((column) => (
+          <div key={column.id} className={`min-w-0 rounded-[var(--radius-card)] bg-surface p-3 @min-[820px]:block ${tab === column.id ? 'aj-rise block' : 'hidden'}`}>
+            <p className={`hidden items-center gap-1.5 px-2 pb-3 pt-1.5 text-[15px] font-bold @min-[820px]:flex ${column.tone}`}>
+              <Icon name={column.icon} size={17} />
+              {t.steps[column.id]}
+              <span className="font-semibold text-ink-3">{column.list.length}</span>
+            </p>
+            {column.list.length === 0 ? (
+              <p className="px-2 py-2 text-[14px] leading-relaxed text-ink-3 @min-[820px]:pt-0">{t.emptyColumn[column.id]}</p>
+            ) : (
+              <ul className="grid grid-cols-1 gap-1 @min-[560px]:grid-cols-2 @min-[820px]:grid-cols-1">
+                {column.list.map((event) => (
+                  <motion.li key={event.id} layout="position" transition={ENTER} className="min-w-0">
+                    <EventMini event={event} lang={lang} status={column.id} flat />
+                    {resultOf && finished(event) && <ResultLink event={event} result={resultOf(event)} t={t} />}
+                  </motion.li>
+                ))}
+              </ul>
+            )}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {columns.map((column) => (
-              <div
-                key={column.id}
-                className={`rounded-[var(--radius-card)] bg-surface-2/70 p-2 sm:block ${tab === column.id ? 'block' : 'hidden'}`}
-              >
-                <p className={`hidden items-center gap-1.5 px-1.5 pb-2 pt-1 text-xs font-semibold sm:flex ${column.tone}`}>
-                  <Icon name={column.icon} size={13} />
-                  {t.steps[column.id]}
-                  <span className="text-ink-3">{column.list.length}</span>
-                </p>
-                {column.list.length === 0 ? (
-                  <p className="px-2 py-3 text-xs text-ink-3">{t.emptyColumn[column.id]}</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {column.list.map((event) => (
-                      <li key={event.id}>
-                        <MiniRow event={event} lang={lang} t={t} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-3">
-            <Icon name="info" size={13} />
-            {t.hint}
-          </p>
-        </>
-      )}
+        ))}
+      </div>
+      {/* На телефоне подсказка про открытую вкладку, в три колонки хватает первой. Под пустым списком свой текст. */}
+      {columns.map(({ id, list }) => (
+        <p
+          key={id}
+          className={`mt-3 gap-2 text-[14px] leading-snug text-ink-3 ${tab === id && list.length > 0 ? 'flex' : 'hidden'} ${id === 'saved' && list.length > 0 ? '@min-[820px]:flex' : '@min-[820px]:hidden'}`}
+        >
+          <Icon name="info" size={17} className="mt-px shrink-0" />
+          {t.hints[id]}
+        </p>
+      ))}
     </section>
   );
 }
 
-function MiniRow({ event, lang }: { event: SchoolEvent; lang: Language; t: T }) {
-  const status = eventStatus(event);
-  const isRunning = status === 'open' || status === 'closing-soon';
+/** Следующий шаг после участия. Подтверждённый результат уже стоит в городе, напоминать о нём незачем. */
+function ResultLink({ event, result, t }: { event: SchoolEvent; result: { id: string; status: AchievementStatus } | null; t: T }) {
+  if (result?.status === 'approved') return null;
   return (
     <Link
-      href={`/events/${event.id}`}
-      className="flex items-center gap-2.5 rounded-xl bg-surface-2 p-2 outline-none transition-shadow hover:shadow-[var(--shadow-1)] focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-line"
+      href={!result ? `/city/submit?event=${event.id}` : result.status === 'rejected' ? `/city/submit?fix=${result.id}` : `/city/submit?view=history#entry-${result.id}`}
+      data-press
+      className="-mt-1.5 ml-[88px] inline-flex min-h-10 items-center gap-1.5 rounded-[12px] text-[14px] font-bold text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:min-h-11"
     >
-      <EventCover type={event.type} photo={event.coverUrls?.[0]} iconSize={16} className="h-9 w-9 shrink-0 rounded-[10px]" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-ink-900">{event.title}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-3">
-          <span className="sr-only">{EVENT_KIND[event.type][lang]}</span>
-          {lang === 'kk'
-            ? `${formatShortDate(event.registrationDeadline, lang)} дейін`
-            : `${lang === 'en' ? 'by' : 'до'} ${formatShortDate(event.registrationDeadline, lang)}`}
-          {isRunning && <DaysChip days={daysLeftUntil(event.registrationDeadline)} lang={lang} className="!px-1.5 !py-0 !text-[10px]" />}
-        </span>
-      </span>
+      <Icon name={!result ? 'trophy' : result.status === 'pending' ? 'clock' : 'edit'} size={17} />
+      {result ? t.result[result.status] : t.addResult}
     </Link>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Календарь месяца и лента сроков (ПК)                               */
-/* ------------------------------------------------------------------ */
-
-function MonthCalendar({ events, lang, t, today }: { events: SchoolEvent[]; lang: Language; t: T; today: string }) {
-  const [offset, setOffset] = useState(0);
-  const base = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
-  base.setUTCMonth(base.getUTCMonth() + offset);
-  const year = base.getUTCFullYear();
-  const month = base.getUTCMonth();
-  const title = new Intl.DateTimeFormat(locale(lang), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(base);
-  const lead = (base.getUTCDay() + 6) % 7; // понедельник — первый
-  const cells = Array.from({ length: 42 }, (_, i) => {
-    const date = new Date(Date.UTC(year, month, 1 - lead + i));
-    return date.toISOString().slice(0, 10);
-  });
-  const byDay = new Map<string, SchoolEvent[]>();
-  for (const event of events) byDay.set(event.registrationDeadline, [...(byDay.get(event.registrationDeadline) ?? []), event]);
-  const rows = cells.slice(35).every((day) => Number(day.slice(5, 7)) !== month + 1) ? cells.slice(0, 35) : cells;
-
-  return (
-    <section className="rounded-[var(--radius-card)] bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold capitalize text-ink-900">{title}</h2>
-        <div className="flex gap-1">
-          <button type="button" aria-label={t.prev} onClick={() => setOffset((v) => v - 1)} className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2">
-            <Icon name="chevron-left" size={15} />
-          </button>
-          <button type="button" aria-label={t.nextMonth} onClick={() => setOffset((v) => v + 1)} className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2">
-            <Icon name="chevron-right" size={15} />
-          </button>
-        </div>
-      </div>
-      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-xs">
-        {t.weekdays.map((day) => (
-          <span key={day} className="pb-1 text-[10px] font-semibold text-ink-3">
-            {day}
-          </span>
-        ))}
-        {rows.map((day) => {
-          const inMonth = Number(day.slice(5, 7)) === month + 1;
-          const list = byDay.get(day) ?? [];
-          const days = daysLeftUntil(day, today);
-          const tone = list.length
-            ? days <= 3
-              ? 'bg-hot text-bg font-bold'
-              : 'bg-gold-soft text-gold-ink font-bold'
-            : day === today
-              ? 'ring-1 ring-inset ring-brand text-brand-ink font-semibold'
-              : inMonth
-                ? 'text-ink-2'
-                : 'text-ink-3/50';
-          return (
-            <span key={day} className="flex justify-center" title={list.map((event) => event.title).join('\n') || undefined}>
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full tabular-nums ${tone}`}>{Number(day.slice(8))}</span>
-            </span>
-          );
-        })}
-      </div>
-
-      <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">{t.timeline}</p>
-      {events.length === 0 ? (
-        <p className="mt-2 text-xs text-ink-3">{t.timelineEmpty}</p>
-      ) : (
-        <ol className="mt-2 space-y-2.5 border-l border-line pl-3">
-          {events.slice(0, 5).map((event) => {
-            const days = daysLeftUntil(event.registrationDeadline, today);
-            return (
-              <li key={event.id} className="relative">
-                <span
-                  aria-hidden
-                  className={`absolute -left-[17px] top-1 h-2 w-2 rounded-full ${days <= 3 ? 'bg-hot' : days <= 14 ? 'bg-gold' : 'bg-line-2'}`}
-                />
-                <Link href={`/events/${event.id}`} className="block hover:underline">
-                  <span className="block text-[11px] text-ink-3">
-                    {new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
-                      new Date(`${event.registrationDeadline}T00:00:00Z`),
-                    )}
-                  </span>
-                  <span className="block truncate text-[13px] font-semibold text-ink-900">{event.title}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function QuickActions({ t, role, className = '' }: { t: T; role: string | undefined; className?: string }) {
-  const items: { href: string; label: string; icon: IconName }[] = [
-    { href: '/events', label: t.quick.events, icon: 'calendar' },
-    { href: '/archive', label: t.quick.archive, icon: 'folder' },
-    ...(canPropose(role) ? [{ href: '/events/new', label: t.quick.propose, icon: 'plus' as IconName }] : []),
-    ...(role === 'student' ? [{ href: '/settings/family', label: t.quick.parent, icon: 'key' as IconName }] : []),
-  ];
-  return (
-    <div className={`grid grid-cols-2 gap-2 ${className}`}>
-      {role === 'student' && (
-        <Link
-          href="/city"
-          prefetch={false}
-          className="t-lift col-span-2 flex items-center gap-3 rounded-[var(--radius-card)] bg-brand px-4 py-3.5 text-sm font-bold text-on-brand outline-none hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Icon name="building" size={21} className="text-accent" />
-          {t.quick.city}
-          <Icon name="arrow-right" size={17} className="ml-auto" />
-        </Link>
-      )}
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="flex min-h-[76px] flex-col justify-between gap-2 rounded-[var(--radius-card)] bg-surface p-3 text-sm font-semibold leading-snug text-ink-900 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          <Icon name={item.icon} size={18} className="text-brand-ink" />
-          {item.label}
-        </Link>
-      ))}
-    </div>
   );
 }

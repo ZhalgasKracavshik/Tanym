@@ -1,61 +1,130 @@
 'use client';
 
 /**
- * Кирпичики экранов входа, регистрации и сброса пароля.
+ * Экраны входа, регистрации и сброса пароля.
  *
- * Раньше эти экраны были тёмным стеклянным дизайном поверх WebGL-дыма —
- * ровно тем, что не совпадает со стилем остального сайта: Taным нигде
- * больше не тёмный, у него белые карточки на `--radius-card`,
- * `--shadow-rest` и терракотовый акцент. Теперь форма живёт на такой же
- * белой карточке, а тёмная дымка осталась только в декоративной левой
- * колонке — том же приёме, что уже используется в кабинете и профиле
- * (тёмная панель-акцент внутри светлой страницы).
+ * Слева форма на спокойном фоне, справа живой 3D-город: новичок сразу
+ * видит, что он будет строить. На телефоне город стоит узкой полосой над
+ * формой и не отодвигает поля за экран.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import Link from '@/lib/navigation';
-import { AnimatePresence } from 'framer-motion';
+import { useLang, type Dict } from '@/lib/i18n';
+import { PASSWORD_TEXT, passwordRules, type PasswordRule } from '@/lib/security/password';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { AuthBar } from './AuthBar';
+import { Avatar } from './Avatar';
 import { Icon, type IconName } from './Icon';
-import { Logo } from './Logo';
-import { EASE_OUT, PressButton, Reveal, SuccessCheck, Spinner, motion } from './motion';
-import { LanguageSwitch } from './Switches';
+import { KeptEvent } from './KeptEvent';
+import { PreviewLoginNote } from './PreviewTag';
+import { homeHref } from './nav';
+import { CityArt } from './city/CityArt';
+import { LiveCity } from './city/LiveCity';
+import { Alert, Button, ButtonLink, IconButton } from './ui';
+import { FieldShell } from './ui/fields';
+import { toast } from './ui/Toast';
+
+const TEXT: Dict<{
+  showPassword: string;
+  hidePassword: string;
+  google: string;
+  googleFailed: string;
+  spam: string;
+  resend: string;
+  resendIn: (seconds: number) => string;
+  resent: string;
+  tooOften: string;
+  sendFailed: string;
+  otherEmail: string;
+  signedIn: string;
+  signedInText: string;
+  proceed: string;
+}> = {
+  ru: {
+    showPassword: 'Показать пароль',
+    hidePassword: 'Скрыть пароль',
+    google: 'Продолжить с Google',
+    googleFailed: 'Страница Google не открылась. Попробуйте ещё раз или войдите по почте.',
+    spam: 'Письма нет пару минут? Проверьте «Спам» и «Промоакции».',
+    resend: 'Отправить письмо ещё раз',
+    resendIn: (n) => `Повторно можно через ${n} с`,
+    resent: 'Письмо отправлено ещё раз',
+    tooOften: 'Письма можно отправлять раз в минуту. Подождите немного.',
+    sendFailed: 'Письмо не отправилось. Попробуйте через несколько минут.',
+    otherEmail: 'Указать другую почту',
+    signedIn: 'Вы уже вошли',
+    signedInText: 'На этом устройстве открыт аккаунт:',
+    proceed: 'Продолжить',
+  },
+  kk: {
+    showPassword: 'Құпия сөзді көрсету',
+    hidePassword: 'Құпия сөзді жасыру',
+    google: 'Google арқылы жалғастыру',
+    googleFailed: 'Google беті ашылмады. Қайталап көріңіз немесе пошта арқылы кіріңіз.',
+    spam: 'Бірнеше минуттан кейін де хат жоқ па? «Спам» мен «Промоакциялар» қалтасын қараңыз.',
+    resend: 'Хатты қайта жіберу',
+    resendIn: (n) => `${n} с кейін қайта жіберуге болады`,
+    resent: 'Хат қайта жіберілді',
+    tooOften: 'Хатты минутына бір рет жіберуге болады. Сәл күтіңіз.',
+    sendFailed: 'Хат жіберілмеді. Бірнеше минуттан кейін қайталап көріңіз.',
+    otherEmail: 'Басқа пошта көрсету',
+    signedIn: 'Сіз кіріп қойғансыз',
+    signedInText: 'Бұл құрылғыда мына аккаунт ашық:',
+    proceed: 'Жалғастыру',
+  },
+  en: {
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    google: 'Continue with Google',
+    googleFailed: 'The Google page did not open. Try again or use your email.',
+    spam: 'No email after a couple of minutes? Check Spam and Promotions.',
+    resend: 'Send the email again',
+    resendIn: (n) => `You can resend in ${n}s`,
+    resent: 'Email sent again',
+    tooOften: 'Emails can be sent once a minute. Wait a little.',
+    sendFailed: 'The email was not sent. Try again in a few minutes.',
+    otherEmail: 'Use another email',
+    signedIn: 'You are already logged in',
+    signedInText: 'This account is open on this device:',
+    proceed: 'Continue',
+  },
+};
 
 /* ------------------------------------------------------------------ */
-/*  Оболочка: форма слева, бирюзовая панель с табло сроков справа      */
+/*  Оболочка                                                           */
 /* ------------------------------------------------------------------ */
 
-interface HeroFeature {
-  icon: IconName;
-  text: string;
+/** Город растёт на глазах: один и тот же ракурс, что и на картинке под ним. */
+const CITY_VIEW = { angle: 0.62, incline: 0.5, zoom: 1.7, aim: [0, 3.6, 0] as [number, number, number] };
+const FULL_CITY = [3, 3, 3, 3, 3, 3, 3, 3];
+
+/** Живой город во всю высоту справа от формы. Только широкий экран. */
+export function CityPanel({ children }: { children: ReactNode }) {
+  return (
+    <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
+      <div className="relative isolate flex h-full flex-col justify-start overflow-hidden rounded-[32px] bg-sea p-10 text-ink xl:p-14">
+        <div aria-hidden className="absolute inset-0 -z-10">
+          <CityArt shot="side" className="absolute inset-0" />
+          <LiveCity tiers={FULL_CITY} view={CITY_VIEW} />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,var(--haze),transparent_46%)]" />
+        </div>
+        <div className="max-w-md">{children}</div>
+      </div>
+    </div>
+  );
 }
 
-const heroParent = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.09, delayChildren: 0.1 } },
-};
-const heroChild = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: EASE_OUT },
-};
+export function PanelTitle({ children }: { children: ReactNode }) {
+  return <p className="aj-rise font-display text-[clamp(34px,3.1vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-balance">{children}</p>;
+}
 
-/**
- * Живой фон правой панели: лаймовые пятна медленно плывут по чернильному
- * полю, сверху зернистая текстура. Ни данных, ни картинок, ни видеофайла:
- * панель не устаревает и не весит ничего. Раньше здесь был список сроков
- * с выдуманными событиями, он устаревал и путал.
- *
- * Пятна двигаются только transform (кривые и длительности в globals.css,
- * классы t-blob-*), при «уменьшить движение» стоят на месте.
- */
-function GrainField() {
+export function PanelText({ children }: { children: ReactNode }) {
   return (
-    <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-[#0b0b0d]">
-      <span className="t-blob t-blob-a absolute -right-[18%] -top-[12%] h-[70%] w-[80%] rounded-full bg-[#ff7a1a]" />
-      <span className="t-blob t-blob-b absolute -bottom-[22%] -left-[20%] h-[65%] w-[75%] rounded-full bg-[#ff3d00]" />
-      <span className="t-blob t-blob-c absolute bottom-[18%] right-[8%] h-[34%] w-[40%] rounded-full bg-[#ffd60a]" />
-      <span className="t-grain absolute inset-0" />
-    </div>
+    <p className="aj-rise mt-4 max-w-[38ch] text-[17px] font-medium leading-relaxed text-ink" style={{ '--i': 1 } as React.CSSProperties}>
+      {children}
+    </p>
   );
 }
 
@@ -69,121 +138,52 @@ export function AuthShell({
   footer,
 }: {
   heroTitle: string;
-  /** Необязателен: список фактов о продукте иногда достаточен сам по себе. */
   heroText?: string;
-  heroFeatures?: HeroFeature[];
+  heroFeatures?: { icon: IconName; text: string }[];
   title: string;
-  subtitle: string;
+  subtitle: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   return (
     // div, а не main: AppShell уже оборачивает бесшовные маршруты в свой <main>.
-    <div className="flex min-h-screen w-full bg-bg lg:h-screen">
-      {/* --- Форма --- */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-        <div className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-8">
-          <Link href="/" className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-            <Logo size={26} className="text-ink-900" />
-          </Link>
-          <LanguageSwitch className="w-40" />
+    <div className="flex min-h-dvh w-full bg-bg lg:h-dvh">
+      <div className="flex min-w-0 flex-1 flex-col lg:overflow-y-auto">
+        <AuthBar />
+        <div className="px-4 pt-3 sm:px-8 lg:hidden">
+          <CityArt shot="wide" className="h-28 w-full rounded-[24px] sm:h-40" priority />
         </div>
-        {/* items-center-safe: длинная форма регистрации доскролливается до заголовка. */}
-        <div className="flex flex-1 items-center-safe justify-center px-5 py-10 sm:px-8">
-          <Reveal immediate className="w-full max-w-[400px]">
-            <h1 className="text-[32px] font-extrabold leading-tight text-ink-900">{title}</h1>
-            <p className="mt-1.5 text-[15px] text-ink-3">{subtitle}</p>
-            <div className="mt-7">{children}</div>
-            {footer && <p className="mt-6 text-center text-sm text-ink-3">{footer}</p>}
-          </Reveal>
+        {/* На телефоне сразу под картинкой, иначе короткая форма висит посреди пустоты.
+            items-center-safe: длинная форма доскролливается до заголовка. */}
+        <div className="flex flex-1 items-start justify-center px-4 py-7 sm:px-8 lg:items-center-safe lg:py-10">
+          <div className="aj-rise w-full max-w-[420px]">
+            <h1 className="text-[36px] leading-[1.05] text-ink sm:text-[44px]">{title}</h1>
+            <p className="mt-2.5 text-pretty text-[16px] leading-relaxed text-ink-2">{subtitle}</p>
+            <KeptEvent />
+            <div className="mt-6">{children}</div>
+            {footer && <div className="mt-5 text-center text-[15px] text-ink-2">{footer}</div>}
+          </div>
         </div>
       </div>
 
-      {/* --- Живая панель (ПК) --- */}
-      <div className="hidden w-[46%] max-w-[680px] shrink-0 p-3 lg:block">
-        <div className="relative isolate flex h-full flex-col justify-end overflow-hidden rounded-[28px] p-10 text-white xl:p-14">
-          <GrainField />
-          <motion.div variants={heroParent} initial="hidden" animate="show" className="max-w-md">
-            <motion.h2
-              variants={heroChild}
-              className="font-display text-[clamp(34px,3.1vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em] text-balance"
-            >
-              {heroTitle}
-            </motion.h2>
-            {heroText && (
-              <motion.p variants={heroChild} className="mt-4 text-[16px] leading-relaxed text-white/80">
-                {heroText}
-              </motion.p>
-            )}
-            {heroFeatures && (
-              <ul className="mt-8 flex flex-wrap gap-2">
-                {heroFeatures.map((feature) => (
-                  <motion.li
-                    key={feature.text}
-                    variants={heroChild}
-                    className="inline-flex items-center gap-2 rounded-full bg-black/35 px-3.5 py-2 text-[13.5px] font-medium text-white backdrop-blur-md"
-                  >
-                    <Icon name={feature.icon} size={15} className="shrink-0 text-[#ff7a1a]" />
-                    {feature.text}
-                  </motion.li>
-                ))}
-              </ul>
-            )}
-          </motion.div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Переключатель из двух вариантов вместо нативного `<select>`.
- *
- * Роль — не поле ввода, а решение из ровно двух вариантов, и нативный
- * список с плавающей подписью выглядел как обычное текстовое поле: подпись
- * «Я» из одной буквы зависала над значением почти без связи с ним, а сам
- * факт выбора терялся за выпадающим списком. Две видимые кнопки читаются
- * как переключатель сразу, без разворачивания.
- */
-export function SegmentedToggle<T extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: string; icon: IconName }[];
-}) {
-  const groupId = useId();
-  return (
-    <div>
-      <span id={groupId} className="text-sm font-medium text-ink-700">
-        {label}
-      </span>
-      <div role="radiogroup" aria-labelledby={groupId} className="mt-2 grid grid-cols-2 gap-2.5">
-        {options.map((option) => {
-          const active = option.value === value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onChange(option.value)}
-              className={`flex items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 py-3 text-sm font-semibold outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                active
-                  ? 'border-line-2 bg-marker text-on-marker'
-                  : 'border-ink-300 text-ink-500 hover:border-ink-3'
-              }`}
-            >
-              <Icon name={option.icon} size={16} className={active ? 'text-on-marker' : 'text-ink-400'} />
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
+      <CityPanel>
+        <PanelTitle>{heroTitle}</PanelTitle>
+        {heroText && <PanelText>{heroText}</PanelText>}
+        {heroFeatures && (
+          <ul className="mt-8 flex flex-wrap gap-2">
+            {heroFeatures.map((feature, index) => (
+              <li
+                key={feature.text}
+                style={{ '--i': index + 1 } as React.CSSProperties}
+                className="aj-rise inline-flex items-center gap-2 rounded-full bg-glass px-4 py-2.5 text-[14px] font-semibold text-ink backdrop-blur-md"
+              >
+                <Icon name={feature.icon} size={16} className="text-brand-ink" />
+                {feature.text}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CityPanel>
     </div>
   );
 }
@@ -192,209 +192,92 @@ export function SegmentedToggle<T extends string>({
 /*  Поля                                                               */
 /* ------------------------------------------------------------------ */
 
-/**
- * Держит последний непустой текст ошибки.
- *
- * Нужен ради самого перехода: `.t-error-msg` тает по `opacity` 220 мс, а
- * если текст убрать из React в тот же момент, что и класс `is-error`,
- * сообщение исчезнет мгновенно и будет таять уже пустая строка — на
- * глаз это читалось бы как «текст оборвался», а не «сообщение аккуратно ушло».
- *
- * setState вызывается прямо в теле рендера, а не в эффекте: это тот самый
- * официально одобренный React случай «подстроить состояние под новый
- * проп» (сравнение с предыдущим значением перед вызовом не даёт уйти в
- * бесконечный цикл). Через эффект пришлось бы ждать лишний кадр после
- * покраски — сообщение на мгновение показывало бы старый текст, прежде
- * чем эффект успевал его обновить.
- */
-function useStickyMessage(value?: string): string | undefined {
-  const [sticky, setSticky] = useState(value);
-  if (value && value !== sticky) setSticky(value);
-  return sticky;
-}
-
-/**
- * Запускает встряску поля заново на каждую новую попытку отправки.
- *
- * `shakeKey` — счётчик, который растёт при каждом submit(), а не только
- * при неудачном: поле само решает, трясти ли себя, глядя на `error` в
- * момент изменения счётчика. Класс снимается, вызывается reflow и
- * добавляется заново — иначе повторная ошибка на том же поле не
- * переиграла бы анимацию, потому что класс формально не менялся.
- */
-function useShake(elementRef: React.RefObject<HTMLElement | null>, error: string | undefined, shakeKey?: number) {
-  const lastKey = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (shakeKey === undefined || shakeKey === lastKey.current) return;
-    lastKey.current = shakeKey;
-    if (!error) return;
-    const el = elementRef.current;
-    if (!el) return;
-    el.classList.remove('is-shaking');
-    void el.offsetWidth;
-    el.classList.add('is-shaking');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shakeKey, error]);
-}
-
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & {
   label: string;
-  hint?: string;
-  /** Текст ошибки. Пока задан — рамка красная, поле трясётся при новом shakeKey. */
+  hint?: ReactNode;
   error?: string;
-  /** Счётчик попыток отправки формы — растёт на каждый submit(), см. useShake. */
-  shakeKey?: number;
+  inputClassName?: string;
+  /** Справа от подписи: «Забыли пароль?». */
+  aside?: ReactNode;
+  /** Поле на фоне страницы (белое), а не на карточке. */
+  plain?: boolean;
 };
 
-export function Field({ label, hint, error, shakeKey, id, className, ...props }: FieldProps) {
+export function Field({ label, hint, error, id, inputClassName = '', aside, plain = true, ...props }: FieldProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
-  const inputRef = useRef<HTMLInputElement>(null);
-  const displayError = useStickyMessage(error);
-  useShake(inputRef, error, shakeKey);
-
   return (
-    <div className={`t-input-wrap relative z-0 ${error ? 'is-error' : ''}`}>
+    <FieldShell id={fieldId} label={label} hint={hint} error={error} aside={aside}>
       <input
         {...props}
-        ref={inputRef}
         id={fieldId}
-        placeholder=" "
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? `${fieldId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
-          error ? 'is-error' : ''
-        } ${className ?? ''}`}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}
+        className={`aj-field ${plain ? 'aj-field-plain' : ''} ${inputClassName}`}
       />
-      {/*
-        peer-autofill добавлен отдельно от peer-[:not(:placeholder-shown)] —
-        не косметика, а обход реального расхождения. У автозаполненного
-        браузером поля value меняется не так, как при наборе текста рукой,
-        и Chrome не всегда пересчитывает :placeholder-shown у него вовремя.
-        Подпись оставалась в «пустой» крупной позиции и печаталась прямо
-        поверх значения. :autofill матчится у браузера безошибочно, поэтому
-        подпись сворачивается и в этом случае тоже.
-      */}
-      <label
-        htmlFor={fieldId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75 peer-autofill:-translate-y-7 peer-autofill:scale-75"
-      >
-        {label}
-      </label>
-      {hint && !error && <span className="mt-1.5 block text-xs text-ink-400">{hint}</span>}
-      <p id={`${fieldId}-error`} className="t-error-msg mt-1.5 text-xs font-medium text-danger-600" role="alert">
-        {displayError}
-      </p>
-    </div>
+    </FieldShell>
   );
 }
 
-/**
- * Пароль с переключателем видимости и той же тряской при ошибке.
- */
+/** Пароль с переключателем видимости. `rules` показывает требования списком. */
 export function PasswordField({
   label,
   hint,
   error,
-  shakeKey,
   id,
-  className,
+  inputClassName = '',
+  aside,
+  plain = true,
+  rules = false,
+  value,
   ...props
-}: FieldProps) {
+}: FieldProps & { value: string; rules?: boolean }) {
+  const t = TEXT[useLang()];
   const [visible, setVisible] = useState(false);
   const autoId = useId();
   const fieldId = id ?? autoId;
-  const inputRef = useRef<HTMLInputElement>(null);
-  const displayError = useStickyMessage(error);
-  useShake(inputRef, error, shakeKey);
-
   return (
-    <div className={`t-input-wrap relative z-0 ${error ? 'is-error' : ''}`}>
-      <input
-        {...props}
-        ref={inputRef}
-        id={fieldId}
-        type={visible ? 'text' : 'password'}
-        placeholder=" "
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? `${fieldId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 pr-8 text-[15px] text-ink-900 outline-none transition-colors focus:ring-0 ${
-          error ? 'is-error' : ''
-        } ${className ?? ''}`}
-      />
-      <label
-        htmlFor={fieldId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75 peer-autofill:-translate-y-7 peer-autofill:scale-75"
-      >
-        {label}
-      </label>
-      <button
-        type="button"
-        onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
-        className="absolute right-0 top-4 flex h-8 w-8 items-center justify-center text-ink-400 transition-colors hover:text-ink-700"
-      >
-        <Icon name={visible ? 'eyeOff' : 'eye'} size={16} />
-      </button>
-      {hint && !error && <span className="mt-1.5 block text-xs text-ink-400">{hint}</span>}
-      <p id={`${fieldId}-error`} className="t-error-msg mt-1.5 text-xs font-medium text-danger-600" role="alert">
-        {displayError}
-      </p>
-    </div>
+    <FieldShell id={fieldId} label={label} hint={rules ? undefined : hint} error={error} aside={aside}>
+      <div className="relative">
+        <input
+          {...props}
+          id={fieldId}
+          type={visible ? 'text' : 'password'}
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${fieldId}-error` : rules ? `${fieldId}-rules` : hint ? `${fieldId}-hint` : undefined}
+          className={`aj-field ${plain ? 'aj-field-plain' : ''} pr-14 ${inputClassName}`}
+        />
+        <IconButton
+          icon={visible ? 'eyeOff' : 'eye'}
+          label={visible ? t.hidePassword : t.showPassword}
+          tip={false}
+          className="!absolute right-[3px] top-[3px]"
+          onClick={() => setVisible((v) => !v)}
+        />
+      </div>
+      {rules && <PasswordRules id={`${fieldId}-rules`} password={value} />}
+    </FieldShell>
   );
 }
 
-/**
- * Поле кода класса: моноширинный шрифт и разрядка.
- */
-export function ClassCodeField({
-  value,
-  onValueChange,
-  label,
-  hint,
-  error,
-  shakeKey,
-}: {
-  value: string;
-  onValueChange: (value: string) => void;
-  label: string;
-  hint?: string;
-  error?: string;
-  shakeKey?: number;
-}) {
-  const autoId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const displayError = useStickyMessage(error);
-  useShake(inputRef, error, shakeKey);
+const RULES: PasswordRule[] = ['length', 'letters', 'digit', 'symbol'];
 
+/** Требования к паролю отмечаются по мере ввода: не нужно гадать, чего не хватает. */
+function PasswordRules({ id, password }: { id: string; password: string }) {
+  const text = PASSWORD_TEXT[useLang()].rules;
+  const done = passwordRules(password);
   return (
-    <div className={`t-input-wrap relative z-0 ${error ? 'is-error' : ''}`}>
-      <input
-        ref={inputRef}
-        id={autoId}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value.toUpperCase())}
-        maxLength={6}
-        placeholder=" "
-        autoCapitalize="characters"
-        spellCheck={false}
-        aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? `${autoId}-error` : undefined}
-        className={`t-input peer block w-full appearance-none border-0 border-b-2 bg-transparent px-0 pt-5 pb-1.5 text-center font-mono text-lg font-medium tracking-[0.3em] text-ink-900 outline-none transition-colors focus:ring-0 ${
-          error ? 'is-error' : ''
-        }`}
-      />
-      <label
-        htmlFor={autoId}
-        className="absolute top-4 -z-10 origin-[0] -translate-y-0 scale-100 transform text-sm text-ink-400 duration-300 peer-focus:-translate-y-7 peer-focus:scale-75 peer-focus:text-brand-600 peer-[:not(:placeholder-shown)]:-translate-y-7 peer-[:not(:placeholder-shown)]:scale-75"
-      >
-        {label}
-      </label>
-      {hint && !error && <span className="mt-1.5 block text-xs text-ink-400">{hint}</span>}
-      <p id={`${autoId}-error`} className="t-error-msg mt-1.5 text-xs font-medium text-danger-600" role="alert">
-        {displayError}
-      </p>
-    </div>
+    <ul id={id} className="grid grid-cols-2 gap-x-3 gap-y-1 pt-2.5">
+      {RULES.map((rule) => (
+        <li key={rule} className={`flex items-center gap-2 text-sm font-medium transition-colors duration-200 ${done[rule] ? 'text-ok' : 'text-ink-3'}`}>
+          <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full transition-colors duration-200 ${done[rule] ? 'bg-ok text-bg' : 'bg-surface-2'}`}>
+            {done[rule] && <Icon name="check" size={12} strokeWidth={3} className="aj-draw" />}
+          </span>
+          {text[rule]}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -418,89 +301,149 @@ export function SubmitButton({
   type?: 'submit' | 'button';
 }) {
   return (
-    <PressButton
-      type={type}
-      onClick={onClick}
-      disabled={disabled || loading || success}
-      className="group flex h-12 w-full items-center justify-center gap-2 t-lift rounded-full text-[15px] font-bold bg-marker text-on-marker focus:outline-none focus:ring-2 focus:ring-brand-400 focus:ring-offset-2 focus:ring-offset-bg disabled:opacity-60"
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        {success ? (
-          <motion.span
-            key="success"
-            className="flex items-center gap-2"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <SuccessCheck size={18} />
-            Готово
-          </motion.span>
-        ) : loading ? (
-          <motion.span
-            key="loading"
-            className="flex items-center gap-2"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <Spinner />
-            Секунду…
-          </motion.span>
-        ) : (
-          <motion.span
-            key="idle"
-            className="flex items-center gap-2"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            {children}
-            <svg
-              className="h-5 w-5 transform transition-transform group-hover:translate-x-1"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </PressButton>
+    <Button type={type} size="lg" onClick={onClick} disabled={disabled} loading={loading} done={success} className="w-full">
+      {children}
+    </Button>
   );
 }
 
 /** Сообщение о ходе дела, ошибке или успехе, не привязанное к полю. */
-const MESSAGE_TONES = {
-  error: 'border-danger-200 bg-danger-50 text-danger-700',
-  success: 'border-success-200 bg-success-50 text-success-700',
-  // Нейтральный тон: «проверяем ссылку» — не ошибка и не успех, и красным
-  // это писать нельзя, иначе человек читает промежуточное состояние как отказ.
-  info: 'border-ink-200 bg-ink-50 text-ink-600',
-} as const;
+export function FormMessage({ tone, children }: { tone: 'error' | 'success' | 'info'; children: ReactNode }) {
+  return <Alert tone={tone === 'error' ? 'danger' : tone}>{children}</Alert>;
+}
 
-export function FormMessage({
-  tone,
-  children,
+/** «Слишком часто»: Supabase говорит это двумя разными фразами. */
+export const isRateLimit = (message?: string) => /rate limit|too many|only request this after/i.test(message ?? '');
+
+/** Пауза между письмами: столько же ждёт сам Supabase. */
+const RESEND_WAIT = 60;
+
+/**
+ * Письмо ушло: что делать, если его нет, повтор с обратным отсчётом и другая
+ * почта. Адрес показывает подзаголовок экрана.
+ */
+export function MailSent({
+  onResend,
+  onOther,
+  otherLabel,
+  wait = RESEND_WAIT,
 }: {
-  tone: keyof typeof MESSAGE_TONES;
-  children: ReactNode;
+  onResend: () => Promise<{ ok: boolean; error?: string }>;
+  onOther: () => void;
+  otherLabel?: string;
+  /** Письмо отправлено давно (раньше этого экрана): ждать не нужно. */
+  wait?: number;
 }) {
+  const t = TEXT[useLang()];
+  const [left, setLeft] = useState(wait);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearTimeout(id);
+  }, [left]);
+
+  async function resend() {
+    setBusy(true);
+    const result = await onResend();
+    setBusy(false);
+    if (!result.ok) {
+      console.error('resend failed:', result.error);
+      toast.error(isRateLimit(result.error) ? t.tooOften : t.sendFailed);
+      return;
+    }
+    setLeft(RESEND_WAIT);
+    toast(t.resent, { icon: 'mail' });
+  }
+
   return (
-    <motion.p
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      role={tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-[var(--radius-control)] border px-4 py-3 text-sm font-medium ${MESSAGE_TONES[tone]}`}
-    >
-      {children}
-    </motion.p>
+    <>
+      <p className="flex items-start gap-3 rounded-[18px] bg-surface p-4 text-pretty text-[15px] leading-snug text-ink-2">
+        <Icon name="mail" size={20} className="mt-px shrink-0 text-brand-ink" />
+        {t.spam}
+      </p>
+      <Button variant="secondary" size="lg" className="mt-4 w-full tabular-nums" loading={busy} disabled={left > 0} onClick={() => void resend()}>
+        {left > 0 ? t.resendIn(left) : t.resend}
+      </Button>
+      <Button variant="ghost" size="lg" className="mt-1 w-full" onClick={onOther}>
+        {otherLabel ?? t.otherEmail}
+      </Button>
+    </>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Вход через провайдеров                                             */
+/*  Вход уже есть                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Был ли вход, когда открыли страницу. Важен именно этот момент: после
+ * удачного входа с этой же формы сессия появляется раньше, чем страница
+ * успевает смениться, и экран «Вы уже вошли» мигал бы.
+ */
+export function useSignedInAtStart() {
+  const { isSignedIn } = useSchoolAuth();
+  const [atStart, setAtStart] = useState(isSignedIn);
+  return { signedIn: atStart && isSignedIn, leave: () => setAtStart(false) };
+}
+
+/**
+ * Вместо формы входа и регистрации, когда аккаунт уже открыт. Сами никуда не
+ * уводим: если сервер сессию не признаёт, два редиректа гонялись бы по кругу.
+ */
+export function SignedInScreen({
+  heroTitle,
+  heroText,
+  next,
+  other,
+  note,
+  onLeave,
+}: {
+  heroTitle: string;
+  heroText?: string;
+  /** Куда шёл человек. Не шёл никуда — главная его роли. */
+  next?: string;
+  /** «Войти в другой аккаунт» или «Создать другой аккаунт». */
+  other: string;
+  note?: string;
+  onLeave: () => void;
+}) {
+  const t = TEXT[useLang()];
+  const { profile, email, signOut } = useSchoolAuth();
+  const [busy, setBusy] = useState(false);
+  const name = profile?.name || email || '';
+  return (
+    <AuthShell heroTitle={heroTitle} heroText={heroText} title={t.signedIn} subtitle={note ?? t.signedInText}>
+      <div className="flex items-center gap-3.5 rounded-[var(--radius-card)] bg-surface p-4">
+        <Avatar name={name} colorId={profile?.avatar_color} photoUrl={avatarPhotoUrl(profile?.avatar_photo_path)} size={52} />
+        <span className="min-w-0">
+          <span className="block truncate text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{name}</span>
+          {profile?.name && email && <span className="mt-0.5 block truncate text-sm text-ink-3">{email}</span>}
+        </span>
+      </div>
+      <ButtonLink href={next || homeHref(profile?.role)} size="lg" className="mt-5 w-full">
+        {t.proceed}
+      </ButtonLink>
+      <Button
+        variant="ghost"
+        size="lg"
+        className="mt-1 w-full"
+        loading={busy}
+        onClick={async () => {
+          setBusy(true);
+          await signOut({ stay: true });
+          onLeave();
+        }}
+      >
+        {other}
+      </Button>
+    </AuthShell>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Вход через Google                                                  */
 /* ------------------------------------------------------------------ */
 
 function GoogleMark() {
@@ -515,59 +458,66 @@ function GoogleMark() {
 }
 
 /**
- * Только Google.
- *
- * Apple был на этих кнопках с самого начала оболочки, но Sign in with
- * Apple требует платного аккаунта разработчика и отдельной настройки в
- * консоли Apple — в проекте она не сделана. Кнопка была декорацией:
- * ни один пользователь не вошёл через неё ни разу (проверено по базе:
- * ноль записей auth.identities с provider = apple против пяти через
- * Google), и после нажатия человек утыкался в ошибку. Рабочая кнопка
- * лучше нерабочей, даже если их было две.
+ * Только Google. Sign in with Apple требует платного аккаунта разработчика,
+ * в проекте он не настроен, и кнопка вела бы в ошибку.
  */
 export function ProviderButtons({
   onGoogle,
   dividerLabel,
 }: {
-  onGoogle: () => void;
+  /** undefined — вход не начинали (не хватает кода), ok: false — Google не открылся. */
+  onGoogle: () => Promise<{ ok: boolean }> | undefined;
   dividerLabel: string;
 }) {
-  return (
-    <div>
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-ink-200" />
-        <span className="mx-4 flex-shrink text-xs font-semibold uppercase tracking-widest text-ink-400">
-          {dividerLabel}
-        </span>
-        <div className="flex-grow border-t border-ink-200" />
-      </div>
+  const t = TEXT[useLang()];
+  const [busy, setBusy] = useState(false);
 
-      <PressButton
-        type="button"
-        onClick={onGoogle}
-        className="t-lift mt-3 flex h-11 w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] bg-surface text-sm font-semibold text-ink-900"
+  // Вернулись кнопкой «назад» со страницы Google: кольцо не должно крутиться вечно.
+  useEffect(() => {
+    const reset = () => setBusy(false);
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
+  return (
+    <div className="mt-5">
+      <div className="flex items-center gap-4 text-[15px] text-ink-3">
+        <span className="h-px flex-1 bg-line" />
+        {dividerLabel}
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <Button
+        variant="secondary"
+        size="lg"
+        loading={busy}
+        className="mt-4 w-full !bg-surface"
+        onClick={async () => {
+          const started = onGoogle();
+          if (!started) return;
+          setBusy(true);
+          // Удалось — страница уже уходит на Google, кольцо остаётся до конца.
+          if ((await started).ok) return;
+          setBusy(false);
+          toast.error(t.googleFailed);
+        }}
       >
         <GoogleMark />
-        Google
-      </PressButton>
+        {t.google}
+      </Button>
+      <PreviewLoginNote />
     </div>
   );
 }
 
-export function AuthLink({ href, children }: { href: string; children: ReactNode }) {
+export function AuthLink({ href, onClick, children }: { href: string; onClick?: () => void; children: ReactNode }) {
   return (
-    // Отрицательные поля по вертикали: зона нажатия ~32px, а строка текста не раздвигается.
-    <Link href={href} className="-my-2 inline-block py-2 font-semibold text-brand-600 transition-colors hover:text-brand-700">
+    // Отрицательные поля: зона нажатия 44 px, а строка текста не раздвигается.
+    <Link
+      href={href}
+      onClick={onClick}
+      className="-mx-1.5 -my-3 inline-block rounded-xl px-1.5 py-3 font-bold text-brand-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand"
+    >
       {children}
     </Link>
-  );
-}
-
-/** Информационный баннер (для учителя) */
-export function InfoBanner({ children }: { children: ReactNode }) {
-  return (
-    <div className="rounded-[var(--radius-control)] border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-700">
-      {children}
-    </div>
   );
 }

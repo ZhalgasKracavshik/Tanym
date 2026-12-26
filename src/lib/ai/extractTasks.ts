@@ -67,7 +67,7 @@ export function parseExtractedTasks(text: string, idPrefix = 'f'): ExtractedTask
       prompt,
       answer,
       ...(unit ? { unit } : {}),
-      opening: clip(item.opening, EXTRACT_LIMITS.opening) || 'С чего бы ты начал(а)? Что в условии главное?',
+      opening: clip(item.opening, EXTRACT_LIMITS.opening) || 'С чего лучше начать? Что в условии главное?',
       explanation: clip(item.explanation, EXTRACT_LIMITS.explanation),
     });
   }

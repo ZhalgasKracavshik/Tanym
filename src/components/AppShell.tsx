@@ -3,22 +3,87 @@
 /**
  * Развилка между лендингом и внутренними разделами.
  *
- * Лендинг — маркетинговая страница, ей нужна горизонтальная шапка. Внутренние
- * разделы (после онбординга) используют боковую навигацию, потому что пунктов
- * десять и вертикальный список читается без прокрутки.
+ * У лендинга своя шапка поверх картинки города. Внутренние разделы (после
+ * онбординга) живут под верхним меню SiteTopbar, на телефоне разделы внизу.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/navigation';
+import { AuthBar } from './AuthBar';
 import { SiteHeader } from './SiteHeader';
-import { SiteSidebar } from './SiteSidebar';
-import { FloatingThemeToggle } from './ThemeToggle';
+import { SkipLink } from './SkipLink';
+import { SiteTopbar } from './SiteTopbar';
+import { CommandPalette } from './CommandPalette';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useStore } from './StoreProvider';
 import { describeRoleError, normalizeParentCode, readPendingParentCode, writePendingParentCode } from '@/lib/supabase/roleErrors';
+import type { Dict } from '@/lib/i18n';
+import { CityArt } from './city/CityArt';
 import { Button } from './ui';
+import { CodeField } from './ui/CodeField';
+import { revealFirstError } from './ui/fields';
 import { PageLoader } from './Loaders';
 import { LEARNING_ENABLED } from '@/lib/pilot';
+
+const TEXT: Dict<{
+  title: string;
+  text: string;
+  label: string;
+  short: string;
+  submit: string;
+  student: string;
+  signOut: string;
+  retry: string;
+  /** Профиль есть, но база не ответила. */
+  offTitle: string;
+  offText: string;
+  /** Профиль при первом входе не создался. */
+  newTitle: string;
+  newText: string;
+}> = {
+  ru: {
+    title: 'Свяжите аккаунт с ребёнком',
+    text: 'Ребёнок открывает «Настройки», раздел «Семья», создаёт код и отправляет его вам.',
+    label: 'Код от ребёнка',
+    short: 'В коде восемь знаков, например 7FAF FC61.',
+    submit: 'Связать аккаунты',
+    student: 'Я ученик',
+    signOut: 'Выйти',
+    retry: 'Попробовать снова',
+    offTitle: 'Профиль не загрузился',
+    offText: 'Похоже, пропала связь. Все данные на месте, проверьте интернет и попробуйте ещё раз.',
+    newTitle: 'Профиль пока не создан',
+    newText: 'Сервер не справился с запросом. Попробуйте ещё раз через минуту.',
+  },
+  kk: {
+    title: 'Аккаунтты баламен байланыстырыңыз',
+    text: 'Бала «Баптаулар» ішіндегі «Отбасы» бөлімін ашып, код жасайды да, сізге жібереді.',
+    label: 'Баладан алған код',
+    short: 'Кодта сегіз таңба болады, мысалы 7FAF FC61.',
+    submit: 'Аккаунттарды байланыстыру',
+    student: 'Мен оқушымын',
+    signOut: 'Шығу',
+    retry: 'Қайталап көру',
+    offTitle: 'Профиль жүктелмеді',
+    offText: 'Байланыс үзілген сияқты. Деректердің бәрі орнында, интернетті тексеріп, қайталап көріңіз.',
+    newTitle: 'Профиль әлі жасалған жоқ',
+    newText: 'Сервер сұрауды орындай алмады. Бір минуттан кейін қайталап көріңіз.',
+  },
+  en: {
+    title: 'Link your account with your child',
+    text: 'Your child opens Settings, section Family, creates a code and sends it to you.',
+    label: 'Code from your child',
+    short: 'The code has eight characters, for example 7FAF FC61.',
+    submit: 'Link accounts',
+    student: 'I am a student',
+    signOut: 'Log out',
+    retry: 'Try again',
+    offTitle: 'Your profile did not load',
+    offText: 'The connection seems to be lost. Your data is safe, check your internet and try again.',
+    newTitle: 'Your profile is not ready yet',
+    newText: 'The server could not finish the request. Try again in a minute.',
+  },
+};
 
 /**
  * Экраны без навигации приложения вообще.
@@ -48,8 +113,10 @@ const SHELLESS_ROUTES = [
   // Второй фактор админа — экран входа, а не страница приложения.
   '/mfa',
   '/for-centers',
-  '/privacy',
 ];
+
+/** О данных читают до регистрации и посреди неё: ни мастер, ни создание профиля эту страницу не заслоняют. */
+const PRIVACY = '/privacy';
 
 /**
  * Регистрация считается незавершённой, пока у ученика нет класса обучения
@@ -81,7 +148,7 @@ function needsOnboarding(profile: { role: string; grade: number | null; subject_
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loading, isSignedIn, profile } = useSchoolAuth();
+  const { loading, isSignedIn, profile, profileFailed } = useSchoolAuth();
   const { hydrated } = useStore();
   const isLanding = pathname === '/';
 
@@ -91,7 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     равно упрутся в ту же самую форму выбора роли — сбивает с единственного
     действия, которое нужно сделать прямо сейчас.
   */
-  const pendingRoleChoice = !loading && isSignedIn && !profile;
+  const pendingRoleChoice = !loading && isSignedIn && !profile && !profileFailed;
   const isShellless = SHELLESS_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
@@ -104,36 +171,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   */
   useEffect(() => {
     if (loading || !hydrated) return;
-    // Экраны без оболочки (сброс пароля, второй фактор, политика) не
+    // Экраны без оболочки (сброс пароля, второй фактор) и страницу о данных не
     // перехватываем: иначе ссылка из письма для сброса пароля сразу
     // уводила в онбординг, и пароль так и не менялся.
-    if (isShellless) return;
+    if (isShellless || pathname === PRIVACY) return;
     if (onboardingPending && pathname !== '/onboarding') {
-      router.replace('/onboarding');
+      // Приглашение друга или школы открывают и до мастера: после него
+      // возвращаем туда же, а не на первую страницу.
+      const from = pathname === '/' || pathname === '/dashboard' ? '' : pathname + window.location.search + window.location.hash;
+      router.replace(from ? `/onboarding?next=${encodeURIComponent(from)}` : '/onboarding');
     }
   }, [loading, hydrated, isShellless, onboardingPending, pathname, router]);
 
-  if (isShellless) {
-    return (
-      <>
-        <FloatingThemeToggle />
-        <main className="flex-1">{children}</main>
-      </>
-    );
-  }
+  if (isShellless) return <main className="flex-1">{children}</main>;
 
   /*
-    Гость на открытой афише — без бокового меню приложения: в нём одни
-    разделы, закрытые для него входом. Вместо меню — шапка лендинга с
-    кнопками «Войти» и «Регистрация».
+    Гость видит шапку лендинга с кнопками «Войти» и «Создать аккаунт», на
+    какой бы открытой странице он ни был: афиша, приглашение в школу,
+    согласие родителя. Меню приложения ведёт в разделы, закрытые входом.
   */
-  const guestOnPublicPage = !loading && !isSignedIn && pathname.startsWith('/events');
+  const guest = !loading && !isSignedIn;
 
-  if (isLanding || guestOnPublicPage) {
+  if (isLanding || guest) {
     return (
       <>
+        <SkipLink />
         <SiteHeader />
-        <main className="flex-1">{children}</main>
+        <CommandPalette />
+        <main id="main" className="flex-1 outline-none">{children}</main>
       </>
     );
   }
@@ -172,6 +237,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     компонент, что решает эту задачу на лендинге, и он написан так, чтобы
     работать сам по себе, без обвязки конкретной страницы.
   */
+  if (pathname === PRIVACY && (pendingRoleChoice || profileFailed || onboardingPending)) {
+    return (
+      <>
+        <AuthBar />
+        <main className="flex-1">{children}</main>
+      </>
+    );
+  }
+
+  if (profileFailed) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-4 py-16">
+        <ProfileUnavailable />
+      </main>
+    );
+  }
+
   if (pendingRoleChoice) {
     return (
       <main className="flex flex-1 items-center justify-center px-6 py-24">
@@ -188,38 +270,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     заглушкой «Профиль ещё не создан». Пока анкета не заполнена, на экране
     должен быть только мастер; редирект на него стоит выше.
   */
-  if (onboardingPending) {
-    return (
-      <>
-        <FloatingThemeToggle />
-        <main className="flex-1">{children}</main>
-      </>
-    );
+  // Мастер без меню и после сохранения: иначе с появлением меню страница
+  // собиралась заново, и вместо «Готово» ученик снова видел первый вопрос.
+  if (onboardingPending || pathname === '/onboarding') {
+    return <main className="flex-1">{children}</main>;
   }
 
   return (
-    /*
-      На мобильном это вертикальный стек, и только с md — строка.
-
-      Верхняя мобильная панель из SiteSidebar приходит соседом бокового меню
-      и позиционирована sticky, то есть остаётся в потоке. В горизонтальной
-      строке она забирала себе колонку: на экране 375px под контент
-      оставалось 216px, из-за чего карточки сжимались, а сетки с фиксированной
-      шириной ячеек наезжали друг на друга. Боковое меню на мобильном всё
-      равно display:none, поэтому колонка ничего не ломает.
-    */
-    <div className="flex min-h-full flex-1 flex-col md:flex-row">
-      <SiteSidebar />
+    <>
+      <SkipLink />
+      <SiteTopbar />
+      <CommandPalette />
       {/*
-        pb-20 на мобильном: нижняя панель навигации зафиксирована поверх
-        страницы, и без запаса последняя строка контента уезжает под неё.
-        От md панели нет, поэтому и отступ снимается.
+        pb-28 на телефоне: нижняя панель плавает поверх страницы, и без запаса
+        последняя строка уезжает под неё. От md панели нет.
       */}
-      <div className="flex min-w-0 flex-1 flex-col pb-24 md:pb-0">
+      <div className="mx-auto flex w-full min-w-0 max-w-[1360px] flex-1 flex-col pb-28 md:pb-10">
         {/* t-page: новая страница проявляется, а не возникает рывком (globals.css). */}
-        <main className="t-page flex-1">{children}</main>
+        <main id="main" className="t-page flex-1 outline-none">{children}</main>
       </div>
-    </div>
+    </>
+  );
+}
+
+/** Вошли, а показать нечего: что случилось, «ещё раз» и выход. */
+function ShellProblem({ title, text, busy, onRetry }: { title: string; text: string; busy?: boolean; onRetry: () => void }) {
+  const { signOut } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
+  return (
+    <section role="alert" className="aj-rise w-full max-w-[440px] overflow-hidden rounded-[28px] bg-surface text-center">
+      <CityArt shot="side" className="aspect-[2/1]" />
+      <div className="px-5 pb-4 pt-6 sm:px-8 sm:pb-5">
+        <h1 className="text-balance text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{title}</h1>
+        <p className="mx-auto mt-2 max-w-[40ch] text-pretty text-[15px] leading-snug text-ink-2">{text}</p>
+        <Button size="lg" className="mt-6 w-full" loading={busy} onClick={onRetry}>
+          {t.retry}
+        </Button>
+        <Button variant="ghost" className="mt-1.5 w-full" onClick={() => void signOut()}>
+          {t.signOut}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** Профиль есть, но база не ответила. Связь вернётся, и страница откроется сама. */
+function ProfileUnavailable() {
+  const { refresh } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const again = () => void refresh(true);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [refresh]);
+
+  return (
+    <ShellProblem
+      title={t.offTitle}
+      text={t.offText}
+      busy={busy}
+      onRetry={() => {
+        setBusy(true);
+        void refresh(true).finally(() => setBusy(false));
+      }}
+    />
   );
 }
 
@@ -233,6 +351,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
  */
 function AutoStudentProfile() {
   const { chooseRole, signOut } = useSchoolAuth();
+  const { state } = useStore();
+  const t = TEXT[state.language];
   const [error, setError] = useState<string | null>(null);
   const [parentRetry, setParentRetry] = useState(false);
   const [code, setCode] = useState('');
@@ -249,7 +369,8 @@ function AutoStudentProfile() {
       return;
     }
     if (result.error === 'invite_invalid' || result.error === 'invite_own') setParentRetry(true);
-    setError(describeRoleError(result.error));
+    // Заголовок уже говорит, что профиля нет: под ним нужна причина, а не повтор.
+    setError(result.error === 'profile_create_failed' ? t.newText : describeRoleError(result.error, state.language));
   }
 
   useEffect(() => {
@@ -261,51 +382,53 @@ function AutoStudentProfile() {
   }, []);
 
   if (parentRetry) {
+    const link = (value: string) => {
+      if (value.length === 8) void create('parent', value);
+      else {
+        setError(t.short);
+        revealFirstError();
+      }
+    };
     return (
       <form
-        className="w-full max-w-sm space-y-4 rounded-[var(--radius-card)] bg-surface p-6 shadow-[var(--shadow-rest)]"
+        noValidate
+        className="aj-rise w-full max-w-[480px] rounded-[28px] bg-surface p-5 sm:p-8"
         onSubmit={(event) => {
           event.preventDefault();
-          void create('parent', normalizeParentCode(code));
+          link(code);
         }}
       >
-        <div>
-          <h1 className="text-lg font-bold text-ink-900">Код от ребёнка</h1>
-          <p className="mt-1 text-sm text-ink-500">Ребёнок создаёт его в своём профиле: «Профиль → Родителям».</p>
-        </div>
-        <input
+        <h1 className="text-balance text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{t.title}</h1>
+        <p className="mb-6 mt-2 text-pretty text-[15px] leading-snug text-ink-2">{t.text}</p>
+        <CodeField
+          label={t.label}
           value={code}
-          onChange={(event) => setCode(event.target.value)}
-          placeholder="Например, 7FAF FC61"
-          autoComplete="off"
-          aria-label="Код от ребёнка"
-          className="w-full rounded-xl border border-ink-200 px-3 py-3 font-mono text-base uppercase tracking-widest text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          clean={normalizeParentCode}
+          onChange={(next) => {
+            setCode(next);
+            setError(null);
+          }}
+          onComplete={link}
+          readOnly={busy}
+          error={error}
         />
-        {error && <p className="text-sm text-danger-600">{error}</p>}
-        <Button type="submit" className="w-full" disabled={busy || normalizeParentCode(code).length !== 8}>
-          {busy ? 'Проверяем…' : 'Связать аккаунты'}
+        <Button type="submit" size="lg" className="mt-5 w-full" loading={busy}>
+          {t.submit}
         </Button>
-        <div className="flex items-center justify-between text-sm">
-          <button type="button" onClick={() => void create('student')} className="font-semibold text-brand-600 hover:underline">
-            Я ученик
-          </button>
-          <button type="button" onClick={() => void signOut()} className="text-ink-500 hover:text-ink-800">
-            Выйти
-          </button>
+        <div className="mt-2 flex items-center justify-between">
+          <Button variant="ghost" onClick={() => void create('student')}>
+            {t.student}
+          </Button>
+          <Button variant="ghost" onClick={() => void signOut()}>
+            {t.signOut}
+          </Button>
         </div>
       </form>
     );
   }
 
   if (error) {
-    return (
-      <div className="max-w-sm text-center">
-        <p className="text-sm text-danger-600">{error}</p>
-        <Button className="mt-4" onClick={() => void create('auto', readPendingParentCode())}>
-          Попробовать ещё раз
-        </Button>
-      </div>
-    );
+    return <ShellProblem title={t.newTitle} text={error} onRetry={() => void create('auto', readPendingParentCode())} />;
   }
 
   return <PageLoader />;

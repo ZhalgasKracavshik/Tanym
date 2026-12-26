@@ -17,6 +17,8 @@
  * подтверждения нужен документ или школьный список, и это другая работа.
  */
 
+import type { Language } from './types';
+
 /** Буква любого алфавита: имена в Казахстане пишут и кириллицей, и латиницей. */
 const LETTER = /\p{L}/u;
 const PART_ALLOWED = /^[\p{L}][\p{L}'’-]*$/u;
@@ -26,31 +28,57 @@ export const NAME_MAX_LENGTH = 120;
 
 export type NameCheck = { ok: true; value: string } | { ok: false; reason: string };
 
+type Problem = 'missing' | 'empty' | 'short' | 'long' | 'digits' | 'parts' | 'letters';
+
+const REASONS: Record<Language, Record<Problem, string>> = {
+  ru: {
+    missing: 'Введите имя и фамилию.',
+    empty: 'Как вас зовут?',
+    short: 'Имя слишком короткое.',
+    long: 'Имя слишком длинное.',
+    digits: 'В имени не должно быть цифр.',
+    parts: 'Укажите имя и фамилию полностью, через пробел.',
+    letters: 'Имя и фамилия пишутся буквами, каждое не короче двух букв.',
+  },
+  kk: {
+    missing: 'Аты-жөніңізді енгізіңіз.',
+    empty: 'Атыңыз кім?',
+    short: 'Есім тым қысқа.',
+    long: 'Есім тым ұзын.',
+    digits: 'Есімде сан болмауы керек.',
+    parts: 'Аты мен тегін толық, бос орын арқылы жазыңыз.',
+    letters: 'Аты мен тегі әріптермен жазылады, әрқайсысы кемінде екі әріп.',
+  },
+  en: {
+    missing: 'Enter your first and last name.',
+    empty: 'What is your name?',
+    short: 'The name is too short.',
+    long: 'The name is too long.',
+    digits: 'A name cannot contain digits.',
+    parts: 'Enter your first and last name in full, with a space.',
+    letters: 'Use letters only, at least two in each part of the name.',
+  },
+};
+
 /** Лишние пробелы схлопываются: «  Айсултан   Жакыпов » и «Айсултан Жакыпов» это одно имя. */
 export function normalizePersonName(input: string): string {
   return input.trim().replace(/\s+/g, ' ');
 }
 
-export function checkPersonName(input: unknown): NameCheck {
-  if (typeof input !== 'string') return { ok: false, reason: 'Введите имя и фамилию.' };
+export function checkPersonName(input: unknown, language: Language = 'ru'): NameCheck {
+  const fail = (problem: Problem): NameCheck => ({ ok: false, reason: REASONS[language][problem] });
+  if (typeof input !== 'string') return fail('missing');
 
   const value = normalizePersonName(input);
 
-  if (value === '') return { ok: false, reason: 'Как вас зовут?' };
-  if (value.length < NAME_MIN_LENGTH) return { ok: false, reason: 'Имя слишком короткое.' };
-  if (value.length > NAME_MAX_LENGTH) return { ok: false, reason: 'Имя слишком длинное.' };
-  if (/\d/.test(value)) return { ok: false, reason: 'В имени не должно быть цифр.' };
+  if (value === '') return fail('empty');
+  if (value.length < NAME_MIN_LENGTH) return fail('short');
+  if (value.length > NAME_MAX_LENGTH) return fail('long');
+  if (/\d/.test(value)) return fail('digits');
 
   const parts = value.split(' ');
-  if (parts.length < 2) {
-    return { ok: false, reason: 'Укажите имя и фамилию полностью, через пробел.' };
-  }
-
-  for (const part of parts) {
-    if (part.length < 2 || !PART_ALLOWED.test(part) || !LETTER.test(part)) {
-      return { ok: false, reason: 'Имя и фамилия пишутся буквами, каждое не короче двух букв.' };
-    }
-  }
+  if (parts.length < 2) return fail('parts');
+  if (parts.some((part) => part.length < 2 || !PART_ALLOWED.test(part) || !LETTER.test(part))) return fail('letters');
 
   return { ok: true, value };
 }

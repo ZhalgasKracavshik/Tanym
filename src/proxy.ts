@@ -64,7 +64,8 @@ const PUBLIC_PREFIXES = ['/auth/callback', '/api/profile', '/api/csp-report', '/
  */
 function isPublicEventsPath(pathname: string): boolean {
   if (pathname === '/events') return true;
-  return /^\/events\/[0-9a-f-]{36}$/i.test(pathname);
+  // Вторая строка — файл календаря со сроком того же события.
+  return /^\/events\/[0-9a-f-]{36}$/i.test(pathname) || /^\/api\/events\/[0-9a-f-]{36}\/calendar$/i.test(pathname);
 }
 
 function isPublic(pathname: string): boolean {
@@ -232,11 +233,13 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-      Мимо прокси — только настоящие файлы из public: в корне (og.png,
-      robots.txt, sitemap.xml…) и в /sounds. Раньше исключение срабатывало
+      Мимо прокси — только настоящие файлы из public: в корне (og.jpg,
+      robots.txt, sitemap.xml…), в /sounds, картинки города /city/<имя>.webp
+      и его 3D-модели /city/m/<имя>.bin (сама страница /city проверяется).
+      Раньше исключение срабатывало
       на любой глубине, и «/archive/x.png» открывался гостю без входа и без
       CSP. Страницы приложения теперь всегда проходят проверку.
     */
-    '/((?!_next/static|_next/image|favicon.ico|sounds/|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|wav|mp3|ogg|m4a|woff|woff2|ttf|otf|webmanifest|txt|xml)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sounds/|city/[a-z0-9-]+\\.webp$|city/m/[a-z0-9]+\\.bin$|[^/]+\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|wav|mp3|ogg|m4a|woff|woff2|ttf|otf|webmanifest|txt|xml)$).*)',
   ],
 };

@@ -11,8 +11,10 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/lib/navigation';
-import { AuthLink, AuthShell, FormMessage, PasswordField, SubmitButton } from '@/components/auth-ui';
-import { checkNewPassword, PASSWORD_TEXT } from '@/lib/security/password';
+import { AuthShell, FormMessage, PasswordField, SubmitButton } from '@/components/auth-ui';
+import { ButtonLink } from '@/components/ui';
+import { revealFirstError } from '@/components/ui/fields';
+import { checkNewPassword } from '@/lib/security/password';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useLang, type Dict } from '@/lib/i18n';
 
@@ -21,17 +23,13 @@ const TEXT: Dict<{
   heroText: string;
   title: string;
   subtitle: string;
-  linkBroken: string;
   requestNew: string;
   expiredNotice: string;
   checking: string;
   linkUsed: string;
   notFromEmail: string;
   newPassword: string;
-  repeatPassword: string;
-  passwordHint: string;
-  tooShort: string;
-  mismatch: string;
+  samePassword: string;
   linkExpired: string;
   genericError: string;
   success: string;
@@ -39,65 +37,53 @@ const TEXT: Dict<{
 }> = {
   ru: {
     heroTitle: 'Почти готово',
-    heroText: 'Придумайте пароль, который не используете больше нигде, и возвращайтесь к учёбе.',
+    heroText: 'Новый пароль, и можно возвращаться к своим событиям.',
     title: 'Новый пароль',
     subtitle: 'Придумайте пароль, который не используете больше нигде.',
-    linkBroken: 'Ссылка не работает?',
-    requestNew: 'Запросить новую',
+    requestNew: 'Прислать новое письмо',
     expiredNotice: 'Похоже, ссылка устарела или открыта не из письма. Запросите новое письмо для сброса.',
     checking: 'Проверяем ссылку…',
-    linkUsed: 'Ссылка уже использована или устарела. Код из письма одноразовый и сгорает при первом переходе — иногда его успевает открыть почтовый сканер. Запросите новое письмо.',
+    linkUsed: 'Ссылка уже открыта или устарела. Она одноразовая, и иногда её раньше вас открывает проверка почты. Запросите новое письмо.',
     notFromEmail: 'Эта страница открывается только по ссылке из письма. Запросите письмо для сброса пароля.',
     newPassword: 'Новый пароль',
-    repeatPassword: 'Ещё раз',
-    passwordHint: PASSWORD_TEXT.ru.hint,
-    tooShort: PASSWORD_TEXT.ru.short,
-    mismatch: 'Пароли не совпадают.',
+    samePassword: 'Это ваш прежний пароль. Нужен другой.',
     linkExpired: 'Ссылка устарела. Запросите новое письмо.',
-    genericError: 'Не удалось сменить пароль.',
-    success: 'Пароль обновлён. Открываем кабинет…',
+    genericError: 'Не удалось сменить пароль. Попробуйте ещё раз.',
+    success: 'Пароль обновлён. Открываем AltynJol…',
     submit: 'Сохранить пароль',
   },
   kk: {
     heroTitle: 'Дерлік дайын',
-    heroText: 'Басқа жерде қолданбайтын құпия сөз ойлап тауып, оқуға оралыңыз.',
+    heroText: 'Жаңа құпия сөз, содан кейін іс-шараларыңызға оралуға болады.',
     title: 'Жаңа құпия сөз',
     subtitle: 'Басқа жерде қолданбайтын құпия сөз ойлап табыңыз.',
-    linkBroken: 'Сілтеме жұмыс істемей тұр ма?',
-    requestNew: 'Жаңасын сұрау',
+    requestNew: 'Жаңа хат жіберу',
     expiredNotice: 'Сілтеменің мерзімі өтіп кеткен сияқты немесе ол хаттан ашылмаған. Қалпына келтіру үшін жаңа хат сұраңыз.',
     checking: 'Сілтемені тексеріп жатырмыз…',
-    linkUsed: 'Сілтеме бұрын пайдаланылған немесе мерзімі өткен. Хаттағы код бір реттік және алғаш ашылғанда жойылады — кейде оны пошта сканері ашып үлгереді. Жаңа хат сұраңыз.',
+    linkUsed: 'Сілтеме ашылып қойған немесе мерзімі өткен. Ол бір реттік, кейде оны сізден бұрын пошта тексеруі ашып қояды. Жаңа хат сұраңыз.',
     notFromEmail: 'Бұл бет тек хаттағы сілтеме арқылы ашылады. Құпия сөзді қалпына келтіру үшін хат сұраңыз.',
     newPassword: 'Жаңа құпия сөз',
-    repeatPassword: 'Тағы бір рет',
-    passwordHint: PASSWORD_TEXT.kk.hint,
-    tooShort: PASSWORD_TEXT.kk.short,
-    mismatch: 'Құпия сөздер сәйкес келмейді.',
+    samePassword: 'Бұл бұрынғы құпия сөзіңіз. Басқасы керек.',
     linkExpired: 'Сілтеменің мерзімі өтті. Жаңа хат сұраңыз.',
     genericError: 'Құпия сөзді ауыстыру мүмкін болмады.',
-    success: 'Құпия сөз жаңартылды. Кабинетті ашып жатырмыз…',
+    success: 'Құпия сөз жаңартылды. AltynJol ашылып жатыр…',
     submit: 'Құпия сөзді сақтау',
   },
   en: {
     heroTitle: 'Almost done',
-    heroText: "Pick a password you don't use anywhere else, and get back to studying.",
+    heroText: 'A new password, and you can get back to your events.',
     title: 'New password',
     subtitle: "Pick a password you don't use anywhere else.",
-    linkBroken: "Link not working?",
-    requestNew: 'Request a new one',
+    requestNew: 'Send a new email',
     expiredNotice: "This link looks expired or wasn't opened from the email. Request a new reset email.",
     checking: 'Checking the link…',
-    linkUsed: 'This link has already been used or has expired. The code in the email is single-use and burns on the first visit — sometimes a mail scanner opens it first. Request a new email.',
+    linkUsed: 'This link has already been opened or has expired. It works once, and sometimes a mail scanner opens it before you do. Request a new email.',
     notFromEmail: 'This page only opens from the link in the email. Request a password reset email.',
     newPassword: 'New password',
-    repeatPassword: 'Repeat it',
-    passwordHint: PASSWORD_TEXT.en.hint,
-    tooShort: PASSWORD_TEXT.en.short,
-    mismatch: "Passwords don't match.",
+    samePassword: 'This is your old password. Pick a different one.',
     linkExpired: 'The link has expired. Request a new email.',
     genericError: 'Could not change the password.',
-    success: 'Password updated. Opening your dashboard…',
+    success: 'Password updated. Opening AltynJol…',
     submit: 'Save password',
   },
 };
@@ -105,17 +91,14 @@ const TEXT: Dict<{
 function ResetPasswordForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { updatePassword, isSignedIn, loading } = useSchoolAuth();
+  const { email, updatePassword, isSignedIn, loading } = useSchoolAuth();
   const lang = useLang();
   const t = TEXT[lang];
 
   const [password, setPassword] = useState('');
-  const [repeat, setRepeat] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
   const [passwordError, setPasswordError] = useState<string | undefined>();
-  const [repeatError, setRepeatError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
 
   /*
     Старые письма ведут прямо сюда, с необменянным кодом в адресе. Для них
@@ -145,31 +128,26 @@ function ResetPasswordForm() {
 
   async function submit() {
     setPasswordError(undefined);
-    setRepeatError(undefined);
     setFormError(null);
-    setShakeKey((k) => k + 1);
-
-    let hasError = false;
-    if (password !== repeat) {
-      setRepeatError(t.mismatch);
-      hasError = true;
-    }
-    if (hasError) return;
-
     setStatus('loading');
-    // Короткий, простой или утёкший пароль — до запроса в Supabase.
-    const passwordIssue = await checkNewPassword(password, lang);
-    if (passwordIssue) {
+
+    const refuse = (issue: string) => {
       setStatus('idle');
-      setPasswordError(passwordIssue);
-      return;
-    }
+      setPasswordError(issue);
+      revealFirstError();
+    };
+
+    // Короткий, простой или утёкший пароль отсеивается до запроса в Supabase.
+    const issue = await checkNewPassword(password, lang, email ?? '');
+    if (issue) return refuse(issue);
     const result = await updatePassword(password);
 
     if (!result.ok) {
+      const reason = result.error ?? '';
+      console.error('password update failed:', reason);
+      if (/different from the old/i.test(reason)) return refuse(t.samePassword);
       setStatus('idle');
-      setFormError(/session|expired|invalid/i.test(result.error ?? '') ? t.linkExpired : (result.error ?? t.genericError));
-      setShakeKey((k) => k + 1);
+      setFormError(/session|expired|invalid/i.test(reason) ? t.linkExpired : t.genericError);
       return;
     }
 
@@ -198,59 +176,42 @@ function ResetPasswordForm() {
       heroTitle={t.heroTitle}
       heroText={t.heroText}
       title={t.title}
-      subtitle={t.subtitle}
-      footer={
-        <>
-          {t.linkBroken} <AuthLink href="/forgot-password">{t.requestNew}</AuthLink>
-        </>
-      }
+      subtitle={blocker ?? t.subtitle}
     >
       {/*
-        Сообщение подбирается по тому, что реально произошло, а не одно на
-        все случаи. Раньше здесь была единственная фраза «устарела или
-        открыта не из письма», и она показывалась в том числе на совершенно
-        рабочей ссылке — просто потому, что сессия к первому кадру ещё не
-        успела появиться. Человек читал, что ссылка сломана, и шёл
-        запрашивать новую, которая ломалась точно так же.
+        Причина стоит подзаголовком и подбирается по тому, что реально
+        произошло: сгоревшая ссылка чинится новым письмом, а рабочую нельзя
+        называть сломанной только потому, что сессия ещё не появилась.
       */}
       {blocker ? (
-        <FormMessage tone="error">{blocker}</FormMessage>
+        <ButtonLink href="/forgot-password" size="lg" className="w-full">
+          {t.requestNew}
+        </ButtonLink>
       ) : checking ? (
         <FormMessage tone="info">{t.checking}</FormMessage>
       ) : (
         <form
-          className="space-y-5"
+          className="space-y-4"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            submit();
+            void submit();
           }}
         >
+          {/* По этому полю менеджер паролей понимает, чей пароль обновить. */}
+          <input type="email" name="username" autoComplete="username" value={email ?? ''} readOnly hidden />
+          {/* Поле одно: набранное видно по кнопке с глазом, повторять вслепую незачем. */}
           <PasswordField
             label={t.newPassword}
+            name="new-password"
             autoComplete="new-password"
-            placeholder="••••••••"
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
               if (passwordError) setPasswordError(undefined);
             }}
-            hint={t.passwordHint}
+            rules
             error={passwordError}
-            shakeKey={shakeKey}
-          />
-
-          <PasswordField
-            label={t.repeatPassword}
-            autoComplete="new-password"
-            placeholder="••••••••"
-            value={repeat}
-            onChange={(event) => {
-              setRepeat(event.target.value);
-              if (repeatError) setRepeatError(undefined);
-            }}
-            error={repeatError}
-            shakeKey={shakeKey}
           />
 
           {formError && <FormMessage tone="error">{formError}</FormMessage>}

@@ -1,326 +1,385 @@
 'use client';
 
 /**
- * Профиль другого ученика.
+ * Страница другого ученика.
  *
- * Не-другу — минимум (имя, класс, аватар, интересы) и «Общее с тобой»:
- * общие интересы и общие друзья. События, «О себе» и соцсети — только
- * друзьям, и на их месте честная плашка «События видят только друзья».
- * Что отдать, решает база (student_card), а не эта страница.
+ * Не-другу видны имя, класс и интересы, другу ещё «О себе», время на
+ * команду, соцсети и планы.
+ * Что отдать, решает база (student_card), а не эта страница. На своём адресе
+ * ученик видит предпросмотр: как страницу видят друзья и как остальные.
  */
 
-import Link from '@/lib/navigation';
-import { Suspense, use, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { usePublishedEvents, useSavedEvents } from '@/lib/supabase/events';
-import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
-import {
-  friendRemove,
-  loadStudentCard,
-  mutualFriends,
-  useFriendsSaves,
-  type Relation,
-  type StudentCard,
-} from '@/lib/supabase/friends';
-import { INTERESTS } from '@/lib/profileFields';
-import { parseSocialLinks, platformMeta, shortenUrl } from '@/lib/social';
-import { eventStatus, type SchoolEvent } from '@/lib/events';
-import { Avatar } from '@/components/Avatar';
+import { Suspense, use, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { FriendHeroAction, PersonRow } from '@/components/friends/FriendParts';
 import { Icon } from '@/components/Icon';
-import { EventCard } from '@/components/EventCard';
-import { EmptyState, Skeleton } from '@/components/ui';
-import { coverFor } from '@/components/profile/covers';
-import { FriendAction } from '@/components/friends/FriendParts';
+import { LoadFailed } from '@/components/LoadFailed';
+import { AboutCard, EventsByStatus, HERO_GLASS, HeroTag, InterestsCard, memberSince, ProfileCard, ProfileHero, SocialsCard } from '@/components/profile/ProfileParts';
+import { useStore } from '@/components/StoreProvider';
+import { BackLink, ButtonLink, EmptyState, Skeleton } from '@/components/ui';
+import { Segmented } from '@/components/ui/Segmented';
+import { dateFormat } from '@/lib/dateFormat';
+import { eventStatus } from '@/lib/events';
+import type { Dict } from '@/lib/i18n';
+import { pluralEn, pluralRu } from '@/lib/plural';
+import { parseSocialLinks } from '@/lib/social';
+import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
+import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
+import { loadStudentCard, mutualFriends, useFriendsRevision, useFriendsSaves, type MutualFriend, type Relation, type StudentCard } from '@/lib/supabase/friends';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 
-const interestTitle = (id: string) => INTERESTS.find((item) => item.id === id)?.title ?? id;
-// «с ноября 2026»: месяц в родительном падеже даёт только формат с числом — число отрезаем.
-const monthYear = (iso: string) =>
-  new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Almaty' })
-    .format(new Date(iso))
-    .replace(/^\d+\s/, '')
-    .replace(/\s?г\.$/, '');
-const dayMonth = (iso: string) =>
-  new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(new Date(iso));
+const TEXT: Dict<{
+  back: string;
+  backProfile: string;
+  grade: (n: number) => string;
+  since: (date: string) => string;
+  sameEvents: (n: number) => string;
+  sameInterests: (n: number) => string;
+  mutualTag: (n: number) => string;
+  mutual: string;
+  plans: string;
+  plansEmpty: string;
+  plansEmptyText: string;
+  toEvents: string;
+  locked: string;
+  lockedText: Record<Exclude<Relation, 'friends'>, string>;
+  hidden: string;
+  hiddenText: string;
+  gone: string;
+  goneText: string;
+  toFriends: string;
+  onlyStudents: string;
+  onlyStudentsText: string;
+  home: string;
+  preview: string;
+  previewLabel: string;
+  asFriend: string;
+  asOther: string;
+  previewOff: string;
+  privacy: string;
+  edit: string;
+}> = {
+  ru: {
+    back: 'Друзья',
+    backProfile: 'Профиль',
+    grade: (n) => `${n} класс`,
+    since: (date) => `друзья с ${date}`,
+    sameEvents: (n) => `${n} ${pluralRu(n, 'общее событие', 'общих события', 'общих событий')}`,
+    sameInterests: (n) => `${n} ${pluralRu(n, 'общий интерес', 'общих интереса', 'общих интересов')}`,
+    mutualTag: (n) => `${n} ${pluralRu(n, 'общий друг', 'общих друга', 'общих друзей')}`,
+    mutual: 'Общие друзья',
+    plans: 'Планы',
+    plansEmpty: 'Планов пока нет',
+    plansEmptyText: 'Нашлась подходящая олимпиада? Отправь ссылку и предложи пойти вместе.',
+    toEvents: 'Открыть афишу',
+    locked: 'Планы видят только друзья',
+    lockedText: {
+      none: 'Добавьте друг друга, и будет видно, кто идёт на ту же олимпиаду и какой срок ближе.',
+      outgoing: 'Заявка отправлена. Как только на неё ответят, здесь появятся планы.',
+      incoming: 'Прими заявку, и вы увидите планы друг друга.',
+    },
+    hidden: 'Планы скрыты',
+    hiddenText: 'Так выбрано в настройках приватности. Остальное видно как обычно.',
+    gone: 'Страница недоступна',
+    goneText: 'Этот ученик скрыт из поиска, или ссылка неполная. Попроси прислать ссылку-приглашение.',
+    toFriends: 'К друзьям',
+    onlyStudents: 'Страницы учеников видят только ученики',
+    onlyStudentsText: 'Так в AltynJol защищены данные школьников.',
+    home: 'На главную',
+    preview: 'Так твою страницу видят',
+    previewLabel: 'Чьими глазами смотреть',
+    asFriend: 'Друзья',
+    asOther: 'Остальные',
+    previewOff: 'Поиск по имени выключен: страница откроется только у друзей и по твоей ссылке.',
+    privacy: 'Настроить приватность',
+    edit: 'Редактировать',
+  },
+  kk: {
+    back: 'Достар',
+    backProfile: 'Профиль',
+    grade: (n) => `${n}-сынып`,
+    since: (date) => `${date} күнінен бері доссыңдар`,
+    sameEvents: (n) => `${n} ортақ іс-шара`,
+    sameInterests: (n) => `${n} ортақ қызығушылық`,
+    mutualTag: (n) => `${n} ортақ дос`,
+    mutual: 'Ортақ достар',
+    plans: 'Жоспарлар',
+    plansEmpty: 'Әзірге жоспар жоқ',
+    plansEmptyText: 'Лайықты олимпиада таптың ба? Сілтемесін жіберіп, бірге баруды ұсын.',
+    toEvents: 'Афишаны ашу',
+    locked: 'Жоспарларды тек достар көреді',
+    lockedText: {
+      none: 'Бірін-бірің қосыңдар, сонда бір олимпиадаға кім баратыны және қай мерзім жақын екені көрінеді.',
+      outgoing: 'Өтінім жіберілді. Жауап келген соң осында жоспарлар шығады.',
+      incoming: 'Өтінімді қабылда, сонда бір-біріңнің жоспарларыңды көресіңдер.',
+    },
+    hidden: 'Жоспарлар жасырылған',
+    hiddenText: 'Құпиялық баптауларында осылай таңдалған. Қалғаны әдеттегідей көрінеді.',
+    gone: 'Бет қолжетімсіз',
+    goneText: 'Бұл оқушы іздеуден жасырылған немесе сілтеме толық емес. Шақыру сілтемесін жіберуін сұра.',
+    toFriends: 'Достарға',
+    onlyStudents: 'Оқушылардың бетін тек оқушылар көреді',
+    onlyStudentsText: 'AltynJol оқушылардың деректерін осылай қорғайды.',
+    home: 'Басты бетке',
+    preview: 'Бетіңді осылай көреді',
+    previewLabel: 'Кімнің көзімен қарау керек',
+    asFriend: 'Достар',
+    asOther: 'Басқалар',
+    previewOff: 'Сен іздеуден жасырынсың: бет тек достарға және сілтемең арқылы ашылады.',
+    privacy: 'Құпиялықты баптау',
+    edit: 'Өңдеу',
+  },
+  en: {
+    back: 'Friends',
+    backProfile: 'Profile',
+    grade: (n) => `Grade ${n}`,
+    since: (date) => `friends since ${date}`,
+    sameEvents: (n) => `${n} shared ${pluralEn(n, 'event', 'events')}`,
+    sameInterests: (n) => `${n} shared ${pluralEn(n, 'interest', 'interests')}`,
+    mutualTag: (n) => `${n} mutual ${pluralEn(n, 'friend', 'friends')}`,
+    mutual: 'Mutual friends',
+    plans: 'Plans',
+    plansEmpty: 'No plans yet',
+    plansEmptyText: 'Found a good olympiad? Send the link and suggest going together.',
+    toEvents: 'Open events',
+    locked: 'Only friends can see plans',
+    lockedText: {
+      none: 'Add each other to see who is going to the same olympiad and which deadline is closer.',
+      outgoing: 'Request sent. Plans will appear here once it is accepted.',
+      incoming: 'Accept the request to see each other’s plans.',
+    },
+    hidden: 'Plans are hidden',
+    hiddenText: 'That is a privacy setting. Everything else is visible as usual.',
+    gone: 'This page is unavailable',
+    goneText: 'The student is hidden from search, or the link is incomplete. Ask them for an invite link.',
+    toFriends: 'To friends',
+    onlyStudents: 'Only students can see student pages',
+    onlyStudentsText: 'This is how AltynJol protects students’ data.',
+    home: 'To the home page',
+    preview: 'How your page looks to',
+    previewLabel: 'Whose view to show',
+    asFriend: 'Friends',
+    asOther: 'Everyone else',
+    previewOff: 'You are hidden from search: only friends and people with your link can open this page.',
+    privacy: 'Privacy settings',
+    edit: 'Edit',
+  },
+};
 
-export default function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   // useSearchParams требует границы Suspense — иначе сборка падает на пререндере.
   return (
-    <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-6 sm:px-6"><Skeleton className="h-52 w-full" /></div>}>
-      <StudentProfile id={id} />
+    <Suspense fallback={<Shell><Loading /></Shell>}>
+      <Student key={id} id={id} />
     </Suspense>
   );
 }
 
-function StudentProfile({ id }: { id: string }) {
+function Shell({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-[1360px] px-4 py-3 sm:px-6 lg:py-6">{children}</div>;
+}
+
+function Loading() {
+  return (
+    <div className="space-y-4 pt-12">
+      <Skeleton className="h-[300px] rounded-[28px]" />
+      <Skeleton className="h-40 rounded-[var(--radius-card)]" />
+    </div>
+  );
+}
+
+function Student({ id }: { id: string }) {
   const code = useSearchParams().get('code');
+  const { state } = useStore();
+  const lang = state.language;
+  const t = TEXT[lang];
   const { profile, loading } = useSchoolAuth();
-  const [card, setCard] = useState<StudentCard | null | undefined>(undefined);
-  const [relation, setRelation] = useState<Relation>('none');
-  const [mutual, setMutual] = useState<Awaited<ReturnType<typeof mutualFriends>>>([]);
-  const [refresh, setRefresh] = useState(0);
+  const isStudent = profile?.role === 'student';
+  const own = profile?.id === id;
+  const version = useFriendsRevision();
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<StudentCard | null | 'failed'>();
+  const [mutual, setMutual] = useState<MutualFriend[]>([]);
+  const [asFriend, setAsFriend] = useState(true);
   const events = usePublishedEvents();
-  const { ids: mySaved, toggle } = useSavedEvents();
-  const friendSaves = useFriendsSaves(card?.events_visible ? [id] : []);
+  const { ids: mySaved, statuses, toggle } = useSavedEvents();
 
   useEffect(() => {
+    if (!isStudent) return;
     let cancelled = false;
-    Promise.all([loadStudentCard(id, code), mutualFriends(id)]).then(([row, common]) => {
+    void Promise.all([loadStudentCard(id, code), own ? [] : mutualFriends(id)]).then(([card, common]) => {
       if (cancelled) return;
-      setCard(row);
-      if (row) setRelation(row.relation);
+      // Сбой обновления не прячет уже открытую страницу.
+      setLoaded((shown) => (card === 'failed' && shown && shown !== 'failed' ? shown : card));
       setMutual(common);
     });
     return () => {
       cancelled = true;
     };
-  }, [id, code, refresh]);
+  }, [id, code, own, isStudent, version, attempt]);
 
-  const theirEvents = useMemo(() => {
-    const list: { event: SchoolEvent; status: string }[] = [];
-    for (const event of events ?? []) {
-      const save = friendSaves.get(event.id)?.[0];
-      if (save) list.push({ event, status: save.status });
-    }
-    return list.sort((a, b) => a.event.registrationDeadline.localeCompare(b.event.registrationDeadline));
-  }, [events, friendSaves]);
+  // Своя страница: база отдаёт себе только имя и класс, остальное уже есть в профиле.
+  const card = useMemo<StudentCard | null>(() => {
+    if (!loaded || loaded === 'failed') return null;
+    if (!own || !profile) return loaded;
+    return {
+      ...loaded,
+      relation: asFriend ? 'friends' : 'none',
+      bio: profile.bio,
+      social_links: profile.social_links,
+      availability: profile.availability,
+      events_visible: asFriend && profile.friends_see_events !== false,
+    };
+  }, [loaded, own, profile, asFriend]);
 
-  if (loading || card === undefined) {
+  const friendSaves = useFriendsSaves(card?.events_visible && !own ? [id] : []);
+  const plans = useMemo(() => {
+    if (!card?.events_visible) return [];
+    return (events ?? []).flatMap((event) => {
+      const status = own ? statuses?.get(event.id) : friendSaves.get(event.id)?.[0]?.status;
+      return status ? [{ event, status: status as SaveStatus }] : [];
+    });
+  }, [card?.events_visible, events, own, statuses, friendSaves]);
+
+  if (loading || (isStudent && loaded === undefined)) return <Shell><Loading /></Shell>;
+  if (!isStudent) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4 px-4 py-6 sm:px-6">
-        <Skeleton className="h-52 w-full" />
-        <Skeleton className="h-40 w-full" />
-      </div>
-    );
-  }
-  if (profile?.id === id) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <EmptyState icon="user" title="Это ты" description="Так твой профиль видят другие ученики." action={<Link href="/profile" className="font-semibold text-brand-ink">Открыть свой профиль</Link>} />
-      </div>
+      <Shell>
+        <div className="mx-auto max-w-2xl py-8">
+          <EmptyState as="h1" icon="lock" title={t.onlyStudents} description={t.onlyStudentsText} action={<ButtonLink href="/dashboard">{t.home}</ButtonLink>} />
+        </div>
+      </Shell>
     );
   }
   if (!card) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-        <EmptyState
-          icon="users"
-          title="Профиль недоступен"
-          description="Ученик скрыт из поиска или такой страницы нет. Попроси у него ссылку-приглашение."
-          action={<Link href="/friends" className="font-semibold text-brand-ink">К друзьям</Link>}
-        />
-      </div>
+      <Shell>
+        <BackLink href="/friends">{t.back}</BackLink>
+        <div className="mx-auto max-w-2xl py-6">
+          {loaded === 'failed' ? (
+            <LoadFailed
+              as="h1"
+              onRetry={() => {
+                setLoaded(undefined);
+                setAttempt((value) => value + 1);
+              }}
+            />
+          ) : (
+            <EmptyState as="h1" icon="users" title={t.gone} description={t.goneText} action={<ButtonLink href="/friends">{t.toFriends}</ButtonLink>} />
+          )}
+        </div>
+      </Shell>
     );
   }
 
-  const firstName = card.name.split(' ')[0];
+  const relation = card.relation;
   const isFriend = relation === 'friends';
-  const sharedInterests = card.interests.filter((item) => profile?.interests?.includes(item));
-  const sameEvents = theirEvents.filter(({ event }) => mySaved?.has(event.id) && ['open', 'closing-soon'].includes(eventStatus(event)));
+  const myInterests = own ? [] : (profile?.interests ?? []);
+  const sharedInterests = card.interests.filter((item) => myInterests.includes(item)).length;
+  const sameEvents = own ? 0 : plans.filter(({ event }) => mySaved?.has(event.id) && ['open', 'closing-soon'].includes(eventStatus(event))).length;
   const socials = isFriend ? parseSocialLinks(card.social_links) : [];
-  const counts = {
-    saved: theirEvents.filter((item) => item.status === 'saved').length,
-    applied: theirEvents.filter((item) => item.status === 'applied').length,
-    participated: theirEvents.filter((item) => item.status === 'participated').length,
-  };
-
-  const common = (
-    <section className="rounded-[var(--radius-card)] bg-surface p-4">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-semibold text-ink-900">Общее с тобой</h2>
-        <span className="text-xs text-ink-3">{sharedInterests.length + sameEvents.length + mutual.length} совпадений</span>
-      </div>
-      {sharedInterests.length > 0 && (
-        <>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Интересы</p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {sharedInterests.map((item) => (
-              <span key={item} className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
-                {interestTitle(item)}
-                <Icon name="check" size={11} />
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-      {sameEvents.length > 0 && (
-        <>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">Идёте на одно событие</p>
-          <ul className="mt-1.5 space-y-1.5">
-            {sameEvents.slice(0, 3).map(({ event }) => (
-              <li key={event.id}>
-                <EventCard event={event} lang="ru" variant="row" saved={mySaved ? mySaved.has(event.id) : null} onToggleSave={() => void toggle(event.id)} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {mutual.length > 0 && (
-        <p className="mt-3 flex items-center gap-2 text-xs text-ink-3">
-          <span className="flex -space-x-2">
-            {mutual.slice(0, 3).map((item) => (
-              <Avatar key={item.id} name={item.name} colorId={item.avatar_color} photoUrl={avatarPhotoUrl(item.avatar_photo_path)} size={24} className="ring-2 ring-[var(--surface)]" />
-            ))}
-          </span>
-          Общие друзья: {mutual.slice(0, 3).map((item) => item.name.split(' ')[0]).join(', ')}
-          {mutual.length > 3 && ` и ещё ${mutual.length - 3}`}
-        </p>
-      )}
-      {sharedInterests.length + sameEvents.length + mutual.length === 0 && <p className="mt-2 text-sm text-ink-3">Пока совпадений нет.</p>}
-    </section>
-  );
+  const since = isFriend && card.friends_since && t.since(dateFormat(lang, { day: 'numeric', month: 'long', timeZone: 'Asia/Almaty' }).format(new Date(card.friends_since)));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      <nav className="mb-4 flex items-center gap-1.5 text-sm text-ink-3">
-        <Link href="/friends" className="inline-flex items-center gap-1 font-semibold text-ink-2 hover:text-ink-900">
-          <Icon name="arrow-left" size={15} />
-          Друзья
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="truncate">{card.name}</span>
-      </nav>
+    <Shell>
+      <BackLink href={own ? '/profile' : '/friends'}>{own ? t.backProfile : t.back}</BackLink>
 
-      <section className="overflow-hidden rounded-[var(--radius-card)] bg-surface">
-        <div className="h-28 sm:h-40" style={{ background: coverFor(card.cover_style) }} />
-        <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:gap-4 sm:px-6 sm:pb-5">
-          <div className="-mt-12 shrink-0 sm:-mt-14">
-            <Avatar name={card.name} colorId={card.avatar_color} photoUrl={avatarPhotoUrl(card.avatar_photo_path)} size={96} className="ring-4 ring-[var(--surface)]" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-bold tracking-[-0.02em] text-ink-900 sm:text-[28px]">{card.name}</h1>
-            <p className="text-sm text-ink-3">
-              {[card.grade ? `Ученик · ${card.grade} класс` : 'Ученик', `в AltynJol с ${monthYear(card.member_since)}`].join(' · ')}
-              {isFriend && card.friends_since && <span className="font-semibold text-ok"> · друзья с {dayMonth(card.friends_since)}</span>}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <FriendAction
-              id={card.id}
-              relation={relation}
-              code={code}
-              size="md"
-              onChange={(next) => {
-                setRelation(next);
-                setRefresh((value) => value + 1);
-              }}
-            />
-            {isFriend && (
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!window.confirm(`Удалить ${firstName} из друзей? Вы перестанете видеть события друг друга.`)) return;
-                  if (await friendRemove(card.id)) {
-                    setRelation('none');
-                    setRefresh((value) => value + 1);
-                  }
-                }}
-                className="h-10 rounded-[var(--radius-control)] px-3 text-sm font-semibold text-ink-3 hover:bg-surface-2 hover:text-hot"
-              >
-                Удалить
-              </button>
+      {own && (
+        <section className="mb-4 mt-1 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[var(--radius-card)] bg-surface p-4 sm:px-5">
+          <p className="text-[17px] font-extrabold tracking-[-0.01em] text-ink">{t.preview}</p>
+          <Segmented
+            label={t.previewLabel}
+            value={asFriend ? 'friend' : 'other'}
+            onChange={(value) => setAsFriend(value === 'friend')}
+            options={[
+              { value: 'friend', label: t.asFriend, icon: 'userCheck' },
+              { value: 'other', label: t.asOther, icon: 'users' },
+            ]}
+          />
+          <ButtonLink href="/settings/privacy" variant="ghost" className="max-sm:-ml-3 sm:ml-auto">
+            <Icon name="lock" size={18} />
+            {t.privacy}
+          </ButtonLink>
+          {!asFriend && profile?.discoverable === false && <p className="w-full text-pretty text-sm leading-snug text-ink-2">{t.previewOff}</p>}
+        </section>
+      )}
+
+      <ProfileHero
+        id={card.id}
+        name={card.name}
+        colorId={card.avatar_color}
+        photo={avatarPhotoUrl(card.avatar_photo_path)}
+        subtitle={[card.grade && t.grade(card.grade), memberSince(card.member_since, lang)].filter(Boolean).join(' · ')}
+        actions={
+          own ? (
+            <ButtonLink href="/profile/edit" size="lg" className={HERO_GLASS}>
+              <Icon name="pencil" size={19} />
+              {t.edit}
+            </ButtonLink>
+          ) : (
+            <FriendHeroAction person={card} relation={relation} code={code} />
+          )
+        }
+      >
+        {(since || sameEvents + sharedInterests + mutual.length > 0) && !own && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {since && (
+              <HeroTag>
+                <Icon name="userCheck" size={16} />
+                {since}
+              </HeroTag>
             )}
+            {sameEvents > 0 && <HeroTag>{t.sameEvents(sameEvents)}</HeroTag>}
+            {sharedInterests > 0 && <HeroTag>{t.sameInterests(sharedInterests)}</HeroTag>}
+            {mutual.length > 0 && !isFriend && <HeroTag>{t.mutualTag(mutual.length)}</HeroTag>}
           </div>
-        </div>
-      </section>
+        )}
+      </ProfileHero>
 
-      <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-5">
-        <div className="min-w-0 space-y-5">
+      <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-8">
+        <section className="min-w-0">
           {card.events_visible ? (
             <>
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  [counts.saved, 'в планах', 'text-brand-ink'],
-                  [counts.applied, 'заявки поданы', 'text-ok'],
-                  [counts.participated, 'участие', 'text-gold-ink'],
-                ].map(([value, label, tone]) => (
-                  <div key={label as string} className="rounded-[var(--radius-card)] bg-surface p-3 sm:p-4">
-                    <p className={`font-display text-[26px] font-semibold leading-none ${tone}`}>{value}</p>
-                    <p className="mt-1.5 text-xs text-ink-2 sm:text-sm">{label}</p>
-                  </div>
-                ))}
-              </div>
-              <section>
-                <h2 className="mb-3 flex items-baseline justify-between text-lg font-semibold text-ink-900">
-                  События {firstName}
-                  <span className="text-xs font-normal text-ink-3">видят только друзья</span>
-                </h2>
-                {theirEvents.length === 0 ? (
-                  <p className="text-sm text-ink-3">Пока ничего не сохранено.</p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                    {theirEvents.map(({ event }) => (
-                      <EventCard key={event.id} event={event} lang="ru" variant="row" saved={mySaved ? mySaved.has(event.id) : null} onToggleSave={() => void toggle(event.id)} />
-                    ))}
-                  </div>
-                )}
-              </section>
+              <h2 className="mb-3 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink">{t.plans}</h2>
+              {events === null ? (
+                <Skeleton className="h-32 rounded-[var(--radius-card)]" />
+              ) : plans.length === 0 ? (
+                <EmptyState icon="calendar" title={t.plansEmpty} description={own ? undefined : t.plansEmptyText} action={<ButtonLink href="/events">{t.toEvents}</ButtonLink>} />
+              ) : (
+                <EventsByStatus items={plans} mySaved={mySaved} onToggle={(event) => void toggle(event)} />
+              )}
             </>
           ) : (
-            <section className="rounded-[var(--radius-card)] bg-surface p-6 text-center">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-ink-3">
-                <Icon name="lock" size={18} />
+            <div className="flex items-start gap-4 rounded-[var(--radius-card)] bg-surface p-5 sm:p-6">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] bg-surface-2 text-ink-2">
+                <Icon name="lock" size={22} />
               </span>
-              <h2 className="mt-2 font-semibold text-ink-900">{isFriend ? `${firstName} скрыл(а) свои события` : 'События видят только друзья'}</h2>
-              {!isFriend && (
-                <p className="mx-auto mt-1 max-w-sm text-sm text-ink-3">
-                  Добавь {firstName} в друзья — увидишь, на что он(а) идёт, и сможете подавать заявки вместе.
-                </p>
-              )}
-            </section>
-          )}
-
-          {isFriend && card.bio && (
-            <section className="rounded-[var(--radius-card)] bg-surface p-4">
-              <h2 className="text-[15px] font-semibold text-ink-900">О себе</h2>
-              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">{card.bio}</p>
-            </section>
-          )}
-
-          <div className="lg:hidden">{common}</div>
-        </div>
-
-        <aside className="mt-5 space-y-4 lg:mt-0">
-          <div className="hidden lg:block">{common}</div>
-          {card.interests.length > 0 && (
-            <section className="rounded-[var(--radius-card)] bg-surface p-4">
-              <h2 className="text-[15px] font-semibold text-ink-900">Интересы</h2>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {card.interests.map((item) => (
-                  <span key={item} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-2">
-                    {interestTitle(item)}
-                  </span>
-                ))}
+              <div className="min-w-0">
+                <h2 className="text-lg font-extrabold leading-tight tracking-[-0.01em] text-ink">{isFriend ? t.hidden : t.locked}</h2>
+                <p className="mt-1.5 max-w-[52ch] text-pretty text-[15px] leading-snug text-ink-2">{relation === 'friends' ? t.hiddenText : t.lockedText[relation]}</p>
               </div>
-            </section>
+            </div>
           )}
-          {socials.length > 0 && (
-            <section className="rounded-[var(--radius-card)] bg-surface p-4">
-              <h2 className="text-[15px] font-semibold text-ink-900">Где найти</h2>
-              <ul className="mt-2.5 space-y-2">
-                {socials.map((link) => {
-                  const meta = platformMeta(link.platform);
-                  return (
-                    <li key={link.platform}>
-                      <a href={link.url} target="_blank" rel="noopener noreferrer nofollow" className="flex items-center gap-2.5 rounded-xl p-2 bg-surface-2 hover:bg-line">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: meta.color }}>
-                          <Icon name={meta.icon} size={16} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-ink-900">{meta.title}</span>
-                          <span className="block truncate text-xs text-ink-3">{shortenUrl(link.url)}</span>
-                        </span>
-                        <Icon name="external" size={14} className="shrink-0 text-ink-3" />
-                      </a>
-                    </li>
-                  );
-                })}
+        </section>
+
+        <aside className="mt-6 space-y-4 lg:mt-0">
+          {isFriend && (card.bio || card.availability) && <AboutCard bio={card.bio} teamTime={card.availability} />}
+          {card.interests.length > 0 && <InterestsCard ids={card.interests} mine={myInterests} />}
+          {mutual.length > 0 && (
+            <ProfileCard title={t.mutual} aside={<span className="text-sm font-semibold text-ink-3">{mutual.length}</span>}>
+              <ul className="mt-3 space-y-3">
+                {mutual.map((person) => (
+                  <li key={person.id}>
+                    <PersonRow person={person} />
+                  </li>
+                ))}
               </ul>
-            </section>
+            </ProfileCard>
           )}
+          {socials.length > 0 && <SocialsCard links={socials} />}
         </aside>
       </div>
-    </div>
+    </Shell>
   );
 }

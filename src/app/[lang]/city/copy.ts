@@ -1,179 +1,305 @@
-export const copy = {
+import { kkUntil } from '@/lib/events';
+import type { Dict } from '@/lib/i18n';
+import { pluralEn, pluralRu } from '@/lib/plural';
+
+interface CityText {
+  title: string;
+  back: string;
+  loading: string;
+  error: string;
+  retry: string;
+  unavailable: string;
+  /** Подпись самой картинки для программ чтения с экрана. */
+  canvas: string;
+  /** Подсказка при первом заходе: пальцем и мышью. */
+  gestureTouch: string;
+  gestureMouse: string;
+  gotIt: string;
+
+  districts: string;
+  allDistricts: string;
+  history: string;
+  historyShort: string;
+  future: string;
+  futureShort: string;
+  futureTip: string;
+  futureBack: string;
+  submit: string;
+  submitShort: string;
+
+  opened: (n: number) => string;
+  openedShort: string;
+  awards: (n: number) => string;
+  visits: (n: number) => string;
+  points: (n: number) => string;
+  pending: string;
+
+  day: string;
+  night: string;
+  names: string;
+  photo: string;
+  photoSaved: string;
+  photoFailed: string;
+  zoomIn: string;
+  zoomOut: string;
+  whole: string;
+  rotate: string;
+  close: string;
+  previous: string;
+  next: string;
+  expand: string;
+
+  first: string;
+  firstHint: string;
+  level: (n: number) => string;
+  grow: [string, string, string, string];
+  tower: (districts: number, points: number) => string;
+  towerTop: string;
+  find: string;
+  findEmpty: string;
+  findAll: string;
+  until: (date: string) => string;
+  mine: string;
+  mineEmpty: string;
+  verified: (points: string) => string;
+  personal: string;
+
+  start: string;
+  startHint: string;
+  play: string;
+  pause: string;
+  again: string;
+  position: string;
+
+  sites: string[];
+  topics: string[];
+}
+
+export const copy: Dict<CityText> = {
   ru: {
     title: 'Мой город',
-    back: 'В кабинет',
-    preview: 'Город будущего',
-    previewTip: 'Предпросмотр · все здания на максимальном уровне',
-    error: 'Не удалось загрузить достижения. Попробуй ещё раз.',
-    retry: 'Повторить',
+    back: 'Назад в «Мой путь»',
     loading: 'Строим город…',
-    unavailable: '3D недоступно на этом устройстве. Все записи доступны в списке.',
-    awards: 'Подтверждено',
-    self: 'Отметки участия',
-    verified: 'Подтверждено',
-    personal: 'Твоя отметка',
-    points: 'балл.',
-    district: 'Районы',
-    entry: 'Моя история',
-    close: 'Закрыть',
-    level: 'Уровень',
-    all: 'Весь город',
-    first: 'Как открыть первое здание',
-    hint: 'Прикрепи грамоту, фото или ссылку. После проверки здесь появится первое здание.',
+    error: 'Город не загрузился',
+    retry: 'Попробовать снова',
+    unavailable: 'На этом устройстве 3D не открылось. Районы и твои достижения ниже.',
+    canvas: 'Трёхмерный город. Все районы есть в списке «Районы»',
+    gestureTouch: 'Крути город пальцем, приближай двумя. Нажми на здание, чтобы заглянуть в район',
+    gestureMouse: 'Крути город мышью, приближай колёсиком. Нажми на здание, чтобы заглянуть в район',
+    gotIt: 'Понятно',
+
+    districts: 'Районы',
+    allDistricts: 'Все районы',
+    history: 'История города',
+    historyShort: 'История',
+    future: 'Город будущего',
+    futureShort: 'Будущее',
+    futureTip: 'Таким город станет, когда все здания вырастут до третьего уровня',
+    futureBack: 'Вернуться в мой город',
     submit: 'Добавить достижение',
-    pending: 'На проверке',
-    rule: 'Каждое подтверждённое достижение в этом районе повышает уровень здания до третьего. Свои отметки участия ты увидишь в истории.',
-    tower: 'Байтерек растёт, когда открыты 3 и 6 районов или набрано 30 и 100 подтверждённых баллов.',
-    empty: 'В этом районе пока нет записей.',
-    start: 'Начало пути',
-    today: 'Сейчас',
-    replay: 'Как рос город',
-    rotate: 'Вращение',
-    labels: 'Подписи',
-    photo: 'Скачать снимок',
+    submitShort: 'Добавить',
+
+    opened: (n) => `${n} из 7 районов`,
+    openedShort: 'районов',
+    awards: (n) => pluralRu(n, 'достижение', 'достижения', 'достижений'),
+    visits: (n) => pluralRu(n, 'участие', 'участия', 'участий'),
+    points: (n) => `${n} ${pluralRu(n, 'балл', 'балла', 'баллов')}`,
+    pending: 'на проверке',
+
+    day: 'Включить день',
+    night: 'Включить ночь',
+    names: 'Названия зданий',
+    photo: 'Снимок города',
+    photoSaved: 'Снимок сохранён',
+    photoFailed: 'Снимок не получился. Попробуй ещё раз',
     zoomIn: 'Приблизить',
     zoomOut: 'Отдалить',
-    day: 'День',
-    night: 'Ночь',
-    reset: 'Общий вид',
-    drag: 'Потяни, чтобы повернуть · Нажми на здание, чтобы изучить',
-    sites: [
-      'Академия',
-      'Обсерватория',
-      'Технопарк',
-      'Дворец искусств',
-      'Стадион',
-      'Оранжерея',
-      'Парк дружбы',
-      'Байтерек',
+    whole: 'Показать весь город',
+    rotate: 'Вращать город',
+    close: 'Закрыть',
+    previous: 'Предыдущий район',
+    next: 'Следующий район',
+    expand: 'Развернуть',
+
+    first: 'Как построить первое здание',
+    firstHint: 'Добавь грамоту, фото или ссылку на результат. После проверки здесь вырастет здание.',
+    level: (n) => `Уровень ${n} из 3`,
+    grow: [
+      'Одно подтверждённое достижение, и здесь вырастет здание.',
+      'Ещё одно подтверждённое достижение поднимет здание до второго уровня.',
+      'Ещё одно подтверждённое достижение поднимет здание до третьего уровня.',
+      'Здание выросло до высшего уровня.',
     ],
-    topics: [
-      'Олимпиады и учёба',
-      'Наука',
-      'Технологии',
-      'Творчество',
-      'Спорт',
-      'Экология',
-      'Волонтёрство',
-      'Весь город',
-    ],
+    tower: (d, p) =>
+      `Байтерек вырастет, когда откроешь ещё ${d} ${pluralRu(d, 'район', 'района', 'районов')} или наберёшь ещё ${p} ${pluralRu(p, 'балл', 'балла', 'баллов')}.`,
+    towerTop: 'Байтерек вырос до высшего уровня.',
+    find: 'Чем построить этот район',
+    findEmpty: 'Сейчас в афише нет событий для этого района.',
+    findAll: 'Открыть афишу',
+    until: (date) => `заявки до ${date}`,
+    mine: 'Мои достижения',
+    mineEmpty: 'Здесь появятся твои достижения из этого района.',
+    verified: (points) => `подтверждено, +${points}`,
+    personal: 'твоя отметка',
+
+    start: 'Начало пути',
+    startHint: 'Город ещё пустой',
+    play: 'Смотреть',
+    pause: 'Пауза',
+    again: 'Смотреть сначала',
+    position: 'Шаг истории',
+
+    sites: ['Академия', 'Обсерватория', 'Технопарк', 'Дворец искусств', 'Стадион', 'Оранжерея', 'Парк дружбы', 'Байтерек'],
+    topics: ['Олимпиады и учёба', 'Наука', 'Технологии', 'Творчество', 'Спорт', 'Экология', 'Волонтёрство', 'Весь город'],
   },
   kk: {
     title: 'Менің қалам',
-    back: 'Кабинетке',
-    preview: 'Болашақ қаласы',
-    previewTip: 'Алдын ала көрініс · барлық ғимарат ең жоғары деңгейде',
-    error: 'Жетістіктер жүктелмеді. Қайталап көріңіз.',
-    retry: 'Қайталау',
+    back: '«Менің жолым» бетіне оралу',
     loading: 'Қала салынып жатыр…',
-    unavailable: 'Бұл құрылғыда 3D қолжетімсіз. Жазбалардың бәрі тізімде бар.',
-    awards: 'Расталғаны',
-    self: 'Қатысу белгілері',
-    verified: 'Расталды',
-    personal: 'Өз белгіңіз',
-    points: 'балл',
-    district: 'Аудандар',
-    entry: 'Менің тарихым',
-    close: 'Жабу',
-    level: 'Деңгей',
-    all: 'Бүкіл қала',
-    first: 'Алғашқы ғимаратты қалай ашуға болады?',
-    hint: 'Мақтау қағазын, фотосуретті немесе сілтемені тіркеңіз. Тексеруден кейін алғашқы ғимарат пайда болады.',
+    error: 'Қала жүктелмеді',
+    retry: 'Қайталап көру',
+    unavailable: 'Бұл құрылғыда 3D ашылмады. Аудандар мен жетістіктерің төменде.',
+    canvas: 'Үшөлшемді қала. Барлық аудан «Аудандар» тізімінде бар',
+    gestureTouch: 'Қаланы саусақпен бұр, екі саусақпен жақындат. Ауданды көру үшін ғимаратты бас',
+    gestureMouse: 'Қаланы тінтуірмен бұр, дөңгелекпен жақындат. Ауданды көру үшін ғимаратты бас',
+    gotIt: 'Түсінікті',
+
+    districts: 'Аудандар',
+    allDistricts: 'Барлық аудан',
+    history: 'Қала тарихы',
+    historyShort: 'Тарихы',
+    future: 'Болашақ қаласы',
+    futureShort: 'Болашақ',
+    futureTip: 'Барлық ғимарат үшінші деңгейге жеткенде қала осындай болады',
+    futureBack: 'Қалама оралу',
     submit: 'Жетістік қосу',
-    pending: 'Тексерілуде',
-    rule: 'Әр расталған жетістік осы ғимаратты үшінші деңгейге дейін өсіреді. Өзіңіз белгілеген іс-шаралар тарихта ғана көрінеді.',
-    tower: 'Бәйтерек 3 және 6 аудан ашылғанда немесе расталған жетістіктер үшін 30 және 100 балл жиналғанда өседі.',
-    empty: 'Бұл ауданда әзірге жазба жоқ.',
-    start: 'Жолдың басы',
-    today: 'Қазір',
-    replay: 'Қала қалай өсті',
-    rotate: 'Айналдыру',
-    labels: 'Атаулар',
-    photo: 'Суретті жүктеп алу',
+    submitShort: 'Қосу',
+
+    opened: (n) => `7 ауданның ${n}-і`,
+    openedShort: 'аудан',
+    awards: () => 'жетістік',
+    visits: () => 'қатысу',
+    points: (n) => `${n} балл`,
+    pending: 'тексерілуде',
+
+    day: 'Күндізге ауыстыру',
+    night: 'Түнге ауыстыру',
+    names: 'Ғимарат атаулары',
+    photo: 'Қаланы суретке түсіру',
+    photoSaved: 'Сурет сақталды',
+    photoFailed: 'Сурет түсірілмеді. Қайталап көр',
     zoomIn: 'Жақындату',
     zoomOut: 'Алыстату',
-    day: 'Күндіз',
-    night: 'Түн',
-    reset: 'Жалпы көрініс',
-    drag: 'Бұру үшін сүйреңіз · Көру үшін ғимаратты басыңыз',
-    sites: [
-      'Академия',
-      'Обсерватория',
-      'Технопарк',
-      'Өнер сарайы',
-      'Стадион',
-      'Жылыжай',
-      'Достық саябағы',
-      'Бәйтерек',
+    whole: 'Бүкіл қаланы көрсету',
+    rotate: 'Қаланы айналдыру',
+    close: 'Жабу',
+    previous: 'Алдыңғы аудан',
+    next: 'Келесі аудан',
+    expand: 'Толық ашу',
+
+    first: 'Алғашқы ғимаратты қалай салуға болады',
+    firstHint: 'Мақтау қағазын, фотоны немесе нәтижеге сілтемені қос. Тексерілген соң осында ғимарат бой көтереді.',
+    level: (n) => `3 деңгейдің ${n}-і`,
+    grow: [
+      'Бір расталған жетістік болса, осында ғимарат бой көтереді.',
+      'Тағы бір расталған жетістік ғимаратты екінші деңгейге көтереді.',
+      'Тағы бір расталған жетістік ғимаратты үшінші деңгейге көтереді.',
+      'Ғимарат ең жоғары деңгейге жетті.',
     ],
-    topics: [
-      'Олимпиадалар мен оқу',
-      'Ғылым',
-      'Технология',
-      'Шығармашылық',
-      'Спорт',
-      'Экология',
-      'Еріктілік',
-      'Бүкіл қала',
-    ],
+    tower: (d, p) => `Тағы ${d} аудан ашсаң немесе тағы ${p} балл жинасаң, Бәйтерек биіктейді.`,
+    towerTop: 'Бәйтерек ең жоғары деңгейге жетті.',
+    find: 'Бұл ауданды немен салуға болады',
+    findEmpty: 'Афишада бұл ауданға арналған іс-шара әзірге жоқ.',
+    findAll: 'Афишаны ашу',
+    until: (date) => `өтінім ${kkUntil(date)}`,
+    mine: 'Менің жетістіктерім',
+    mineEmpty: 'Осы ауданға қатысты жетістіктерің осында шығады.',
+    verified: (points) => `расталды, +${points}`,
+    personal: 'өз белгің',
+
+    start: 'Жолдың басы',
+    startHint: 'Қала әзірге бос',
+    play: 'Көру',
+    pause: 'Кідірту',
+    again: 'Басынан көру',
+    position: 'Тарих қадамы',
+
+    sites: ['Академия', 'Обсерватория', 'Технопарк', 'Өнер сарайы', 'Стадион', 'Жылыжай', 'Достық саябағы', 'Бәйтерек'],
+    topics: ['Олимпиадалар мен оқу', 'Ғылым', 'Технология', 'Шығармашылық', 'Спорт', 'Экология', 'Еріктілік', 'Бүкіл қала'],
   },
   en: {
     title: 'My city',
-    back: 'Dashboard',
-    preview: 'Future city',
-    previewTip: 'Preview · all buildings at their highest level',
-    error: 'Your achievements could not be loaded. Please try again.',
-    retry: 'Try again',
+    back: 'Back to My path',
     loading: 'Building your city…',
-    unavailable: '3D is unavailable on this device. You can still browse your records below.',
-    awards: 'Verified',
-    self: 'Events attended',
-    verified: 'Verified',
-    personal: 'Self-reported',
-    points: 'pts',
-    district: 'Districts',
-    entry: 'My history',
-    close: 'Close',
-    level: 'Level',
-    all: 'Whole city',
-    first: 'Unlock your first building',
-    hint: 'Submit a certificate, photo or link. Your first building will appear after approval.',
-    submit: 'Add achievement',
-    pending: 'Awaiting review',
-    rule: 'Each approved achievement upgrades this building by one level, up to three. Self-reported participation appears in your history only.',
-    tower: 'Baiterek grows when you unlock 3 and 6 districts or reach 30 and 100 verified points.',
-    empty: 'No records in this district yet.',
-    start: 'The beginning',
-    today: 'Now',
-    replay: 'City timeline',
-    rotate: 'Rotate',
-    labels: 'Labels',
-    photo: 'Download snapshot',
+    error: 'Your city did not load',
+    retry: 'Try again',
+    unavailable: '3D did not start on this device. Your districts and achievements are below.',
+    canvas: 'Three-dimensional city. Every district is also in the Districts list',
+    gestureTouch: 'Turn the city with one finger, zoom with two. Tap a building to look inside its district',
+    gestureMouse: 'Drag to turn the city, scroll to zoom. Click a building to look inside its district',
+    gotIt: 'Got it',
+
+    districts: 'Districts',
+    allDistricts: 'All districts',
+    history: 'City history',
+    historyShort: 'History',
+    future: 'City of the future',
+    futureShort: 'Future',
+    futureTip: 'This is your city once every building reaches level three',
+    futureBack: 'Back to my city',
+    submit: 'Add an achievement',
+    submitShort: 'Add',
+
+    opened: (n) => `${n} of 7 districts`,
+    openedShort: 'districts',
+    awards: (n) => pluralEn(n, 'achievement', 'achievements'),
+    visits: (n) => pluralEn(n, 'event attended', 'events attended'),
+    points: (n) => `${n} ${pluralEn(n, 'point', 'points')}`,
+    pending: 'under review',
+
+    day: 'Switch to day',
+    night: 'Switch to night',
+    names: 'Building names',
+    photo: 'Take a picture',
+    photoSaved: 'Picture saved',
+    photoFailed: 'The picture did not work. Try again',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    day: 'Day',
-    night: 'Night',
-    reset: 'Reset view',
-    drag: 'Drag to rotate · Select a building to explore',
-    sites: [
-      'Academy',
-      'Observatory',
-      'Tech park',
-      'Palace of Arts',
-      'Stadium',
-      'Greenhouse',
-      'Friendship Park',
-      'Baiterek',
+    whole: 'Show the whole city',
+    rotate: 'Rotate the city',
+    close: 'Close',
+    previous: 'Previous district',
+    next: 'Next district',
+    expand: 'Expand',
+
+    first: 'How to raise your first building',
+    firstHint: 'Add a certificate, a photo or a link to your result. Once it is approved, a building appears here.',
+    level: (n) => `Level ${n} of 3`,
+    grow: [
+      'One approved achievement raises a building here.',
+      'One more approved achievement takes the building to level two.',
+      'One more approved achievement takes the building to level three.',
+      'The building has reached its highest level.',
     ],
-    topics: [
-      'Olympiads and study',
-      'Science',
-      'Technology',
-      'Arts',
-      'Sport',
-      'Environment',
-      'Volunteering',
-      'Whole city',
-    ],
+    tower: (d, p) => `Baiterek grows when you open ${d} more ${pluralEn(d, 'district', 'districts')} or earn ${p} more ${pluralEn(p, 'point', 'points')}.`,
+    towerTop: 'Baiterek has reached its highest level.',
+    find: 'What builds this district',
+    findEmpty: 'There are no events for this district right now.',
+    findAll: 'Open all events',
+    until: (date) => `apply by ${date}`,
+    mine: 'My achievements',
+    mineEmpty: 'Your achievements from this district will appear here.',
+    verified: (points) => `approved, +${points}`,
+    personal: 'marked by you',
+
+    start: 'The beginning',
+    startHint: 'The city is still empty',
+    play: 'Play',
+    pause: 'Pause',
+    again: 'Play from the start',
+    position: 'Step in the history',
+
+    sites: ['Academy', 'Observatory', 'Tech park', 'Palace of Arts', 'Stadium', 'Greenhouse', 'Friendship Park', 'Baiterek'],
+    topics: ['Olympiads and study', 'Science', 'Technology', 'Arts', 'Sport', 'Environment', 'Volunteering', 'Whole city'],
   },
 };

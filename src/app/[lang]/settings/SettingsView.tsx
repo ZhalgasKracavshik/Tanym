@@ -1,534 +1,530 @@
 'use client';
 
 /**
- * Настройки по разделам, как в Linear и GitHub.
+ * Содержимое разделов настроек. Меню и заголовок страницы в SettingsShell.
  *
- * ПК: слева меню разделов, справа текущий раздел, у каждого свой адрес
- * (/settings/notifications и т. д.). Телефон: /settings — список разделов,
- * раздел открывается отдельным экраном со стрелкой назад.
- *
- * Сюда переехало то, что раньше было вкладкой «Настройки» внутри профиля:
- * пароль, язык, уведомления, выход — плюс тема, семья и приватность.
+ * Тумблеры сохраняются сразу и возвращаются, если сервер отказал; отдельной
+ * кнопки «Сохранить» здесь нет нигде, кроме пароля.
  */
 
-import Link from '@/lib/navigation';
-import { useState } from 'react';
-import { useStore } from '@/components/StoreProvider';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { useFamily } from '@/lib/supabase/family';
-import { avatarPhotoUrl } from '@/lib/supabase/avatarPhoto';
-import { checkNewPassword, MIN_PASSWORD_LENGTH } from '@/lib/security/password';
-import { LANGUAGES } from '@/lib/i18n-shared';
-import type { ThemeChoice } from '@/lib/theme';
-import { useThemeChoice } from '@/components/Switches';
-import { isStaff } from '@/lib/roles';
-import { SITE_NAME } from '@/lib/site';
-import { Avatar } from '@/components/Avatar';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { PasswordField } from '@/components/auth-ui';
 import { Icon, type IconName } from '@/components/Icon';
 import { ParentLinkCard } from '@/components/ParentLinkCard';
-import { PasswordField, SubmitButton } from '@/components/auth-ui';
-import { useProfileSave } from '@/components/profile/useProfileSave';
-import { Skeleton } from '@/components/ui';
-import { SchoolSettings } from '@/components/school/SchoolSettings';
+import { useProfileSwitch } from '@/components/profile/useProfileSave';
+import { useStore } from '@/components/StoreProvider';
+import { useThemeChoice } from '@/components/Switches';
+import { Button } from '@/components/ui';
+import { SwitchRow } from '@/components/ui/fields';
+import { Choices } from '@/components/ui/Segmented';
+import { toast } from '@/components/ui/Toast';
+import type { Dict, Language } from '@/lib/i18n';
+import Link from '@/lib/navigation';
+import { isStaff, ROLE_LABELS } from '@/lib/roles';
+import { checkNewPassword } from '@/lib/security/password';
+import { useMySchool } from '@/lib/supabase/schools';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import type { ThemeChoice } from '@/lib/theme';
+import { SECTION_TEXT, sectionAllowed, type SettingsSection } from './sections';
 
-import type { SettingsSection } from './sections';
+type Pair = { title: string; hint: string };
 
-export const SECTIONS: { id: SettingsSection; title: string; icon: IconName; lead: string }[] = [
-  { id: 'account', title: 'Аккаунт', icon: 'user', lead: 'Почта и данные входа.' },
-  { id: 'security', title: 'Безопасность', icon: 'lock', lead: 'Пароль и вход в аккаунт.' },
-  { id: 'notifications', title: 'Уведомления', icon: 'bell', lead: 'Пишем только по делу: о сроках событий, которые ты сохранил.' },
-  { id: 'look', title: 'Язык и вид', icon: 'palette', lead: 'Тема оформления и язык интерфейса.' },
-  { id: 'family', title: 'Семья', icon: 'users', lead: 'Код для родителя и связанные аккаунты.' },
-  { id: 'school', title: 'Школа', icon: 'school', lead: 'Необязательно: платформа работает и без школы.' },
-  { id: 'privacy', title: 'Приватность и данные', icon: 'shield', lead: 'Кто что видит и как устроены данные.' },
-];
+const TEXT: Dict<{
+  email: string;
+  noEmail: string;
+  confirmed: string;
+  unconfirmed: string;
+  profile: Pair;
+  role: string;
+  staff: string;
+  password: Pair;
+  submit: string;
+  changed: string;
+  samePassword: string;
+  session: string;
+  failed: string;
+  devices: Pair & { submit: string; done: string; failed: string };
+  toEmail: (email: string) => string;
+  deadlines: Pair;
+  digest: Pair;
+  school: Pair;
+  instant: string;
+  theme: string;
+  themes: Record<ThemeChoice, string>;
+  themeHint: string;
+  language: string;
+  children: Pair;
+  friends: string;
+  discoverable: Pair;
+  myEvents: Pair;
+  toParents: Pair;
+  who: string;
+  seesProfile: Pair;
+  seesProfileAdult: Pair;
+  seesProfileTeacher: Pair;
+  seesParent: Pair;
+  seesPhone: Pair;
+  policy: Pair;
+}> = {
+  ru: {
+    email: 'Почта',
+    noEmail: 'Не указана',
+    confirmed: 'подтверждена',
+    unconfirmed: 'не подтверждена',
+    profile: { title: 'Имя, фото и контакты', hint: 'Меняются в профиле' },
+    role: 'Роль',
+    staff: 'Панель модерации открывается с кодом из приложения (2FA)',
+    password: { title: 'Новый пароль', hint: 'Старый перестанет работать сразу. Он нужен, только если входить по почте, а не через Google.' },
+    submit: 'Сменить пароль',
+    changed: 'Пароль изменён',
+    samePassword: 'Это нынешний пароль, нужен другой.',
+    session: 'Вход устарел. Войдите заново и повторите.',
+    failed: 'Пароль не изменился. Проверьте связь и попробуйте ещё раз.',
+    devices: {
+      title: 'Другие устройства',
+      hint: 'Остался открытым вход на школьном компьютере или чужом телефоне? Его можно завершить отсюда. На этом устройстве ничего не изменится.',
+      submit: 'Выйти на других устройствах',
+      done: 'На других устройствах вход завершён',
+      failed: 'Не получилось завершить вход. Проверьте связь и попробуйте ещё раз.',
+    },
+    toEmail: (email) => `Письма приходят на ${email}`,
+    deadlines: { title: 'Сроки сохранённых событий', hint: 'За неделю и за день до конца регистрации, пока заявка не отмечена поданной.' },
+    digest: { title: 'Подборка по понедельникам', hint: 'В 09:00 по Астане: что скоро закроется и что нового для твоего класса.' },
+    school: { title: 'Итоги школы по понедельникам', hint: 'В 09:00 по Астане: сколько учеников пришло, сохранило события и подало заявки.' },
+    instant: 'Изменения сохраняются сразу',
+    theme: 'Тема',
+    themes: { light: 'Светлая', dark: 'Тёмная', system: 'Авто' },
+    themeHint: '«Авто» повторяет тему телефона или компьютера.',
+    language: 'Язык интерфейса',
+    children: { title: 'Мои дети', hint: 'События и сроки детей, добавление по коду' },
+    friends: 'Друзья',
+    discoverable: { title: 'Находить меня в поиске', hint: 'Если выключить, добавить тебя можно будет только по твоей ссылке.' },
+    myEvents: { title: 'Показывать друзьям мои события', hint: 'Друзья увидят, какие события у тебя сохранены и куда поданы заявки.' },
+    toParents: { title: 'Показывать друзей родителям', hint: 'Привязанный родитель увидит имена и классы друзей, без их профилей и событий.' },
+    who: 'Кто что видит',
+    seesProfile: { title: 'Профиль', hint: 'Другие ученики видят имя, класс, фото и интересы. Друзья ещё видят «О себе», время на команду, соцсети и события.' },
+    seesProfileAdult: { title: 'Профиль', hint: 'Имя и фото видны модераторам и рядом с вашими публикациями.' },
+    seesProfileTeacher: { title: 'Профиль', hint: 'Имя видят ученики и коллеги вашей школы, имя и фото видны модераторам.' },
+    seesParent: { title: 'Родители', hint: 'Привязанный родитель видит сохранённые события, статусы заявок и сроки. Ответы в архиве не видит.' },
+    seesPhone: { title: 'Телефон', hint: 'Номер не показывается никому.' },
+    policy: { title: 'Политика конфиденциальности', hint: 'Какие данные хранятся и зачем' },
+  },
+  kk: {
+    email: 'Пошта',
+    noEmail: 'Көрсетілмеген',
+    confirmed: 'расталған',
+    unconfirmed: 'расталмаған',
+    profile: { title: 'Аты-жөні, фото және байланыс', hint: 'Профильде өзгертіледі' },
+    role: 'Рөл',
+    staff: 'Модерация панелі қолданбадағы кодпен (2FA) ашылады',
+    password: { title: 'Жаңа құпия сөз', hint: 'Ескісі бірден жұмысын тоқтатады. Ол Google арқылы емес, пошта арқылы кіргенде ғана керек.' },
+    submit: 'Құпия сөзді ауыстыру',
+    changed: 'Құпия сөз ауысты',
+    samePassword: 'Бұл қазіргі құпия сөз, басқасы керек.',
+    session: 'Кіру мерзімі өтті. Қайта кіріп, қайталап көріңіз.',
+    failed: 'Құпия сөз өзгермеді. Байланысты тексеріп, қайталап көріңіз.',
+    devices: {
+      title: 'Басқа құрылғылар',
+      hint: 'Мектеп компьютерінде немесе бөтен телефонда аккаунт ашық қалды ма? Оны осы жерден жабуға болады. Бұл құрылғыда ештеңе өзгермейді.',
+      submit: 'Басқа құрылғылардан шығу',
+      done: 'Басқа құрылғылардан шықтыңыз',
+      failed: 'Шығу мүмкін болмады. Байланысты тексеріп, қайталап көріңіз.',
+    },
+    toEmail: (email) => `Хаттар ${email} поштасына келеді`,
+    deadlines: { title: 'Сақталған іс-шаралардың мерзімі', hint: 'Тіркелу аяқталуына 7 күн және 1 күн қалғанда, өтінім берілді деп белгіленгенше.' },
+    digest: { title: 'Дүйсенбілік топтама', hint: 'Астана уақытымен 09:00-де: жақында не жабылады және сенің сыныбыңа не жаңалық бар.' },
+    school: { title: 'Мектептің апталық қорытындысы', hint: 'Дүйсенбіде Астана уақытымен 09:00-де: қанша оқушы қосылды, іс-шара сақтады және өтінім берді.' },
+    instant: 'Өзгерістер бірден сақталады',
+    theme: 'Тақырып',
+    themes: { light: 'Ашық', dark: 'Қараңғы', system: 'Авто' },
+    themeHint: '«Авто» телефонның немесе компьютердің тақырыбын қайталайды.',
+    language: 'Интерфейс тілі',
+    children: { title: 'Балаларым', hint: 'Балалардың іс-шаралары мен мерзімдері, код арқылы қосу' },
+    friends: 'Достар',
+    discoverable: { title: 'Мені іздеуден табуға болады', hint: 'Өшірсең, сені тек өз сілтемең арқылы қоса алады.' },
+    myEvents: { title: 'Іс-шараларымды достарға көрсету', hint: 'Достарың сен сақтаған іс-шаралар мен берген өтінімдерді көреді.' },
+    toParents: { title: 'Достарымды ата-анама көрсету', hint: 'Байланған ата-ана достарыңның аты мен сыныбын көреді, профильдері мен іс-шараларын көрмейді.' },
+    who: 'Кім нені көреді',
+    seesProfile: { title: 'Профиль', hint: 'Басқа оқушылар атыңды, сыныбыңды, фотоңды және қызығушылықтарыңды көреді. Достарың «Өзім туралы», командаға уақытыңды, әлеуметтік желі мен іс-шараларды да көреді.' },
+    seesProfileAdult: { title: 'Профиль', hint: 'Атыңыз бен фотоңызды модераторлар және жарияланымдарыңызды оқығандар көреді.' },
+    seesProfileTeacher: { title: 'Профиль', hint: 'Атыңызды мектебіңіздің оқушылары мен әріптестеріңіз, атыңыз бен фотоңызды модераторлар көреді.' },
+    seesParent: { title: 'Ата-ана', hint: 'Байланған ата-ана сақталған іс-шараларды, өтінім күйін және мерзімдерді көреді. Мұрағаттағы жауаптарды көрмейді.' },
+    seesPhone: { title: 'Телефон', hint: 'Нөмір ешкімге көрсетілмейді.' },
+    policy: { title: 'Құпиялылық саясаты', hint: 'Қандай деректер не үшін сақталады' },
+  },
+  en: {
+    email: 'Email',
+    noEmail: 'Not set',
+    confirmed: 'confirmed',
+    unconfirmed: 'not confirmed',
+    profile: { title: 'Name, photo and contacts', hint: 'Edited in the profile' },
+    role: 'Role',
+    staff: 'The moderation panel opens with a code from your authenticator app (2FA)',
+    password: { title: 'New password', hint: 'The old one stops working at once. You need it only when signing in by email, not with Google.' },
+    submit: 'Change password',
+    changed: 'Password changed',
+    samePassword: 'This is the current password, choose another one.',
+    session: 'Your session has expired. Sign in again and repeat.',
+    failed: 'The password was not changed. Check your connection and try again.',
+    devices: {
+      title: 'Other devices',
+      hint: 'Left your account open on a school computer or someone else’s phone? Sign out there from here. Nothing changes on this device.',
+      submit: 'Sign out on other devices',
+      done: 'Signed out on other devices',
+      failed: 'Could not sign out. Check your connection and try again.',
+    },
+    toEmail: (email) => `Emails are sent to ${email}`,
+    deadlines: { title: 'Deadlines of saved events', hint: 'A week and a day before registration closes, until you mark the application as sent.' },
+    digest: { title: 'Monday digest', hint: 'At 09:00 Astana time: what closes soon and what is new for your grade.' },
+    school: { title: 'Monday school summary', hint: 'At 09:00 Astana time: how many students joined, saved events and applied.' },
+    instant: 'Changes are saved at once',
+    theme: 'Theme',
+    themes: { light: 'Light', dark: 'Dark', system: 'Auto' },
+    themeHint: '“Auto” follows the theme of your phone or computer.',
+    language: 'Interface language',
+    children: { title: 'My children', hint: 'Their events and deadlines, adding a child by code' },
+    friends: 'Friends',
+    discoverable: { title: 'Let others find me in search', hint: 'If this is off, people can add you only with your own link.' },
+    myEvents: { title: 'Show my events to friends', hint: 'Friends will see which events you saved and where you applied.' },
+    toParents: { title: 'Show my friends to parents', hint: 'A linked parent sees names and grades of your friends, not their profiles or events.' },
+    who: 'Who can see what',
+    seesProfile: { title: 'Profile', hint: 'Other students see your name, grade, photo and interests. Friends also see your bio, time for a team, social links and events.' },
+    seesProfileAdult: { title: 'Profile', hint: 'Your name and photo are visible to moderators and next to what you publish.' },
+    seesProfileTeacher: { title: 'Profile', hint: 'Students and colleagues at your school see your name. Moderators see your name and photo.' },
+    seesParent: { title: 'Parents', hint: 'A linked parent sees saved events, application statuses and deadlines. They do not see archive answers.' },
+    seesPhone: { title: 'Phone', hint: 'The number is not shown to anyone.' },
+    policy: { title: 'Privacy policy', hint: 'What data is stored and why' },
+  },
+};
 
-const rowCard = 'overflow-hidden rounded-[var(--radius-card)] bg-surface';
-
-export function SettingsView({ section }: { section: SettingsSection | null }) {
-  const { state } = useStore();
-  const { profile, email, loading, signOut } = useSchoolAuth();
-  const family = useFamily();
-  const [theme] = useThemeChoice();
-
-  if (loading || !profile) {
-    return (
-      <div className="mx-auto max-w-5xl space-y-3 px-4 py-6 sm:px-6">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
-
-  const photo = state.profile?.avatarPhotoUrl || avatarPhotoUrl(profile.avatar_photo_path);
-  /*
-    Раздел «Семья» есть только у ученика и родителя. Ссылка /profile?tab=family
-    вела туда любую роль, и учитель видел кнопку «Создать код», которая не
-    могла сработать.
-  */
-  const familyAllowed = profile.role === 'student' || profile.role === 'parent';
-  const current = SECTIONS.find((item) => item.id === section && (item.id !== 'family' || familyAllowed)) ?? null;
-  const familyHint =
-    family.members === null ? '' : family.members.length === 0 ? 'никого' : `${family.members.length}`;
-  const hints: Partial<Record<SettingsSection, string>> = {
-    notifications: profile.notify_learning === false ? 'выключены' : 'за 7 и 1 день',
-    look: `${state.language.toUpperCase()} · ${themeLabel(theme)}`,
-    family: familyHint,
-  };
-  const visibleSections = SECTIONS.filter(
-    (item) =>
-      (item.id !== 'family' || profile.role === 'student' || profile.role === 'parent') &&
-      (item.id !== 'school' || (profile.role !== 'parent' && profile.role !== 'center')),
-  );
-
-  const logout = (
-    <button
-      type="button"
-      onClick={() => void signOut()}
-      className="flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-semibold text-hot hover:bg-hot-soft"
-    >
-      <Icon name="logout" size={17} />
-      Выйти
-    </button>
-  );
-
+export function SectionBody({ id }: { id: SettingsSection }) {
+  const lang = useStore().state.language;
+  const { profile, email } = useSchoolAuth();
+  // Чужой раздел (учитель открыл «Семью» по старой ссылке) заменяем своим.
+  const section = profile && !sectionAllowed(id, profile.role) ? 'account' : id;
+  const meta = SECTION_TEXT[lang][section];
+  const lead = section === 'notifications' && email ? TEXT[lang].toEmail(email) : meta.lead;
   return (
-    <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 lg:py-8">
-      {/* Телефон: на /settings — список, на разделе — заголовок со стрелкой. */}
-      <header className={`items-center gap-3 ${current ? 'flex lg:hidden' : 'hidden'}`}>
-        <Link
-          href="/settings"
-          aria-label="Все настройки"
-          className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] bg-surface-2 text-ink-2 hover:bg-line"
-        >
-          <Icon name="arrow-left" size={18} />
-        </Link>
-        <h1 className="text-xl font-bold text-ink-900">{current?.title}</h1>
-      </header>
-      <h1 className={`text-[28px] font-bold tracking-[-0.02em] text-ink-900 ${current ? 'hidden lg:block' : ''}`}>Настройки</h1>
-
-      <div className="mt-5 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-8">
-        {/* --- Меню разделов (ПК) --- */}
-        <nav className="hidden lg:block" aria-label="Разделы настроек">
-          <ul className="space-y-0.5">
-            {visibleSections.map((item) => {
-              const active = (current?.id ?? 'account') === item.id;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={`/settings/${item.id}`}
-                    aria-current={active ? 'page' : undefined}
-                    className={`flex items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2 text-sm ${
-                      active ? 'bg-surface font-semibold text-ink-900 shadow-[var(--shadow-1)]' : 'text-ink-2 hover:bg-surface-2 hover:text-ink-900'
-                    }`}
-                  >
-                    <Icon name={item.icon} size={16} className="text-ink-3" />
-                    {item.title}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-4 border-t border-line pt-3">{logout}</div>
-        </nav>
-
-        {/* --- Список разделов (телефон, /settings) --- */}
-        {!current && (
-          <div className="space-y-3 lg:hidden">
-            <Link href="/profile" className={`${rowCard} flex items-center gap-3 p-3`}>
-              <Avatar name={profile.name} colorId={profile.avatar_color} photoUrl={photo} size={44} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold text-ink-900">{profile.name}</span>
-                <span className="block truncate text-sm text-ink-3">{email}</span>
-              </span>
-              <Icon name="chevron-right" size={18} className="text-ink-3" />
-            </Link>
-            {[visibleSections.slice(2, 5), [visibleSections[0], visibleSections[1], ...visibleSections.slice(5)]].map((group, index) => (
-              <ul key={index} className={`${rowCard} divide-y divide-line`}>
-                {group.map((item) => (
-                  <li key={item.id}>
-                    <Link href={`/settings/${item.id}`} className="flex items-center gap-3 px-3 py-3.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-2 text-ink-2">
-                        <Icon name={item.icon} size={16} />
-                      </span>
-                      <span className="flex-1 text-[15px] font-medium text-ink-900">{item.title}</span>
-                      {hints[item.id] && <span className="text-xs text-ink-3">{hints[item.id]}</span>}
-                      <Icon name="chevron-right" size={16} className="text-ink-3" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ))}
-            <div className={rowCard}>{logout}</div>
-            <p className="text-center text-xs text-ink-3">{SITE_NAME}</p>
-          </div>
+    <section key={section} className="aj-rise max-w-2xl">
+      <h1 className="text-balance text-[32px] leading-tight text-ink lg:hidden">{meta.title}</h1>
+      <h2 className="text-[26px] font-extrabold leading-tight text-ink max-lg:hidden">{meta.title}</h2>
+      <p className="mt-1.5 break-words text-[15px] leading-snug text-ink-2">{lead}</p>
+      <div className="mt-5 space-y-4">
+        {section === 'account' && <AccountSection />}
+        {section === 'security' && (
+          <>
+            <PasswordCard />
+            <DevicesCard />
+          </>
         )}
-
-        {/* --- Раздел --- */}
-        <div className={current ? '' : 'hidden lg:block'}>
-          <SectionBody id={current?.id ?? 'account'} />
-        </div>
+        {section === 'notifications' && <NotificationsSection />}
+        {section === 'look' && <LookSection />}
+        {section === 'family' && <FamilySection />}
+        {section === 'privacy' && <PrivacySection />}
       </div>
-    </div>
-  );
-}
-
-function themeLabel(choice: ThemeChoice): string {
-  return choice === 'light' ? 'светлая' : choice === 'dark' ? 'тёмная' : 'системная';
-}
-
-function SectionBody({ id }: { id: SettingsSection }) {
-  const meta = SECTIONS.find((item) => item.id === id)!;
-  return (
-    <section>
-      <p className="hidden font-mono text-[11px] text-ink-3 lg:block">/settings/{id}</p>
-      <h2 className="hidden text-xl font-bold text-ink-900 lg:block">{meta.title}</h2>
-      <p className="mb-4 text-sm text-ink-3 lg:mt-0.5">{meta.lead}</p>
-      {id === 'account' && <AccountSection />}
-      {id === 'security' && <SecuritySection />}
-      {id === 'notifications' && <NotificationsSection />}
-      {id === 'look' && <LookSection />}
-      {id === 'family' && <FamilySection />}
-      {id === 'school' && <SchoolSettings />}
-      {id === 'privacy' && <PrivacySection />}
     </section>
   );
 }
 
 /* ------------------------------------------------------------------ */
 
-function Row({ icon, title, hint, children }: { icon: IconName; title: string; hint?: string; children?: React.ReactNode }) {
+function Group({ title, children }: { title?: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <div className="flex items-center gap-3 p-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
-        <Icon name={icon} size={17} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-ink-900">{title}</p>
-        {hint && <p className="mt-0.5 text-xs leading-relaxed text-ink-3">{hint}</p>}
-      </div>
+    <section aria-labelledby={title ? id : undefined} className="rounded-[var(--radius-card)] bg-surface px-4 py-2 sm:px-5">
+      {title && (
+        <h2 id={id} className="pb-1 pt-3 text-[19px] font-extrabold leading-tight text-ink">
+          {title}
+        </h2>
+      )}
       {children}
-    </div>
+    </section>
   );
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+/** Строка «что и зачем»: просто сведения или, со ссылкой, переход целиком. */
+function Row({ icon, title, tag, hint, aside, href }: { icon: IconName; title: string; tag?: ReactNode; hint?: string; aside?: ReactNode; href?: string }) {
+  const inside = (
+    <>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-2 text-ink">
+        <Icon name={icon} size={19} />
+      </span>
+      <span className="flex min-h-10 min-w-0 flex-1 flex-col justify-center">
+        <span className="flex flex-wrap items-center gap-x-2.5 text-[15px] font-bold leading-snug text-ink">
+          {title}
+          {tag}
+        </span>
+        {hint && <span className="mt-0.5 block text-pretty break-words text-sm leading-snug text-ink-3">{hint}</span>}
+      </span>
+      {aside && <span className="flex h-10 shrink-0 items-center">{aside}</span>}
+      {href && <Icon name="chevron-right" size={18} className="shrink-0 self-center text-ink-3" />}
+    </>
+  );
+  const look = 'flex items-start gap-4 py-3';
+  if (!href) return <div className={look}>{inside}</div>;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-        checked ? 'bg-brand' : 'bg-line-2'
-      }`}
-    >
-      <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
-    </button>
+    <Link href={href} data-press className={`${look} -mx-2 rounded-[18px] px-2 outline-none [--press:.985] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand`}>
+      {inside}
+    </Link>
   );
 }
 
-function SavedNote({ error, savedAt }: { error: string | null; savedAt: number }) {
-  if (error) return <p className="mt-3 text-sm font-semibold text-hot">{error}</p>;
+function Instant() {
+  const t = TEXT[useStore().state.language];
   return (
-    <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-3">
-      <Icon name="check" size={13} className={savedAt ? 'text-ok' : ''} />
-      Изменения сохраняются сразу
+    <p className="flex items-center gap-2 px-1 text-sm text-ink-3">
+      <Icon name="check" size={16} className="shrink-0 text-ok" />
+      {t.instant}
     </p>
   );
 }
 
+/* ------------------------------------------------------------------ */
+
 function AccountSection() {
+  const lang = useStore().state.language;
+  const t = TEXT[lang];
   const { profile, email, emailConfirmed } = useSchoolAuth();
+  if (!profile) return null;
   return (
-    <div className={`${rowCard} divide-y divide-line`}>
-      <Row icon="mail" title="Почта" hint={email ?? 'Не указана'}>
-        <span className={`text-xs font-semibold ${emailConfirmed ? 'text-ok' : 'text-gold-ink'}`}>
-          {emailConfirmed ? 'подтверждена' : 'не подтверждена'}
-        </span>
-      </Row>
-      <Row icon="user" title="Имя, фото и контакты" hint="Меняются на странице редактирования профиля.">
-        <Link href="/profile/edit" className="text-sm font-semibold text-brand-ink hover:underline">
-          Изменить
-        </Link>
-      </Row>
-      {profile && (
-        <Row icon="shieldCheck" title="Роль" hint={isStaff(profile.role) ? 'Вход в панель модерации — с кодом 2FA.' : undefined}>
-          <span className="text-sm text-ink-2">
-            {
-              { student: 'Ученик', parent: 'Родитель', teacher: 'Учитель', moderator: 'Модератор', admin: 'Админ', center: 'Центр' }[
-                profile.role
-              ]
-            }
-          </span>
-        </Row>
-      )}
-    </div>
+    <Group>
+      <Row
+        icon="mail"
+        title={t.email}
+        hint={email ?? t.noEmail}
+        tag={
+          email && (
+            <span className={`flex items-center gap-1 text-[13px] font-semibold ${emailConfirmed ? 'text-ok' : 'text-gold-ink'}`}>
+              <Icon name={emailConfirmed ? 'check' : 'clock'} size={14} strokeWidth={2.4} />
+              {emailConfirmed ? t.confirmed : t.unconfirmed}
+            </span>
+          )
+        }
+      />
+      <Row icon="edit" title={t.profile.title} hint={t.profile.hint} href="/profile/edit" />
+      <Row
+        icon="shieldCheck"
+        title={t.role}
+        hint={isStaff(profile.role) ? t.staff : undefined}
+        aside={<span className="text-[15px] font-semibold text-ink-2">{ROLE_LABELS[profile.role]?.[lang]}</span>}
+      />
+    </Group>
   );
 }
 
-function SecuritySection() {
-  const { state } = useStore();
+function PasswordCard() {
+  const lang = useStore().state.language;
+  const t = TEXT[lang];
   const { email, updatePassword } = useSchoolAuth();
   const [password, setPassword] = useState('');
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Галочка на кнопке отработала, кнопка снова готова к нажатию.
+  useEffect(() => {
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus('idle'), 2400);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  function refuse(text: string) {
+    setStatus('idle');
+    setError(text);
+    formRef.current?.querySelector<HTMLInputElement>('input[name="new-password"]')?.focus();
+  }
 
   async function change() {
     setError(null);
     setStatus('loading');
-    const issue = await checkNewPassword(password, state.language, email ?? '');
-    if (issue) {
-      setStatus('idle');
-      setError(issue);
-      return;
-    }
+    const issue = await checkNewPassword(password, lang, email ?? '');
+    if (issue) return refuse(issue);
     const result = await updatePassword(password);
     if (!result.ok) {
-      setStatus('idle');
-      setError(result.error ?? 'Не удалось сменить пароль.');
-      return;
+      console.error('password update failed:', result.error);
+      const reason = result.error ?? '';
+      return refuse(/different from the old/i.test(reason) ? t.samePassword : /session|expired|reauth|jwt/i.test(reason) ? t.session : t.failed);
     }
-    setStatus('success');
+    setStatus('done');
     setPassword('');
+    toast(t.changed);
   }
 
   return (
-    <div className={`${rowCard} p-4 sm:p-5`}>
-      <h3 className="text-sm font-semibold text-ink-900">Новый пароль</h3>
-      <p className="mt-0.5 text-xs text-ink-3">Старый перестанет работать сразу на всех устройствах.</p>
-      <div className="mt-3 max-w-md space-y-3">
-        <PasswordField
-          label="Новый пароль"
-          autoComplete="new-password"
-          placeholder={`Не менее ${MIN_PASSWORD_LENGTH} символов`}
-          value={password}
-          onChange={(event) => {
-            setPassword(event.target.value);
-            // Новый ввод — новая попытка: кнопка не должна остаться на «Готово».
-            if (status === 'success') setStatus('idle');
-          }}
-        />
-        {error && <p className="text-xs font-semibold text-hot">{error}</p>}
-        <SubmitButton type="button" onClick={change} loading={status === 'loading'} success={status === 'success'}>
-          Обновить пароль
-        </SubmitButton>
-      </div>
-    </div>
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void change();
+      }}
+      className="rounded-[var(--radius-card)] bg-surface p-4 sm:p-5"
+    >
+      {/* По этому полю менеджер паролей понимает, чей пароль обновить. */}
+      <input type="email" name="username" autoComplete="username" value={email ?? ''} readOnly hidden />
+      <PasswordField
+        label={t.password.title}
+        name="new-password"
+        autoComplete="new-password"
+        plain={false}
+        rules
+        value={password}
+        error={error ?? undefined}
+        onChange={(event) => {
+          setPassword(event.target.value);
+          setError(null);
+        }}
+      />
+      <p className="mt-4 text-pretty text-sm leading-snug text-ink-3">{t.password.hint}</p>
+      <Button type="submit" size="lg" loading={status === 'loading'} done={status === 'done'} className="mt-4 w-full sm:w-auto">
+        {t.submit}
+      </Button>
+    </form>
+  );
+}
+
+/** Выход на школьном компьютере или чужом телефоне, не вставая с места. */
+function DevicesCard() {
+  const t = TEXT[useStore().state.language].devices;
+  const { signOutElsewhere } = useSchoolAuth();
+  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+
+  useEffect(() => {
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus('idle'), 2400);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function leave() {
+    setStatus('loading');
+    const { ok } = await signOutElsewhere();
+    setStatus(ok ? 'done' : 'idle');
+    if (ok) toast(t.done);
+    else toast.error(t.failed);
+  }
+
+  return (
+    <section className="rounded-[var(--radius-card)] bg-surface px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
+      <Row icon="monitor" title={t.title} hint={t.hint} />
+      <Button variant="secondary" loading={status === 'loading'} done={status === 'done'} onClick={() => void leave()} className="mt-1 w-full sm:ml-14 sm:w-auto">
+        {t.submit}
+      </Button>
+    </section>
   );
 }
 
 function NotificationsSection() {
-  const { profile, email } = useSchoolAuth();
-  const { save, error, savedAt } = useProfileSave();
-  const [learning, setLearning] = useState(profile?.notify_learning !== false);
-  const [digest, setDigest] = useState(profile?.notify_digest !== false);
-  const student = profile?.role === 'student';
+  const t = TEXT[useStore().state.language];
+  const { profile } = useSchoolAuth();
+  const { school } = useMySchool();
+  const [deadlines, setDeadlines] = useProfileSwitch('notifyLearning');
+  const [digest, setDigest] = useProfileSwitch('notifyDigest');
+  // Понедельничное письмо у ученика про афишу, у владельца школы про его школу.
+  const weekly = profile?.role === 'student' ? t.digest : school?.role === 'owner' ? t.school : null;
 
   return (
-    <div>
-      <div className={`${rowCard} divide-y divide-line`}>
-        <Row
-          icon="mail"
-          title="Письма о дедлайнах"
-          hint={`На ${email ?? 'почту'} — по сохранённым событиям, пока ты не отметил «Заявка подана». За 7 дней и за 1 день до конца регистрации.`}
-        >
-          <Switch
-            label="Письма о дедлайнах"
-            checked={learning}
-            onChange={async (value) => {
-              setLearning(value);
-              if (!(await save({ notifyLearning: value }))) setLearning(!value);
-            }}
-          />
-        </Row>
-        {student && (
-          <Row
-            icon="calendar"
-            title="Дайджест по понедельникам"
-            hint="В 09:00 по Астане: что закрывается в ближайшие две недели и что открылось для твоего класса."
-          >
-            <Switch
-              label="Дайджест по понедельникам"
-              checked={digest}
-              onChange={async (value) => {
-                setDigest(value);
-                if (!(await save({ notifyDigest: value }))) setDigest(!value);
-              }}
-            />
-          </Row>
-        )}
-      </div>
-      <SavedNote error={error} savedAt={savedAt} />
-    </div>
+    <>
+      <Group>
+        <SwitchRow icon="mail" label={t.deadlines.title} hint={t.deadlines.hint} checked={deadlines} onChange={setDeadlines} />
+        {weekly && <SwitchRow icon="calendar" label={weekly.title} hint={weekly.hint} checked={digest} onChange={setDigest} />}
+      </Group>
+      <Instant />
+    </>
   );
 }
 
 function LookSection() {
   const { state, setLanguage } = useStore();
+  const t = TEXT[state.language];
   const [theme, setTheme] = useThemeChoice();
-  const options: { id: ThemeChoice; title: string; icon: IconName }[] = [
-    { id: 'light', title: 'Светлая', icon: 'sun' },
-    { id: 'dark', title: 'Тёмная', icon: 'moon' },
-    { id: 'system', title: 'Как в системе', icon: 'monitor' },
+  const themes: ThemeChoice[] = ['light', 'dark', 'system'];
+  const languages: { value: Language; label: string; letters: string }[] = [
+    { value: 'ru', label: 'Русский', letters: 'Яя' },
+    { value: 'kk', label: 'Қазақша', letters: 'Әә' },
+    { value: 'en', label: 'English', letters: 'Gg' },
   ];
-  const languageNames: Record<string, string> = { ru: 'Русский', kk: 'Қазақша', en: 'English' };
-  const languageHints: Record<string, string> = { ru: '', kk: 'Казахский', en: 'Английский' };
-
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Тема</p>
-        <div className="grid grid-cols-3 gap-2.5 sm:max-w-lg">
-          {options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={theme === option.id}
-              onClick={() => setTheme(option.id)}
-              className="text-left"
-            >
-              <ThemePreview kind={option.id} active={theme === option.id} />
-              <span className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${theme === option.id ? 'text-brand-ink' : 'text-ink-2'}`}>
-                <Icon name={option.icon} size={13} />
-                {option.title}
-              </span>
-            </button>
-          ))}
-        </div>
+    <>
+      <div className="rounded-[var(--radius-card)] bg-surface p-4 sm:p-5">
+        <Choices<ThemeChoice>
+          label={t.theme}
+          hint={t.themeHint}
+          value={theme}
+          onChange={setTheme}
+          className="grid-cols-3"
+          options={themes.map((value) => ({ value, label: t.themes[value], mark: <CityPreview theme={value} /> }))}
+        />
       </div>
-
-      <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Язык интерфейса</p>
-        <ul className={`${rowCard} divide-y divide-line sm:max-w-lg`}>
-          {LANGUAGES.map((item) => (
-            <li key={item.id}>
-              <button type="button" onClick={() => setLanguage(item.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-ink-900">{languageNames[item.id]}</span>
-                  {languageHints[item.id] && <span className="block text-xs text-ink-3">{languageHints[item.id]}</span>}
-                </span>
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                    state.language === item.id ? 'border-brand bg-brand text-on-brand' : 'border-line-2'
-                  }`}
-                >
-                  {state.language === item.id && <Icon name="check" size={12} />}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <div className="rounded-[var(--radius-card)] bg-surface p-4 sm:p-5">
+        <Choices<Language>
+          label={t.language}
+          value={state.language}
+          onChange={setLanguage}
+          className="grid-cols-3"
+          options={languages.map(({ value, label, letters }) => ({
+            value,
+            label,
+            mark: <span className="block text-[26px] font-extrabold leading-none tracking-tight">{letters}</span>,
+          }))}
+        />
       </div>
-    </div>
+    </>
   );
 }
 
-/** Мини-экран в выборе темы: светлый, тёмный или пополам. */
-function ThemePreview({ kind, active }: { kind: ThemeChoice; active: boolean }) {
-  const light = { bg: '#f4f4f5', card: '#ffffff', line: '#ffffff', hero: '#0b0b0d' };
-  const dark = { bg: '#0b0b0d', card: '#151517', line: '#151517', hero: '#ff7a1a' };
-  const pane = (c: typeof light) => (
-    <div className="flex h-full flex-col gap-1 p-1.5" style={{ background: c.bg }}>
-      <div className="h-5 rounded" style={{ background: c.hero }} />
-      <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
-      <div className="h-2 rounded" style={{ background: c.card, border: `1px solid ${c.line}` }} />
-      <div className="mt-auto h-1.5 w-1/2 rounded" style={{ background: '#ff7a1a' }} />
-    </div>
-  );
+/** Тема показана самим городом: днём, ночью или пополам. */
+function CityPreview({ theme }: { theme: ThemeChoice }) {
+  const img = 'absolute inset-0 h-full w-full object-cover';
   return (
-    <div className={`h-20 overflow-hidden rounded-xl ${active ? 'ring-2 ring-brand ring-offset-2 ring-offset-[var(--bg)]' : 'ring-1 ring-line'}`}>
-      {kind === 'light' && pane(light)}
-      {kind === 'dark' && pane(dark)}
-      {kind === 'system' && (
-        <div className="grid h-full grid-cols-2">
-          {pane(light)}
-          {pane(dark)}
-        </div>
+    <span className="relative -mx-2 -mt-2 block aspect-[4/3] overflow-hidden rounded-[12px] bg-sea sm:aspect-[16/10]">
+      {/* eslint-disable-next-line @next/next/no-img-element -- статичные webp, размер задаёт контейнер */}
+      {theme !== 'dark' && <img src="/city/d22-day-s.webp" alt="" className={img} />}
+      {theme !== 'light' && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src="/city/d22-night-s.webp" alt="" className={img} style={theme === 'system' ? { clipPath: 'polygon(58% 0, 100% 0, 100% 100%, 42% 100%)' } : undefined} />
       )}
-    </div>
+    </span>
   );
 }
 
 function FamilySection() {
+  const t = TEXT[useStore().state.language];
   const { profile } = useSchoolAuth();
-  if (profile?.role === 'parent') {
-    return (
-      <Link href="/family" className={`${rowCard} flex items-center gap-3 p-4`}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
-          <Icon name="users" size={17} />
-        </span>
-        <span className="flex-1">
-          <span className="block text-sm font-semibold text-ink-900">Дети</span>
-          <span className="block text-xs text-ink-3">Связанные дети, их события и добавление по коду</span>
-        </span>
-        <Icon name="chevron-right" size={16} className="text-ink-3" />
-      </Link>
-    );
-  }
-  return <ParentLinkCard />;
+  if (profile?.role !== 'parent') return <ParentLinkCard />;
+  return (
+    <Group>
+      <Row icon="users" title={t.children.title} hint={t.children.hint} href="/family" />
+    </Group>
+  );
 }
 
 function PrivacySection() {
+  const t = TEXT[useStore().state.language];
   const { profile } = useSchoolAuth();
-  const { save, error, savedAt } = useProfileSave();
+  const [discoverable, setDiscoverable] = useProfileSwitch('discoverable');
+  const [events, setEvents] = useProfileSwitch('friendsSeeEvents');
+  const [friends, setFriends] = useProfileSwitch('friendsVisibleToParents');
   const student = profile?.role === 'student';
-  const [discoverable, setDiscoverable] = useState(profile?.discoverable !== false);
-  const [eventsToFriends, setEventsToFriends] = useState(profile?.friends_see_events !== false);
-  const [friendsToParents, setFriendsToParents] = useState(profile?.friends_visible_to_parents !== false);
-
-  // Переключатель: сразу на экране, откат, если сервер не сохранил.
-  const toggle = (setter: (value: boolean) => void, key: string) => async (value: boolean) => {
-    setter(value);
-    if (!(await save({ [key]: value }))) setter(!value);
-  };
+  const seen = student ? t.seesProfile : profile?.role === 'teacher' ? t.seesProfileTeacher : t.seesProfileAdult;
 
   return (
-    <div className="space-y-4">
+    <>
       {student && (
-        <div>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">Друзья</p>
-          <div className={`${rowCard} divide-y divide-line`}>
-            <Row
-              icon="search"
-              title="Находить меня в поиске"
-              hint="Выключи — и добавить тебя смогут только по твоей ссылке-приглашению."
-            >
-              <Switch label="Находить меня в поиске" checked={discoverable} onChange={toggle(setDiscoverable, 'discoverable')} />
-            </Row>
-            <Row icon="calendar" title="Показывать мои события друзьям" hint="Друзья увидят, что ты сохранил(а) и куда подал(а) заявку.">
-              <Switch label="Показывать мои события друзьям" checked={eventsToFriends} onChange={toggle(setEventsToFriends, 'friendsSeeEvents')} />
-            </Row>
-            <Row
-              icon="users"
-              title="Показывать друзей родителям"
-              hint="Связанный родитель видит имена и классы твоих друзей — не их профили и события."
-            >
-              <Switch label="Показывать друзей родителям" checked={friendsToParents} onChange={toggle(setFriendsToParents, 'friendsVisibleToParents')} />
-            </Row>
-          </div>
-          <SavedNote error={error} savedAt={savedAt} />
-        </div>
+        <>
+          <Group title={t.friends}>
+            <SwitchRow icon="search" label={t.discoverable.title} hint={t.discoverable.hint} checked={discoverable} onChange={setDiscoverable} />
+            <SwitchRow icon="calendar" label={t.myEvents.title} hint={t.myEvents.hint} checked={events} onChange={setEvents} />
+            <SwitchRow icon="users" label={t.toParents.title} hint={t.toParents.hint} checked={friends} onChange={setFriends} />
+          </Group>
+          <Instant />
+        </>
       )}
-      <div className={`${rowCard} divide-y divide-line`}>
-        <Row
-          icon="eye"
-          title="Кто видит профиль"
-          hint={
-            student
-              ? 'Другие ученики — имя, класс, аватар и интересы. Друзья — ещё «О себе», соцсети и события.'
-              : 'Имя и аватар видны модераторам и в твоих публикациях.'
-          }
-        />
-        <Row icon="users" title="Родители" hint="Связанный родитель видит только сохранённые события, статусы и сроки — не ответы в архиве и не переписку." />
-        <Row icon="phone" title="Телефон" hint="Виден только тебе и модераторам — закрыт в базе правом на колонку." />
-        <Row icon="file" title="Политика конфиденциальности" hint="Какие данные мы храним и зачем.">
-          <Link href="/privacy" className="text-sm font-semibold text-brand-ink hover:underline">
-            Открыть
-          </Link>
-        </Row>
-      </div>
-    </div>
+      <Group title={t.who}>
+        <Row icon="eye" title={seen.title} hint={seen.hint} />
+        {student && <Row icon="users" title={t.seesParent.title} hint={t.seesParent.hint} />}
+        <Row icon="phone" title={t.seesPhone.title} hint={t.seesPhone.hint} />
+        <Row icon="file" title={t.policy.title} hint={t.policy.hint} href="/privacy" />
+      </Group>
+    </>
   );
 }

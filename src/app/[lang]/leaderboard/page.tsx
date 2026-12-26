@@ -201,7 +201,7 @@ export default function LeaderboardPage() {
         Заголовок без описания: ученик приходит сюда за своим местом, а не
         за объяснением, что такое рейтинг. Сразу под заголовком идут цифры.
       */}
-      <h1 className="text-3xl font-medium text-ink-900 sm:text-4xl">{t.title}</h1>
+      <h1 className="text-[34px] leading-[1.05] sm:text-[48px]">{t.title}</h1>
 
       {/*
         Показатели лежат на голом фоне между волосяными линиями. Место набрано
@@ -211,19 +211,19 @@ export default function LeaderboardPage() {
         {myRow ? (
           <>
             <div className="sm:pr-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.myPlace}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.myPlace}</p>
               <p className="mt-2 text-5xl font-medium tabular-nums text-ink-900">{myRow.rank}</p>
             </div>
             <div className="sm:px-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.colPoints}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.colPoints}</p>
               <p className="mt-2 text-2xl font-medium tabular-nums text-ink-900">{myRow.points}</p>
             </div>
             <div className="sm:px-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.colTopics}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.colTopics}</p>
               <p className="mt-2 text-2xl font-medium tabular-nums text-ink-900">{myRow.topicsMastered}</p>
             </div>
             <div className="sm:px-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.colStreak}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.colStreak}</p>
               <p className="mt-2 flex items-center gap-1.5 text-2xl font-medium tabular-nums text-ink-900">
                 <Icon
                   name="flame"
@@ -237,11 +237,11 @@ export default function LeaderboardPage() {
         ) : (
           <>
             <div className="sm:pr-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.participants}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.participants}</p>
               <p className="mt-2 text-5xl font-medium tabular-nums text-ink-900">{rows.length}</p>
             </div>
             <div className="sm:px-8">
-              <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.topScore}</p>
+              <p className="text-[13px] font-medium text-ink-400">{t.topScore}</p>
               <p className="mt-2 text-2xl font-medium tabular-nums text-ink-900">{rows[0]?.points ?? 0}</p>
             </div>
           </>
@@ -309,7 +309,7 @@ export default function LeaderboardPage() {
       <Panel className="mt-10 overflow-x-auto">
         <table className="w-full min-w-[36rem] border-collapse text-sm">
           <thead>
-            <tr className="border-b border-ink-200 text-left text-xs font-semibold uppercase tracking-wide text-ink-400">
+            <tr className="border-b border-ink-200 text-left text-[13px] font-semibold text-ink-400">
               <th scope="col" className="px-4 py-3">
                 {t.colRank}
               </th>
@@ -400,7 +400,7 @@ export default function LeaderboardPage() {
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-2">
                           <span
-                            className={`rounded-[var(--radius-pill)] px-2 py-0.5 text-[11px] font-medium ${
+                            className={`rounded-[var(--radius-pill)] px-2 py-0.5 text-[12px] font-medium ${
                               TIER_STYLE[levelFromPoints(entry.points).tier]
                             }`}
                           >
@@ -449,7 +449,7 @@ export default function LeaderboardPage() {
         <div className="mt-4 flex justify-center">
           <button
             onClick={() => setVisibleCount((count) => count + 10)}
-            className="rounded-[var(--radius-control)] border border-ink-200 bg-surface px-5 py-2.5 text-sm font-semibold text-ink-600 transition-all duration-150 hover:border-brand-300 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="rounded-[var(--radius-control)] bg-surface px-5 py-2.5 text-sm font-semibold text-ink-600 transition-all duration-150 hover:border-brand-300 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             Показать ещё 10 · осталось {rows.length - visibleRows.length}
           </button>

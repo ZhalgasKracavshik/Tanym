@@ -1,10 +1,13 @@
 'use client';
 
 /**
- * Шапка лендинга.
+ * Шапка гостя: лендинг, открытая афиша, приглашение в школу, согласие родителя.
  *
- * Гостю — «Войти / Регистрация», вошедшему — кнопка профиля с меню
- * (ProfileMenu).
+ * Язык здесь же: ссылку часто открывают из WhatsApp, и человек, который
+ * читает по-казахски, не должен искать переключатель. На телефоне одна
+ * кнопка «Войти»: зарегистрироваться предлагает сама страница и экран входа.
+ * На лендинге шапка лежит на картинке города и становится стеклянной, когда
+ * страница прокручена.
  */
 
 import { useEffect, useState } from 'react';
@@ -13,21 +16,15 @@ import { useStore } from './StoreProvider';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import type { Dict } from '@/lib/i18n';
 import { Logo } from './Logo';
+import { LanguageMenu } from './Switches';
 import { ThemeToggle } from './ThemeToggle';
 import { ProfileMenu } from './ProfileMenu';
+import { SearchButton } from './SiteTopbar';
 
-const TEXT: Dict<{
-  profile: string;
-  language: string;
-  events: string;
-  archive: string;
-  schools: string;
-  login: string;
-  signup: string;
-}> = {
-  ru: { profile: 'Мой профиль', language: 'Язык интерфейса', events: 'Афиша', archive: 'Архив заданий', schools: 'Для школ', login: 'Войти', signup: 'Создать аккаунт' },
-  kk: { profile: 'Менің профилім', language: 'Интерфейс тілі', events: 'Афиша', archive: 'Тапсырмалар мұрағаты', schools: 'Мектептерге', login: 'Кіру', signup: 'Аккаунт ашу' },
-  en: { profile: 'My profile', language: 'Interface language', events: 'Events', archive: 'Task archive', schools: 'For schools', login: 'Log in', signup: 'Create account' },
+const TEXT: Dict<{ events: string; archive: string; schools: string; login: string; signup: string }> = {
+  ru: { events: 'Афиша', archive: 'Архив заданий', schools: 'Для школ', login: 'Войти', signup: 'Создать аккаунт' },
+  kk: { events: 'Афиша', archive: 'Тапсырмалар мұрағаты', schools: 'Мектептерге', login: 'Кіру', signup: 'Аккаунт ашу' },
+  en: { events: 'Events', archive: 'Task archive', schools: 'For schools', login: 'Log in', signup: 'Create account' },
 };
 
 export function SiteHeader() {
@@ -39,12 +36,10 @@ export function SiteHeader() {
   const guest = !loading && !isSignedIn;
   const t = TEXT[state.language];
   const onLanding = pathname === '/';
+  // После входа человек возвращается туда, откуда нажал «Войти».
+  const back = onLanding ? '' : `?next=${encodeURIComponent(pathname)}`;
 
-  /*
-    Состояние прокрутки: у самого верха шапка сливается с полосой первого
-    экрана, после прокрутки получает тонкую линию снизу. Слушатель пассивный
-    и меняет состояние только при переходе через порог.
-  */
+  // Слушатель пассивный и меняет состояние только при переходе через порог.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -53,46 +48,67 @@ export function SiteHeader() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const link = 't-ul rounded-sm text-[15px] font-semibold text-ink-900 outline-none focus-visible:ring-2 focus-visible:ring-ink';
+  const link =
+    'hidden h-11 items-center rounded-full px-4 text-[15px] font-semibold text-ink outline-none hover:bg-surface/60 focus-visible:ring-2 focus-visible:ring-brand';
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-[box-shadow] duration-200 ${onLanding ? 'bg-sage' : 'bg-bg'} ${
-        scrolled ? 'shadow-[0_1px_0_var(--line)]' : ''
-      }`}
+      className={`sticky top-0 z-50 h-[60px] transition-[background-color,backdrop-filter] duration-300 md:h-[68px] ${
+        onLanding ? '-mb-[60px] md:-mb-[68px]' : ''
+      } ${scrolled || !onLanding ? 'bg-glass backdrop-blur-xl backdrop-saturate-150' : ''}`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:h-[72px] sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ink">
-          <Logo size={28} className="text-ink-900" />
+      <div className="mx-auto flex h-full max-w-[1360px] items-center gap-2 px-4 md:px-6">
+        <Link
+          href="/"
+          data-press
+          className="-ml-1.5 mr-auto flex h-11 shrink-0 items-center rounded-xl px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand lg:mr-6"
+        >
+          <Logo size={28} className="text-ink" />
         </Link>
 
-        <nav className="flex shrink-0 items-center gap-3 sm:gap-6">
-          <Link href="/events" className={`hidden md:inline ${link}`}>
+        <nav className="hidden flex-1 items-center gap-1 md:flex">
+          <Link href="/events" data-press className={`${link} md:inline-flex`}>
             {t.events}
           </Link>
-          <Link href="/archive" className={`hidden lg:inline ${link}`}>
+          <Link href="/archive" data-press className={`${link} lg:inline-flex`}>
             {t.archive}
           </Link>
-          <Link href={onLanding ? '#schools' : '/#schools'} className={`hidden lg:inline ${link}`}>
+          <Link href={onLanding ? '#schools' : '/#schools'} data-press className={`${link} lg:inline-flex`}>
             {t.schools}
           </Link>
-          <ThemeToggle size={40} />
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          {/* На узком телефоне место отдано языку и входу, поиск есть в самой афише. */}
+          <span className="max-[389px]:hidden">
+            <SearchButton />
+          </span>
+          <LanguageMenu />
+          <ThemeToggle className="!bg-transparent hover:!bg-surface/60" />
           {guest ? (
             <>
-              <Link href="/login" className={`hidden sm:inline ${link}`}>
+              <Link href={`/login${back}`} data-press className={`${link} sm:inline-flex`}>
                 {t.login}
               </Link>
               <Link
-                href="/register"
-                className="t-lift inline-flex h-10 items-center rounded-[var(--radius-control)] bg-marker px-4 text-sm font-bold text-on-marker outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 sm:h-11 sm:px-5"
+                href={`/register${back}`}
+                data-press
+                className="ml-1 hidden h-11 items-center whitespace-nowrap rounded-full bg-marker px-5 text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:inline-flex"
               >
                 {t.signup}
               </Link>
+              <Link
+                href={`/login${back}`}
+                data-press
+                className="ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full bg-marker px-[18px] text-[15px] font-bold text-on-marker outline-none hover:bg-brand-strong focus-visible:ring-2 focus-visible:ring-brand sm:hidden"
+              >
+                {t.login}
+              </Link>
             </>
           ) : (
-            <ProfileMenu showName />
+            <ProfileMenu size={38} />
           )}
-        </nav>
+        </div>
       </div>
     </header>
   );

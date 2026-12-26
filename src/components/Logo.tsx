@@ -15,6 +15,7 @@
  */
 
 import { useId } from 'react';
+import { PreviewTag } from '@/components/PreviewTag';
 import { SITE_NAME } from '@/lib/site';
 
 interface LogoProps {
@@ -26,7 +27,7 @@ interface LogoProps {
 }
 
 export function LogoMark({ size = 32, className = '', animated = false }: LogoProps) {
-  const gradientId = `aj-fire-${useId().replace(/:/g, '')}`;
+  const gradientId = `aj-gold-${useId().replace(/:/g, '')}`;
   return (
     <svg
       viewBox="0 0 40 40"
@@ -38,18 +39,17 @@ export function LogoMark({ size = 32, className = '', animated = false }: LogoPr
       xmlns="http://www.w3.org/2000/svg"
     >
       {/*
-        Чернильная капсула и огненная поверх — те же цвета, что у интерфейса:
-        белый (в светлой теме чёрный) и оранжевый акцент. Огненная — с тем же
-        градиентом янтарь → оранжевый → коралл, что у «визиток» на страницах.
+        Чернильная капсула и золотая поверх, цвета города: тёмная вода и
+        купол Байтерека.
         id у градиента свой у каждого знака (useId): общий ломался, когда
         первый знак на странице скрыт (display: none) — ссылка на его
         определение у остальных переставала рисоваться.
       */}
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffb020" />
-          <stop offset="0.55" stopColor="#ff7a1a" />
-          <stop offset="1" stopColor="#ff2e63" />
+          <stop offset="0" stopColor="#ffd45e" />
+          <stop offset="0.55" stopColor="#ffb21c" />
+          <stop offset="1" stopColor="#f08a00" />
         </linearGradient>
       </defs>
 
@@ -72,10 +72,11 @@ export function Logo({ size = 32, className = '', showText = true }: LogoProps) 
       <LogoMark size={size} />
       {showText && (
         <span
-          className="select-none font-display text-[1.35rem] font-extrabold leading-none tracking-[-0.03em]"
+          className="relative select-none font-display text-[1.35rem] font-extrabold leading-none tracking-[-0.03em]"
           style={{ fontSize: size * 0.68 }}
         >
           {SITE_NAME}
+          <PreviewTag />
         </span>
       )}
     </span>

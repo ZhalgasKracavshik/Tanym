@@ -92,6 +92,8 @@ interface SchoolAuthValue {
   email: string | null;
   emailConfirmed: boolean;
   profile: SchoolProfile | null;
+  /** Человек вошёл, но база не ответила: профиля нет на экране, а не вообще. */
+  profileFailed: boolean;
   schoolClass: SchoolClass | null;
   isSignedIn: boolean;
   /**
@@ -109,7 +111,8 @@ interface SchoolAuthValue {
    * а тихий refresh(true) в фоне сверяет их с тем, что записала база.
    */
   patchProfile: (partial: Partial<SchoolProfile>) => void;
-  signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<void>;
+  /** ok: false — страница Google не открылась, человек остаётся на форме. */
+  signInWithProvider: (provider: OAuthProvider, nextPath: string) => Promise<{ ok: boolean }>;
   /** Оставлено ради существующих вызовов; внутри — signInWithProvider('google'). */
   signInWithGoogle: (nextPath: string) => Promise<void>;
   signInWithPassword: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
@@ -123,8 +126,13 @@ interface SchoolAuthValue {
     parentCode?: string,
   ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
   sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Письмо с подтверждением почты ещё раз. */
+  resendConfirmation: (email: string, nextPath?: string) => Promise<{ ok: boolean; error?: string }>;
   updatePassword: (password: string) => Promise<{ ok: boolean; error?: string }>;
-  signOut: () => Promise<void>;
+  /** Выйти на этом устройстве. stay: остаться на странице, а не уходить на лендинг. */
+  signOut: (options?: { stay?: boolean }) => Promise<void>;
+  /** Завершить входы на всех остальных устройствах. */
+  signOutElsewhere: () => Promise<{ ok: boolean }>;
   /**
    * Создать профиль после первого входа.
    * - 'student' — сразу;
@@ -138,20 +146,30 @@ interface SchoolAuthValue {
   ) => Promise<{ ok: boolean; error?: string; childName?: string | null }>;
 }
 
+/** Куда ведёт ссылка из письма: обмен кода, мастер, а после него страница, с которой человек пришёл. */
+function confirmUrl(nextPath?: string) {
+  const onboarding = nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : '/onboarding';
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(onboarding)}`;
+}
+
 const SchoolAuthContext = createContext<SchoolAuthValue | null>(null);
 
 export function SchoolAuthProvider({
   children,
+  initialUserId = null,
   initialProfile = null,
   initialEmail = null,
   initialEmailConfirmed = false,
   initialSchoolClass = null,
+  initialFailed = false,
 }: {
   children: ReactNode;
+  initialUserId?: string | null;
   initialProfile?: SchoolProfile | null;
   initialEmail?: string | null;
   initialEmailConfirmed?: boolean;
   initialSchoolClass?: SchoolClass | null;
+  initialFailed?: boolean;
 }) {
   /*
     loading стартует с false: профиль уже пришёл с сервера, ждать нечего.
@@ -163,16 +181,24 @@ export function SchoolAuthProvider({
   const [emailConfirmed, setEmailConfirmed] = useState(initialEmailConfirmed ?? false);
   const [profile, setProfile] = useState<SchoolProfile | null>(initialProfile);
   const [schoolClass, setSchoolClass] = useState<SchoolClass | null>(initialSchoolClass);
+  const [failed, setFailed] = useState(initialFailed);
   const router = useRouter();
 
   /*
-    id пользователя, под которым собран текущий профиль.
+    id пользователя, под которым собран текущий профиль. Известен и тогда,
+    когда профиля ещё нет: первый вход иначе принимался за смену человека,
+    страница перечитывала профиль и просила создать его второй раз.
 
     Хранится в ref, а не в состоянии: он нужен только для сравнения внутри
     обработчика событий, и попадание его в зависимости эффекта заново
     подписывало бы обработчик при каждом входе.
   */
-  const knownUserId = useRef<string | null>(initialProfile?.id ?? null);
+  const knownUserId = useRef<string | null>(initialUserId);
+  /** Номер последнего запроса профиля и число громких, которые ещё в пути. */
+  const lastRefresh = useRef(0);
+  const loudRefreshes = useRef(0);
+  /** Профиль создаётся один раз, даже если экран создания открылся дважды. */
+  const creating = useRef<ReturnType<SchoolAuthValue['chooseRole']> | null>(null);
 
   const refresh = useCallback(async (silent = false) => {
     /*
@@ -183,12 +209,24 @@ export function SchoolAuthProvider({
       там всё равно меняется всё, — а для фоновой перепроверки нет: человек
       видит, как страница на мгновение пустеет без всякой причины.
     */
-    if (!silent) setLoading(true);
+    const run = (lastRefresh.current += 1);
+    if (!silent) {
+      loudRefreshes.current += 1;
+      setLoading(true);
+    }
     try {
       const res = await fetch('/api/profile');
       const data = await res.json();
+      // Пока ответ ехал, профиль запросили ещё раз: верим только последнему.
+      if (run !== lastRefresh.current) return;
       setEmail(data.email ?? null);
       setEmailConfirmed(Boolean(data.emailConfirmed));
+      setFailed(Boolean(data.failed));
+      // База не ответила: свой уже показанный профиль оставляем, чужой не показываем.
+      if (data.failed) {
+        setProfile((current) => (current?.id === knownUserId.current ? current : null));
+        return;
+      }
       /*
         Та же защита, что и на сервере: профиль без идентификатора — это
         отсутствие профиля. Иначе объект из одних null проходит проверку
@@ -196,11 +234,14 @@ export function SchoolAuthProvider({
       */
       setProfile(data.profile?.id ? data.profile : null);
       setSchoolClass(data.class ?? null);
-      knownUserId.current = data.profile?.id ?? null;
+      knownUserId.current = data.userId ?? null;
     } catch {
       // Сеть отвалилась — оставляем то, что уже показано, и не мигаем.
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent) {
+        loudRefreshes.current -= 1;
+        if (loudRefreshes.current === 0) setLoading(false);
+      }
     }
   }, []);
 
@@ -255,7 +296,7 @@ export function SchoolAuthProvider({
   const value = useMemo<SchoolAuthValue>(() => {
     async function signInWithProvider(provider: OAuthProvider, nextPath: string) {
       const supabase = createClient();
-      await supabase.auth.signInWithOAuth({
+      const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
@@ -270,6 +311,8 @@ export function SchoolAuthProvider({
           queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
         },
       });
+      if (error) console.error('oauth start failed:', error.message);
+      return { ok: !error };
     }
 
     async function signInWithGoogle(nextPath: string) {
@@ -302,9 +345,7 @@ export function SchoolAuthProvider({
         // Redirect URLs, иначе Supabase подставит Site URL.
         options: {
           data: parentCode ? { full_name: name, signup_role: 'parent', parent_code: parentCode } : { full_name: name },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-            nextPath ? `/onboarding?next=${encodeURIComponent(nextPath)}` : '/onboarding',
-          )}`,
+          emailRedirectTo: confirmUrl(nextPath),
         },
       });
       if (error) return { ok: false, error: error.message };
@@ -347,6 +388,15 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
+    async function resendConfirmation(emailValue: string, nextPath?: string) {
+      const { error } = await createClient().auth.resend({
+        type: 'signup',
+        email: emailValue,
+        options: { emailRedirectTo: confirmUrl(nextPath) },
+      });
+      return error ? { ok: false, error: error.message } : { ok: true };
+    }
+
     async function updatePassword(password: string) {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password });
@@ -357,19 +407,37 @@ export function SchoolAuthProvider({
       return { ok: true };
     }
 
-    async function signOut() {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+    async function signOut({ stay = false }: { stay?: boolean } = {}) {
+      /*
+        local: выходим только здесь. Без этого Supabase завершает входы на
+        всех устройствах, а без связи не выходит вовсе и молчит об этом:
+        на чужом телефоне аккаунт остался бы открытым.
+      */
+      await createClient().auth.signOut({ scope: 'local' });
       setProfile(null);
       setEmail(null);
       setSchoolClass(null);
-      // ИСПРАВЛЕНИЕ: Сразу редирект на лендинг вместо ожидания пересчёта контекста
-      // Без этого страница остаётся на профиле со всеми меню открытыми
+      if (stay) return;
+      // Сразу на лендинг: иначе страница профиля остаётся открытой со всеми меню.
       router.replace('/');
       router.refresh();
     }
 
-    async function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
+    async function signOutElsewhere() {
+      const { error } = await createClient().auth.signOut({ scope: 'others' });
+      if (error) console.error('sign out elsewhere failed:', error.message);
+      return { ok: !error };
+    }
+
+    function chooseRole(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
+      if (role !== 'auto') return createProfile(role, inviteCode);
+      creating.current ??= createProfile(role, inviteCode).finally(() => {
+        creating.current = null;
+      });
+      return creating.current;
+    }
+
+    async function createProfile(role: 'student' | 'parent' | 'auto', inviteCode?: string) {
       // Обрыв сети — тоже ответ: без него экран создания профиля крутился бы бесконечно.
       let res: Response;
       try {
@@ -382,10 +450,16 @@ export function SchoolAuthProvider({
         return { ok: false, error: 'network_error' };
       }
       const data = await res.json().catch(() => null);
-      if (res.ok) await refresh();
+      /*
+        Профиль записан, но прочитать его не удалось. Без этой проверки
+        экран создания получал бы «готово», не находил профиль и создавал
+        его снова и снова, пока не упрётся в ограничитель запросов.
+      */
+      const ok = res.ok && Boolean(data?.profile?.id);
+      if (ok) await refresh();
       return {
-        ok: res.ok,
-        error: data?.error as string | undefined,
+        ok,
+        error: (data?.error as string | undefined) ?? (ok ? undefined : 'profile_create_failed'),
         childName: (data?.childName as string | null | undefined) ?? null,
       };
     }
@@ -395,6 +469,7 @@ export function SchoolAuthProvider({
       email,
       emailConfirmed,
       profile,
+      profileFailed: failed && !profile,
       schoolClass,
       isSignedIn: email !== null,
       refresh,
@@ -404,11 +479,13 @@ export function SchoolAuthProvider({
       signInWithPassword,
       signUpWithPassword,
       sendPasswordReset,
+      resendConfirmation,
       updatePassword,
       signOut,
+      signOutElsewhere,
       chooseRole,
     };
-  }, [loading, email, emailConfirmed, profile, schoolClass, refresh, patchProfile, router]);
+  }, [loading, email, emailConfirmed, profile, failed, schoolClass, refresh, patchProfile, router]);
 
   return <SchoolAuthContext.Provider value={value}>{children}</SchoolAuthContext.Provider>;
 }

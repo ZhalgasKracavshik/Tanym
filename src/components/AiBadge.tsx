@@ -1,34 +1,22 @@
 'use client';
 
 /**
- * Метка происхождения текста: сгенерирован живой моделью или собран запасным
- * алгоритмом.
+ * Откуда текст: от живой модели или заготовленный разбор.
  *
- * Это осознанное продуктовое решение, а не отладочный элемент. Ученик должен
- * понимать, разговаривает он с моделью или читает заранее подготовленный разбор:
- * подмена одного другим без предупреждения — это обман пользователя.
+ * Это осознанное продуктовое решение, а не отладочный элемент. Ученик
+ * должен понимать, разговаривает он с моделью или читает подготовленный
+ * заранее текст: подмена одного другим без предупреждения — обман.
  */
 
 import { COMMON, useLang } from '@/lib/i18n';
-import { Icon } from '@/components/Icon';
-import { Badge } from './ui';
+import { Icon } from './Icon';
 
-export function AiBadge({ live, reason }: { live: boolean; reason?: string }) {
+export function AiBadge({ live, className = '' }: { live: boolean; className?: string }) {
   const t = COMMON[useLang()];
-
-  if (live) {
-    return (
-      <Badge tone="brand">
-        <Icon name="sparkles" size={14} />
-        <span>{t.aiAnswer}</span>
-      </Badge>
-    );
-  }
-
   return (
-    <Badge tone="neutral" className={reason ? 'cursor-help' : ''}>
-      <Icon name="book" size={14} />
-      <span title={reason ? `AI: ${reason}` : undefined}>{t.aiFallback}</span>
-    </Badge>
+    <span className={`inline-flex items-center gap-1.5 text-[13px] font-semibold leading-none text-ink-3 ${className}`}>
+      <Icon name={live ? 'sparkles' : 'book'} size={14} />
+      {live ? t.aiAnswer : t.aiFallback}
+    </span>
   );
 }

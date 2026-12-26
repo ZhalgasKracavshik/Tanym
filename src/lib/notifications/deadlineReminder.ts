@@ -3,15 +3,15 @@
  *
  * Афиша решает проблему «узнал слишком поздно», только если ученик снова
  * про неё вспомнит. Поэтому тем, кто сохранил событие, но ещё не отметил
- * «Я подал заявку», уходит письмо за 7 дней и за 1 день до конца
+ * «Заявка подана», уходит письмо за 7 дней и за 1 день до конца
  * регистрации. Сам крон — src/app/api/cron/deadline-reminders/route.ts.
  *
  * Модуль без зависимостей: его проверяет scripts/test-pilot.mjs.
  */
 
-import { daysBetween } from '../date';
+import { addDaysIso, daysBetween } from '../date';
 import { pluralRu } from '../plural';
-import { SITE_NAME } from '@/lib/site';
+import { emailLayout, eventRow, paragraph } from './email';
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase('ru-RU') + text.slice(1);
@@ -38,21 +38,7 @@ export function reminderKindFor(deadlineIso: string, todayIso: string): Reminder
   return null;
 }
 
-/** Дата через n дней в формате ГГГГ-ММ-ДД (полдень по Астане — без сдвига суток). */
-export function addDaysIso(dateIso: string, days: number): string {
-  const date = new Date(`${dateIso}T12:00:00+05:00`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export { addDaysIso };
 
 export interface ReminderItem {
   eventId: string;
@@ -76,51 +62,64 @@ function formatDateRu(dateIso: string): string {
 }
 
 /**
- * Одно письмо на ученика, даже если дедлайнов несколько: пять писем в день
+ * Одно письмо на человека, даже если дедлайнов несколько: пять писем в день
  * от одной афиши — верный путь в спам и к отписке.
  */
 export function buildReminderEmail(
   name: string,
-  items: ReminderItem[],
+  reminders: ReminderItem[],
   siteUrl: string,
+  /** С учеником говорим на «ты», как на самом сайте. */
+  student = false,
 ): { subject: string; html: string; text: string } {
+  const items = [...reminders].sort((a, b) => a.daysLeft - b.daysLeft);
   const first = items[0];
-  const subject =
-    items.length === 1
-      ? first.daysLeft <= 0
-        ? `Сегодня последний день регистрации: ${first.title}`
-        : `${capitalize(whenText(first.daysLeft))} закрывается регистрация: ${first.title}`
-      : `Скоро закрывается регистрация: ${items.length} ${pluralRu(items.length, 'ваше событие', 'ваших события', 'ваших событий')}`;
+  const single = items.length === 1;
+  const lastDay = first.daysLeft <= 0;
+  const subject = single
+    ? lastDay
+      ? `Сегодня последний день регистрации: ${first.title}`
+      : `${capitalize(whenText(first.daysLeft))} закрывается регистрация: ${first.title}`
+    : `Скоро закрывается регистрация: ${items.length} ${
+        student ? pluralRu(items.length, 'твоё событие', 'твоих события', 'твоих событий') : pluralRu(items.length, 'ваше событие', 'ваших события', 'ваших событий')
+      }`;
 
-  const greeting = name ? `${name}, привет!` : 'Привет!';
-  const lines = items.map((item) => {
-    const when = whenText(item.daysLeft);
-    return {
-      text: `• ${item.title} — регистрация до ${formatDateRu(item.deadlineIso)} (${when}): ${siteUrl}/events/${item.eventId}`,
-      html: `<li style="margin:0 0 12px"><a href="${escapeHtml(`${siteUrl}/events/${item.eventId}`)}" style="color:#0f172a;font-weight:600">${escapeHtml(item.title)}</a><br><span style="color:#64748b">регистрация до ${escapeHtml(formatDateRu(item.deadlineIso))} — ${when}</span></li>`,
-    };
-  });
+  const title = !single
+    ? 'Скоро закрывается регистрация'
+    : lastDay
+      ? 'Сегодня последний день регистрации'
+      : first.daysLeft === 1
+        ? 'Регистрация закрывается завтра'
+        : `До конца регистрации ${first.daysLeft}\u00a0${pluralRu(first.daysLeft, 'день', 'дня', 'дней')}`;
 
-  const settingsUrl = `${siteUrl}/settings/notifications`;
+  const hello = student ? (name ? `${name}, привет!` : 'Привет!') : name ? `${name}, здравствуйте!` : 'Здравствуйте!';
+  const which = single ? 'Это событие' : 'Эти события';
+  const lead = `${hello} ${which} в ${student ? 'твоём' : 'вашем'} плане, а отметки о заявке пока нет.`;
+  const after = `Заявка уже подана? ${student ? 'Отметь' : 'Отметьте'} это на странице события, и напоминаний по нему больше не будет.`;
+  const settings = { href: `${siteUrl}/settings/notifications`, label: 'Отключить напоминания' };
+  const link = (item: ReminderItem) => `${siteUrl}/events/${item.eventId}`;
+  const until = (item: ReminderItem) => `регистрация до ${formatDateRu(item.deadlineIso)}`;
+
   const text = [
-    greeting,
+    lead,
     '',
-    `Вы сохранили эти события в ${SITE_NAME}, но ещё не отметили, что подали заявку:`,
-    ...lines.map((line) => line.text),
+    ...items.map((item) => `• ${item.title}\n  ${until(item)} (${whenText(item.daysLeft)})\n  ${link(item)}`),
     '',
-    'Уже подали? Откройте событие и нажмите «Я подал заявку» — напоминаний больше не будет.',
-    `Отключить напоминания: ${settingsUrl}`,
+    after,
+    `${settings.label}: ${settings.href}`,
   ].join('\n');
 
-  const html = `<!doctype html><html lang="ru"><body style="margin:0;background:#f8fafc;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a">
-<div style="max-width:520px;margin:0 auto;padding:32px 20px">
-<p style="font-size:13px;color:#0e0f0c;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px">${SITE_NAME} · напоминание</p>
-<p style="font-size:16px;margin:0 0 12px">${escapeHtml(greeting)}</p>
-<p style="font-size:15px;line-height:1.5;margin:0 0 16px">Вы сохранили эти события, но ещё не отметили, что подали заявку:</p>
-<ul style="padding-left:18px;font-size:15px;line-height:1.45;margin:0 0 20px">${lines.map((line) => line.html).join('')}</ul>
-<p style="font-size:14px;line-height:1.5;color:#64748b;margin:0 0 24px">Уже подали? Откройте событие и нажмите «Я подал заявку» — напоминаний по нему больше не будет.</p>
-<p style="font-size:12px;color:#94a3b8;margin:0"><a href="${escapeHtml(settingsUrl)}" style="color:#94a3b8">Отключить напоминания</a></p>
-</div></body></html>`;
+  const html = emailLayout({
+    siteUrl,
+    preview: single ? `${capitalize(until(first))}, ${whenText(first.daysLeft)}` : items.map((item) => item.title).join(', '),
+    title,
+    body:
+      paragraph(lead) +
+      items.map((item) => eventRow({ href: link(item), title: item.title, detail: capitalize(until(item)), daysLeft: item.daysLeft })).join(''),
+    button: single ? { href: link(first), label: 'Открыть событие' } : { href: `${siteUrl}/events?mine=1&grade=all`, label: 'Открыть все сохранённые' },
+    after,
+    footer: { text: 'Письмо приходит, когда у сохранённого события подходит срок.', link: settings },
+  });
 
   return { subject, html, text };
 }

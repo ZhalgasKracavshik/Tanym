@@ -27,8 +27,8 @@ import { AVATAR_COLOR_RE, ProfileCreateBody, ProfilePatchBody, isOwnStoragePath,
 export async function GET() {
   // Та же функция, что вызывает layout при серверном рендере — иначе две
   // копии логики разошлись бы при первом же изменении схемы профиля.
-  const { profile, email, emailConfirmed, schoolClass } = await getServerProfile();
-  return NextResponse.json({ profile, email, emailConfirmed, class: schoolClass });
+  const { userId, profile, email, emailConfirmed, schoolClass, failed } = await getServerProfile();
+  return NextResponse.json({ userId, profile, email, emailConfirmed, class: schoolClass, failed });
 }
 
 /**
@@ -314,12 +314,27 @@ export async function POST(request: Request) {
   let inviteCode: string = body.inviteCode ?? '';
 
   /*
+    Первый вход просят завершить дважды: письмо открыли в двух вкладках или
+    страница перезагрузилась на полпути. Профиль уже есть, значит всё готово:
+    отказ здесь показал бы человеку ошибку при удавшейся регистрации.
+  */
+  const auto = role === 'auto';
+  const own = async () => {
+    const { data } = await supabase.rpc('get_own_profile').maybeSingle<{ id: string | null }>();
+    return data?.id ? data : null;
+  };
+  if (auto) {
+    const ready = await own();
+    if (ready) return NextResponse.json({ profile: ready });
+  }
+
+  /*
     'auto' — первый вход после регистрации. Родитель, подтвердивший почту
     по письму, приходит сюда без формы: его выбор и код ребёнка лежат в
     метаданных пользователя с момента signUp. Метаданные человек может
     переписать сам — это не страшно, код всё равно проверяет база.
   */
-  if (role === 'auto') {
+  if (auto) {
     const meta = user.user_metadata ?? {};
     const savedCode = typeof meta.parent_code === 'string' ? meta.parent_code : '';
     if (inviteCode || (meta.signup_role === 'parent' && savedCode)) {
@@ -354,21 +369,23 @@ export async function POST(request: Request) {
     const { data: childName, error } = await supabase.rpc('redeem_parent_invite', { p_code: code, p_name: name });
     if (error) {
       const known = ['invite_invalid', 'invite_own', 'parents_only'].find((key) => error.message.includes(key));
+      // Код одноразовый: соседний запрос успел его принять и создать профиль.
+      const ready = auto && known === 'invite_invalid' ? await own() : null;
+      if (ready) return NextResponse.json({ profile: ready });
       if (!known) console.error('Код родителя не принят', { code: error.code, message: error.message });
       return NextResponse.json({ error: known ?? 'profile_create_failed' }, { status: known ? 400 : 500 });
     }
-    const { data: created } = await supabase.rpc('get_own_profile').maybeSingle();
-    return NextResponse.json({ profile: created ?? null, childName: childName ?? null });
+    return NextResponse.json({ profile: await own(), childName: childName ?? null });
   }
 
   const { error } = await supabase.from('profiles').insert({ id: user.id, role, name, class_id: null });
-  if (error) {
+  // 23505: строка уже есть, её успел создать соседний запрос.
+  if (error && error.code !== '23505') {
     console.error('Профиль не создан', { code: error.code, message: error.message });
     return NextResponse.json({ error: 'profile_create_failed' }, { status: 403 });
   }
 
   // Созданную строку читаем функцией: RETURNING не проходит, потому что
   // телефон закрыт правом на колонку (см. get_own_profile).
-  const { data: created } = await supabase.rpc('get_own_profile').maybeSingle();
-  return NextResponse.json({ profile: created ?? null });
+  return NextResponse.json({ profile: await own() });
 }

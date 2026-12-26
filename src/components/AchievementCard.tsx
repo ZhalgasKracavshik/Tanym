@@ -30,7 +30,6 @@ import { useReducedMotion } from 'framer-motion';
 import { useState, type ReactNode } from 'react';
 import type { Language } from '@/lib/types';
 import { Icon, type IconName } from './Icon';
-import { LiftCard } from './motion';
 
 export type AchievementCardTone = 'brand' | 'ink' | 'accent' | 'success';
 export type AchievementCardStatus = 'pending' | 'approved' | 'rejected';
@@ -240,17 +239,9 @@ export function AchievementCard({
     typeof points === 'number' && points > 0 && (status === undefined || status === 'approved');
 
   return (
-    <LiftCard
-      className={`group relative flex aspect-[4/5] flex-col overflow-hidden ${
-        status === 'rejected' ? 'opacity-60' : ''
-      }`}
+    <article
+      className={`aj-card group relative flex aspect-[4/5] flex-col overflow-hidden ${status === 'rejected' ? 'opacity-60' : ''}`}
       style={{ borderRadius: CLAY.radius, boxShadow: CLAY.shadow }}
-      /*
-        Свой whileHover вместо стандартного: LiftCard подставляет
-        --shadow-float, а это обычная плоская тень — она бы стирала весь
-        «глиняный» объём ровно в тот момент, когда на карточку смотрят.
-      */
-      whileHover={reduced ? undefined : { y: -6, boxShadow: CLAY.shadowLift }}
     >
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- файл из бакета Storage, домена для next/image нет
@@ -315,7 +306,7 @@ export function AchievementCard({
 
           {statusMeta && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[11px] font-medium ${statusMeta.className}`}
+              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border px-2.5 py-1 text-[12px] font-medium ${statusMeta.className}`}
             >
               <Icon name={statusMeta.icon} size={12} />
               {statusMeta.label[language]}
@@ -324,7 +315,7 @@ export function AchievementCard({
         </div>
 
         {/* Место надписи LIVE из образца — здесь стоит дата события. */}
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-bg">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] border border-white/25 bg-ink-900/50 px-3 py-1.5 text-[13px] font-medium text-bg">
           <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent-400" />
           {formatAchievementDate(date, language)}
         </span>
@@ -373,6 +364,6 @@ export function AchievementCard({
           </div>
         )}
       </div>
-    </LiftCard>
+    </article>
   );
 }

@@ -7,7 +7,7 @@
  * единым, а отступы, радиусы и цвета не разъезжаются от экрана к экрану.
  */
 
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { Icon } from '@/components/Icon';
 import { RingSpinner } from '@/components/Loaders';
 import type { IconName } from '@/components/Icon';
@@ -17,63 +17,87 @@ import Link from '@/lib/navigation';
 /*  Кнопка                                                             */
 /* ------------------------------------------------------------------ */
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'soft' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
-  Кнопка «Энергии»: прямоугольник со скруглением 12, как у полей.
+  Кнопка: прямоугольник со скруглением 14, как у полей.
 
-  Основное действие одно на экран: белое в тёмной теме, чёрное в светлой.
-  Второстепенное — заливка на ступень светлее фона, без обводки: кольцо
-  вокруг кнопки читается как шаблон. Под
-  нажатием кнопка сжимается до 97 процентов: на телефоне палец закрывает
-  её целиком, и это единственное видимое подтверждение нажатия.
+  Основное действие одно на экран, бирюзовое в обеих темах. Если такое же
+  действие повторяется в каждой строке списка («Добавить»), оно soft: ряд
+  из десяти залитых кнопок спорил бы с основной. Второстепенное — заливка
+  на ступень светлее фона, без обводки: кольцо вокруг кнопки читается как
+  шаблон. Нажатие, наведение и движение значка —
+  общие для всех кнопок сайта (styles/motion.css).
 */
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-bg t-lift disabled:cursor-not-allowed disabled:opacity-55';
+  'aj-btn t-lift inline-flex select-none items-center justify-center gap-2 rounded-[var(--radius-control)] text-center font-bold outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-55 aria-busy:cursor-progress aria-busy:opacity-100';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-marker text-on-marker',
-  secondary: 'bg-surface-2 text-ink hover:bg-line-2',
+  primary: 'bg-marker text-on-marker hover:bg-brand-strong',
+  soft: 'bg-brand-soft text-brand-ink hover:bg-[color-mix(in_oklab,var(--brand-soft),var(--brand)_14%)]',
+  secondary: 'bg-surface-2 text-ink hover:bg-line',
   ghost: 'bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-hot text-white',
+  danger: 'bg-hot text-on-hot hover:bg-hot-strong',
+};
+
+/** Цвет кольца и галочки поверх кнопки: сама подпись в этот момент прозрачна. */
+const BUTTON_INK: Record<ButtonVariant, string> = {
+  primary: 'text-on-marker',
+  soft: 'text-brand-ink',
+  secondary: 'text-ink',
+  ghost: 'text-ink',
+  danger: 'text-on-hot',
 };
 
 /*
  * Высоты подобраны под палец, а не под курсор: у среднего и крупного размера
  * область нажатия не ниже 44 пикселей, что считается минимумом для сенсорного
- * экрана. Мелкий размер оставлен только для вспомогательных действий в углу
- * карточки, где промах не стоит ученику ничего.
+ * экрана. Мелкий размер компактен только под мышью.
  */
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  /*
-    У sm нет своей высоты — она набирается из текста и полей, и на пальце
-    это около 32–38 пикселей вместо положенных 44. Поднимаем минимум только
-    там, где указатель грубый: на мыши компактная кнопка уместна и менять
-    её вид незачем.
-  */
-  sm: 'px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11',
-  md: 'min-h-11 px-4 py-2.5 text-sm',
-  lg: 'min-h-12 px-6 py-3 text-base',
+  sm: 'min-h-9 px-3.5 py-1.5 text-sm pointer-coarse:min-h-11',
+  md: 'min-h-11 px-4 py-2.5 text-[15px]',
+  lg: 'min-h-[52px] px-6 py-3 text-base',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** Идёт действие: кнопка блокируется и показывает кольцо, ширина не меняется. */
   loading?: boolean;
+  /** Действие удалось: вместо подписи на миг рисуется галочка. */
+  done?: boolean;
 }
 
-export function Button({ variant = 'primary', size = 'md', className = '', loading = false, children, disabled, ...props }: ButtonProps) {
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  loading = false,
+  done = false,
+  type = 'button',
+  children,
+  disabled,
+  ...props
+}: ButtonProps) {
+  const busy = loading || done;
   return (
     <button
+      type={type}
       className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-busy={busy || undefined}
       {...props}
     >
-      {loading && <RingSpinner size={size === 'sm' ? 14 : 16} />}
       {children}
+      {busy && (
+        <span className={`aj-btn-state ${BUTTON_INK[variant]}`}>
+          {loading ? <RingSpinner size={size === 'sm' ? 16 : 20} /> : <Icon name="check" size={22} strokeWidth={2.6} className="aj-draw" />}
+        </span>
+      )}
     </button>
   );
 }
@@ -86,12 +110,16 @@ export function ButtonLink({
   className = '',
   children,
   external = false,
+  label,
+  onClick,
 }: {
   href: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;
   children: ReactNode;
+  /** Имя для программ чтения с экрана, когда подписи на кнопке мало. */
+  label?: string;
   /**
    * true — обычный `<a target="_blank">`, а не next/link.
    *
@@ -99,22 +127,104 @@ export function ButtonLink({
    * публикации (например, адрес внешней регистрации на событие): такой
    * переход должен открываться в новой вкладке и не участвовать в
    * префетче/маршрутизации Next — это чужой домен, а не страница проекта.
+   * Ссылки в приложения (tel, mailto, otpauth) вкладку не открывают:
+   * после них осталась бы пустая страница.
    */
   external?: boolean;
+  onClick?: () => void;
 }) {
   const cls = `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`;
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" data-press className={cls}>
+      <a
+        href={href}
+        target={/^https?:/i.test(href) ? '_blank' : undefined}
+        rel="noopener noreferrer"
+        aria-label={label}
+        onClick={onClick}
+        data-press
+        className={cls}
+      >
         {children}
       </a>
     );
   }
 
   return (
-    <Link href={href} data-press className={cls}>
+    <Link href={href} aria-label={label} onClick={onClick} data-press className={cls}>
       {children}
+    </Link>
+  );
+}
+
+/**
+ * Круглая кнопка из одного значка. Подпись обязательна: она и для чтения с
+ * экрана, и всплывает подсказкой под курсором.
+ */
+export function IconButton({
+  icon,
+  label,
+  tone = 'plain',
+  size = 44,
+  iconSize = 20,
+  tip = true,
+  className = '',
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
+  icon: IconName;
+  label: string;
+  tone?: 'plain' | 'soft' | 'surface' | 'danger';
+  size?: number;
+  iconSize?: number;
+  /** Подсказка под курсором. Выключается там, где рядом уже есть подпись. */
+  tip?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      data-tip={tip ? label : undefined}
+      style={{ width: size, height: size }}
+      className={`grid shrink-0 place-items-center rounded-full outline-none [--press:.88] focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-40 ${ICON_BUTTON_TONES[tone]} ${className}`}
+      {...props}
+    >
+      <Icon name={icon} size={iconSize} />
+    </button>
+  );
+}
+
+const ICON_BUTTON_TONES = {
+  plain: 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+  soft: 'bg-surface-2 text-ink-2 hover:bg-line hover:text-ink',
+  surface: 'bg-surface text-ink-2 hover:text-ink',
+  danger: 'text-ink-3 hover:bg-hot-soft hover:text-hot',
+} as const;
+
+/** Возврат к списку: одинаковый на всех вложенных страницах, слева сверху. */
+export function BackLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
+  return (
+    <Link
+      href={href}
+      data-press
+      className={`-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full pl-2 pr-3.5 text-[15px] font-semibold text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+    >
+      <Icon name="chevron-left" size={20} />
+      {children}
+    </Link>
+  );
+}
+
+/** Ссылка «Вся афиша →» у заголовка раздела: стрелка едет вперёд. */
+export function MoreLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
+  return (
+    <Link
+      href={href}
+      data-press
+      className={`-mx-2 inline-flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[15px] font-bold text-brand-ink outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+    >
+      {children}
+      <Icon name="chevron-right" size={18} />
     </Link>
   );
 }
@@ -140,7 +250,7 @@ export function Card({
 }
 
 export function CardTitle({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <h2 className={`text-lg font-medium text-ink-900 ${className}`}>{children}</h2>;
+  return <h2 className={`text-lg font-bold text-ink-900 ${className}`}>{children}</h2>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,7 +335,7 @@ export function ProgressBar({
 /* ------------------------------------------------------------------ */
 
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-soft-pulse rounded-lg bg-ink-100 ${className}`} />;
+  return <div aria-hidden className={`aj-skeleton rounded-[20px] ${className}`} />;
 }
 
 /**
@@ -240,32 +350,44 @@ export function EmptyState({
   title,
   description,
   action,
+  as: Heading = 'h2',
 }: {
   icon?: IconName;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
+  /** h1 — когда на странице, кроме этого, ничего нет. */
+  as?: 'h1' | 'h2';
 }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border-2 border-dashed bg-surface px-6 py-12 text-center">
-      <Icon name={icon} size={40} className="text-ink-300" />
-      <h3 className="mt-3 text-base font-medium text-ink-900">{title}</h3>
-      <p className="mt-1.5 max-w-sm text-sm text-ink-500">{description}</p>
-      {action && <div className="mt-5">{action}</div>}
+    <div className="flex flex-col items-center rounded-[28px] bg-surface px-6 py-12 text-center sm:py-14">
+      <span className="aj-pop grid h-16 w-16 place-items-center rounded-[22px] bg-brand-soft text-brand-ink">
+        <Icon name={icon} size={30} />
+      </span>
+      <Heading className="mt-5 text-balance text-xl font-extrabold text-ink">{title}</Heading>
+      {description && <p className="mt-2 max-w-sm text-pretty text-[15px] leading-relaxed text-ink-2">{description}</p>}
+      {action && <div className="mt-6">{action}</div>}
     </div>
   );
 }
 
 type AlertTone = 'info' | 'success' | 'danger';
 
-const ALERT_TONES: Record<AlertTone, string> = {
-  info: 'border-brand-200 bg-brand-50 text-brand-800',
-  success: 'border-success-500/30 bg-success-50 text-success-700',
-  danger: 'border-danger-500/30 bg-danger-50 text-danger-700',
+const ALERT_TONES: Record<AlertTone, { box: string; icon: IconName }> = {
+  info: { box: 'bg-brand-soft text-brand-ink', icon: 'info' },
+  success: { box: 'bg-ok-soft text-ok', icon: 'check' },
+  danger: { box: 'bg-hot-soft text-hot', icon: 'alert' },
 };
 
-export function Alert({ tone = 'info', children }: { tone?: AlertTone; children: ReactNode }) {
-  return <div className={`rounded-xl border p-4 text-sm ${ALERT_TONES[tone]}`}>{children}</div>;
+/** Сообщение на странице. Для короткого «сохранено» есть toast(). */
+export function Alert({ tone = 'info', children, className = '' }: { tone?: AlertTone; children: ReactNode; className?: string }) {
+  const look = ALERT_TONES[tone];
+  return (
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={`aj-rise flex items-start gap-3 rounded-[18px] p-4 text-[15px] font-medium leading-snug ${look.box} ${className}`}>
+      <Icon name={look.icon} size={20} className="mt-px" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -303,9 +425,9 @@ export function Stat({
   const percent = progress === undefined ? null : Math.round(Math.min(1, Math.max(0, progress)) * 100);
 
   return (
-    <div className="rounded-[var(--radius-card)] bg-surface p-4 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)]">
+    <div className="rounded-[var(--radius-card)] bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</span>
+        <span className="text-[13px] font-medium text-ink-400">{label}</span>
         {icon && <Icon name={icon} size={16} className="text-ink-300" />}
       </div>
 
@@ -341,10 +463,10 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div>
-        <h2 className="text-xl font-medium text-ink-900">{title}</h2>
-        {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
+        <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">{title}</h2>
+        {description && <p className="mt-1 text-[15px] text-ink-3">{description}</p>}
       </div>
       {action}
     </div>
@@ -357,37 +479,18 @@ export function SectionHeader({
 
 type RailTone = 'brand' | 'accent' | 'success' | 'danger' | 'neutral';
 
-/*
-  Тон задаёт цвет рамки, а не цветной полосы слева.
-
-  Полоса в три пикселя вдоль левого края — приём, который встречается в
-  каждой второй панели управления и ни в одной не выглядит осмысленным.
-  Хуже того, здесь она дублировала подпись: рядом с зелёной полосой тут же
-  стояло слово «Освоено», то есть цвет ничего не добавлял, а места занимал.
-
-  Рамка целиком работает лучше: строка читается как объект, а не как
-  прямоугольник с приклеенной сбоку меткой. Смысл при этом по-прежнему
-  держится на словах, а не на цвете, — это условие доступности.
-*/
+/** Тон строки — едва заметная подложка; смысл всегда продублирован словами. */
 const RAIL_TONES: Record<RailTone, string> = {
-  brand: 'border-brand-300',
-  accent: 'border-accent-300',
-  success: 'border-success-200',
-  danger: 'border-danger-200',
-  neutral: 'border-ink-200',
+  brand: 'bg-brand-50',
+  accent: 'bg-gold-soft',
+  success: 'bg-ok-soft',
+  danger: 'bg-hot-soft',
+  neutral: 'bg-surface',
 };
 
 /**
- * Строка списка.
- *
- * Нужна там, где элементы перечисляются: темы, задания, объявления. Раньше всё
- * это было карточками, и экран превращался в решётку одинаковых прямоугольников,
- * в которой глазу не за что зацепиться. Рейка занимает три пикселя и при этом
- * несёт смысл: её цвет кодирует состояние строки, поэтому список читается
- * сканированием по левому краю, без чтения текста.
- *
- * Цвет никогда не единственный носитель смысла: рядом со строкой всегда стоит
- * подпись состояния словами.
+ * Строка списка: темы, задания, объявления. Компактнее карточки и держит
+ * несколько соседних строк одним списком.
  */
 export function RailRow({
   tone = 'neutral',
@@ -402,13 +505,7 @@ export function RailRow({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={`relative overflow-hidden rounded-[var(--radius-control)] border bg-surface px-5 py-4 ${
-        RAIL_TONES[tone]
-      } ${
-        interactive ? 'transition-colors duration-150 hover:border-ink-400' : ''
-      } ${className}`}
-    >
+    <div className={`relative overflow-hidden rounded-[20px] px-5 py-4 ${RAIL_TONES[tone]} ${interactive ? 'aj-card' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -422,7 +519,7 @@ export function RailRow({
  * собственной сетки, а лишняя глубина делает страницу тяжелее.
  */
 export function Panel({ className = '', children }: { className?: string; children: ReactNode }) {
-  return <div className={`rounded-[var(--radius-control)] border border-ink-200 bg-surface ${className}`}>{children}</div>;
+  return <div className={`rounded-[var(--radius-control)] bg-surface ${className}`}>{children}</div>;
 }
 
 /**

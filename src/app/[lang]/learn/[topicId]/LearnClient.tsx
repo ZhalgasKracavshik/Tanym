@@ -561,7 +561,7 @@ export function LearnClient({ topicId }: { topicId: string }) {
             <div className="mt-10 space-y-4">
               {topic.material.examples.map((example, i) => (
                 <RailRow key={example.problem} tone="accent">
-                  <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.example(i + 1)}</p>
+                  <p className="text-[13px] font-medium text-ink-400">{t.example(i + 1)}</p>
                   <p className="mt-2 font-medium text-ink-800"><MathText>{example.problem}</MathText></p>
                   <p className="mt-2 leading-relaxed text-ink-600"><MathText>{example.solution}</MathText></p>
                 </RailRow>
@@ -678,7 +678,7 @@ export function LearnClient({ topicId }: { topicId: string }) {
           ) : (
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium uppercase tracking-wide tabular-nums text-ink-400">
+                <span className="text-[13px] font-medium tabular-nums text-ink-400">
                   {t.taskCounter(index + 1, tasks.length)}
                 </span>
                 <Badge>{t.difficulty[task.difficulty]}</Badge>
@@ -720,7 +720,7 @@ export function LearnClient({ topicId }: { topicId: string }) {
                   disabled={feedback !== null}
                   onChange={(event) => setAnswer(event.target.value)}
                   placeholder={t.numericPlaceholder}
-                  className="mt-10 w-full rounded-xl border border-ink-200 px-4 py-3 outline-none focus:border-brand-500 disabled:bg-ink-50"
+                  className="mt-10 w-full rounded-xl border border-transparent bg-surface-2 px-4 py-3 outline-none focus:border-brand-500 disabled:bg-ink-50"
                 />
               )}
 
@@ -852,7 +852,7 @@ function ExplanationBlock({
   if (state === 'loading') {
     return (
       <div className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.explaining}</p>
+        <p className="text-[13px] font-medium text-ink-400">{t.explaining}</p>
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-10/12" />
       </div>
@@ -862,9 +862,9 @@ function ExplanationBlock({
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-ink-400">{t.explanation}</span>
+        <span className="text-[13px] font-medium text-ink-400">{t.explanation}</span>
         {/* live приходит только вместе с разбором, поэтому здесь оно есть всегда */}
-        <AiBadge live={state.live ?? false} reason={state.fallbackReason} />
+        <AiBadge live={state.live ?? false} />
       </div>
       <p className="mt-2 whitespace-pre-line leading-relaxed text-ink-700">
         <MathText>{state.text ?? ''}</MathText>

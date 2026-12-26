@@ -5,9 +5,9 @@
 -- он сам бросает исключение с отчётом — транзакция откатывается всегда,
 -- даже при успехе. Отчёт — текст ошибки «SECURITY_TEST_RESULTS: …».
 --
--- Создаются временные пользователи (ученики A и B, учитель T), от их имени
--- подставляется JWT (request.jwt.claims) и роль authenticated — ровно так,
--- как запрос приходит через PostgREST из браузера.
+-- Создаются временные пользователи (ученики A и B, друг ученика A — C, учитель T,
+-- модератор M), от их имени подставляется JWT (request.jwt.claims) и роль
+-- authenticated — ровно так, как запрос приходит через PostgREST из браузера.
 --
 -- Чтобы проверить ещё не применённую миграцию, вставьте её текст (без
 -- begin/commit) в отмеченное место ниже.
@@ -20,8 +20,11 @@ do $$
 declare
   a uuid := gen_random_uuid();
   b uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
   t uuid := gen_random_uuid();
+  m uuid := gen_random_uuid();
   ev uuid;
+  ev2 uuid;
   n int;
   results text[] := '{}';
   failed int := 0;
@@ -33,16 +36,25 @@ begin
   insert into auth.users (id, email, aud, role) values
     (a, 'sec-test-a-' || a || '@example.invalid', 'authenticated', 'authenticated'),
     (b, 'sec-test-b-' || b || '@example.invalid', 'authenticated', 'authenticated'),
-    (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated');
+    (c, 'sec-test-c-' || c || '@example.invalid', 'authenticated', 'authenticated'),
+    (t, 'sec-test-t-' || t || '@example.invalid', 'authenticated', 'authenticated'),
+    (m, 'sec-test-m-' || m || '@example.invalid', 'authenticated', 'authenticated');
   insert into public.profiles (id, role, name) values
     (a, 'student', 'Тест Ученик А'),
     (b, 'student', 'Тест Ученик Б'),
-    (t, 'teacher', 'Тест Учитель');
+    (c, 'student', 'Тест Друг В'),
+    (t, 'teacher', 'Тест Учитель'),
+    (m, 'moderator', 'Тест Модератор');
+  update public.profiles set bio = 'о себе', availability = 'будни после 16:00', phone = '+77000000000', social_links = '[{"platform":"telegram","url":"https://t.me/sec_test"}]'
+   where id in (b, c);
+  insert into public.friendships (requester_id, addressee_id, status, accepted_at) values (a, c, 'accepted', now());
   insert into public.chat_messages (student_id, role, content) values (b, 'user', 'секрет Б');
   insert into public.student_progress (student_id) values (b), (a);
   insert into public.task_attempts (student_id, task_id, difficulty, correct) values (b, 'sec-test', 1, true);
   insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
     values (b, 'Черновик Б', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev;
+  insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline)
+    values (b, 'Заявка Б на проверку', 'pending', 'olympiad', current_date + 30, current_date + 10) returning id into ev2;
 
   -- Закрытая заявка из города, без публикации в общей ленте даже после проверки.
   perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated', 'aal', 'aal1')::text, true);
@@ -65,6 +77,22 @@ begin
 
   select count(*) into n from public.chat_messages where student_id = b;
   results := results || format('IDOR read chat_messages(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  -- Карточка ученика: личное видит только друг, телефон и уровень — никто.
+  -- to_jsonb, чтобы тест работал и до миграции, где колонки availability ещё нет.
+  select count(*) into n from public.student_card(b) x
+   where coalesce(to_jsonb(x) ->> 'bio', to_jsonb(x) ->> 'social_links', to_jsonb(x) ->> 'availability') is not null;
+  results := results || format('Stranger reads private card(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
+  if n <> 0 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_card(c) x
+   where to_jsonb(x) ->> 'bio' = 'о себе' and to_jsonb(x) ->> 'availability' = 'будни после 16:00';
+  results := results || format('Friend reads bio and team time(C): %s', case when n = 1 then 'PASS' else 'FAIL' end);
+  if n <> 1 then failed := failed + 1; end if;
+
+  select count(*) into n from public.student_card(c) x where to_jsonb(x)::text like '%+77000000000%' or to_jsonb(x) ? 'knowledge_level';
+  results := results || format('Card(C) hides phone and level: %s', case when n = 0 then 'PASS' else 'FAIL' end);
   if n <> 0 then failed := failed + 1; end if;
 
   select count(*) into n from public.student_progress where student_id = b;
@@ -116,6 +144,16 @@ begin
   results := results || format('IDOR delete event(B): %s', case when n = 0 then 'PASS' else 'FAIL' end);
   if n <> 0 then failed := failed + 1; end if;
 
+  -- Автор не ставит своему событию «сроки сверены» и не публикует его сам
+  procedure_ok := false;
+  begin
+    insert into public.published_events (admin_id, title, status, type, starts_at, registration_deadline, verified_at)
+    values (a, 'Сам себе проверка', 'pending', 'olympiad', current_date + 30, current_date + 10, current_date);
+  exception when others then procedure_ok := sqlerrm like 'verified_at can be set by%';
+  end;
+  results := results || format('Author stamps verified_at: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
   -- Подделка баллов: запись попытки в обход сервера
   procedure_ok := false;
   begin
@@ -158,6 +196,23 @@ begin
   exception when insufficient_privilege then procedure_ok := true;
   end;
   results := results || format('Self-verify listing: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (a, 'Сразу одобрено', 'approved', 'student-service', 'online');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Self-approve listing: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id) values ('card-covers', b || '/sec-test.jpg', a::text);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Upload cover into folder of B: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
   procedure_ok := false;
@@ -207,6 +262,48 @@ begin
   results := results || format('SQLi via search_students: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
+  -- Модератор (со вторым фактором) публикует сам, но не от чужого имени
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  procedure_ok := true;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (m, 'Кружок', 'approved', 'school-club', 'offline');
+    insert into storage.objects (bucket_id, name, owner_id) values ('card-covers', m || '/sec-test.jpg', m::text);
+  exception when others then procedure_ok := false;
+  end;
+  results := results || format('Moderator publishes listing with cover: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (a, 'Чужое имя', 'approved', 'school-club', 'offline');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Moderator publishes as A: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  -- Одобрение модератора проходит, и дату «сроки сверены» ставит база
+  begin
+    update public.published_events set status = 'approved', reviewed_by = m, reviewed_at = now() where id = ev2;
+    select count(*) into n from public.published_events
+     where id = ev2 and status = 'approved' and verified_at = (now() at time zone 'Asia/Almaty')::date;
+    procedure_ok := (n = 1);
+  exception when others then procedure_ok := false;
+  end;
+  results := results || format('Moderator approves event with date: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated', 'aal', 'aal1')::text, true);
+  procedure_ok := false;
+  begin
+    insert into public.published_listings (admin_id, title, status, type, format)
+    values (m, 'Без кода', 'approved', 'school-club', 'offline');
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Moderator without MFA publishes: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
   -- Гость (anon) не видит профилей и черновиков
   perform set_config('role', 'anon', true);
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
@@ -217,6 +314,14 @@ begin
   exception when insufficient_privilege then procedure_ok := true;
   end;
   results := results || format('Anon read profiles: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
+  if not procedure_ok then failed := failed + 1; end if;
+
+  procedure_ok := false;
+  begin
+    select count(*) into n from public.student_card(b);
+  exception when insufficient_privilege then procedure_ok := true;
+  end;
+  results := results || format('Anon calls student_card: %s', case when procedure_ok then 'PASS' else 'FAIL' end);
   if not procedure_ok then failed := failed + 1; end if;
 
   select count(*) into n from public.published_events where id = ev;

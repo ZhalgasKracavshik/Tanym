@@ -9,88 +9,121 @@
  * класс сам, и строка пропадёт.
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { createConsentRequest, fetchMyConsent } from '@/lib/supabase/schools';
 import { consentUrl, describeSchoolError } from '@/lib/schools';
 import { Icon } from '@/components/Icon';
+import { Alert, Button, ButtonLink } from '@/components/ui';
+import { CopyButton } from '@/components/ui/CopyButton';
+import { useLang, type Dict } from '@/lib/i18n';
+import { SITE_URL } from '@/lib/site';
 
-const noSubscribe = () => () => {};
-const readOrigin = () => window.location.origin;
+const TEXT: Dict<{ title: string; text: string; get: string; send: string; copy: string; ready: string; message: (url: string) => string }> = {
+  ru: {
+    title: 'Попроси родителя подтвердить',
+    text: 'Мы храним твои данные, поэтому нужно согласие мамы или папы. Аккаунт им не нужен.',
+    get: 'Получить ссылку для родителя',
+    send: 'Отправить в WhatsApp',
+    copy: 'Скопировать ссылку',
+    ready: 'Ссылка готова, отправь её маме или папе.',
+    message: (url) => `Мама/папа, подтверди, пожалуйста, что мне можно пользоваться AltynJol (олимпиады и конкурсы). Это минута: ${url}`,
+  },
+  kk: {
+    title: 'Ата-анаңнан растауды сұра',
+    text: 'Біз деректеріңді сақтаймыз, сондықтан анаңның не әкеңнің келісімі керек. Оларға аккаунт керек емес.',
+    get: 'Ата-анаға сілтеме алу',
+    send: 'WhatsApp арқылы жіберу',
+    copy: 'Сілтемені көшіру',
+    ready: 'Сілтеме дайын, оны анаңа не әкеңе жібер.',
+    message: (url) => `Анашым/әкешім, AltynJol (олимпиадалар мен байқаулар) қолдануыма рұқсат бергеніңді растап жіберші. Бір минут кетеді: ${url}`,
+  },
+  en: {
+    title: 'Ask a parent to confirm',
+    text: 'We store your data, so your mum or dad needs to agree. They do not need an account.',
+    get: 'Get a link for a parent',
+    send: 'Send on WhatsApp',
+    copy: 'Copy the link',
+    ready: 'The link is ready, send it to your mum or dad.',
+    message: (url) => `Mum/Dad, please confirm that I can use AltynJol (olympiads and contests). It takes a minute: ${url}`,
+  },
+};
 
-export function ConsentPrompt() {
+/** onSettled: стало известно, нужна ли просьба (true). Страница ждёт этого, чтобы не подпрыгнуть. */
+export function ConsentPrompt({ className = 'mt-5', onSettled }: { className?: string; onSettled?: (needed: boolean) => void }) {
+  const lang = useLang();
+  const t = TEXT[lang];
   const { profile } = useSchoolAuth();
   const student = profile?.role === 'student';
   const [needed, setNeeded] = useState<boolean | null>(null);
   const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const origin = useSyncExternalStore(noSubscribe, readOrigin, () => '');
 
   useEffect(() => {
-    if (!student) return;
+    if (!student) {
+      onSettled?.(false);
+      return;
+    }
     let cancelled = false;
     fetchMyConsent().then((consent) => {
-      if (!cancelled) setNeeded(consent === null);
+      if (cancelled) return;
+      // Нет связи — не просим о том, что родитель, может быть, уже сделал.
+      setNeeded(consent === null);
+      onSettled?.(consent === null);
     });
     return () => {
       cancelled = true;
     };
-  }, [student]);
+  }, [student, onSettled]);
 
   if (!student || !needed) return null;
 
   async function getLink() {
     setError(null);
+    setBusy(true);
     const result = await createConsentRequest();
-    if (!result.ok) {
-      if (result.error.includes('already_confirmed')) setNeeded(false);
-      else setError(describeSchoolError(result.error));
-      return;
-    }
-    setCode(result.code);
+    setBusy(false);
+    if (result.ok) setCode(result.code);
+    else if (result.error.includes('already_confirmed')) setNeeded(false);
+    else setError(describeSchoolError(result.error, lang));
   }
 
-  const url = code && origin ? consentUrl(origin, code) : '';
-  const message = `Мама/папа, подтверди, пожалуйста, что мне можно пользоваться AltynJol (олимпиады и конкурсы). Это минута: ${url}`;
+  const url = code ? consentUrl(SITE_URL, code) : '';
 
   return (
-    <div className="mt-4 rounded-[var(--radius-card)] bg-surface p-4">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-ink-2">
-          <Icon name="shield" size={18} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-ink-900">Попроси родителя подтвердить</p>
-          <p className="mt-0.5 text-sm text-ink-3">Мы храним твои данные, поэтому нужно согласие мамы или папы. Аккаунт им не нужен.</p>
-          {!code ? (
-            <button type="button" onClick={getLink} className="mt-3 text-sm font-semibold text-brand-ink hover:underline">
-              Получить ссылку для родителя
-            </button>
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-sm font-semibold text-on-brand"
-              >
-                <Icon name="whatsapp" size={15} />
-                Отправить в WhatsApp
-              </a>
-              <button
-                type="button"
-                onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-900 hover:bg-surface-2 bg-surface-2"
-              >
-                <Icon name={copied ? 'check' : 'copy'} size={15} />
-                {copied ? 'Скопировано' : 'Скопировать'}
-              </button>
-            </div>
-          )}
-          {error && <p className="mt-2 text-sm font-semibold text-hot">{error}</p>}
+    <section className={`aj-rise rounded-[var(--radius-card)] bg-surface p-5 ${className}`}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-brand-soft text-brand-ink">
+            <Icon name="shield" size={20} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-bold text-ink">{t.title}</h2>
+            <p className="mt-0.5 text-[15px] leading-snug text-ink-3" aria-live="polite">
+              {url ? t.ready : t.text}
+            </p>
+          </div>
         </div>
+        {url ? (
+          <div className="aj-rise flex flex-wrap gap-2.5">
+            <ButtonLink href={`https://wa.me/?text=${encodeURIComponent(t.message(url))}`} external className="flex-1 whitespace-nowrap sm:flex-none">
+              <Icon name="whatsapp" size={18} />
+              {t.send}
+            </ButtonLink>
+            <CopyButton value={url} label={t.copy} className="flex-1 whitespace-nowrap sm:flex-none" />
+          </div>
+        ) : (
+          <Button variant="secondary" loading={busy} onClick={() => void getLink()} className="w-full sm:w-auto">
+            {t.get}
+          </Button>
+        )}
       </div>
-    </div>
+      {error && (
+        <Alert tone="danger" className="mt-4">
+          {error}
+        </Alert>
+      )}
+    </section>
   );
 }

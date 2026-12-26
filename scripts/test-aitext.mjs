@@ -49,6 +49,23 @@ const check = (condition, message) => {
   check(blocks.filter((b) => b.kind === 'paragraph').length === 2, 'текст до и после остался абзацами');
 }
 
+/* Знаки умножения и индексы в формулах не разметка: раньше «12000 * 1.2 … 14400 * 0.8» становилось курсивом. */
+{
+  for (const line of ['12000 * 1.2 = 14400. Скидка: 14400 * 0.8 = 11520', 'n! = 1*2*3*4', 'a_1 + a_2 = 5', '2 ** 3 ** 2']) {
+    const spans = parseInline(line);
+    check(spans.length === 1 && spans[0].kind === 'text' && spans[0].text === line, 'формула осталась текстом: ' + line);
+  }
+  check(parseInline('это *важно* и _это_ тоже').filter((s) => s.kind === 'italic').length === 2, 'курсив в тексте работает');
+  check(parseInline('**Шаг 1.** Считаем')[0].kind === 'bold', 'жирный в начале строки работает');
+}
+
+/* Нумерация после абзаца продолжается, а не начинается с единицы. */
+{
+  const blocks = parseAiText('1. раз\n\nПояснение.\n\n2. два');
+  const lists = blocks.filter((b) => b.kind === 'numbers');
+  check(lists.length === 2 && lists[0].start === 1 && lists[1].start === 2, 'второй список начинается с двух');
+}
+
 /* Инлайн: код важнее жирного, иначе звёздочка внутри кода съедает разметку. */
 {
   const spans = parseInline('вот `a * b` и **жирный** текст');

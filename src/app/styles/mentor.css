@@ -1,0 +1,160 @@
+/*
+  Разбор задания с наставником: переписка, поле ответа, лист черновика.
+*/
+
+/* Лист в клетку. Клетка — фон, поэтому ластик её не стирает. */
+.aj-paper {
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--bg);
+}
+
+/* Наставник печатает: точки поднимаются волной. */
+.aj-typing {
+  display: inline-flex;
+  gap: 5px;
+}
+.aj-typing > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--ink-3);
+  animation: aj-typing 1.15s ease-in-out infinite;
+}
+.aj-typing > span:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.aj-typing > span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes aj-typing {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+    opacity: 0.45;
+  }
+  30% {
+    translate: 0 -5px;
+    opacity: 1;
+  }
+}
+
+/* Своё сообщение вылетает из поля ввода, ответ — со стороны наставника. */
+@keyframes aj-bubble {
+  from {
+    opacity: 0;
+    scale: 0.86;
+    translate: 0 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aj-bubble {
+    transform-origin: 0 100%;
+    animation: aj-bubble 380ms var(--ease-spring) backwards;
+  }
+  .aj-bubble[data-own] {
+    transform-origin: 100% 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-typing > span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/*
+  Поле ответа. На телефоне прижато к низу экрана и поднимается вместе с
+  клавиатурой (--keyboard ставит useKeyboardInset), на широком экране
+  держится внизу своей колонки.
+*/
+@media (width < 64rem) {
+  .aj-composer {
+    position: fixed;
+    z-index: 45;
+    inset-inline: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+  [data-keyboard] .aj-composer {
+    bottom: calc(var(--keyboard) + 0.5rem);
+  }
+  /* Переписка растворяется под полем, а не просвечивает между кнопками. */
+  .aj-composer::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1.25rem -0.75rem calc(-1 * max(0.75rem, env(safe-area-inset-bottom)));
+    background: linear-gradient(to top, var(--bg) 80%, color-mix(in srgb, var(--bg) 0%, transparent));
+    pointer-events: none;
+  }
+}
+@media (width >= 64rem) {
+  .aj-composer {
+    position: sticky;
+    z-index: 10;
+    bottom: 1.5rem;
+  }
+}
+
+/* Быстрые действия над полем прячутся, когда печатают: на телефоне место дорого. */
+.aj-composer-tools {
+  display: grid;
+  /* Без нуля колонка растёт по кнопкам, и ряд обрезается вместо того, чтобы листаться. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 300ms var(--ease-out-expo),
+    opacity 160ms ease;
+}
+.aj-composer-tools > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+[data-keyboard] .aj-composer-tools,
+.aj-composer-tools[data-hidden='true'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-keyboard] .aj-composer-tools > div,
+.aj-composer-tools[data-hidden='true'] > div {
+  visibility: hidden;
+}
+
+/* Условие, закреплённое сверху: появляется, когда само условие ушло за край. */
+.aj-pinned {
+  transition:
+    opacity 180ms ease,
+    translate 320ms var(--ease-out-expo),
+    visibility 0s;
+}
+.aj-pinned[data-show='false'] {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 -100%;
+  transition-delay: 0s, 0s, 320ms;
+}
+
+/* Файл читается: по листу ходит полоса, как в сканере. */
+.aj-scan::after {
+  content: '';
+  position: absolute;
+  inset: -45% 0 auto;
+  height: 45%;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--brand) 42%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aj-scan::after {
+    animation: aj-scan 1.6s ease-in-out infinite;
+  }
+}
+@keyframes aj-scan {
+  to {
+    transform: translateY(330%);
+  }
+}

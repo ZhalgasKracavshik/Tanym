@@ -15,6 +15,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { useLang, type Dict } from '@/lib/i18n';
+
+const LABEL: Dict<{ on: string; off: string }> = {
+  ru: { on: 'Нравится', off: 'Убрать лайк' },
+  kk: { on: 'Ұнайды', off: 'Лайкты алып тастау' },
+  en: { on: 'Like', off: 'Remove like' },
+};
 
 const PARTICLE_COUNT = 8;
 const BURST_MS = 600;
@@ -60,6 +67,7 @@ export function LikeButton({
   count: number;
   onToggle: () => void;
 }) {
+  const label = LABEL[useLang()];
   /*
     Номер вспышки, а не булев флаг. Он же служит ключом для точек, поэтому
     на каждый лайк React создаёт их заново — анимация у нового узла всегда
@@ -102,7 +110,7 @@ export function LikeButton({
       onClick={handleClick}
       data-liked={liked ? 'true' : 'false'}
       aria-pressed={liked}
-      aria-label={liked ? 'Убрать лайк' : 'Нравится'}
+      aria-label={liked ? label.off : label.on}
       className={`t-like ${bursting ? 'is-bursting' : ''} inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold tabular-nums transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand-500 ${
         liked ? 'text-[var(--like-color)]' : 'text-ink-400 hover:bg-ink-50 hover:text-ink-600'
       }`}

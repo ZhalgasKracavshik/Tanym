@@ -29,7 +29,7 @@ import {
 } from './AchievementCard';
 import { normalizeSocialUrl } from '@/lib/social';
 import { Icon } from './Icon';
-import { PressButton, Spinner, StaggerGroup, StaggerItem } from './motion';
+import { Button } from './ui';
 import { storageObjectName } from '@/lib/storageKey';
 import { useProofUrl } from '@/lib/supabase/proofUrl';
 
@@ -69,47 +69,45 @@ function rowToAchievement(row: Row): PortfolioAchievement {
   };
 }
 
-export function usePortfolio(studentId: string | null, refreshKey = 0) {
+/** Достижения ученика; failed — нет связи, retry спрашивает ещё раз. */
+export function usePortfolioState(studentId: string | null, refreshKey = 0) {
   /*
-    Достижения хранятся вместе с тем, чьи они.
-
-    Раньше в начале эффекта стоял setItems([]) на случай неизвестного
-    ученика. Это давало две беды сразу: лишний синхронный setState внутри
-    эффекта и — что хуже — «пусто» вместо «грузится». Пока профиль
-    подтягивается, studentId равен null, и владельцу полного портфолио
-    успевал мигнуть экран «здесь появятся ваши олимпиады». Несовпадение
-    идентификаторов само означает «ещё грузится», и подставить чужие
-    достижения в этой схеме невозможно.
+    Достижения хранятся вместе с тем, чьи они: пока профиль подтягивается,
+    studentId равен null, и это «ещё грузится», а не «здесь пусто».
   */
-  const [loaded, setLoaded] = useState<{ studentId: string; items: PortfolioAchievement[] } | null>(
-    null,
-  );
+  const [loaded, setLoaded] = useState<{ studentId: string; items: PortfolioAchievement[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!studentId) return;
-
-    const supabase = createClient();
     let cancelled = false;
-
-    supabase
+    createClient()
       .from('portfolio_achievements')
       .select('*')
       .eq('student_id', studentId)
       .order('happened_on', { ascending: false })
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
-        setLoaded({
-          studentId,
-          items: ((data as Row[] | null) ?? []).map(rowToAchievement),
-        });
+        if (error) console.error('portfolio_achievements:', error.message);
+        else setLoaded({ studentId, items: ((data as Row[] | null) ?? []).map(rowToAchievement) });
+        setFailed(Boolean(error));
       });
-
     return () => {
       cancelled = true;
     };
-  }, [studentId, refreshKey]);
+  }, [studentId, refreshKey, attempt]);
 
-  return loaded !== null && loaded.studentId === studentId ? loaded.items : null;
+  const items = loaded !== null && loaded.studentId === studentId ? loaded.items : null;
+  const retry = () => {
+    setFailed(false);
+    setAttempt((value) => value + 1);
+  };
+  return { items, failed: failed && !items, retry };
+}
+
+export function usePortfolio(studentId: string | null, refreshKey = 0) {
+  return usePortfolioState(studentId, refreshKey).items;
 }
 
 /**
@@ -235,7 +233,7 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
       <span className="text-sm font-semibold text-ink-700">Диплом или грамота</span>
 
       {file ? (
-        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] border border-ink-200">
+        <div className="mt-2 overflow-hidden rounded-[var(--radius-control)] bg-surface-2">
           {preview ? (
             <div className="relative aspect-[16/10] bg-ink-100">
               {/* eslint-disable-next-line @next/next/no-img-element -- blob-ссылка на локальный файл */}
@@ -267,7 +265,7 @@ function ProofField({ file, onChange }: { file: File | null; onChange: (file: Fi
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-ink-300 bg-ink-50/60 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-2 px-4 py-8 text-center transition-colors duration-150 hover:border-brand-400 hover:bg-brand-50/50 focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-brand-500 shadow-[var(--shadow-rest)]">
             <Icon name="image" size={20} />
@@ -397,7 +395,7 @@ export function AchievementCard({
 }
 
 const INPUT =
-  'h-12 w-full rounded-[var(--radius-control)] border border-ink-200 bg-surface px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
+  'h-12 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-2 px-4 text-sm text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100';
 
 /** Форма подачи достижения. Показывается только владельцу-ученику. */
 export function AchievementForm({
@@ -491,16 +489,15 @@ export function AchievementForm({
             Отправлено на проверку. Баллы начислятся после подтверждения.
           </p>
         )}
-        <PressButton
+        <Button
           onClick={() => {
             setStatus('idle');
             setOpen(true);
           }}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)]"
-            >
-          <Icon name="plus" size={17} />
+        >
+          <Icon name="plus" size={18} />
           Добавить достижение
-        </PressButton>
+        </Button>
       </div>
     );
   }
@@ -643,20 +640,12 @@ export function AchievementForm({
       )}
 
       <div className="flex flex-wrap gap-3">
-        <PressButton
-          onClick={submit}
-          disabled={status === 'sending'}
-          className="flex h-12 items-center gap-2 rounded-[var(--radius-pill)] px-6 text-sm font-medium bg-ink-900 text-bg transition-colors hover:bg-ink-800 shadow-[var(--shadow-rest)] disabled:opacity-60"
-            >
-          {status === 'sending' ? <Spinner /> : null}
+        <Button onClick={submit} loading={status === 'sending'}>
           Отправить на проверку
-        </PressButton>
-        <PressButton
-          onClick={() => setOpen(false)}
-          className="h-12 rounded-[var(--radius-control)] border border-ink-200 px-6 text-sm font-medium text-ink-700"
-        >
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
           Отмена
-        </PressButton>
+        </Button>
       </div>
     </div>
   );
@@ -691,18 +680,18 @@ export function PortfolioGrid({
   return (
     /* Зазор шире прежнего: «глиняная» тень карточки крупная и на gap-4
        наползала на соседку, из-за чего ряд выглядел слипшимся. */
-    <StaggerGroup className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <StaggerItem key={item.id}>
+        <div key={item.id} className="aj-reveal">
           <AchievementCard
             achievement={item}
             language={language}
             onDelete={onDelete ? () => onDelete(item.id) : undefined}
             showProof={showProof}
           />
-        </StaggerItem>
+        </div>
       ))}
-    </StaggerGroup>
+    </div>
   );
 }
 

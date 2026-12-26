@@ -9,6 +9,7 @@
 
 import type { Difficulty, Grade, Language } from './types';
 import type { IconName } from '@/components/Icon';
+import type { Dict } from './i18n';
 
 export type ArchiveCategory = 'ent' | 'olympiad' | 'ielts' | 'sat' | 'sor-soch';
 
@@ -23,6 +24,13 @@ export const ARCHIVE_CATEGORIES: {
   { id: 'sat', icon: 'chart', title: { ru: 'SAT', kk: 'SAT', en: 'SAT' } },
   { id: 'sor-soch', icon: 'clipboard', title: { ru: 'ТЖБ / БЖБ', kk: 'ТЖБ / БЖБ', en: 'Term assessments' } },
 ];
+
+/** Сложность словами: точки рядом с ней ничего не говорят без подписи. */
+export const DIFFICULTY_TITLE: Dict<Record<Difficulty, string>> = {
+  ru: { 1: 'Базовый', 2: 'Простой', 3: 'Средний', 4: 'Продвинутый', 5: 'Олимпиадный' },
+  kk: { 1: 'Бастапқы', 2: 'Жеңіл', 3: 'Орташа', 4: 'Күрделі', 5: 'Олимпиадалық' },
+  en: { 1: 'Basic', 2: 'Easy', 3: 'Medium', 4: 'Advanced', 5: 'Olympiad' },
+};
 
 /**
  * Вид задания архива.

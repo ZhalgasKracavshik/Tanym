@@ -7,6 +7,7 @@
  */
 
 import { Icon, type IconName } from './Icon';
+import { LoadingLabel } from './LoadingLabel';
 import { LogoMark } from './Logo';
 
 /** Кольцо-спиннер. Цвет — currentColor, размер — в пикселях. */
@@ -62,7 +63,7 @@ export function LogoLoader({ size = 44 }: { size?: number }) {
  * Лоадер страницы: по центру знак, под ним подпись. Появляется с задержкой
  * ~200 мс: если страница открылась быстрее, человек его не увидит вовсе.
  */
-export function PageLoader({ label = 'Загрузка', fill = false }: { label?: string; fill?: boolean }) {
+export function PageLoader({ label, fill = false }: { label?: string; fill?: boolean }) {
   return (
     <div
       role="status"
@@ -70,7 +71,7 @@ export function PageLoader({ label = 'Загрузка', fill = false }: { label
       className={`t-pageloader flex flex-col items-center justify-center gap-3 px-6 ${fill ? 'min-h-[60vh] flex-1' : 'py-24'}`}
     >
       <LogoLoader />
-      <span className="text-sm font-medium text-ink-3">{label}</span>
+      <span className="text-sm font-medium text-ink-3">{label ?? <LoadingLabel />}</span>
     </div>
   );
 }

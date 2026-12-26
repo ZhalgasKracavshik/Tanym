@@ -3,442 +3,417 @@
 /**
  * Страница одного события афиши.
  *
- * Зачем она понадобилась. На карточке стояла кнопка «Записаться», а рядом с
- * ней — три строки описания. Человек соглашался участвовать, не зная ни
- * места, ни классов, ни того, что участие даёт: подробности прятались за
- * разворачивающимся блоком, куда почти никто не заглядывал. Решение и
- * основания для решения оказались на разных экранах.
- *
- * Теперь наоборот: в афише карточка только зовёт («Подробнее»), а запись
- * живёт здесь, под полным описанием, датами, местом и сроком. Это тот же
- * порядок, что и в любом списке-с-карточкой: список отвечает «что есть»,
- * страница — «стоит ли», и только она принимает действие.
+ * Список отвечает «что есть», страница отвечает «стоит ли», и только она
+ * принимает действие: описание, даты, место и срок стоят рядом с кнопкой
+ * регистрации. На телефоне эта кнопка живёт в панели под пальцем, на ПК —
+ * в карточке срока справа, и нигде не повторяется.
  *
  * Автор публикации (и администратор) правит событие тут же, не уходя на
  * отдельный экран: правка — это продолжение чтения, а не отдельная задача.
  */
 
-import { RecommendToClass } from '@/components/school/RecommendToClass';
-import { LinkifiedText } from '@/components/LinkifiedText';
+import { use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import Link, { useLocale, useRouter, useSearchParams } from '@/lib/navigation';
+import { dateFormat } from '@/lib/dateFormat';
 import { isStaff } from '@/lib/roles';
-import { use, useEffect, useState } from 'react';
-import Link from '@/lib/navigation';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { shareLink } from '@/lib/share';
+import { SITE_URL } from '@/lib/site';
+import { almatyDateIso } from '@/lib/date';
+import { celebrate } from '@/lib/celebrate';
+import { haptic } from '@/lib/haptics';
+import { SPRING } from '@/lib/motion-config';
+import { startNav } from '@/lib/navPending';
+import { pluralRu } from '@/lib/plural';
+import { eventDistrict, eventShot } from '@/lib/cityShot';
+import { normalizeSocialUrl, shortenUrl } from '@/lib/social';
 import {
   EVENT_KIND,
   EVENT_TYPES,
   daysLeftUntil,
-  deadlineIcs,
   eventStatus,
   eventSubjectTitle,
   formatEventDate,
   formatShortDate,
   gradesLabel,
+  keyDate,
   kkUntil,
 } from '@/lib/events';
-import type { EventStatus, EventType, SchoolEvent } from '@/lib/events';
+import type { EventStatus, SchoolEvent } from '@/lib/events';
+import type { Dict } from '@/lib/i18n';
+import type { AchievementStatus } from '@/lib/portfolio';
+import { smooth } from '@/lib/scroll';
+import type { Language } from '@/lib/types';
+import { isUuid } from '@/lib/uuid';
+import { createClient } from '@/lib/supabase/client';
+import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
+import { eventsChanged, rowToEvent, usePublishedEvents, useSavedEvents, type PublishedEventRow, type SaveStatus } from '@/lib/supabase/events';
+import { useEventResults } from '@/lib/supabase/results';
+import { glue } from '@/lib/typo';
+import { queueChanged } from '@/components/nav';
+import { useStore } from '@/components/StoreProvider';
 import { EventCover } from '@/components/EventCover';
 import { EventCard } from '@/components/EventCard';
-import type { Dict } from '@/lib/i18n';
-import type { Language } from '@/lib/types';
-import { SITE_URL } from '@/lib/site';
-import { createClient } from '@/lib/supabase/client';
-import { normalizeSocialUrl, shortenUrl } from '@/lib/social';
-import { almatyDateIso } from '@/lib/date';
-import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
-import { useStore } from '@/components/StoreProvider';
-import { EventEditForm } from '@/components/EventEditForm';
-import { usePublishedEvents, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
-import type { EventEditInitial } from '@/components/EventEditForm';
+import { EventForm, eventDraft } from '@/components/EventForm';
+import { CityArt } from '@/components/city/CityArt';
+import { SuccessCheck } from '@/components/motion';
+import { BarNote, DETAIL_COVER as COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fact, Facts, Host, LongText, StatusNote } from '@/components/DetailParts';
+import { ChildrenStatus } from '@/components/family/ChildrenStatus';
+import { useRecommendToClass } from '@/components/school/RecommendToClass';
+import { OwnerActions } from '@/components/OwnerActions';
 import { Icon } from '@/components/Icon';
+import { LoadFailed } from '@/components/LoadFailed';
+import { RemindButton, useGuestReminder } from '@/components/Remind';
+import { useLeaveToApply } from '@/components/AskApplied';
 import type { IconName } from '@/components/Icon';
-import { Button, ButtonLink, EmptyState, Kicker, Skeleton } from '@/components/ui';
+import { BackLink, Button, ButtonLink, EmptyState, IconButton, MoreLink, Skeleton } from '@/components/ui';
+import { ActionBar } from '@/components/ui/ActionBar';
+import { toast } from '@/components/ui/Toast';
+import { copy as cityCopy } from '../../city/copy';
 
-/**
- * «день / дня / дней» по числу.
- *
- * Короткого правила «1 — день, 2–4 — дня, остальное — дней» мало: оно врёт
- * начиная с третьего десятка, а именно такие сроки здесь и бывают. Считать
- * надо по последним двум цифрам: 21 день, 22 дня, 25 дней, но 11 дней и
- * 12 дней — исключение, там всегда «дней».
- */
-function daysWordRu(n: number): string {
-  const lastTwo = n % 100;
-  const last = n % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return 'дней';
-  if (last === 1) return 'день';
-  if (last >= 2 && last <= 4) return 'дня';
-  return 'дней';
-}
-
-const TEXT: Dict<{
-  back: string;
+interface PageText {
+  crumbs: string;
   notFoundTitle: string;
   notFoundText: string;
+  back: string;
   loadErrorTitle: string;
-  loadErrorText: string;
-  retry: string;
-  organizer: string;
-  about: string;
-  startsAt: string;
-  place: string;
-  online: string;
-  offline: string;
-  gradesLabel: string;
-  grades: (list: string) => string;
-  prize: string;
-  free: string;
-  paid: string;
-  deadline: string;
+  edit: string;
+  editTitle: string;
+  editDone: string;
+  editSent: string;
+  share: string;
+  copied: string;
+  shareText: (title: string, date: string) => string;
+  calendar: string;
+  /** Полная подпись кнопки организатора и короткая для панели телефона. */
+  register: string;
+  registerShort: string;
   deadlineDate: string;
   daysWord: (n: number) => string;
   lastDay: string;
-  closedNote: string;
-  pastNote: string;
-  /** Внешняя ссылка организатора — единственное, что теперь называется «Записаться». */
-  register: string;
-  /**
-   * Личная пометка «собираюсь пойти», отдельная от register.
-   *
-   * Раньше оба смысла делила одна кнопка: локальный переключатель в
-   * localStorage назывался «Записаться», хотя ни организатор, ни школа
-   * о нажатии не узнавали. Разведены явно, чтобы кнопка с внешней ссылкой
-   * не выглядела так же, как заметка для себя.
-   */
-  markGoing: string;
-  going: string;
-  unmark: string;
-  guestSave: string;
-  share: string;
-  calendar: string;
-  applied: string;
-  markApplied: string;
-  participated: string;
-  markParticipated: string;
-  verified: (date: string) => string;
-  source: string;
-  markVerified: string;
-  shareText: (title: string, date: string) => string;
-  confirmUnmark: (title: string) => string;
-  edit: string;
-  editTitle: string;
-  statusOpen: string;
-  statusClosing: string;
-  statusClosed: string;
-  statusPast: string;
-  /** Заявка учителя, которую ещё не проверил админ. Видят только автор и админ. */
+  lastDayText: string;
+  until: string;
+  astana: string;
+  status: Record<EventStatus, string>;
+  noLink: string;
+  seeDescription: string;
   pendingNote: string;
+  pendingStaff: string;
+  review: string;
   rejectedNote: string;
   rejectionReason: string;
+  source: string;
+  verified: (date: string) => string;
+  markVerified: string;
+  verifyFailed: string;
+  verifyDone: string;
+  myStatus: string;
+  statusHint: string;
+  /** Подсказка под шагами: что делать дальше, зависит от шага и от того, прошло ли событие. */
+  hints: { closed: string; applied: string; held: string; result: string; took: string };
+  toStart: (n: number) => string;
+  startToday: string;
+  appliedTitle: string;
+  site: string;
+  siteShort: string;
+  tookPart: string;
+  addResult: string;
+  result: Record<AchievementStatus, string>;
+  /** Короткая подпись нижней полосы: «Регистрация закрыта» в неё не помещалась. */
+  closedBar: [string, string];
+  /** Учителю без школы: рекомендовать пока некому. */
+  connect: string;
+  steps: Record<SaveStatus, string>;
+  save: string;
+  saved: string;
+  guestSave: string;
+  remind: string;
+  about: string;
+  factStart: string;
+  factPlace: string;
+  factGrades: string;
+  factSubject: string;
+  factPrize: string;
+  factCost: string;
+  online: string;
+  free: string;
+  paid: string;
+  similar: string;
+  allEvents: string;
+  gallery: string;
   prevImage: string;
   nextImage: string;
   imageOf: (shown: number, total: number) => string;
-  unknown: string;
-  crumbs: string;
-  myStatus: string;
-  statusHint: string;
-  steps: Record<SaveStatus, string>;
-  remind: string;
-  similar: string;
-  allEvents: string;
-  readMore: string;
-  readLess: string;
-  factStart: string;
-  factSubject: string;
-  factCost: string;
-  astana: string;
-  daysShort: (n: number) => string;
-  until: string;
-  save: string;
-  verifiedBy: string;
-  photos: (n: number) => string;
-}> = {
+  cityBuilds: (district: string) => string;
+  cityHow: string;
+  cityOpen: string;
+}
+
+const TEXT: Dict<PageText> = {
   ru: {
-    back: 'Назад в афишу',
+    crumbs: 'Афиша',
     notFoundTitle: 'Событие не найдено',
-    notFoundText: 'Публикацию могли удалить, или ссылка устарела. В афише — всё, что идёт сейчас.',
-    loadErrorTitle: 'Не удалось загрузить',
-    loadErrorText: 'Похоже, пропала связь. Проверьте интернет и попробуйте ещё раз.',
-    retry: 'Повторить',
-    organizer: 'Организатор',
-    about: 'О событии',
-    startsAt: 'Дата проведения',
-    place: 'Место',
-    online: 'Онлайн',
-    offline: 'Очно',
-    gradesLabel: 'Классы',
-    grades: (list) => `${list} класс`,
-    prize: 'Что даёт участие',
-    free: 'Бесплатно',
-    paid: 'Платное участие',
-    deadline: 'До конца регистрации',
-    deadlineDate: 'Регистрация до',
-    daysWord: daysWordRu,
-    lastDay: 'Сегодня последний день',
-    closedNote: 'Регистрация закрыта',
-    pastNote: 'Событие уже прошло',
-    register: 'Перейти к регистрации',
-    markGoing: 'Сохранить в мои события',
-    going: 'В ваших событиях',
-    unmark: 'Убрать',
-    guestSave: 'Войти и сохранить',
-    share: 'Отправить в WhatsApp',
-    calendar: 'В календарь',
-    applied: 'Заявка подана',
-    markApplied: 'Я подал заявку',
-    participated: 'Вы участвовали',
-    markParticipated: 'Я участвовал',
-    verified: (date) => `Сроки сверены ${date}`,
-    source: 'Источник',
-    markVerified: 'Сверено сегодня',
-    shareText: (title, date) => `${title} — регистрация до ${date}`,
-    confirmUnmark: (title) => `Убрать «${title}» из ваших событий?`,
+    notFoundText: 'Публикацию могли удалить, или ссылка устарела. В афише всё, что идёт сейчас.',
+    back: 'Открыть афишу',
+    loadErrorTitle: 'Событие не загрузилось',
     edit: 'Редактировать',
     editTitle: 'Правка события',
-    statusOpen: 'Регистрация открыта',
-    statusClosing: 'Регистрация закрывается',
-    statusClosed: 'Регистрация закрыта',
-    statusPast: 'Уже прошло',
-    pendingNote: 'На проверке: событие увидят все после одобрения администратором.',
-    rejectedNote: 'Администратор отклонил это событие. Его видите только вы — исправьте и отправьте снова кнопкой «Редактировать».',
+    editDone: 'Изменения сохранены',
+    editSent: 'Сохранено и отправлено на проверку',
+    share: 'Поделиться',
+    copied: 'Ссылка скопирована',
+    shareText: (title, date) => `${title}. Регистрация до ${date}`,
+    calendar: 'В календарь',
+    register: 'Перейти к регистрации',
+    registerShort: 'Регистрация',
+    deadlineDate: 'Регистрация до',
+    daysWord: (n) => pluralRu(n, 'день', 'дня', 'дней'),
+    lastDay: 'Сегодня',
+    lastDayText: 'последний день регистрации',
+    until: 'до',
+    astana: 'по Астане',
+    status: { open: 'Регистрация открыта', 'closing-soon': 'Регистрация закрывается', closed: 'Регистрация закрыта', past: 'Уже прошло' },
+    noLink: 'Организатор не указал ссылку для записи.',
+    seeDescription: 'Условия могут быть в описании.',
+    pendingNote: 'На проверке. Событие увидят все, когда его одобрит модератор.',
+    pendingStaff: 'Ждёт проверки. Пока событие видят только автор и модераторы.',
+    review: 'Проверить заявку',
+    rejectedNote: 'Модератор вернул событие. Пока его видит только автор. После правки можно отправить снова.',
     rejectionReason: 'Причина',
+    source: 'Источник',
+    verified: (date) => `Сроки сверены ${date}`,
+    markVerified: 'Сверено сегодня',
+    verifyFailed: 'Не удалось отметить сверку',
+    verifyDone: 'Отметили: сроки сверены сегодня',
+    myStatus: 'Мой статус',
+    statusHint: 'Отметь «Заявка», когда отправишь её на сайте организатора: напоминания по событию прекратятся.',
+    hints: {
+      closed: 'Заявка уже подана? Отметь это, и здесь появится отсчёт до события.',
+      applied: 'Напоминания о сроке выключены. После события спросим, было ли участие.',
+      held: 'Отметь «Участие», и событие войдёт в историю твоего города.',
+      result: 'Есть диплом или сертификат? Добавь результат: после проверки в городе вырастет здание.',
+      took: 'Когда событие пройдёт, здесь можно будет добавить результат.',
+    },
+    toStart: (n) => `${pluralRu(n, 'день', 'дня', 'дней')} до начала`,
+    startToday: 'Сегодня',
+    appliedTitle: 'Заявка подана',
+    site: 'Сайт организатора',
+    siteShort: 'Открыть сайт',
+    tookPart: 'Отметить участие',
+    addResult: 'Добавить результат',
+    result: { pending: 'Результат на проверке', approved: 'Результат подтверждён', rejected: 'Исправить результат' },
+    closedBar: ['Регистрация', 'Закрыта'],
+    connect: 'Подключите школу, чтобы рекомендовать классу',
+    steps: { saved: 'Сохранено', applied: 'Заявка', participated: 'Участие' },
+    save: 'Сохранить',
+    saved: 'Сохранено',
+    guestSave: 'Войти и сохранить',
+    remind: 'Напомним на почту за неделю и за день до срока',
+    about: 'О событии',
+    factStart: 'Проведение',
+    factPlace: 'Место',
+    factGrades: 'Классы',
+    factSubject: 'Предмет',
+    factPrize: 'Что даёт участие',
+    factCost: 'Стоимость',
+    online: 'Онлайн',
+    free: 'Бесплатно',
+    paid: 'Платное участие',
+    similar: 'Похожие события',
+    allEvents: 'Вся афиша',
+    gallery: 'Фото события',
     prevImage: 'Предыдущее фото',
     nextImage: 'Следующее фото',
     imageOf: (shown, total) => `${shown} из ${total}`,
-    unknown: 'Не указано',
-    crumbs: 'Афиша',
-    myStatus: 'Мой статус',
-    statusHint: 'Отметь «Заявка», когда отправишь заявку на сайте организатора, — и напоминания по событию прекратятся.',
-    steps: { saved: 'Сохранено', applied: 'Заявка', participated: 'Участие' },
-    remind: 'Напомним на почту за неделю и за день до срока',
-    similar: 'Похожие события',
-    allEvents: 'Вся афиша',
-    readMore: 'Читать полностью',
-    readLess: 'Свернуть',
-    factStart: 'Проведение',
-    factSubject: 'Предмет',
-    factCost: 'Стоимость',
-    astana: 'по Астане',
-    daysShort: (n) => `${n} ${daysWordRu(n)}`,
-    until: 'до',
-    save: 'Сохранить',
-    verifiedBy: 'Сроки сверены модератором',
-    photos: (n) => `Все фото · ${n}`,
+    cityBuilds: (d) => `Строит в твоём городе: ${d}`,
+    cityHow: 'Добавь результат в достижения. Когда его подтвердят, в 3D-городе вырастет здание.',
+    cityOpen: 'Мой город',
   },
   kk: {
-    back: 'Афишаға оралу',
+    crumbs: 'Афиша',
     notFoundTitle: 'Іс-шара табылмады',
-    notFoundText: 'Жарияланым жойылған болуы мүмкін немесе сілтеме ескірген. Афишада — қазір жүргені.',
-    loadErrorTitle: 'Жүктеу мүмкін болмады',
-    loadErrorText: 'Байланыс үзілген сияқты. Интернетті тексеріп, қайталап көріңіз.',
-    retry: 'Қайталау',
-    organizer: 'Ұйымдастырушы',
-    about: 'Іс-шара туралы',
-    startsAt: 'Өткізілу күні',
-    place: 'Орны',
-    online: 'Онлайн',
-    offline: 'Офлайн',
-    gradesLabel: 'Сыныптар',
-    grades: (list) => `${list} сынып`,
-    prize: 'Не береді',
-    free: 'Тегін',
-    paid: 'Ақылы қатысу',
-    deadline: 'Тіркелуге қалды',
-    deadlineDate: 'Тіркелу мерзімі',
-    daysWord: () => 'күн',
-    lastDay: 'Бүгін соңғы күн',
-    closedNote: 'Тіркелу жабық',
-    pastNote: 'Іс-шара өтіп кетті',
-    register: 'Тіркелуге өту',
-    markGoing: 'Менің іс-шараларыма сақтау',
-    going: 'Сіздің іс-шараларыңызда',
-    unmark: 'Алып тастау',
-    guestSave: 'Кіріп, сақтау',
-    share: 'WhatsApp-қа жіберу',
-    calendar: 'Күнтізбеге',
-    applied: 'Өтінім берілді',
-    markApplied: 'Өтінім бердім',
-    participated: 'Сіз қатыстыңыз',
-    markParticipated: 'Қатыстым',
-    verified: (date) => `Мерзімдер тексерілді: ${date}`,
-    source: 'Дереккөз',
-    markVerified: 'Бүгін тексерілді',
-    shareText: (title, date) => `${title} — тіркелу ${kkUntil(date)}`,
-    confirmUnmark: (title) => `«${title}» сіздің іс-шараларыңыздан алынсын ба?`,
+    notFoundText: 'Жарияланым жойылған болуы мүмкін немесе сілтеме ескірген. Афишада қазір жүріп жатқанның бәрі бар.',
+    back: 'Афишаны ашу',
+    loadErrorTitle: 'Іс-шара жүктелмеді',
     edit: 'Өңдеу',
     editTitle: 'Іс-шараны өңдеу',
-    statusOpen: 'Тіркелу ашық',
-    statusClosing: 'Тіркелу жабылып жатыр',
-    statusClosed: 'Тіркелу жабық',
-    statusPast: 'Өтіп кетті',
-    pendingNote: 'Тексерілуде: әкімші мақұлдағаннан кейін іс-шараны бәрі көреді.',
-    rejectedNote: 'Әкімші бұл іс-шараны қабылдамады. Оны тек сіз көресіз.',
+    editDone: 'Өзгерістер сақталды',
+    editSent: 'Сақталды және тексеруге жіберілді',
+    share: 'Бөлісу',
+    copied: 'Сілтеме көшірілді',
+    shareText: (title, date) => `${title}. Тіркелу ${kkUntil(date)}`,
+    calendar: 'Күнтізбеге',
+    register: 'Тіркелуге өту',
+    registerShort: 'Тіркелу',
+    deadlineDate: 'Тіркелу мерзімі',
+    daysWord: () => 'күн',
+    lastDay: 'Бүгін',
+    lastDayText: 'тіркелудің соңғы күні',
+    until: 'дейін',
+    astana: 'Астана уақытымен',
+    status: { open: 'Тіркелу ашық', 'closing-soon': 'Тіркелу жабылып жатыр', closed: 'Тіркелу жабық', past: 'Өтіп кетті' },
+    noLink: 'Ұйымдастырушы тіркелу сілтемесін бермеген.',
+    seeDescription: 'Шарттары сипаттамада болуы мүмкін.',
+    pendingNote: 'Тексерілуде. Модератор мақұлдағанда іс-шараны бәрі көреді.',
+    pendingStaff: 'Тексеруді күтіп тұр. Әзірге іс-шараны автор мен модераторлар ғана көреді.',
+    review: 'Өтінімді тексеру',
+    rejectedNote: 'Модератор іс-шараны қайтарды. Әзірге оны тек авторы көреді. Түзеткен соң қайта жіберуге болады.',
     rejectionReason: 'Себебі',
+    source: 'Дереккөз',
+    verified: (date) => `Мерзімдер тексерілді: ${date}`,
+    markVerified: 'Бүгін тексерілді',
+    verifyFailed: 'Тексеруді белгілеу мүмкін болмады',
+    verifyDone: 'Белгіленді: мерзімдер бүгін тексерілді',
+    myStatus: 'Менің мәртебем',
+    statusHint: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгіле: еске салғыштар тоқтайды.',
+    hints: {
+      closed: 'Өтінім бердің бе? Белгіле, сонда іс-шараға дейінгі күндер осында шығады.',
+      applied: 'Мерзім туралы еске салғыштар өшірілді. Іс-шарадан кейін қатысқаныңды сұраймыз.',
+      held: '«Қатысу» деп белгіле, сонда іс-шара қалаңның тарихына енеді.',
+      result: 'Диплом не сертификат бар ма? Нәтижені қос: тексерілген соң қалада ғимарат өседі.',
+      took: 'Іс-шара өткен соң нәтижені осында қосуға болады.',
+    },
+    toStart: () => 'күн қалды',
+    startToday: 'Бүгін',
+    appliedTitle: 'Өтінім берілді',
+    site: 'Ұйымдастырушы сайты',
+    siteShort: 'Сайтты ашу',
+    tookPart: 'Қатысуды белгілеу',
+    addResult: 'Нәтиже қосу',
+    result: { pending: 'Нәтиже тексерілуде', approved: 'Нәтиже расталды', rejected: 'Нәтижені түзету' },
+    closedBar: ['Тіркелу', 'Жабық'],
+    connect: 'Сыныпқа ұсыну үшін мектепті қосыңыз',
+    steps: { saved: 'Сақталды', applied: 'Өтінім', participated: 'Қатысу' },
+    save: 'Сақтау',
+    saved: 'Сақталды',
+    guestSave: 'Кіріп, сақтау',
+    remind: 'Мерзімге бір апта және бір күн қалғанда поштаға еске саламыз',
+    about: 'Іс-шара туралы',
+    factStart: 'Өтетін күні',
+    factPlace: 'Орны',
+    factGrades: 'Сыныптар',
+    factSubject: 'Пән',
+    factPrize: 'Не береді',
+    factCost: 'Құны',
+    online: 'Онлайн',
+    free: 'Тегін',
+    paid: 'Ақылы қатысу',
+    similar: 'Ұқсас іс-шаралар',
+    allEvents: 'Бүкіл афиша',
+    gallery: 'Іс-шара суреттері',
     prevImage: 'Алдыңғы сурет',
     nextImage: 'Келесі сурет',
     imageOf: (shown, total) => `${total} суреттің ${shown}-і`,
-    unknown: 'Көрсетілмеген',
-    crumbs: 'Афиша',
-    myStatus: 'Менің мәртебем',
-    statusHint: 'Ұйымдастырушы сайтында өтінім жібергенде «Өтінім» деп белгілеңіз — еске салғыштар тоқтайды.',
-    steps: { saved: 'Сақталды', applied: 'Өтінім', participated: 'Қатысу' },
-    remind: 'Мерзімге бір апта және бір күн қалғанда поштаға еске саламыз',
-    similar: 'Ұқсас іс-шаралар',
-    allEvents: 'Бүкіл афиша',
-    readMore: 'Толық оқу',
-    readLess: 'Жию',
-    factStart: 'Өтетін күні',
-    factSubject: 'Пән',
-    factCost: 'Құны',
-    astana: 'Астана уақытымен',
-    daysShort: (n) => `${n} күн`,
-    until: 'дейін',
-    save: 'Сақтау',
-    verifiedBy: 'Мерзімдерді модератор тексерді',
-    photos: (n) => `Барлық фото · ${n}`,
+    cityBuilds: (d) => `Қалаңда тұрғызады: ${d}`,
+    cityHow: 'Нәтижеңді жетістіктерге қос. Расталған соң 3D-қалаңда ғимарат өседі.',
+    cityOpen: 'Менің қалам',
   },
   en: {
-    back: 'Back to events',
+    crumbs: 'Events',
     notFoundTitle: 'Event not found',
-    notFoundText: 'The post may have been removed, or the link is out of date. The events page has what is running now.',
-    loadErrorTitle: "Couldn't load",
-    loadErrorText: 'The connection seems to have dropped. Check your internet and try again.',
-    retry: 'Try again',
-    organizer: 'Organiser',
-    about: 'About the event',
-    startsAt: 'Event date',
-    place: 'Place',
-    online: 'Online',
-    offline: 'In person',
-    gradesLabel: 'Grades',
-    grades: (list) => `grades ${list}`,
-    prize: 'What you get',
-    free: 'Free',
-    paid: 'Paid entry',
-    deadline: 'Left to register',
-    deadlineDate: 'Register by',
-    daysWord: (n) => (n === 1 ? 'day' : 'days'),
-    lastDay: 'Today is the last day',
-    closedNote: 'Registration closed',
-    pastNote: 'The event is over',
-    register: 'Go to registration',
-    markGoing: 'Save to my events',
-    going: 'In your events',
-    unmark: 'Remove',
-    guestSave: 'Log in to save',
-    share: 'Share on WhatsApp',
-    calendar: 'Add to calendar',
-    applied: 'Application sent',
-    markApplied: 'I applied',
-    participated: 'You took part',
-    markParticipated: 'I took part',
-    verified: (date) => `Dates checked ${date}`,
-    source: 'Source',
-    markVerified: 'Checked today',
-    shareText: (title, date) => `${title} — register by ${date}`,
-    confirmUnmark: (title) => `Remove "${title}" from your events?`,
+    notFoundText: 'The post may have been removed, or the link is out of date. The events page has everything running now.',
+    back: 'Open events',
+    loadErrorTitle: 'The event did not load',
     edit: 'Edit',
     editTitle: 'Edit event',
-    statusOpen: 'Registration open',
-    statusClosing: 'Registration closing',
-    statusClosed: 'Registration closed',
-    statusPast: 'Already held',
-    pendingNote: 'Under review: everyone will see this event once an admin approves it.',
-    rejectedNote: 'An admin rejected this event. Only you can see it.',
+    editDone: 'Changes saved',
+    editSent: 'Saved and sent for review',
+    share: 'Share',
+    copied: 'Link copied',
+    shareText: (title, date) => `${title}. Register by ${date}`,
+    calendar: 'Add to calendar',
+    register: 'Go to registration',
+    registerShort: 'Register',
+    deadlineDate: 'Register by',
+    daysWord: (n) => (n === 1 ? 'day' : 'days'),
+    lastDay: 'Today',
+    lastDayText: 'is the last day to register',
+    until: 'by',
+    astana: 'Astana time',
+    status: { open: 'Registration open', 'closing-soon': 'Registration closing', closed: 'Registration closed', past: 'Already held' },
+    noLink: 'The organiser gave no sign-up link.',
+    seeDescription: 'The description may have the details.',
+    pendingNote: 'Under review. Everyone will see the event once a moderator approves it.',
+    pendingStaff: 'Waiting for review. For now only the author and moderators see this event.',
+    review: 'Review submission',
+    rejectedNote: 'A moderator sent this event back. For now only the author can see it. Fix it and submit it again.',
     rejectionReason: 'Reason',
-    prevImage: 'Previous image',
-    nextImage: 'Next image',
-    imageOf: (shown, total) => `${shown} of ${total}`,
-    unknown: 'Not specified',
-    crumbs: 'Events',
+    source: 'Source',
+    verified: (date) => `Dates checked ${date}`,
+    markVerified: 'Checked today',
+    verifyFailed: 'Could not mark the dates as checked',
+    verifyDone: 'Marked: dates checked today',
     myStatus: 'My status',
-    statusHint: 'Mark “Applied” once you submit on the organiser’s site, and reminders for this event stop.',
+    statusHint: 'Mark “Applied” once you submit on the organiser’s site: reminders for this event will stop.',
+    hints: {
+      closed: 'Already applied? Mark it and the countdown to the event will appear here.',
+      applied: 'Deadline reminders are off. After the event we’ll ask if you took part.',
+      held: 'Mark “Took part” and the event joins the history of your city.',
+      result: 'Got a diploma or a certificate? Add your result: once confirmed, a building rises in your city.',
+      took: 'Once the event is over, you can add your result here.',
+    },
+    toStart: (n) => `${n === 1 ? 'day' : 'days'} to go`,
+    startToday: 'Today',
+    appliedTitle: 'You’ve applied',
+    site: 'Organiser’s site',
+    siteShort: 'Open the site',
+    tookPart: 'I took part',
+    addResult: 'Add my result',
+    result: { pending: 'Result under review', approved: 'Result confirmed', rejected: 'Fix my result' },
+    closedBar: ['Sign-up', 'Closed'],
+    connect: 'Connect a school to recommend to a class',
     steps: { saved: 'Saved', applied: 'Applied', participated: 'Took part' },
+    save: 'Save',
+    saved: 'Saved',
+    guestSave: 'Log in to save',
     remind: 'We’ll email you a week and a day before the deadline',
+    about: 'About the event',
+    factStart: 'Date',
+    factPlace: 'Place',
+    factGrades: 'Grades',
+    factSubject: 'Subject',
+    factPrize: 'What you get',
+    factCost: 'Cost',
+    online: 'Online',
+    free: 'Free',
+    paid: 'Paid entry',
     similar: 'Similar events',
     allEvents: 'All events',
-    readMore: 'Read more',
-    readLess: 'Show less',
-    factStart: 'Dates',
-    factSubject: 'Subject',
-    factCost: 'Cost',
-    astana: 'Astana time',
-    daysShort: (n) => `${n} ${n === 1 ? 'day' : 'days'}`,
-    until: 'by',
-    save: 'Save',
-    verifiedBy: 'Deadlines checked by a moderator',
-    photos: (n) => `All photos · ${n}`,
+    gallery: 'Event photos',
+    prevImage: 'Previous photo',
+    nextImage: 'Next photo',
+    imageOf: (shown, total) => `${shown} of ${total}`,
+    cityBuilds: (d) => `Builds in your city: ${d}`,
+    cityHow: 'Add your result to achievements. Once confirmed, a building rises in your 3D city.',
+    cityOpen: 'My city',
   },
 };
 
 /**
- * Строка published_events.
+ * Строка published_events со всем, что видит автор и модератор.
  *
  * Разбирается здесь, а не общим хуком афиши: тому нужен список без автора,
  * а этой странице — ровно одна строка и обязательно с admin_id, по которому
- * решается, показывать ли правку. Пути обложек тоже нужны как пути: форма
- * правки кладёт их обратно в колонку, а публичная ссылка туда не годится.
+ * решается, показывать ли правку. Сами поля события разбирает общий
+ * rowToEvent: со своей копией форма правки однажды стёрла ссылку на
+ * первоисточник, потому что копия про неё не знала.
  */
-interface EventRow {
-  id: string;
+interface EventRow extends PublishedEventRow {
   admin_id: string | null;
-  type: EventType;
-  title: string;
-  organizer: string;
-  description: string;
-  starts_at: string;
-  registration_deadline: string;
-  location: string;
-  online: boolean;
-  grades: number[];
-  subject_id: string | null;
-  prize: string | null;
-  free: boolean;
-  registration_url: string | null;
-  cover_path: string | null;
-  cover_paths: string[] | null;
   status: 'pending' | 'approved' | 'rejected';
-  /** Появились миграцией pilot_event_sources_applications_reminders. */
-  source_url?: string | null;
-  verified_at?: string | null;
   /** Появилась миграцией pilot_event_rejection_reason: видит автор отклонённого события. */
   rejection_reason?: string | null;
 }
 
-/** Пути обложек по порядку. Легаси-колонка — запасной источник, как в афише. */
+/** Пути обложек по порядку: форма правки кладёт обратно пути, а не публичные ссылки. */
 function coverPathsOf(row: EventRow): string[] {
   return row.cover_paths?.length ? row.cover_paths : ([row.cover_path].filter(Boolean) as string[]);
-}
-
-function rowToEvent(row: EventRow): SchoolEvent {
-  const supabase = createClient();
-  return {
-    id: row.id,
-    type: row.type,
-    title: row.title,
-    organizer: row.organizer,
-    description: row.description,
-    startsAt: row.starts_at,
-    registrationDeadline: row.registration_deadline,
-    location: row.location,
-    online: row.online,
-    grades: row.grades as SchoolEvent['grades'],
-    subjectId: row.subject_id ?? undefined,
-    prize: row.prize ?? undefined,
-    free: row.free,
-    registrationUrl: row.registration_url,
-    coverUrls: coverPathsOf(row).map(
-      (path) => supabase.storage.from('card-covers').getPublicUrl(path).data.publicUrl,
-    ),
-  };
 }
 
 export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) {
   const { id } = use(params);
   const { state } = useStore();
-  // Сохранение — в базе (event_saves), см. useSavedEvents.
-  const { ids: savedIds, statuses, toggle: toggleSaved, setStatus } = useSavedEvents();
-  const { profile, isSignedIn, loading: authLoading } = useSchoolAuth();
+  const { profile } = useSchoolAuth();
   const t = TEXT[state.language];
   const allEvents = usePublishedEvents();
 
@@ -447,12 +422,14 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
     Свести их к одному null означало бы показывать «событие не найдено»
     каждому, кто открыл страницу, — на те полсекунды, пока идёт запрос.
   */
-  const [row, setRow] = useState<EventRow | null | undefined>(undefined);
+  const [row, setRow] = useState<EventRow | null | undefined>(() => (isUuid(id) ? undefined : null));
   const [refreshKey, setRefreshKey] = useState(0);
-  const [editing, setEditing] = useState(false);
+  // Из «Моих публикаций» отклонённое событие открывается сразу на правке.
+  const [editing, setEditing] = useState(useSearchParams().get('edit') === '1');
   const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
+    if (!isUuid(id)) return;
     let cancelled = false;
 
     createClient()
@@ -472,76 +449,98 @@ export default function EventPage({ params }: PageProps<'/[lang]/events/[id]'>) 
     };
   }, [id, refreshKey]);
 
-  const guest = !authLoading && !isSignedIn;
+  const preview = allEvents?.find((event) => event.id === id);
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:py-8">
-      {row === undefined ? (
-        <div className="space-y-4">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="aspect-[16/8] w-full" />
-          <Skeleton className="h-9 w-2/3" />
-          <Skeleton className="h-24 w-full" />
+  if (row === undefined) {
+    /*
+      Пока строка едет, показываем обложку и заголовок из уже загруженной
+      афиши: картинка с карточки перетекает прямо на своё место.
+    */
+    return (
+      <div className="mx-auto max-w-[1360px] px-4 pb-5 pt-2 sm:px-6 lg:pb-8 lg:pt-5">
+        <BackLink href="/events">{t.crumbs}</BackLink>
+        <div className="mt-1.5">
+          {preview ? <EventCover event={preview} morph whole className={COVER} /> : <Skeleton className={COVER} />}
         </div>
-      ) : row === null ? (
-        <div className="mt-8">
-          <EmptyState
-            icon="calendar"
-            title={loadFailed ? t.loadErrorTitle : t.notFoundTitle}
-            description={loadFailed ? t.loadErrorText : t.notFoundText}
-            action={
-              loadFailed ? (
-                <Button variant="secondary" onClick={() => {
-                  setRow(undefined);
-                  setRefreshKey((key) => key + 1);
-                }}>
-                  {t.retry}
-                </Button>
-              ) : (
-                <ButtonLink href="/events" variant="secondary">
-                  {t.back}
-                </ButtonLink>
-              )
-            }
+        <div className="mt-6 lg:max-w-[calc(100%-420px)] lg:pt-2">
+          {preview ? <h1 className={DETAIL_TITLE}>{glue(preview.title)}</h1> : <Skeleton className="h-10 w-2/3" />}
+          <Skeleton className="mt-5 h-40 w-full !rounded-[var(--radius-card)]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (row === null) {
+    return (
+      <div className="mx-auto max-w-[1360px] px-4 pb-5 pt-2 sm:px-6 lg:pb-8 lg:pt-5">
+        <BackLink href="/events">{t.crumbs}</BackLink>
+        <div className="mt-4">
+          {loadFailed ? (
+            <LoadFailed
+              as="h1"
+              title={t.loadErrorTitle}
+              guestCasual
+              onRetry={() => {
+                setRow(undefined);
+                setRefreshKey((key) => key + 1);
+              }}
+            />
+          ) : (
+            <EmptyState as="h1" icon="calendar" title={t.notFoundTitle} description={t.notFoundText} action={<ButtonLink href="/events">{t.back}</ButtonLink>} />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Форма длиннее страницы события: и туда, и обратно начинаем сверху.
+  function showEditor(open: boolean) {
+    setEditing(open);
+    // Форма закрыта: перезагрузка не должна открыть её снова.
+    if (!open && window.location.search) window.history.replaceState(null, '', window.location.pathname);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  /*
+    Правка доступна администратору и автору, пока событие на проверке или
+    отклонено (исправленное уходит на проверку снова), — ровно тем, кого
+    пропускает политика UPDATE в базе. Показать кнопку шире политики значило
+    бы обещать действие, которое закончится отказом.
+  */
+  const canEdit =
+    profile !== null &&
+    (isStaff(profile.role) || (profile.id === row.admin_id && (row.status === 'pending' || row.status === 'rejected')));
+
+  if (editing && canEdit) {
+    const event = rowToEvent(row);
+    return (
+      <div className="mx-auto max-w-[1180px] px-4 pb-5 pt-5 sm:px-6 lg:py-10">
+        <h1 className="aj-rise text-[32px] leading-tight text-ink sm:text-[44px]">{t.editTitle}</h1>
+        <div className="mt-6">
+          <EventForm
+            profile={profile}
+            edit={{ id: row.id, draft: eventDraft(event, coverPathsOf(row)), onCancel: () => showEditor(false) }}
+            onDone={() => {
+              toast(isStaff(profile.role) ? t.editDone : t.editSent);
+              showEditor(false);
+              setRefreshKey((key) => key + 1);
+            }}
           />
         </div>
-      ) : (
-        <EventBody
-          row={row}
-          t={t}
-          language={state.language}
-          registered={savedIds?.has(row.id) ?? false}
-          saveStatus={statuses?.get(row.id) ?? 'saved'}
-          onSetStatus={(status) => setStatus(row.id, status)}
-          isAdmin={isStaff(profile?.role)}
-          onVerified={() => setRefreshKey((key) => key + 1)}
-          canSave={savedIds !== null && row.status === 'approved'}
-          guest={guest}
-          onToggleRegistration={() => toggleSaved(row.id)}
-          /*
-            Правка доступна администратору и автору, пока событие на проверке или
-            отклонено (исправленное уходит на проверку снова), —
-            ровно тем, кого пропускает политика UPDATE в базе. Показать кнопку шире
-            политики значило бы обещать действие, которое закончится отказом.
-          */
-          canEdit={
-            profile !== null &&
-            (isStaff(profile.role) ||
-              (profile.id === row.admin_id && (row.status === 'pending' || row.status === 'rejected')))
-          }
-          editing={editing}
-          onEdit={() => setEditing(true)}
-          onCancelEdit={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false);
-            setRefreshKey((key) => key + 1);
-          }}
-          similar={similarEvents(row, allEvents ?? [])}
-          savedIds={guest ? null : savedIds}
-          onToggleSaved={(eventId) => void toggleSaved(eventId)}
-        />
-      )}
-    </div>
+      </div>
+    );
+  }
+
+  return (
+    <EventBody
+      row={row}
+      t={t}
+      language={state.language}
+      canEdit={canEdit}
+      onEdit={() => showEditor(true)}
+      onVerified={() => setRefreshKey((key) => key + 1)}
+      similar={similarEvents(row, allEvents ?? [])}
+    />
   );
 }
 
@@ -560,400 +559,424 @@ function similarEvents(row: EventRow, events: SchoolEvent[]): SchoolEvent[] {
     .slice(0, 3);
 }
 
-type PageText = (typeof TEXT)['ru'];
-
-/*
-  Адрес сайта для «Отправить в WhatsApp» — SITE_URL из lib/site, а не
-  window.location: href считается и на сервере, и разный адрес в двух
-  рендерах дал бы расхождение при гидратации.
-*/
 function EventBody({
   row,
   t,
   language,
-  registered,
-  saveStatus,
-  onSetStatus,
-  isAdmin,
-  onVerified,
-  canSave,
-  guest,
-  onToggleRegistration,
   canEdit,
-  editing,
   onEdit,
-  onCancelEdit,
-  onSaved,
+  onVerified,
   similar,
-  savedIds,
-  onToggleSaved,
 }: {
   row: EventRow;
   t: PageText;
   language: Language;
-  registered: boolean;
-  saveStatus: SaveStatus;
-  onSetStatus: (status: SaveStatus) => void;
-  isAdmin: boolean;
-  onVerified: () => void;
-  /** Сохранять можно только одобренное — так же решает политика event_saves. */
-  canSave: boolean;
-  /** Гость: сохранить нельзя, вместо кнопки — вход. */
-  guest: boolean;
-  onToggleRegistration: () => void;
   canEdit: boolean;
-  editing: boolean;
   onEdit: () => void;
-  onCancelEdit: () => void;
-  onSaved: () => void;
+  onVerified: () => void;
   similar: SchoolEvent[];
-  savedIds: Set<string> | null;
-  onToggleSaved: (eventId: string) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const locale = useLocale();
+  const router = useRouter();
+  const { profile, isSignedIn, loading } = useSchoolAuth();
+  // Сохранение — в базе (event_saves), см. useSavedEvents.
+  const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
+  const guest = !loading && !isSignedIn;
+  const leave = useLeaveToApply();
+  const staff = isStaff(profile?.role);
+  const student = profile?.role === 'student';
+  const parent = profile?.role === 'parent';
+  const approved = row.status === 'approved';
+  const reviewHref = staff && row.status === 'pending' ? `/admin/moderation?item=${row.id}` : null;
+  // Сохранять можно только одобренное: так же решает политика event_saves.
+  const canSave = savedIds !== null && approved;
+  const registered = savedIds?.has(row.id) ?? false;
+  const step = registered ? STEP_ORDER.indexOf(statuses?.get(row.id) ?? 'saved') : -1;
+
   const event = rowToEvent(row);
   const status = eventStatus(event);
-  const daysLeft = daysLeftUntil(event.registrationDeadline);
-  const registrationRuns = status === 'open' || status === 'closing-soon';
+  const days = daysLeftUntil(event.registrationDeadline);
+  const runs = status === 'open' || status === 'closing-soon';
+  const held = status === 'past';
+  // Заявка подана: важен уже не срок, а день события, и регистрация больше не главная кнопка.
+  const applied = student && step >= 1;
+  const key = keyDate(event, applied);
+  const starts = key.kind === 'start';
+  // Событие прошло, участие отмечено: следующий шаг ведёт к достижению и зданию в городе.
+  const finished = student && held && step === 2;
+  const resultOf = useEventResults(finished);
+  const award = resultOf?.(event) ?? null;
+  /*
+    Учитель приходит сюда не подавать заявку, а рассказать классу: у него
+    главная кнопка «Рекомендовать», а сайт организатора рядом. Модератор со
+    своей школой рекомендует тоже, но главным остаётся проверить ссылку.
+  */
+  const recommend = useRecommendToClass(event, runs && approved);
+  const teaching = recommend.can && !staff;
   /*
     Проверяется повторно здесь же, а не только при сохранении формы.
-    Публикация события — прямая запись в Supabase с этой же страницы,
-    без отдельного серверного роута, и колонка уходит прямиком в href —
-    то есть это та же защита, что и у ссылок в профиле (parseSocialLinks):
-    источником правды считается момент показа, а не момент записи.
+    Публикация события — прямая запись в Supabase, без серверного роута, и
+    колонка уходит прямиком в href: источником правды считается момент
+    показа, а не момент записи. То же у ссылок в профиле (parseSocialLinks).
   */
-  const safeRegistrationUrl = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
-  const safeSourceUrl = row.source_url ? normalizeSocialUrl(row.source_url) : null;
+  const registerUrl = event.registrationUrl ? normalizeSocialUrl(event.registrationUrl) : null;
+  const sourceUrl = row.source_url ? normalizeSocialUrl(row.source_url) : null;
+  const source = sourceUrl && (
+    <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="tap t-ul relative inline-flex max-w-full items-center gap-1 text-[14px] font-semibold text-brand-ink">
+      <span className="truncate">{`${t.source}: ${shortenUrl(sourceUrl)}`}</span>
+      <Icon name="external" size={13} />
+    </a>
+  );
   const meta = EVENT_TYPES.find((type) => type.id === event.type);
-  const kind = EVENT_KIND[event.type][language];
   const images = event.coverUrls ?? [];
-  /*
-    Колонка grades может прийти пустой у записей, заведённых мимо формы, а
-    страница читается по прямой ссылке — падать на одной старой строке
-    нельзя.
-  */
+  // Колонка grades может прийти пустой у записей, заведённых мимо формы.
   const grades = row.grades ?? [];
   const subject = eventSubjectTitle(event.subjectId, language);
-  const longText = event.description.length > 420;
 
-  const statusLabel: Record<EventStatus, string> = {
-    open: t.statusOpen,
-    'closing-soon': t.statusClosing,
-    closed: t.statusClosed,
-    past: t.statusPast,
-  };
+  const pageUrl = `${SITE_URL}/${locale}/events/${event.id}`;
+  const deadline = formatEventDate(event.registrationDeadline, language);
+  const shortDeadline = formatShortDate(event.registrationDeadline, language);
+  const shareText = t.shareText(event.title, deadline);
+  const weekday = dateFormat(language, { weekday: 'long', timeZone: 'Asia/Almaty' }).format(new Date(`${key.date}T12:00:00+05:00`));
+  const urgent = days <= 3;
+  const caption = held ? t.status.past : starts ? t.factStart : runs ? (days === 0 ? t.lastDayText : t.deadlineDate) : t.status[status];
+  const hint =
+    runs && step <= 0
+      ? `${step === 0 ? `${t.remind}. ` : ''}${t.statusHint}`
+      : step === 2
+        ? held
+          ? award
+            ? ''
+            : t.hints.result
+          : t.hints.took
+        : held
+          ? t.hints.held
+          : step === 1
+            ? t.hints.applied
+            : t.hints.closed;
 
-  if (editing) {
-    const initial: EventEditInitial = {
-      type: event.type,
-      title: event.title,
-      organizer: event.organizer,
-      description: event.description,
-      startsAt: event.startsAt,
-      deadline: event.registrationDeadline,
-      location: event.location,
-      online: event.online,
-      grades,
-      prize: event.prize ?? '',
-      free: event.free,
-      registrationUrl: row.registration_url ?? '',
-      sourceUrl: row.source_url ?? '',
-      coverPaths: coverPathsOf(row),
-    };
+  const share = () => void shareLink({ url: pageUrl, title: event.title, text: shareText, copied: t.copied });
 
-    return (
-      <div className="mx-auto max-w-3xl">
-        <Kicker>{t.editTitle}</Kicker>
-        <h1 className="mt-2 mb-8 text-2xl font-semibold text-ink-900 sm:text-3xl">{event.title}</h1>
-        <EventEditForm
-          eventId={row.id}
-          language={language}
-          initial={initial}
-          onSaved={onSaved}
-          onCancel={onCancelEdit}
-        />
-      </div>
-    );
+  function pickStep(index: number, button: HTMLElement) {
+    const target = STEP_ORDER[index];
+    if (index === step) {
+      // Нажали на текущий шаг: снимаем его. «Сохранено» убирает событие совсем.
+      if (index === 0) void toggle(row.id);
+      else void setStatus(row.id, STEP_ORDER[index - 1]);
+      return;
+    }
+    if (step < 0 && index === 0) {
+      void toggle(row.id);
+      return;
+    }
+    // Праздник только за шаг вперёд, не за исправление ошибки.
+    if (index > step) {
+      haptic();
+      void celebrate(button);
+    }
+    void setStatus(row.id, target);
   }
 
-  const shareHref = `https://wa.me/?text=${encodeURIComponent(
-    `${t.shareText(event.title, formatEventDate(event.registrationDeadline, language))}\n${SITE_URL}/events/${event.id}`,
-  )}`;
-
-  const downloadIcs = () => {
-    const blob = new Blob([deadlineIcs(event, `${SITE_URL}/events/${event.id}`)], {
-      type: 'text/calendar;charset=utf-8',
-    });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'altynjol-deadline.ics';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  const resultButton = (className: string) => {
+    if (!finished) return null;
+    if (!resultOf) return <Skeleton className={`h-12 !rounded-[var(--radius-control)] ${className}`} />;
+    return award ? (
+      <ButtonLink size="lg" variant="secondary" href={`/city/submit?view=history#entry-${award.id}`} className={className}>
+        {t.result[award.status]}
+      </ButtonLink>
+    ) : (
+      <ButtonLink size="lg" href={`/city/submit?event=${row.id}`} className={className}>
+        <Icon name="trophy" size={19} />
+        {t.addResult}
+      </ButtonLink>
+    );
   };
-
-  const weekday = new Intl.DateTimeFormat(language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-GB' : 'ru-RU', {
-    weekday: 'long',
-    timeZone: 'Asia/Almaty',
-  }).format(new Date(`${event.registrationDeadline}T12:00:00+05:00`));
-
-  const secondary =
-    'inline-flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] border border-line-2 bg-raised px-2 text-[13px] font-semibold text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-brand-500';
+  const tookPartButton = (className: string) => (
+    <Button size="lg" onClick={(click) => pickStep(2, click.currentTarget)} className={className}>
+      <Icon name="trophy" size={19} />
+      {t.tookPart}
+    </Button>
+  );
 
   /* --- Карточка срока: справа на ПК, под заголовком на телефоне --- */
   const deadlineCard = (
-    <div className="rounded-[var(--radius-card)] bg-surface p-4 ">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-ink-3">{registrationRuns ? t.deadlineDate : statusLabel[status]}</p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-ink-900">
-            {formatEventDate(event.registrationDeadline, language)}
-          </p>
-          <p className="text-xs text-ink-3">
-            {weekday} · {t.astana}
-          </p>
-        </div>
-        {registrationRuns && (
-          <div
-            className={`flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-xl px-2 ${
-              daysLeft <= 3 ? 'bg-hot-soft text-hot' : daysLeft <= 14 ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-900'
-            }`}
-          >
-            <span className="font-display text-2xl font-semibold leading-none tabular-nums">{daysLeft}</span>
-            <span className="mt-0.5 text-[10px] font-semibold">{t.daysWord(daysLeft)}</span>
-          </div>
-        )}
-      </div>
-
-      {registrationRuns && safeRegistrationUrl && (
-        <a
-          href={safeRegistrationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand outline-none transition-colors hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-        >
-          {t.register}
-          <Icon name="external" size={16} />
-        </a>
-      )}
-      {!registrationRuns && <p className="mt-3 text-sm text-ink-3">{status === 'past' ? t.pastNote : t.closedNote}</p>}
-
-      {/* Статус — шаг к портфолио: сохранил → подал → участвовал. */}
-      {(canSave || guest) && (
-        <div className="mt-4">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-3">{t.myStatus}</p>
-          {guest ? (
-            <ButtonLink href={`/register?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" className="w-full">
-              <Icon name="star" size={15} />
-              {t.guestSave}
-            </ButtonLink>
+    <div className="rounded-[28px] bg-surface p-5 sm:p-6 lg:max-h-[calc(100dvh-108px)] lg:overflow-y-auto lg:shadow-[var(--shadow-2)]">
+      {key.ahead && (
+        <p className={`flex items-end gap-3 ${urgent && !starts ? 'text-hot' : 'text-ink'}`}>
+          {key.days === 0 ? (
+            <span className="text-[44px] font-extrabold leading-[0.9] tracking-[-0.04em]">{starts ? t.startToday : t.lastDay}</span>
           ) : (
             <>
-              <div className="flex rounded-[10px] bg-surface-2 p-0.5" role="group" aria-label={t.myStatus}>
-                {(['saved', 'applied', 'participated'] as const).map((step) => {
-                  const active = registered && saveStatus === step;
-                  const disabled = !registered && step !== 'saved';
-                  return (
-                    <button
-                      key={step}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (!registered) onToggleRegistration();
-                        else if (step === saveStatus && step === 'saved') {
-                          if (window.confirm(t.confirmUnmark(event.title))) onToggleRegistration();
-                        } else onSetStatus(step);
-                      }}
-                      className={`inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-[8px] px-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        active ? 'bg-raised text-brand-ink shadow-[var(--shadow-1)]' : 'text-ink-2 hover:text-ink-900'
-                      }`}
-                    >
-                      {step === 'saved' && <Icon name="star" size={13} className={active ? 'fill-current' : ''} />}
-                      {!registered && step === 'saved' ? t.save : t.steps[step]}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-ink-3">{t.statusHint}</p>
+              <span className="text-[80px] font-extrabold leading-[0.8] tracking-[-0.05em]">{key.days}</span>
+              <span className="pb-0.5 text-[20px] font-extrabold leading-[1.15] text-ink">{starts ? t.toStart(key.days) : t.daysWord(key.days)}</span>
+            </>
+          )}
+        </p>
+      )}
+      {/* Конкурс работ: день события совпал со сроком, и после заявки ждать нечего. */}
+      {applied && !held && !key.ahead && (
+        <p className="flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok-soft text-ok">
+            <SuccessCheck size={22} />
+          </span>
+          {t.appliedTitle}
+        </p>
+      )}
+      <p className={`text-[15px] text-ink-2 ${key.ahead || (applied && !held) ? 'mt-4' : ''}`}>
+        {caption} <b className="font-bold text-ink">{formatEventDate(key.date, language)}</b>
+        <span className="block text-[14px] text-ink-3">
+          {weekday}, {t.astana}
+        </span>
+      </p>
+
+      {recommend.sent && (
+        <p className="aj-rise mt-4 flex items-start gap-2 text-[15px] font-bold leading-snug text-ok">
+          <Icon name="check" size={19} strokeWidth={2.4} className="mt-px shrink-0" />
+          {recommend.sent}
+        </p>
+      )}
+      {teaching && (
+        <div className="mt-5">
+          <Button size="lg" onClick={recommend.ask} className="mb-3 min-h-14 w-full max-lg:hidden">
+            <Icon name="megaphone" size={20} />
+            {recommend.label}
+          </Button>
+          <p className="text-[14px] leading-snug text-ink-3">{recommend.hint}</p>
+        </div>
+      )}
+
+      {(runs || (applied && !held)) &&
+        (registerUrl ? (
+          <ButtonLink
+            href={registerUrl}
+            external
+            onClick={() => leave(event)}
+            size="lg"
+            variant={teaching || applied ? 'secondary' : 'primary'}
+            className={`w-full ${teaching ? 'mt-4' : `mt-5 max-lg:hidden ${applied ? '' : 'min-h-14'}`}`}
+          >
+            {applied ? t.site : t.register}
+            <Icon name="external" size={18} />
+          </ButtonLink>
+        ) : applied ? null : (
+          <p className="mt-4 flex items-start gap-2.5 text-[14px] leading-snug text-ink-2">
+            <Icon name="info" size={18} className="mt-px text-ink-3" />
+            {event.description ? `${t.noLink} ${t.seeDescription}` : t.noLink}
+          </p>
+        ))}
+
+      {parent && approved && <ChildrenStatus event={event} runs={runs} className="mt-6" />}
+
+      {/* Статус — шаг к портфолио: сохранил, подал, участвовал. Это путь ученика, взрослым достаточно закладки. */}
+      {((canSave && student) || (guest && approved)) && (
+        <div className="mt-6">
+          <h2 className="mb-3 text-[15px] font-bold tracking-normal text-ink">{t.myStatus}</h2>
+          {guest ? (
+            runs ? (
+              <RemindButton event={event} variant="secondary" className="w-full" />
+            ) : (
+              <ButtonLink href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`} variant="secondary" className="w-full">
+                <Icon name="bookmark" size={18} />
+                {t.guestSave}
+              </ButtonLink>
+            )
+          ) : (
+            <>
+              <StatusPath t={t} step={step} onPick={pickStep} />
+              {hint && <p className="mt-3 text-[14px] leading-snug text-ink-3">{hint}</p>}
+              {held && step === 1 && tookPartButton('mt-4 w-full max-lg:hidden')}
+              {resultButton('mt-4 w-full max-lg:hidden')}
             </>
           )}
         </div>
       )}
 
-      <div className="mt-3 flex gap-2">
-        {registrationRuns && (
-          <button type="button" onClick={downloadIcs} className={secondary}>
-            <Icon name="calendarPlus" size={16} />
+      {canSave && !student && (runs || registered) && (
+        // На телефоне закладка стоит внизу, рядом с главной кнопкой.
+        <Button variant="secondary" aria-pressed={registered} onClick={() => void toggle(row.id)} className={`mt-5 w-full ${runs ? 'max-lg:hidden' : ''}`}>
+          <Icon key={registered ? 'on' : 'off'} name="bookmark" size={18} className={registered ? 'aj-pop fill-gold text-gold-ink' : ''} />
+          {registered ? t.saved : t.save}
+        </Button>
+      )}
+
+      <div className={`flex gap-2 ${canSave && !student ? 'mt-5 lg:mt-2' : 'mt-5'}`}>
+        {key.ahead && (
+          <a
+            href={`/api/events/${event.id}/calendar?lang=${locale}${starts ? '&day=start' : ''}`}
+            data-press
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-surface-2 px-3 text-[15px] font-bold text-ink outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            <Icon name="calendarPlus" size={18} />
             {t.calendar}
-          </button>
+          </a>
         )}
-        <a href={shareHref} target="_blank" rel="noopener noreferrer" className={secondary}>
-          <Icon name="whatsapp" size={16} />
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(`${shareText}\n${pageUrl}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-press
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-surface-2 px-3 text-[15px] font-bold text-ink outline-none hover:bg-line focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <Icon name="whatsapp" size={18} />
           WhatsApp
         </a>
       </div>
 
-      {registrationRuns && <RecommendToClass eventId={event.id} />}
-
-      {registered && saveStatus === 'saved' && registrationRuns && (
-        <p className="mt-3 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-ink-3">
-          <Icon name="mail" size={14} />
-          {t.remind}
-        </p>
+      {recommend.can && staff && (
+        <Button variant="soft" onClick={recommend.ask} className="mt-2 w-full">
+          <Icon name="megaphone" size={18} />
+          {recommend.label}
+        </Button>
+      )}
+      {recommend.alone && (
+        <Link
+          href="/school"
+          data-press
+          className="mt-4 flex min-h-11 items-center gap-3 rounded-[16px] bg-brand-soft px-3.5 py-2.5 text-[15px] font-bold leading-snug text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <Icon name="megaphone" size={20} className="shrink-0" />
+          <span className="min-w-0 flex-1">{t.connect}</span>
+          <Icon name="chevron-right" size={18} className="shrink-0" />
+        </Link>
       )}
     </div>
   );
 
   return (
-    <article className="pb-24 lg:pb-0">
-      {/* Хлебные крошки: «← Афиша / Олимпиады» */}
-      <nav className="mb-4 flex items-center gap-1.5 text-sm text-ink-3">
-        <Link href="/events" className="inline-flex items-center gap-1 font-semibold text-ink-2 hover:text-ink-900">
-          <Icon name="arrow-left" size={15} />
-          {t.crumbs}
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="truncate">{meta?.title[language]}</span>
-        {canEdit && (
-          <Button variant="secondary" size="sm" onClick={onEdit} className="ml-auto">
-            <Icon name="pencil" size={15} />
-            {t.edit}
-          </Button>
-        )}
-      </nav>
-
-      {row.status !== 'approved' && (
-        <div
-          role="status"
-          className={`mb-4 rounded-[var(--radius-card)] px-4 py-3 text-sm ${
-            row.status === 'pending' ? 'bg-gold-soft text-gold-ink' : 'bg-hot-soft text-hot'
-          }`}
-        >
-          <p className="flex items-center gap-1.5 font-semibold">
-            <Icon name={row.status === 'pending' ? 'clock' : 'alert'} size={16} />
-            {row.status === 'pending' ? t.pendingNote : t.rejectedNote}
-          </p>
-          {row.status === 'rejected' && row.rejection_reason && (
-            <p className="mt-1">
-              {t.rejectionReason}: {row.rejection_reason}
-            </p>
-          )}
-          {row.status === 'rejected' && canEdit && (
-            <Button variant="secondary" size="sm" onClick={onEdit} className="mt-2">
-              <Icon name="pencil" size={14} />
+    <article className="mx-auto max-w-[1360px] px-4 pt-2 sm:px-6 md:max-lg:pb-16 lg:pb-8 lg:pt-5">
+      <DetailBar back={<BackLink href="/events">{t.crumbs}</BackLink>}>
+        {canEdit && approved && (
+          <>
+            <Button variant="secondary" size="sm" onClick={onEdit} className="max-sm:hidden">
+              <Icon name="pencil" size={16} />
               {t.edit}
             </Button>
-          )}
-        </div>
+            <IconButton icon="pencil" label={t.edit} onClick={onEdit} className="sm:hidden" />
+          </>
+        )}
+        {/* Автор может поправить свою заявку, но удаляет события только модератор: так решает база. */}
+        {staff && (
+          <OwnerActions
+            compact
+            table="published_events"
+            id={row.id}
+            authorId={null}
+            onRemoved={() => {
+              eventsChanged(row.id);
+              queueChanged();
+              startNav('/events');
+              router.push('/events');
+            }}
+          />
+        )}
+        <IconButton icon="share" label={t.share} data-tip-align="end" onClick={share} className="-mr-2" />
+      </DetailBar>
+
+      {!approved && (
+        <StatusNote
+          tone={row.status === 'pending' ? 'pending' : 'rejected'}
+          title={row.status === 'rejected' ? t.rejectedNote : staff ? t.pendingStaff : t.pendingNote}
+          action={
+            canEdit && (
+              <span className="flex gap-2.5 max-lg:hidden">
+                <Button variant="secondary" onClick={onEdit} className="!bg-surface">
+                  <Icon name="pencil" size={17} />
+                  {t.edit}
+                </Button>
+                {reviewHref && <ButtonLink href={reviewHref}>{t.review}</ButtonLink>}
+              </span>
+            )
+          }
+        >
+          {row.status === 'rejected' && row.rejection_reason && `${t.rejectionReason}: ${row.rejection_reason}`}
+        </StatusNote>
       )}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6">
-        <div className="min-w-0">
-          {images.length > 0 ? (
-            <Gallery images={images} prevLabel={t.prevImage} nextLabel={t.nextImage} countLabel={t.imageOf} />
-          ) : (
-            <EventCover type={event.type} iconSize={64} className="aspect-[16/8] w-full rounded-[var(--radius-card)]" />
-          )}
+      {images.length > 1 ? <Gallery images={images} t={t} /> : <EventCover event={event} morph whole className={COVER} />}
 
-          <div className="mt-4 flex flex-wrap gap-1.5 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-1 uppercase tracking-[0.06em] text-brand-ink">
-              {meta && <Icon name={meta.icon} size={13} />}
-              {kind}
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
+        <div className="min-w-0 pt-6 lg:pt-8">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[15px] font-semibold text-ink-2">
+            <span className="inline-flex items-center gap-1.5 text-brand-ink">
+              {meta && <Icon name={meta.icon} size={18} />}
+              {EVENT_KIND[event.type][language]}
             </span>
-            {registrationRuns && <span className="rounded-md bg-ok-soft px-2 py-1 text-ok">{t.statusOpen}</span>}
-            <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-ink-2">
-              <Icon name={event.online ? 'monitor' : 'pin'} size={13} />
-              {event.online ? t.online : [t.offline, event.location].filter(Boolean).join(' · ')}
-            </span>
-            <span className={`rounded-md px-2 py-1 ${event.free ? 'bg-surface-2 text-ink-2' : 'bg-gold-soft text-gold-ink'}`}>
-              {event.free ? t.free : t.paid}
-            </span>
-          </div>
+            {applied && !held ? (
+              <span className="text-ok">{t.appliedTitle}</span>
+            ) : (
+              <span className={runs ? (urgent ? 'text-hot' : 'text-ok') : 'text-ink-3'}>{t.status[status]}</span>
+            )}
+          </p>
 
-          <h1 className="mt-3 text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink-900 sm:text-[32px]">
-            {event.title}
-          </h1>
+          <h1 className={`mt-3 ${DETAIL_TITLE}`}>{glue(event.title)}</h1>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ink-900 text-sm font-bold text-bg">
-                {(event.organizer || '?').replace(/[«"]/g, '').trim().charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink-900">{event.organizer || t.unknown}</p>
-                {safeSourceUrl && (
-                  <a
-                    href={safeSourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
-                  >
-                    {t.source}: {shortenUrl(safeSourceUrl)}
-                    <Icon name="external" size={12} />
-                  </a>
-                )}
-              </div>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 empty:hidden">
+            {event.organizer ? <Host name={event.organizer}>{source}</Host> : source}
             {row.verified_at && (
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-ok">
-                <Icon name="shieldCheck" size={16} />
+              <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ok">
+                <Icon name="shieldCheck" size={18} />
                 {t.verified(formatEventDate(row.verified_at.slice(0, 10), language))}
               </span>
             )}
-            {isAdmin && <MarkVerifiedButton eventId={row.id} label={t.markVerified} onDone={onVerified} />}
+            {profile?.role === 'admin' && <MarkVerifiedButton eventId={row.id} t={t} onDone={onVerified} />}
           </div>
 
-          <div className="mt-5 lg:hidden">{deadlineCard}</div>
+          <div className="mt-6 lg:hidden">{deadlineCard}</div>
 
-          {/* Сетка фактов: внешние линии ячеек срезает рамка (-mr-px -mb-px), чтобы не было двойных. */}
-          <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-surface">
-          <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3">
+          <Facts>
             <Fact icon="calendar" label={t.factStart} value={formatEventDate(event.startsAt, language)} />
-            <Fact icon="pin" label={t.place} value={event.online ? t.online : event.location || t.unknown} />
-            <Fact icon="users" label={t.gradesLabel} value={grades.length ? gradesLabel(grades, '').trim() : t.unknown} />
+            {(event.online || event.location) && <Fact icon={event.online ? 'monitor' : 'pin'} label={t.factPlace} value={event.online ? t.online : event.location} />}
+            {grades.length > 0 && <Fact icon="users" label={t.factGrades} value={gradesLabel(grades, '').trim()} />}
             {subject && <Fact icon="book" label={t.factSubject} value={subject} />}
-            {event.prize && <Fact icon="trophy" label={t.prize} value={event.prize} tone="text-gold" />}
             <Fact icon="tag" label={t.factCost} value={event.free ? t.free : t.paid} />
-          </dl>
-          </div>
+            {event.prize && <Fact icon="trophy" label={t.factPrize} value={event.prize} tone="bg-gold-soft text-gold-ink" />}
+          </Facts>
 
           {event.description && (
-            <section className="mt-6">
-              <h2 className="text-lg font-semibold text-ink-900">{t.about}</h2>
-              <div className={`relative ${longText && !expanded ? 'max-h-48 overflow-hidden' : ''}`}>
-                <LinkifiedText text={event.description} className="mt-2 text-[15px] leading-relaxed text-ink-2" />
-                {longText && !expanded && (
-                  <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg to-transparent" />
+            <section className="mt-10">
+              <h2 className={DETAIL_H2}>{t.about}</h2>
+              <LongText text={event.description} />
+            </section>
+          )}
+
+          {/* Связь события с 3D-городом: видно, какое здание построит результат. */}
+          {(student || guest) && (
+            <section className="mt-10 flex flex-col gap-4 rounded-[28px] bg-brand-soft p-3 sm:flex-row sm:items-center sm:gap-6">
+              <CityArt shot={eventShot(event)} className="aspect-[16/9] w-full shrink-0 rounded-[20px] sm:aspect-[4/3] sm:w-56" />
+              <div className="px-2 pb-2 sm:py-3 sm:pr-5">
+                <h2 className="text-[19px] font-extrabold leading-tight tracking-[-0.02em] text-ink">
+                  {t.cityBuilds(cityCopy[language].sites[eventDistrict(event)])}
+                </h2>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{t.cityHow}</p>
+                {student && (
+                  <Link
+                    href="/city"
+                    prefetch={false}
+                    data-press
+                    className="mt-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-bold text-brand-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    {t.cityOpen}
+                    <Icon name="chevron-right" size={18} />
+                  </Link>
                 )}
               </div>
-              {longText && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((value) => !value)}
-                  className="mt-1 text-sm font-semibold text-brand-ink hover:underline"
-                >
-                  {expanded ? t.readLess : t.readMore}
-                </button>
-              )}
             </section>
           )}
 
           {similar.length > 0 && (
-            <section className="mt-8">
-              <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-lg font-semibold text-ink-900">{t.similar}</h2>
-                <Link href="/events" className="text-sm font-semibold text-brand-ink hover:underline">
-                  {t.allEvents}
-                </Link>
+            <section className="mt-12">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className={DETAIL_H2}>{t.similar}</h2>
+                <MoreLink href="/events">{t.allEvents}</MoreLink>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                 {similar.map((item) => (
                   <EventCard
                     key={item.id}
                     event={item}
                     lang={language}
-                    saved={savedIds ? savedIds.has(item.id) : null}
-                    onToggleSave={() => onToggleSaved(item.id)}
+                    saved={guest || !savedIds ? null : savedIds.has(item.id)}
+                    onToggleSave={() => void toggle(item.id)}
                   />
                 ))}
               </div>
@@ -961,185 +984,197 @@ function EventBody({
           )}
         </div>
 
-        <aside className="sticky top-6 hidden lg:block">{deadlineCard}</aside>
+        <aside className="sticky top-[92px] z-10 -mt-28 hidden lg:block">{deadlineCard}</aside>
       </div>
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
-      {registrationRuns && (
-        <div className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
-          <div className="mx-auto flex max-w-md items-center gap-3">
-            <div className="min-w-0 shrink-0">
-              <p className="text-[11px] text-ink-3">
-                {language === 'kk'
-                  ? kkUntil(formatShortDate(event.registrationDeadline, language))
-                  : `${t.until} ${formatShortDate(event.registrationDeadline, language)}`}
-              </p>
-              <p className={`text-sm font-bold ${daysLeft <= 3 ? 'text-hot' : 'text-ink-900'}`}>{t.daysShort(daysLeft)}</p>
-            </div>
-            {safeRegistrationUrl ? (
-              <a
-                href={safeRegistrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand text-[15px] font-semibold text-on-brand"
-              >
-                <span className="truncate">{t.register}</span>
-                <Icon name="external" size={16} className="shrink-0" />
-              </a>
+      <ActionBar className={reviewHref ? '' : 'pl-5'}>
+        {reviewHref ? (
+          <>
+            <Button size="lg" variant="secondary" onClick={onEdit} className="min-h-12 flex-1 !px-3">
+              {t.edit}
+            </Button>
+            <ButtonLink href={reviewHref} size="lg" className="min-h-12 flex-[1.4] whitespace-nowrap !px-3">
+              {t.review}
+            </ButtonLink>
+          </>
+        ) : canEdit && !approved ? (
+          <>
+            <BarNote top={row.status === 'pending' ? undefined : t.rejectionReason} main={row.status === 'pending' ? t.edit : (row.rejection_reason ?? '')} hidden={row.status === 'pending' || !row.rejection_reason} />
+            <Button size="lg" onClick={onEdit} className="min-h-12 flex-1 !px-3">
+              <Icon name="pencil" size={18} />
+              {t.edit}
+            </Button>
+          </>
+        ) : runs || (applied && !held) ? (
+          <>
+            <BarNote
+              top={starts ? formatShortDate(key.date, language) : language === 'kk' ? kkUntil(shortDeadline) : `${t.until} ${shortDeadline}`}
+              main={!key.ahead ? t.appliedTitle : key.days === 0 ? (starts ? t.startToday : t.lastDay) : `${key.days} ${t.daysWord(key.days)}`}
+              hot={urgent && key.ahead && !starts}
+            />
+            {teaching ? (
+              <Button size="lg" onClick={recommend.ask} className="min-h-12 min-w-0 flex-1 !px-3">
+                <Icon name="megaphone" size={18} className="max-[359px]:hidden" />
+                {recommend.short}
+              </Button>
+            ) : registerUrl ? (
+              <ButtonLink href={registerUrl} external onClick={() => leave(event)} size="lg" variant={applied ? 'secondary' : 'primary'} className="min-h-12 min-w-0 flex-1 !px-3">
+                {applied ? t.siteShort : t.registerShort}
+                <Icon name="external" size={17} className="max-[339px]:hidden" />
+              </ButtonLink>
+            ) : applied ? (
+              <ButtonLink href="/events" size="lg" variant="secondary" className="min-h-12 flex-1 !px-3">
+                {t.allEvents}
+              </ButtonLink>
+            ) : canSave ? (
+              <Button size="lg" variant={registered ? 'secondary' : 'primary'} aria-pressed={registered} onClick={() => void toggle(row.id)} className="min-h-12 flex-1 !px-3">
+                <Icon name="bookmark" size={18} className={registered ? 'fill-gold text-gold-ink' : ''} />
+                {registered ? t.saved : t.save}
+              </Button>
             ) : (
-              <span className="flex-1" />
+              <RemindButton event={event} className="min-h-12 flex-1 !px-3" />
             )}
-            {canSave && (
-              <button
-                type="button"
-                onClick={onToggleRegistration}
-                aria-pressed={registered}
-                aria-label={registered ? t.going : t.markGoing}
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${
-                  registered ? 'bg-brand-soft text-brand-ink' : 'border border-line-2 bg-raised text-ink-2'
-                }`}
-              >
-                <Icon name="star" size={20} className={registered ? 'fill-current' : ''} />
-              </button>
+            {(registerUrl || teaching) && (canSave || guest) && !applied && (
+              <SaveSquare saved={guest ? null : registered} onToggle={() => void toggle(row.id)} event={event} t={t} />
             )}
-          </div>
-        </div>
-      )}
+          </>
+        ) : held && applied ? (
+          <>
+            <BarNote top={formatShortDate(event.startsAt, language)} main={t.status.past} />
+            {step === 1 ? tookPartButton('min-h-12 min-w-0 flex-1 !px-3') : resultButton('min-h-12 min-w-0 flex-1 !px-3')}
+          </>
+        ) : (
+          <>
+            <BarNote top={held ? formatEventDate(event.startsAt, language) : t.closedBar[0]} main={held ? t.status.past : t.closedBar[1]} />
+            <ButtonLink href="/events" size="lg" variant="secondary" className="min-h-12 flex-1 !px-3">
+              {t.allEvents}
+            </ButtonLink>
+          </>
+        )}
+      </ActionBar>
+      {recommend.sheet}
     </article>
   );
 }
 
-function Fact({ icon, label, value, tone = 'text-ink-3' }: { icon: IconName; label: string; value: string; tone?: string }) {
+/** «Сохранить» квадратом рядом с кнопкой регистрации; гостю предлагает, как напомнить. */
+function SaveSquare({ saved, onToggle, event, t }: { saved: boolean | null; onToggle: () => void; event: SchoolEvent; t: PageText }) {
+  const { ask, sheet } = useGuestReminder(event);
+  const look = 'grid h-12 w-12 shrink-0 place-items-center rounded-[var(--radius-control)] outline-none [--press:.9] focus-visible:ring-2 focus-visible:ring-brand';
+  if (saved === null) {
+    return (
+      <>
+        <button type="button" onClick={ask} aria-haspopup="dialog" aria-label={t.save} className={`${look} bg-surface-2 text-ink-2`}>
+          <Icon name="bookmark" size={21} />
+        </button>
+        {sheet}
+      </>
+    );
+  }
   return (
-    <div className="flex min-w-0 items-start gap-2.5 border-b border-r border-line p-3 sm:p-3.5">
-      <Icon name={icon} size={17} className={`mt-0.5 shrink-0 ${tone}`} />
-      <div className="min-w-0">
-        <dt className="text-[11px] text-ink-3">{label}</dt>
-        <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900 [overflow-wrap:anywhere]">{value}</dd>
-      </div>
-    </div>
+    <button type="button" onClick={onToggle} aria-pressed={saved} aria-label={saved ? t.saved : t.save} className={`${look} ${saved ? 'bg-gold-soft text-gold-ink' : 'bg-surface-2 text-ink-2'}`}>
+      <Icon key={saved ? 'on' : 'off'} name="bookmark" size={21} className={saved ? 'aj-pop fill-gold' : ''} />
+    </button>
   );
 }
 
-/*
-  Направление приходит в variants через `custom` — как и в карточке афиши:
-  кадр уезжает в ту сторону, откуда пришёл следующий, иначе листание назад
-  выглядит как листание вперёд.
-*/
-const SLIDE = {
-  enter: (direction: number) => ({ x: direction > 0 ? '100%' : '-100%', opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (direction: number) => ({ x: direction < 0 ? '100%' : '-100%', opacity: 0 }),
-};
+const STEP_ORDER: SaveStatus[] = ['saved', 'applied', 'participated'];
+const STEP_ICON: IconName[] = ['bookmark', 'send', 'trophy'];
+
+/** Три шага события одной дорожкой: линия дорастает до текущего. */
+function StatusPath({ t, step, onPick }: { t: PageText; step: number; onPick: (step: number, button: HTMLElement) => void }) {
+  return (
+    <div role="group" aria-label={t.myStatus} className="relative grid grid-cols-3">
+      <span aria-hidden className="absolute left-[16.67%] right-[16.67%] top-[22px] h-[3px] overflow-hidden rounded-full bg-surface-2">
+        <motion.span
+          className="block h-full origin-left rounded-full bg-brand"
+          initial={false}
+          animate={{ scaleX: Math.max(0, step) / 2 }}
+          transition={SPRING}
+        />
+      </span>
+      {STEP_ORDER.map((id, index) => {
+        const done = index < step;
+        const current = index === step;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={index <= step}
+            onClick={(click) => onPick(index, click.currentTarget)}
+            className="group relative flex flex-col items-center gap-2 rounded-2xl outline-none [--press:.93]"
+          >
+            <motion.span
+              initial={false}
+              animate={{ scale: current ? 1.08 : 1 }}
+              transition={SPRING}
+              className={`grid h-12 w-12 place-items-center rounded-full ring-4 ring-surface transition-colors duration-300 group-focus-visible:ring-brand ${
+                current ? 'bg-gold text-[#3a2500]' : done ? 'bg-brand text-on-brand' : 'bg-surface-2 text-ink-2 group-hover:bg-brand-soft group-hover:text-brand-ink'
+              }`}
+            >
+              {done ? <SuccessCheck size={19} /> : <Icon name={STEP_ICON[index]} size={20} />}
+            </motion.span>
+            <span className={`text-[14px] font-bold leading-tight ${current ? 'text-ink' : 'text-ink-2'}`}>
+              {step < 0 && index === 0 ? t.save : t.steps[id]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
- * Галерея события.
- *
- * Отличается от карусели на карточке двумя вещами, и обе умышленные:
- * кадр крупный (16:9 во всю колонку, а не полоска в 192 пикселя) и стрелки
- * видны всегда, а не по наведению. В ленте картинка — приманка, здесь она
- * и есть содержимое: прятать управление тем, ради чего страницу открыли,
- * незачем.
+ * Галерея события: обычная прокрутка с остановкой на каждом кадре, поэтому
+ * на телефоне листается пальцем с родной инерцией. Стрелки — под мышь.
  */
-function Gallery({
-  images,
-  prevLabel,
-  nextLabel,
-  countLabel,
-}: {
-  images: string[];
-  prevLabel: string;
-  nextLabel: string;
-  countLabel: (shown: number, total: number) => string;
-}) {
-  const reduce = useReducedMotion();
+function Gallery({ images, t }: { images: string[]; t: PageText }) {
+  const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  const [direction, setDirection] = useState(0);
-
-  /*
-    Номер кадра приводится к списку на каждом рендере, а не хранится
-    выверенным. После правки события страница перечитывает строку, а
-    галерея остаётся той же и со своим состоянием: если автор убрал
-    последние обложки, сохранённый номер указывал бы за конец массива —
-    в src уходил бы undefined, и на месте картинки оставалась бы дыра.
-  */
+  // После правки фото могло стать меньше: номер всегда внутри списка.
   const shown = Math.min(index, images.length - 1);
 
-  function move(step: number) {
-    setDirection(step);
-    setIndex((current) => (Math.min(current, images.length - 1) + step + images.length) % images.length);
+  function go(next: number) {
+    const node = track.current;
+    if (!node) return;
+    node.scrollTo({ left: ((next + images.length) % images.length) * node.clientWidth, behavior: smooth() });
   }
 
-  return (
-    <div className="relative aspect-[16/9] overflow-hidden rounded-[var(--radius-card)] bg-ink-900">
-      <AnimatePresence initial={false} custom={direction}>
-        <motion.img
-          key={shown}
-          src={images[shown]}
-          alt=""
-          custom={direction}
-          variants={SLIDE}
-          initial={reduce ? false : 'enter'}
-          animate="center"
-          exit={reduce ? { opacity: 0 } : 'exit'}
-          transition={{
-            x: { type: 'spring', stiffness: 300, damping: 30 },
-            opacity: { duration: 0.2 },
-          }}
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      </AnimatePresence>
-
-      {images.length > 1 && (
-        <>
-          <GalleryButton side="left" label={prevLabel} onClick={() => move(-1)} />
-          <GalleryButton side="right" label={nextLabel} onClick={() => move(1)} />
-
-          <span className="absolute right-3 top-3 rounded-[var(--radius-pill)] bg-ink-900/55 px-2.5 py-1 text-xs font-semibold tabular-nums text-bg">
-            {countLabel(shown + 1, images.length)}
-          </span>
-
-          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2">
-            {images.map((image, dot) => (
-              <button
-                key={image}
-                onClick={() => {
-                  setDirection(dot > shown ? 1 : -1);
-                  setIndex(dot);
-                }}
-                aria-label={`${dot + 1}`}
-                aria-current={dot === shown}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  dot === shown ? 'w-6 bg-white' : 'w-2 bg-white/55 hover:bg-white/80'
-                }`}
-              />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function GalleryButton({
-  side,
-  label,
-  onClick,
-}: {
-  side: 'left' | 'right';
-  label: string;
-  onClick: () => void;
-}) {
-  return (
+  const arrow = (side: 'left' | 'right', label: string, step: number): ReactNode => (
     <button
-      onClick={onClick}
+      type="button"
       aria-label={label}
-      className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-ink-900/50 text-white transition-colors duration-200 hover:bg-ink-900/75 focus-visible:ring-2 focus-visible:ring-white ${
-        side === 'left' ? 'left-3' : 'right-3'
-      }`}
+      onClick={() => go(shown + step)}
+      className={`absolute top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full bg-glass text-ink outline-none backdrop-blur-md [--press:.9] focus-visible:ring-2 focus-visible:ring-brand pointer-coarse:hidden ${side === 'left' ? 'left-4' : 'right-4'}`}
     >
-      <Icon name={side === 'left' ? 'chevron-left' : 'chevron-right'} size={18} />
+      <Icon name={side === 'left' ? 'chevron-left' : 'chevron-right'} size={22} />
     </button>
+  );
+
+  return (
+    <div className="relative">
+      <div
+        ref={track}
+        role="region"
+        aria-label={t.gallery}
+        tabIndex={0}
+        onScroll={(scroll) => setIndex(Math.round(scroll.currentTarget.scrollLeft / Math.max(1, scroll.currentTarget.clientWidth)))}
+        className={`flex snap-x snap-mandatory overflow-x-auto bg-surface-2 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-brand [&::-webkit-scrollbar]:hidden ${COVER}`}
+      >
+        {images.map((image, i) => (
+          // eslint-disable-next-line @next/next/no-img-element -- фото лежат в Storage, размеры неизвестны
+          <img key={image} src={image} alt={t.imageOf(i + 1, images.length)} loading={i ? 'lazy' : 'eager'} className="h-full w-full shrink-0 snap-center snap-always object-cover" />
+        ))}
+      </div>
+      {arrow('left', t.prevImage, -1)}
+      {arrow('right', t.nextImage, 1)}
+      <div aria-hidden className="absolute bottom-3 left-1/2 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-full bg-glass px-2.5 backdrop-blur-md">
+        {images.map((image, i) => (
+          <span key={image} className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${i === shown ? 'w-5 bg-brand' : 'w-1.5 bg-ink-3/50'}`} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1147,15 +1182,15 @@ function GalleryButton({
  * «Сверено сегодня» — админ подтверждает, что сроки совпадают с
  * первоисточником. Ставить дату может только админ (триггер в базе).
  */
-function MarkVerifiedButton({ eventId, label, onDone }: { eventId: string; label: string; onDone: () => void }) {
+function MarkVerifiedButton({ eventId, t, onDone }: { eventId: string; t: PageText; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   return (
-    <button
-      disabled={busy}
+    <Button
+      variant="secondary"
+      size="sm"
+      loading={busy}
       onClick={async () => {
         setBusy(true);
-        setFailed(false);
         // Отказ RLS (нет второго фактора, не та роль) — ноль строк без ошибки.
         const { data, error } = await createClient()
           .from('published_events')
@@ -1164,14 +1199,16 @@ function MarkVerifiedButton({ eventId, label, onDone }: { eventId: string; label
           .select('id');
         setBusy(false);
         if (error || !data?.length) {
-          setFailed(true);
+          toast.error(t.verifyFailed);
           return;
         }
+        toast(t.verifyDone);
+        eventsChanged();
         onDone();
       }}
-      className="rounded-[var(--radius-pill)] border border-ink-200 px-2.5 py-1 font-semibold text-ink-600 hover:border-brand-300 hover:text-brand-600 disabled:opacity-50"
     >
-      {failed ? `${label} ✕` : label}
-    </button>
+      <Icon name="shieldCheck" size={16} />
+      {t.markVerified}
+    </Button>
   );
 }

@@ -33,3 +33,10 @@ export function daysBetween(fromIso: string, toIso: string): number {
   const to = new Date(`${toIso}T00:00:00Z`).getTime();
   return Math.round((to - from) / (24 * 60 * 60 * 1000));
 }
+
+/** Дата через n дней в формате ГГГГ-ММ-ДД (полдень по Астане — без сдвига суток). */
+export function addDaysIso(dateIso: string, days: number): string {
+  const date = new Date(`${dateIso}T12:00:00+05:00`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

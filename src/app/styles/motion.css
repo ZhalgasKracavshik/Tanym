@@ -1,0 +1,521 @@
+/*
+  Движение AltynJol: одни кривые и одни правила для кнопок, значков,
+  списков и окон. Правила и примеры — docs/design.md, раздел «Движение».
+
+  - нажатие: быстрое сжатие и пружинный возврат, одинаковое у всех кнопок;
+  - значок внутри кнопки показывает, что она делает: стрелка едет вперёд,
+    плюс поворачивается, колокольчик качается;
+  - появление никогда не прячет содержимое: без поддержки в браузере блоки
+    просто стоят на месте.
+
+  Отдельные свойства translate / scale / rotate, а не transform: их пишут
+  разные правила, и они не затирают друг друга.
+*/
+
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-press: 90ms;
+  --dur-micro: 180ms;
+  --dur-spring: 460ms;
+  --dur-enter: 450ms;
+}
+
+/* Настоящая пружина (жёсткость 520, трение 26) там, где браузер умеет linear(). */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.067, 0.225, 0.421, 0.618, 0.791, 0.927, 1.023, 1.081, 1.108, 1.112, 1.101, 1.081, 1.058, 1.037, 1.018, 1.004, 0.995, 0.99,
+      0.987, 0.988, 0.989, 0.992, 0.994, 0.997, 0.998, 1
+    );
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Нажатие                                                            */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  a,
+  button,
+  [role='button'],
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  [role='button'],
+  a[data-press],
+  summary {
+    /* Без задержки двойного тапа на телефоне. */
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+  Вне слоёв намеренно: утилиты Tailwind вроде transition-colors на кнопке
+  иначе отключали бы плавность нажатия, и каждая кнопка отвечала бы по-своему.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  button:not([data-nopress]),
+  [role='button']:not([data-nopress]),
+  a[data-press],
+  label[data-press],
+  .t-lift {
+    transition:
+      scale var(--dur-spring) var(--ease-spring),
+      translate 260ms var(--ease-out-expo),
+      background-color var(--dur-micro) ease,
+      color var(--dur-micro) ease,
+      box-shadow 260ms var(--ease-out-expo),
+      opacity var(--dur-micro) ease;
+  }
+  button:not(:disabled):not([data-nopress]):active,
+  [role='button']:not([data-nopress]):active,
+  a[data-press]:active,
+  label[data-press]:active,
+  .t-lift:active {
+    scale: var(--press, 0.965);
+    transition-duration: var(--dur-press), var(--dur-press), var(--dur-press), var(--dur-press), var(--dur-press), var(--dur-press);
+    transition-timing-function: ease-out;
+  }
+  /* Кнопка приподнимается под курсором; на пальце наведения нет. */
+  @media (hover: hover) {
+    .t-lift:hover:not(:disabled) {
+      translate: 0 -2px;
+    }
+    .t-lift:active:not(:disabled) {
+      translate: 0 0;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Значки                                                             */
+/* ------------------------------------------------------------------ */
+
+/*
+  Значок оживает, когда наводят на кнопку или нажимают её. Имя значка —
+  в data-icon (Icon.tsx). Стрелки двигаются где угодно внутри ссылки, в том
+  числе в большой карточке; остальные — только когда сами лежат в кнопке,
+  иначе на карточке шевелилось бы всё сразу.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  svg[data-icon] {
+    transition:
+      translate 260ms var(--ease-out-expo),
+      rotate 420ms var(--ease-spring),
+      scale 360ms var(--ease-spring);
+  }
+
+  @media (hover: hover) {
+    :is(a, button, summary, [data-icons]):hover svg[data-icon='arrow-right'],
+    :is(a, button, summary, [data-icons]):hover svg[data-icon='chevron-right'] {
+      translate: 3px 0;
+    }
+    :is(a, button):hover svg:is([data-icon='arrow-left'], [data-icon='chevron-left']) {
+      translate: -3px 0;
+    }
+    :is(a, button):hover svg[data-icon='external'] {
+      translate: 1.5px -1.5px;
+    }
+    :is(a, button):is(:hover) > :is(svg, span > svg):is([data-icon='plus'], [data-icon='close']) {
+      rotate: 90deg;
+    }
+    :is(a, button, [role='menuitem']):hover > :is(svg, span > svg):is([data-icon='settings'], [data-icon='refresh']) {
+      rotate: 75deg;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='undo'] {
+      rotate: -40deg;
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='pencil'], [data-icon='edit']) {
+      rotate: -12deg;
+      translate: 1px -1px;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='search'] {
+      rotate: -12deg;
+      scale: 1.1;
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='share'], [data-icon='rocket'], [data-icon='flame'], [data-icon='crown']) {
+      translate: 0 -2px;
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='download'], [data-icon='chevron-down']) {
+      translate: 0 2px;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='send'] {
+      translate: 2px -2px;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='logout'] {
+      translate: 2px 0;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='copy'] {
+      translate: -1px -1px;
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='heart'], [data-icon='star'], [data-icon='bookmark'], [data-icon='trophy'], [data-icon='medal']) {
+      scale: 1.14;
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='sliders'], [data-icon='filter'], [data-icon='grid'], [data-icon='image'], [data-icon='camera']) {
+      scale: 1.1;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='clock'] {
+      rotate: 360deg;
+      transition-duration: 260ms, 700ms, 360ms;
+      transition-timing-function: var(--ease-out-expo);
+    }
+    :is(a, button):hover > :is(svg, span > svg):is([data-icon='bell'], [data-icon='bell2']) {
+      transform-origin: 50% 12%;
+      animation: aj-swing 620ms ease-in-out;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='trash'] {
+      animation: aj-wiggle 360ms ease-in-out;
+    }
+    :is(a, button):hover > :is(svg, span > svg)[data-icon='eye'] {
+      animation: aj-blink 340ms ease-in-out;
+    }
+  }
+
+  /* Палец: наведения нет, поэтому стрелка отвечает на само нажатие. */
+  :is(a, button):active svg:is([data-icon='arrow-right'], [data-icon='chevron-right']) {
+    translate: 4px 0;
+  }
+  :is(a, button):active svg:is([data-icon='arrow-left'], [data-icon='chevron-left']) {
+    translate: -4px 0;
+  }
+}
+
+@keyframes aj-swing {
+  20% {
+    rotate: 14deg;
+  }
+  45% {
+    rotate: -11deg;
+  }
+  70% {
+    rotate: 6deg;
+  }
+}
+@keyframes aj-wiggle {
+  25% {
+    rotate: -9deg;
+  }
+  75% {
+    rotate: 9deg;
+  }
+}
+@keyframes aj-blink {
+  50% {
+    scale: 1 0.15;
+  }
+}
+
+/* Подчёркивание ссылки прочерчивается слева направо. Внутри .group — вслед за всей ссылкой. */
+.t-ul {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+  transition: background-size 250ms var(--ease-out-expo);
+}
+.t-ul:hover,
+.t-ul:focus-visible,
+a.group:is(:hover, :focus-visible) .t-ul {
+  background-size: 100% 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Появление                                                          */
+/* ------------------------------------------------------------------ */
+
+@keyframes aj-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes aj-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes aj-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+@keyframes aj-slide {
+  from {
+    opacity: 0;
+    translate: var(--from, 0) 0;
+  }
+}
+@keyframes aj-bar {
+  from {
+    width: 0;
+  }
+}
+@keyframes aj-popover {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.97;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Соседний месяц или шаг въезжает с той стороны, куда листнули (--from). */
+  .aj-slide {
+    animation: aj-slide 280ms var(--ease-out-expo) backwards;
+  }
+  .aj-popover {
+    animation: aj-popover 240ms var(--ease-out-expo) backwards;
+  }
+  .aj-fade {
+    animation: aj-fade 200ms ease-out backwards;
+  }
+  /* Полоса доли вырастает от нуля до своей ширины. */
+  .aj-bar {
+    animation: aj-bar 900ms var(--ease-out-expo) backwards;
+    transition: width 500ms var(--ease-out-expo);
+  }
+  /* Сразу при показе. Задержка лесенки: style={{ '--i': номер }}. */
+  .aj-rise {
+    animation: aj-rise var(--dur-enter) var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--i, 0) * 55ms);
+  }
+  .aj-pop {
+    animation: aj-pop var(--dur-spring) var(--ease-spring) backwards;
+    animation-delay: calc(var(--i, 0) * 45ms);
+  }
+
+  /*
+    При прокрутке: ход анимации ведёт сам браузер по положению блока. Без
+    поддержки (Safari до 26) блок просто виден, пустых мест не бывает.
+  */
+  @supports (animation-timeline: view()) {
+    .aj-reveal {
+      animation: aj-reveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 30px) entry calc(190px + var(--i, 0) * 30px);
+    }
+  }
+}
+@keyframes aj-reveal {
+  from {
+    opacity: 0.001;
+    translate: 0 26px;
+  }
+}
+
+/* Новая страница проявляется. Только прозрачность: сдвиг сорвал бы с места
+   нижние панели внутри страницы (position: fixed). */
+@media (prefers-reduced-motion: no-preference) {
+  .t-page > :not(.t-pageloader) {
+    animation: aj-fade 0.24s ease-out backwards;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Заглушка загрузки: блик проходит слева направо                      */
+/* ------------------------------------------------------------------ */
+
+.aj-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.aj-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--surface) 75%, transparent) 50%, transparent 80%);
+  animation: aj-shimmer 1.5s var(--ease-in-out) infinite;
+}
+@keyframes aj-shimmer {
+  to {
+    translate: 100% 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Число перекатывается, когда меняется                                */
+/* ------------------------------------------------------------------ */
+
+.aj-roll {
+  display: inline-grid;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 1px;
+  vertical-align: bottom;
+  line-height: inherit;
+}
+.aj-roll > span {
+  grid-area: 1 / 1;
+}
+/* Прежнее число не держит ширину: после «12» на месте «6» не остаётся дырка. */
+.aj-roll > [data-roll='out'] {
+  width: 0;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aj-roll > [data-roll='in'] {
+    animation: aj-roll-in 320ms var(--ease-out-expo) backwards;
+  }
+  .aj-roll > [data-roll='out'] {
+    animation: aj-roll-out 320ms var(--ease-out-expo) forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-roll > [data-roll='out'] {
+    display: none;
+  }
+}
+@keyframes aj-roll-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--dir, 1) * 90%);
+  }
+}
+@keyframes aj-roll-out {
+  to {
+    opacity: 0;
+    translate: 0 calc(var(--dir, 1) * -90%);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Галочка рисуется, крестик ошибки вздрагивает                        */
+/* ------------------------------------------------------------------ */
+
+.aj-draw path {
+  stroke-dasharray: 24;
+  animation: aj-draw 340ms 60ms var(--ease-out-expo) backwards;
+}
+@keyframes aj-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+@keyframes aj-shake {
+  20% {
+    translate: 6px 0;
+  }
+  45% {
+    translate: -5px 0;
+  }
+  70% {
+    translate: 3px 0;
+  }
+}
+.aj-shake {
+  animation: aj-shake 320ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aj-skeleton::after,
+  .aj-draw path,
+  .aj-shake {
+    animation: none;
+  }
+}
+
+/* Пришли по ссылке прямо к этому месту: рамка вспыхивает и гаснет. */
+.aj-flash {
+  animation: aj-flash 1.5s var(--ease-out-expo) 260ms;
+}
+@keyframes aj-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  22% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 45%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aj-flash {
+    animation: none;
+  }
+}
+/* Блок ещё выезжает: вспышка добавляется к появлению, а не обрывает его. */
+@media (prefers-reduced-motion: no-preference) {
+  .aj-rise.aj-flash {
+    animation:
+      aj-rise var(--dur-enter) var(--ease-out-expo) calc(var(--i, 0) * 55ms) backwards,
+      aj-flash 1.5s var(--ease-out-expo) calc(var(--i, 0) * 55ms + 360ms);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Подсказка у кнопок без подписи (только мышь и клавиатура)            */
+/* ------------------------------------------------------------------ */
+
+/* В слое base: у кнопки с absolute или fixed своё место остаётся своим. */
+@layer base {
+  @media (hover: hover) {
+    [data-tip] {
+      position: relative;
+    }
+  }
+}
+
+@media (hover: hover) {
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 50%;
+    width: max-content;
+    max-width: 240px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-align: center;
+    white-space: normal;
+    pointer-events: none;
+    opacity: 0;
+    translate: -50% -4px;
+    transition:
+      opacity 140ms ease,
+      translate 220ms var(--ease-out-expo);
+  }
+  [data-tip][data-tip-side='top']::after {
+    top: auto;
+    bottom: calc(100% + 8px);
+    translate: -50% 4px;
+  }
+  [data-tip][data-tip-align='end']::after {
+    left: auto;
+    right: 0;
+    translate: 0 -4px;
+  }
+  [data-tip][data-tip-align='start']::after {
+    left: 0;
+    translate: 0 -4px;
+  }
+  [data-tip]:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    translate: -50% 0;
+    transition-delay: 450ms;
+  }
+  [data-tip]:is([data-tip-align='start'], [data-tip-align='end']):is(:hover, :focus-visible)::after {
+    translate: 0 0;
+  }
+  [data-tip]:active::after,
+  [data-tip][aria-expanded='true']::after,
+  [data-tip][data-state='open']::after {
+    opacity: 0;
+  }
+}

@@ -17,7 +17,7 @@
     "test:city": "node scripts/test-city.mjs",
     "test:level": "node scripts/test-level.mjs",
     "test:profile": "node scripts/test-profile-fields.mjs",
-    "test": "npm run validate && npm run test:answers && npm run test:leaderboard && npm run test:portfolio && npm run test:city && npm run test:level && npm run test:profile && npm run test:aitext && npm run test:scoring && npm run test:math && npm run test:aisanitize && npm run test:name && npm run test:url && npm run test:scenario && npm run test:taskvalidation && npm run test:storagekey && npm run test:pilot && npm run test:extract && npm run test:schools",
+    "test": "npm run validate && npm run test:answers && npm run test:leaderboard && npm run test:portfolio && npm run test:city && npm run test:level && npm run test:profile && npm run test:aitext && npm run test:scoring && npm run test:math && npm run test:aisanitize && npm run test:name && npm run test:url && npm run test:scenario && npm run test:taskvalidation && npm run test:storagekey && npm run test:pilot && npm run test:extract && npm run test:schools && npm run test:listings && npm run test:matching && npm run test:mentor && npm run test:typo && npm run test:search",
     "test:aitext": "node scripts/test-aitext.mjs",
     "test:scoring": "node scripts/test-scoring.mjs",
     "test:math": "node scripts/test-mathtext.mjs",
@@ -30,7 +30,12 @@
     "test:storagekey": "node scripts/test-storagekey.mjs",
     "test:pilot": "node scripts/test-pilot.mjs",
     "test:extract": "node scripts/test-extracttasks.mjs",
-    "test:schools": "node scripts/test-schools.mjs"
+    "test:schools": "node scripts/test-schools.mjs",
+    "test:listings": "node scripts/test-listings.mjs",
+    "test:matching": "node scripts/test-matching.mjs",
+    "test:mentor": "node scripts/test-socraticoffline.mjs",
+    "test:typo": "node scripts/test-typo.mjs",
+    "test:search": "node scripts/test-search.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dropdown-menu": "2.2.4",

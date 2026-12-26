@@ -1,26 +1,20 @@
 @import "tailwindcss";
+@import "./styles/motion.css";
+@import "./styles/controls.css";
+@import "./styles/mentor.css";
 
 /**
- * Дизайн-токены AltynJol: направление C «Энергия» (design-r6).
+ * Дизайн-токены AltynJol: направление «Город у моря».
  *
- * Тёмный по умолчанию. Глубина строится лесенкой поверхностей
- * (bg → surface → surface-2), а не рамками и тенями: рамка вокруг каждой
- * карточки и мягкая тень под ней — главный признак «сгенерированного»
- * интерфейса, от них отказались. Главное действие — белая (в светлой теме
- * чёрная) кнопка. Цвет только по смыслу: оранжевый и жёлтый — срочность
- * срока, цвета видов событий и предметов — метки. Один шрифт, Onest;
- * иерархия размером и весом. Правила целиком — docs/design.md.
+ * Палитра снята с 3D-города: бирюза воды и крыш, золото Байтерека, песок
+ * набережной. Светлая тема — город днём, тёмная — тот же город ночью.
+ * Бирюза — действия и навигация, золото — награды и ближайший срок,
+ * коралл — «горит» и ошибки. Один шрифт, Onest. Правила — docs/design.md.
  *
- * Два слоя.
- * 1. Семантические переменные (--bg, --surface, --ink, --brand, --gold…)
- *    со значениями для светлой и тёмной темы — ниже, в :root.
- * 2. Классы Tailwind (bg-surface, text-ink-900, bg-brand-500…) ссылаются на
- *    эти переменные через @theme inline. Поэтому тема переключается одним
- *    атрибутом data-theme на <html>, без правки компонентов.
- *
- * Старые ступени ink-*, brand-*, accent-*, success-*, danger-* оставлены и
- * разложены по новым ролям: весь существующий код получает новую палитру и
- * тёмную тему сразу.
+ * Два слоя: семантические переменные в :root и классы Tailwind, которые на
+ * них ссылаются. Тема переключается одним атрибутом data-theme на <html>.
+ * Старые ступени ink-*, brand-*, accent-*, success-*, danger-* разложены по
+ * тем же ролям, поэтому весь существующий код берёт палитру отсюда.
  */
 
 @theme {
@@ -30,6 +24,7 @@
   --color-surface-2: var(--surface-2);
   --color-sage: var(--sage);
   --color-raised: var(--raised);
+  --color-thumb: var(--thumb);
   --color-line: var(--line);
   --color-line-2: var(--line-2);
   --color-hero: var(--hero);
@@ -39,11 +34,13 @@
   --color-link: var(--link);
   --color-edge: var(--edge);
   --color-marker: var(--marker);
+  --color-sea: var(--sea);
+  --color-glass: var(--glass);
   --color-accent: var(--accent);
   --color-margin-line: var(--margin-line);
   --color-on-marker: var(--on-marker);
 
-  /* Бренд — индиго */
+  /* Бренд — бирюза моря */
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-ink: var(--brand-ink);
@@ -91,6 +88,8 @@
   --color-ok-soft: var(--ok-soft);
   --color-hot: var(--hot);
   --color-hot-soft: var(--hot-soft);
+  --color-hot-strong: var(--hot-strong);
+  --color-on-hot: var(--on-hot);
   --color-success-50: var(--ok-soft);
   --color-success-200: color-mix(in oklab, var(--ok) 35%, var(--surface));
   --color-success-500: var(--ok);
@@ -103,10 +102,10 @@
   --color-danger-700: var(--hot);
 
   /* Цвета видов событий — обложки и метки */
-  --color-kind-olymp: #2f54eb;
-  --color-kind-contest: #ff4d8b;
-  --color-kind-school: #12a150;
-  --color-kind-course: #ff8a3d;
+  --color-kind-olymp: #2f6fe0;
+  --color-kind-contest: #e65a86;
+  --color-kind-school: #1d9a61;
+  --color-kind-course: #f08a00;
 
   /* Акценты предметов (учебный модуль) */
   --color-subject-math: #2b62a6;
@@ -119,13 +118,10 @@
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   /* Заголовки — тот же Onest, но 800 и плотнее: иерархия размером, а не вторым шрифтом. */
   --font-display: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
-  
-  /* Формулы — с засечками, чтобы не сливались с интерфейсом. */
-  --font-math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', Georgia, 'Times New Roman', serif;
 
-  /* Радиусы: карточка 16, элемент управления 12, капсула */
-  --radius-card: 20px;
-  --radius-control: 12px;
+  /* Радиусы: карточка 24, элемент управления 14, капсула */
+  --radius-card: 24px;
+  --radius-control: 14px;
   --radius-pill: 999px;
 
   --shadow-rest: var(--shadow-1);
@@ -142,130 +138,170 @@
 /* Светлая тема (по умолчанию) */
 :root {
   color-scheme: light;
-  --bg: #f4f4f5;
+  --bg: #f1f7f8;
   --surface: #ffffff;
-  --surface-2: #ececef;
-  --sage: #ececef;
+  --surface-2: #e6f0f2;
+  --sage: #e3f1f4;
   --raised: #ffffff;
-  --line: #e7e7ea;
-  --line-2: #d4d4d9;
-  --ink: #0b0b0d;
-  --ink-2: #47474f;
-  --ink-3: #74747c;
-  --brand: #0b0b0d;
-  --brand-strong: #26262b;
-  --brand-ink: #0b0b0d;
-  --brand-soft: #ececef;
+  /* Плашка выбранного в спокойном переключателе: светлее дорожки под ней. */
+  --thumb: #ffffff;
+  --line: #dbe7ea;
+  --line-2: #bfd1d6;
+  --ink: #0b2733;
+  --ink-2: #3a5662;
+  --ink-3: #56707b;
+  --brand: #04707f;
+  --brand-strong: #035966;
+  --brand-ink: #04616f;
+  --brand-soft: #d5eef1;
   --on-brand: #ffffff;
-  --link: #d9480f;
-  --accent: #ff6a00;
-  --gold: #f5b301;
-  --gold-soft: #fff3cf;
-  --gold-ink: #7a5600;
-  --hot: #e5383b;
-  --hot-soft: #fde6e6;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --hero: #0b0b0d;
+  --link: #04616f;
+  --accent: #04707f;
+  --gold: #ffb21c;
+  --gold-soft: #fff0cd;
+  --gold-ink: #7b4e00;
+  --hot: #bf2d1d;
+  --hot-strong: #a32415;
+  --on-hot: #ffffff;
+  --hot-soft: #fee6e1;
+  --ok: #167a4c;
+  --ok-soft: #d8f3e3;
+  --hero: #063d4a;
   --hero-ink: #ffffff;
-  --hero-ink-2: #a1a1aa;
-  --edge: #e7e7ea;
+  --hero-ink-2: #b5d6dc;
+  --edge: #dbe7ea;
   --grid: transparent;
   --margin-line: transparent;
-  --marker: #0b0b0d;
+  --marker: #04707f;
   --on-marker: #ffffff;
   --hard: none;
-  --hard-lift: 0 18px 40px -20px rgba(11, 11, 13, 0.28);
-  --shadow-1: none;
-  --shadow-2: 0 18px 40px -20px rgba(11, 11, 13, 0.28);
+  --sea: #1ba7bd;
+  --glass: rgba(255, 255, 255, 0.82);
+  --haze: rgba(200, 243, 248, 0.62);
+  --hard-lift: 0 22px 44px -22px rgba(6, 61, 74, 0.38);
+  --shadow-1: 0 1px 2px rgba(6, 61, 74, 0.05);
+  --shadow-2: 0 22px 44px -22px rgba(6, 61, 74, 0.38);
 }
 
 /* Тёмная тема: выбрана явно или «как в системе» при тёмной системе */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0b0b0d;
-  --surface: #151517;
-  --surface-2: #1e1e21;
-  --sage: #111113;
-  --raised: #1a1a1d;
-  --line: #222226;
-  --line-2: #303035;
-  --ink: #f4f4f6;
-  --ink-2: #b9b9c0;
-  --ink-3: #85858e;
-  --brand: #ffffff;
-  --brand-strong: #e6e6e8;
-  --brand-ink: #ffffff;
-  --brand-soft: #232327;
-  --on-brand: #0b0b0d;
-  --link: #ff9a3d;
-  --accent: #ff7a1a;
-  --gold: #facc15;
-  --gold-soft: #2e2608;
-  --gold-ink: #fde047;
-  --hot: #ff6a3d;
-  --hot-soft: #331509;
-  --ok: #34d399;
-  --ok-soft: #0c2a1f;
-  --hero: #151517;
-  --hero-ink: #f4f4f6;
-  --hero-ink-2: #85858e;
-  --edge: #222226;
+  --bg: #06122a;
+  --surface: #0d1e3b;
+  --surface-2: #16294b;
+  --sage: #081831;
+  --raised: #132444;
+  --thumb: #30497a;
+  --line: #1b3056;
+  --line-2: #2c4573;
+  --ink: #eef4ff;
+  --ink-2: #b4c4de;
+  --ink-3: #8a9dbd;
+  --brand: #4cc9dc;
+  --brand-strong: #74d9e8;
+  --brand-ink: #7bdcea;
+  --brand-soft: #10385a;
+  --on-brand: #04202f;
+  --link: #7bdcea;
+  --accent: #4cc9dc;
+  --gold: #ffd24a;
+  --gold-soft: #3a2f10;
+  --gold-ink: #ffdd7a;
+  --hot: #ff8066;
+  --hot-strong: #ff9a85;
+  --on-hot: #34100a;
+  --hot-soft: #43201f;
+  --ok: #4fd79b;
+  --ok-soft: #0e3b38;
+  --hero: #0d1e3b;
+  --hero-ink: #eef4ff;
+  --hero-ink-2: #a5b7d4;
+  --edge: #1b3056;
   --grid: transparent;
   --margin-line: transparent;
-  --marker: #ffffff;
-  --on-marker: #0b0b0d;
+  --marker: #4cc9dc;
+  --on-marker: #04202f;
   --hard: none;
-  --hard-lift: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+  --sea: #0b2a55;
+  --glass: rgba(13, 30, 59, 0.82);
+  --haze: rgba(4, 14, 36, 0.6);
+  --hard-lift: 0 24px 50px -20px rgba(0, 4, 16, 0.85);
   --shadow-1: none;
-  --shadow-2: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+  --shadow-2: 0 24px 50px -20px rgba(0, 4, 16, 0.85);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0b0b0d;
-    --surface: #151517;
-    --surface-2: #1e1e21;
-    --sage: #111113;
-    --raised: #1a1a1d;
-    --line: #222226;
-    --line-2: #303035;
-    --ink: #f4f4f6;
-    --ink-2: #b9b9c0;
-    --ink-3: #85858e;
-    --brand: #ffffff;
-    --brand-strong: #e6e6e8;
-    --brand-ink: #ffffff;
-    --brand-soft: #232327;
-    --on-brand: #0b0b0d;
-    --link: #ff9a3d;
-    --accent: #ff7a1a;
-    --gold: #facc15;
-    --gold-soft: #2e2608;
-    --gold-ink: #fde047;
-    --hot: #ff6a3d;
-    --hot-soft: #331509;
-    --ok: #34d399;
-    --ok-soft: #0c2a1f;
-    --hero: #151517;
-    --hero-ink: #f4f4f6;
-    --hero-ink-2: #85858e;
-    --edge: #222226;
+    --bg: #06122a;
+    --surface: #0d1e3b;
+    --surface-2: #16294b;
+    --sage: #081831;
+    --raised: #132444;
+    --thumb: #30497a;
+    --line: #1b3056;
+    --line-2: #2c4573;
+    --ink: #eef4ff;
+    --ink-2: #b4c4de;
+    --ink-3: #8a9dbd;
+    --brand: #4cc9dc;
+    --brand-strong: #74d9e8;
+    --brand-ink: #7bdcea;
+    --brand-soft: #10385a;
+    --on-brand: #04202f;
+    --link: #7bdcea;
+    --accent: #4cc9dc;
+    --gold: #ffd24a;
+    --gold-soft: #3a2f10;
+    --gold-ink: #ffdd7a;
+    --hot: #ff8066;
+    --hot-strong: #ff9a85;
+    --on-hot: #34100a;
+    --hot-soft: #43201f;
+    --ok: #4fd79b;
+    --ok-soft: #0e3b38;
+    --hero: #0d1e3b;
+    --hero-ink: #eef4ff;
+    --hero-ink-2: #a5b7d4;
+    --edge: #1b3056;
     --grid: transparent;
     --margin-line: transparent;
-    --marker: #ffffff;
-    --on-marker: #0b0b0d;
+    --marker: #4cc9dc;
+    --on-marker: #04202f;
     --hard: none;
-    --hard-lift: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+    --sea: #0b2a55;
+    --glass: rgba(13, 30, 59, 0.82);
+  --haze: rgba(4, 14, 36, 0.6);
+    --hard-lift: 0 24px 50px -20px rgba(0, 4, 16, 0.85);
     --shadow-1: none;
-    --shadow-2: 0 20px 48px -20px rgba(0, 0, 0, 0.8);
+    --shadow-2: 0 24px 50px -20px rgba(0, 4, 16, 0.85);
+  }
+}
+
+/*
+  Стекло без размытия нечитаемо: текст страницы проступает сквозь меню. Поэтому
+  там, где размыть нечем или человек просил меньше прозрачности, оно сплошное.
+*/
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  :root[data-theme],
+  :root:not([data-theme='light']) {
+    --glass: var(--surface);
   }
 }
 
 html {
   /* Плавная прокрутка к якорям на лендинге */
   scroll-behavior: smooth;
+  /* Шапка и нижняя панель плавают поверх страницы: поле с фокусом и якорь не прячутся под ними. */
+  scroll-padding-block: 88px 120px;
 }
 
 body {
@@ -273,7 +309,14 @@ body {
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  /* Пропорциональные цифры мешают в таблицах: колонки прыгают при смене числа. */
+}
+
+/*
+  Цифры одной ширины нужны там, где они стоят столбиком или меняются на
+  глазах (таблицы, счётчики, таймеры: класс tabular-nums). В обычном тексте
+  они раздвигают единицу, и «12 000» читается как «1 2 000».
+*/
+table {
   font-variant-numeric: tabular-nums;
 }
 
@@ -327,40 +370,6 @@ h1 {
     outline: 2px solid var(--link);
     outline-offset: 2px;
   }
-}
-
-/*
-  Автозаполнение браузера рисует свой фон поверх поля — обычным
-  background-color в CSS его не перебить, ни через Tailwind, ни через
-  bg-transparent: это отдельный, непрозрачный слой чуть выше обычной
-  покраски, и у него своя логика, встроенная в браузер, а не в страницу.
-  На экранах входа это особенно заметно: карточка тёмная и стеклянная, а
-  запомненные браузером почта и пароль превращают прозрачное поле в белый
-  прямоугольник, который тут же выдаёт себя на фоне остального дизайна —
-  ровно то, что видно на скриншоте, присланном в чат.
-
-  Единственный официально работающий обход — box-shadow тем же размером,
-  что и всё поле: он рисуется НАД слоем автозаполнения, а не вместо него,
-  поэтому transparent здесь означает не «без фона», а «пропустить сквозь
-  себя то, что уже нарисовано ниже», то есть стекло самой карточки.
-  -webkit-text-fill-color нужен отдельно от color: браузер также красит
-  текст автозаполненного поля в чёрный вне зависимости от text-white на
-  элементе, а обычный color это не перебивает — только text-fill-color.
-  Огромная длительность transition — стандартный приём, который не даёт
-  браузеру откатить это обратно на его цвет через секунду после ввода.
-*/
-.t-input:autofill,
-.t-input:-webkit-autofill,
-.t-input:-webkit-autofill:hover,
-.t-input:-webkit-autofill:focus,
-.t-input:-webkit-autofill:active {
-  -webkit-text-fill-color: var(--color-ink-900);
-  -webkit-box-shadow: 0 0 0 1000px transparent inset;
-  box-shadow: 0 0 0 1000px transparent inset;
-  caret-color: var(--color-ink-900);
-  transition:
-    background-color 600000s ease-in-out 0s,
-    color 600000s ease-in-out 0s;
 }
 
 /*
@@ -477,47 +486,6 @@ h1 {
 }
 
 /*
-  Скользящая «пилюля» под активным пунктом навигации.
-
-  Цвета не зашиты: их задаёт место применения, потому что бар в сайдбаре
-  светлый, а нижняя панель на мобильном — с брендовым градиентом.
-
-  Размер и положение пишет JS замеренными значениями, здесь только правила
-  перехода. Анимируются width/height вместе с transform: пункты меню разной
-  длины, и без ширины пилюля прыгала бы скачком, доехав до места.
-*/
-:root {
-  --tabs-dur: 250ms;
-  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.t-tabs {
-  position: relative;
-}
-
-.t-tabs-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  transform: translate(0, 0);
-  transition:
-    transform var(--tabs-dur) var(--tabs-ease),
-    width var(--tabs-dur) var(--tabs-ease),
-    height var(--tabs-dur) var(--tabs-ease);
-  will-change: transform, width, height;
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* Содержимое пунктов — поверх пилюли, иначе она закрасит подписи. */
-.t-tabs > *:not(.t-tabs-pill) {
-  position: relative;
-  z-index: 1;
-}
-
-/*
   Кнопка лайка: заливка сердца, пружинный «поп» и разлёт частиц.
 
   Масштаб живёт на обёртке, а не на самом <svg>: трансформация инлайнового
@@ -613,82 +581,13 @@ h1 {
   animation: t-like-burst var(--pdur, var(--like-particle-dur)) ease-out var(--pdelay, 0ms) forwards;
 }
 
-/*
-  Переключатель: тумблер уезжает с двойным отскоком.
-  is-init появляется только после первого нажатия, иначе «выключенная»
-  анимация проигрывалась бы у всех тумблеров при загрузке страницы.
-*/
-:root {
-  --toggle-dur: 350ms;
-  --toggle-travel: 14.66px;
-  --toggle-ov1: 1px;
-  --toggle-ov2: 0px;
-  --toggle-track: 0ms;
-  --toggle-ease: cubic-bezier(0.34, 1.35, 0.64, 1);
-}
-
-.t-toggle {
-  transition: background var(--toggle-track) var(--toggle-ease);
-}
-
-.t-toggle-thumb {
-  translate: 0 0;
-  will-change: translate;
-}
-
-.t-toggle[data-on='true'] .t-toggle-thumb {
-  translate: var(--toggle-travel) 0;
-}
-
-.t-toggle.is-init[data-on='true'] .t-toggle-thumb {
-  animation: t-toggle-on var(--toggle-dur) var(--toggle-ease) both;
-}
-
-.t-toggle.is-init[data-on='false'] .t-toggle-thumb {
-  animation: t-toggle-off var(--toggle-dur) var(--toggle-ease) both;
-}
-
-@keyframes t-toggle-on {
-  0% {
-    translate: 0 0;
-  }
-  55% {
-    translate: calc(var(--toggle-travel) + var(--toggle-ov1)) 0;
-  }
-  80% {
-    translate: calc(var(--toggle-travel) - var(--toggle-ov2)) 0;
-  }
-  100% {
-    translate: var(--toggle-travel) 0;
-  }
-}
-
-@keyframes t-toggle-off {
-  0% {
-    translate: var(--toggle-travel) 0;
-  }
-  55% {
-    translate: calc(0px - var(--toggle-ov1)) 0;
-  }
-  80% {
-    translate: var(--toggle-ov2) 0;
-  }
-  100% {
-    translate: 0 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .t-tabs-pill,
   .t-like-icon,
-  .t-like-particles i,
-  .t-toggle-thumb,
-  .t-toggle {
+  .t-like-particles i {
     transition: none !important;
     animation: none !important;
   }
 }
-
 
 /* Уважаем системную настройку «уменьшить движение». */
 @media (prefers-reduced-motion: reduce) {
@@ -700,35 +599,6 @@ h1 {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-@keyframes tanym-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-up {
-  animation: tanym-fade-up 0.35s ease-out both;
-}
-
-@keyframes tanym-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
-.animate-soft-pulse {
-  animation: tanym-pulse 1.4s ease-in-out infinite;
 }
 
 /*
@@ -755,190 +625,23 @@ h1 {
   bottom: -0.2em;
 }
 
-
-/*
- * Тряска поля с ошибкой.
- *
- * Цвет рамки задан прямо здесь, а не классами Tailwind (`border-danger-500`
- * и так далее) — и это не стилистический выбор, а обход реального
- * столкновения каскадов. У Tailwind v4 сброс Preflight (`* { border: 0px
- * solid; }`) живёт в @layer base, утилиты — в @layer utilities, и слой
- * utilities обязан побеждать по спецификации. Но правило вне @layer
- * побеждает вообще любое слоистое правило независимо от слоя и
- * специфичности — а именно так объявлен `.t-input` ниже: как обычный CSS,
- * без обёртки @layer. Из-за этого Tailwind-класс `border-danger-500` на
- * самом инпуте тихо проигрывал сбросу Preflight, и рамка оставалась
- * нейтральной даже при добавленном классе `is-error` — проверено вживую:
- * computed border-bottom-color оставался ink-200 при заведомо применённом
- * `.border-danger-500`. Решение ровно то, для которого и написана эта
- * заготовка: «цвет рамки задаёт ваш собственный CSS», а не Tailwind.
- *
- * `.is-shaking` запускает саму встряску: обработчик поля должен снять
- * класс, вызвать reflow (`el.offsetWidth`) и добавить класс заново —
- * иначе повторная ошибка на том же поле не переиграет анимацию,
- * потому что класс формально не менялся.
- *
- * Сообщение не убирается вместе с классом мгновенно: `visibility`
- * держит текст на месте, пока идёт исчезновение по `opacity`, поэтому
- * оно тает, а не обрывается на середине.
- */
-:root {
-  --shake-distance: 6px;
-  --shake-overshoot: 4px;
-  --shake-dur-a: 80ms;
-  --shake-dur-b: 60ms;
-  --shake-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --revert-dur: 220ms;
-}
-
-.t-input {
-  border-color: var(--color-ink-300);
-  transition:
-    border-color 150ms ease-out,
-    transform var(--revert-dur) ease-out;
-  will-change: transform;
-}
-.t-input:focus {
-  border-color: var(--ink);
-}
-.t-input.is-error,
-.t-input.is-error:focus {
-  border-color: var(--color-danger-500);
-  transition: border-color var(--revert-dur) ease-out;
-}
-
-.t-error-msg {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--revert-dur) ease-out,
-    visibility 0s linear var(--revert-dur);
-}
-.t-input-wrap.is-error .t-error-msg {
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity var(--revert-dur) ease-out,
-    visibility 0s linear 0s;
-}
-
-.t-input.is-shaking {
-  animation: t-input-shake calc(var(--shake-dur-a) * 2 + var(--shake-dur-b) * 2) linear;
-}
-@keyframes t-input-shake {
-  0% {
-    transform: translateX(0);
-    animation-timing-function: var(--shake-ease);
-  }
-  28.57% {
-    transform: translateX(var(--shake-distance));
-    animation-timing-function: var(--shake-ease);
-  }
-  57.14% {
-    transform: translateX(calc(var(--shake-distance) * -1));
-    animation-timing-function: var(--shake-ease);
-  }
-  78.57% {
-    transform: translateX(var(--shake-overshoot));
-    animation-timing-function: var(--shake-ease);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-input {
-    animation: none !important;
-    transform: none !important;
-  }
-}
-
-/* Выпадающее меню профиля (ProfileMenu): короткий спуск с проявлением. */
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-radix-menu-content] {
     animation: none !important;
   }
 }
 
-/*
-  Зона нажатия у текстовой ссылки («Вся афиша», «Назад в афишу»): на пальце
-  строка в 20px — промах. Поля растягивают зону до ~44px, отрицательные
-  отступы возвращают раскладку на место. На мыши ничего не меняется.
-*/
-@media (pointer: coarse) {
-  .tap {
-    padding-block: 12px;
-    margin-block: -12px;
-  }
-}
-
-/* Шторка снизу (телефон): выезжает, подложка проявляется. */
-.t-sheet {
-  animation: t-sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.t-sheet-backdrop {
-  animation: t-fade-in 200ms ease-out;
-}
-@keyframes t-sheet-in {
-  from {
-    transform: translateY(100%);
-  }
-}
-@keyframes t-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .t-sheet,
-  .t-sheet-backdrop {
-    animation: none;
-  }
-}
-
 /* ------------------------------------------------------------------ */
-/*  Отклик на нажатия: полоска, кольцо, лоадер, нажатие кнопок         */
+/*  Переход между страницами: полоска, кольцо, лоадер                   */
 /* ------------------------------------------------------------------ */
 
-/* Нажатие: кнопка чуть «вдавливается». В слое base, чтобы утилиты
-   (active:scale-*, transition-*) на конкретных кнопках имели приоритет. */
-@layer base {
-  button,
-  [role='button'],
-  a[data-press] {
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation; /* без задержки двойного тапа на телефоне */
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    button,
-    a[data-press] {
-      transition: scale 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    button:not(:disabled):not([data-nopress]):active,
-    a[data-press]:active {
-      scale: 0.96;
-    }
-  }
-}
-
-/* Полоска прогресса сверху: золото → индиго, как знак. */
+/* Полоска прогресса сверху: бирюза → золото. */
 .t-route-bar {
   height: 100%;
   width: 100%;
   transform-origin: left center;
-  background: linear-gradient(90deg, var(--gold), var(--brand) 70%);
-  box-shadow: 0 0 10px rgba(104, 96, 242, 0.55);
+  background: linear-gradient(90deg, var(--brand), var(--gold));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--gold) 60%, transparent);
   border-radius: 0 3px 3px 0;
 }
 .t-route-bar--run {
@@ -1019,18 +722,6 @@ h1 {
   }
 }
 
-/* Выбранная вкладка нижней панели «подпрыгивает» значком. */
-.t-tab[aria-current='page'] .t-tab-icon {
-  animation: t-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-@keyframes t-pop {
-  0% {
-    transform: scale(0.8);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
 
 /* Лоадер страницы: появляется с задержкой — быстрые загрузки его не видят. */
 .t-pageloader {
@@ -1067,28 +758,6 @@ h1 {
   }
 }
 
-/*
-  Смена страницы: новое содержимое мягко проявляется.
-
-  Анимация на прямых потомках <main>, а не на самом <main>: CSS-анимация
-  запускается, когда элемент вставлен в DOM, то есть ровно тогда, когда
-  React подменяет старую страницу (или лоадер) новой. Ремоунта и потери
-  состояния нет, повторные рендеры той же страницы ничего не запускают.
-  Только прозрачность, без transform: transform сделал бы <main> опорой для
-  position: fixed, и нижние панели страниц на миг уезжали бы с места.
-  fill-mode backwards: после конца анимации стиль снимается полностью.
-*/
-@media (prefers-reduced-motion: no-preference) {
-  .t-page > :not(.t-pageloader) {
-    animation: t-page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  }
-}
-@keyframes t-page-in {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .t-route-bar--run {
     animation: none;
@@ -1102,38 +771,12 @@ h1 {
     animation-duration: 2s;
   }
   .t-cap-back,
-  .t-cap-front,
-  .t-tab[aria-current='page'] .t-tab-icon {
+  .t-cap-front {
     animation: none;
   }
 }
 
-/*
-  Движение «Тёплого табло».
-
-  t-press — кнопка слегка «проседает» под пальцем: подтверждение нажатия
-  без цвета и звука. t-row-in — строки списка появляются лесенкой при
-  первом показе (задержку даёт style). t-live-dot — точка «живых» сроков
-  спокойно пульсирует. Всё отключается при «уменьшить движение».
-*/
-.t-press {
-  transition-property: background-color, border-color, color, transform;
-  transition-duration: 160ms;
-}
-.t-press:active {
-  transform: scale(0.97);
-}
-
-@keyframes t-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-.t-row-in {
-  animation: t-row-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-}
-
+/* Точка «живых» сроков спокойно пульсирует. */
 @keyframes t-live-dot {
   0%,
   100% {
@@ -1148,7 +791,7 @@ h1 {
 }
 
 /* Закладка «впрыгивает», когда событие сохранено. */
-@keyframes t-pop {
+@keyframes t-mark-pop {
   40% {
     transform: scale(0.8);
   }
@@ -1157,120 +800,14 @@ h1 {
   }
 }
 .t-pop {
-  animation: t-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
+  animation: t-mark-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-press:active {
-    transform: none;
-  }
-  .t-row-in,
   .t-live-dot,
   .t-pop {
     animation: none;
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* «Сочный»: тактильные кнопки, билеты, свечение, подчёркивание, шум   */
-/* Кривые и длительности те же, что в src/lib/motion-config.ts.        */
-/* ------------------------------------------------------------------ */
-:root {
-  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-micro: 180ms;
-  --dur-enter: 450ms;
-}
-
-/* Кнопка: на наведении приподнимается, на нажатии вдавливается. */
-.t-lift {
-  transition:
-    transform var(--dur-micro) var(--ease-out-expo),
-    background-color var(--dur-micro) var(--ease-out-expo),
-    color var(--dur-micro) var(--ease-out-expo);
-}
-@media (hover: hover) {
-  .t-lift:hover {
-    transform: translateY(-2px);
-  }
-}
-.t-lift:active {
-  transform: scale(0.97);
-}
-
-/* Билет: карточка события с корешком даты и вырезами по краям перфорации. */
-.t-ticket {
-  position: relative;
-  transition: transform 220ms var(--ease-out-expo);
-}
-.t-ticket::after {
-  /* Тень живёт на псевдоэлементе: анимируем её прозрачность, а не box-shadow. */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: var(--shadow-2);
-  opacity: 0;
-  transition: opacity 220ms var(--ease-out-expo);
-  pointer-events: none;
-}
-@media (hover: hover) {
-  .t-ticket:hover {
-    transform: translateY(-4px);
-  }
-  .t-ticket:hover::after {
-    opacity: 1;
-  }
-}
-.t-notch {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--notch-bg, var(--bg));
-  translate: -50% 0;
-  pointer-events: none;
-}
-
-/* Свечение под курсором у крупных карточек. Только мышь, не палец. */
-.t-spot {
-  position: relative;
-  isolation: isolate;
-}
-.t-spot::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--marker) 38%, transparent), transparent 70%);
-  opacity: 0;
-  transition: opacity 250ms var(--ease-out-expo);
-  pointer-events: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .t-spot:hover::before {
-    opacity: 1;
-  }
-}
-
-/* Подчёркивание ссылок прочерчивается слева направо. */
-.t-ul {
-  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
-  transition: background-size 250ms var(--ease-out-expo);
-}
-.t-ul:hover,
-.t-ul:focus-visible {
-  background-size: 100% 2px;
-}
-
-/* Лёгкий шум на крупных цветных полосах: 4%, без картинок, одним SVG. */
-.t-noise {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.045;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* Индикатор прокрутки: полоска сверху, ведёт её сам браузер, без JS. */
@@ -1289,21 +826,10 @@ h1 {
     animation: t-progress linear both;
     animation-timeline: scroll(root);
   }
-  /* Параллакс декоративных кругов: медленнее текста. */
-  .t-parallax {
-    animation: t-parallax linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 100vh;
-  }
 }
 @keyframes t-progress {
   to {
     transform: scaleX(1);
-  }
-}
-@keyframes t-parallax {
-  to {
-    transform: translateY(var(--parallax, 80px));
   }
 }
 @supports not (animation-timeline: scroll()) {
@@ -1324,151 +850,11 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-lift,
-  .t-ticket,
-  .t-ticket::after,
-  .t-spot::before,
-  .t-ul {
-    transition: none;
-  }
-  .t-lift:hover,
-  .t-lift:active,
-  .t-ticket:hover {
-    transform: none;
-  }
-  .t-progress,
-  .t-parallax,
   .t-grow {
     animation: none;
   }
   .t-progress {
     display: none;
-  }
-}
-
-/* Живой фон панели входа: размытые лаймовые пятна и зерно поверх. */
-.t-blob {
-  filter: blur(70px);
-  opacity: 0.9;
-  will-change: transform;
-}
-.t-blob-a {
-  animation: t-blob-a 22s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-.t-blob-b {
-  animation: t-blob-b 26s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-.t-blob-c {
-  opacity: 0.55;
-  animation: t-blob-c 18s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-@keyframes t-blob-a {
-  to {
-    transform: translate(-18%, 22%) scale(1.15);
-  }
-}
-@keyframes t-blob-b {
-  to {
-    transform: translate(22%, -16%) scale(0.9);
-  }
-}
-@keyframes t-blob-c {
-  to {
-    transform: translate(-35%, -30%) scale(1.3);
-  }
-}
-.t-grain {
-  pointer-events: none;
-  opacity: 0.55;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.6 -0.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-}
-@media (prefers-reduced-motion: reduce) {
-  .t-blob {
-    animation: none;
-  }
-}
-
-/*
-  Живой градиент для одной-двух «визиток» на странице (школа, профиль).
-  Три размытых пятна медленно плывут поверх базового цвета: движение
-  заметно краем глаза, но не отвлекает от цифр. Цвета задаёт вариант
-  через переменные, чтобы у школы и профиля была одна механика.
-  Сверху — зерно (.t-grain), иначе размытие на тёмном фоне даёт
-  полосы. При «уменьшить движение» пятна стоят на месте.
-*/
-.aj-aurora {
-  --a1: #ff7a1a;
-  --a2: #ff3d00;
-  --a3: #ffb020;
-  --a-base: #1a0802;
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  background: var(--a-base);
-  isolation: isolate;
-  pointer-events: none;
-}
-.aj-aurora[data-variant='dusk'] {
-  --a1: #8b5cf6;
-  --a2: #ec4899;
-  --a3: #ff7a1a;
-  --a-base: #2a1050;
-}
-.aj-aurora > i {
-  position: absolute;
-  width: 70%;
-  aspect-ratio: 1;
-  border-radius: 9999px;
-  filter: blur(56px);
-  will-change: transform;
-}
-.aj-aurora > i:nth-child(1) {
-  background: var(--a1);
-  top: -35%;
-  right: -15%;
-  animation: aj-drift-a 16s ease-in-out infinite alternate;
-}
-.aj-aurora > i:nth-child(2) {
-  background: var(--a2);
-  bottom: -45%;
-  right: 20%;
-  opacity: 0.85;
-  animation: aj-drift-b 21s ease-in-out infinite alternate;
-}
-.aj-aurora > i:nth-child(3) {
-  background: var(--a3);
-  top: -10%;
-  left: -25%;
-  width: 55%;
-  opacity: 0.55;
-  animation: aj-drift-c 25s ease-in-out infinite alternate;
-}
-.aj-aurora::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.35));
-}
-@keyframes aj-drift-a {
-  to {
-    transform: translate(-18%, 22%) scale(1.15);
-  }
-}
-@keyframes aj-drift-b {
-  to {
-    transform: translate(-30%, -18%) scale(0.9);
-  }
-}
-@keyframes aj-drift-c {
-  to {
-    transform: translate(40%, 25%) scale(1.25);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .aj-aurora > i {
-    animation: none;
   }
 }
 
@@ -1494,4 +880,334 @@ h1 {
 }
 @media (prefers-reduced-motion: reduce) {
   .aj-tt-icon { transition: none; }
+}
+
+/* ------------------------------------------------------------------ */
+/* «Город у моря»                                                       */
+/* ------------------------------------------------------------------ */
+
+/* Дневной и ночной кадр города (CityArt). Тему решает та же логика, что и цвета. */
+.aj-night {
+  display: none;
+}
+:root[data-theme='dark'] .aj-day {
+  display: none;
+}
+:root[data-theme='dark'] .aj-night {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .aj-day {
+    display: none;
+  }
+  :root:not([data-theme='light']) .aj-night {
+    display: block;
+  }
+}
+
+/* Дымка над морем под текстом первого экрана: днём светлая, ночью тёмная. */
+.aj-haze {
+  background: linear-gradient(180deg, var(--haze) 60px, transparent 290px);
+}
+@media (min-width: 1024px) {
+  .aj-haze {
+    background: radial-gradient(ellipse 62% 92% at 6% 42%, var(--haze) 20%, transparent);
+  }
+}
+
+/*
+  Подпись над зданием живого города. Место ей каждый кадр задаёт сцена
+  (transform), поэтому сама метка движется внутри: выскакивает над зданием и
+  приподнимается, когда на него навели.
+*/
+.aj-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 6px 3px 12px;
+  outline: none;
+  will-change: transform;
+}
+.aj-pin:not([data-on]) {
+  pointer-events: none;
+}
+.aj-pin > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -4px rgb(3 40 52 / 0.42);
+  transform-origin: 50% 130%;
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    opacity 160ms ease,
+    scale var(--dur-spring) var(--ease-spring),
+    translate 320ms var(--ease-out-expo);
+}
+.aj-pin > span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 0 0 3px;
+  background: inherit;
+  translate: -50% 0;
+  rotate: 45deg;
+}
+.aj-pin i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--marker);
+  color: var(--on-marker);
+}
+.aj-pin b {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.aj-pin[data-on] > span {
+  opacity: 1;
+  scale: 1;
+  transition-delay: calc(var(--i, 0) * 45ms), calc(var(--i, 0) * 45ms), 0ms;
+}
+.aj-pin[data-hot] > span,
+.aj-pin:active > span {
+  scale: 1.1;
+  translate: 0 -3px;
+  transition-delay: 0ms;
+}
+
+/* Лента карточек, которую листают пальцем. */
+.aj-deck {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.aj-deck::-webkit-scrollbar {
+  display: none;
+}
+
+/* Карточка с картинкой: картинка чуть приближается, сама карточка всплывает. */
+.aj-card {
+  --press: 0.985;
+  transition:
+    translate 320ms var(--ease-out-expo),
+    scale var(--dur-spring) var(--ease-spring),
+    box-shadow 320ms var(--ease-out-expo),
+    background-color var(--dur-micro) ease;
+}
+.aj-zoom {
+  transition: scale 900ms var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .aj-card:hover {
+    translate: 0 -5px;
+    box-shadow: var(--shadow-2);
+  }
+  .aj-card:hover .aj-zoom,
+  .aj-card:focus-within .aj-zoom {
+    scale: 1.06;
+  }
+}
+/* Нажали на саму карточку, а не на кнопку внутри неё. */
+.aj-card:active:not(:has(button:active, a[data-press]:active)) {
+  scale: var(--press);
+}
+
+/* Обложка события перетекает из карточки в шапку страницы (ViewTransition). */
+::view-transition-group(.morph) {
+  animation-duration: 460ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+::view-transition-image-pair(.morph) {
+  overflow: hidden;
+  border-radius: 28px;
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 460ms;
+}
+
+/* Быстрый поиск: окно опускается, фон темнеет. Выход тоже плавный. */
+.aj-palette {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.98);
+  transition:
+    opacity 200ms ease,
+    transform 260ms var(--ease-out-expo),
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+.aj-palette[open] {
+  opacity: 1;
+  transform: none;
+}
+.aj-palette::backdrop {
+  background: rgb(3 24 38 / 0);
+  transition:
+    background-color 220ms ease,
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+.aj-palette[open]::backdrop {
+  background: rgb(3 24 38 / 0.55);
+}
+@starting-style {
+  .aj-palette[open] {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+  .aj-palette[open]::backdrop {
+    background: rgb(3 24 38 / 0);
+  }
+}
+
+/* Волна на стыке моря и страницы: сдвигается на свою ширину и повторяется. */
+.aj-wave {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: clamp(26px, 4vw, 56px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.aj-wave > svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+}
+.aj-wave > svg:first-child {
+  opacity: 0.45;
+  animation: aj-wave 17s linear infinite reverse;
+}
+.aj-wave > svg:last-child {
+  height: 74%;
+  animation: aj-wave 11s linear infinite;
+}
+@keyframes aj-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Искры вокруг закладки: событие сохранено. */
+.aj-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.aj-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: aj-burst 560ms var(--ease-out-expo) both;
+}
+.aj-burst i:nth-child(even) {
+  background: var(--brand);
+}
+@keyframes aj-burst {
+  from {
+    transform: rotate(var(--a)) translateY(-6px) scale(1);
+  }
+  to {
+    transform: rotate(var(--a)) translateY(-26px) scale(0);
+  }
+}
+
+/* Кадр медленно «дышит», пока на него смотрят. */
+.aj-drift {
+  animation: aj-drift 26s ease-in-out infinite alternate;
+}
+@keyframes aj-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translate(-1.2%, -1%);
+  }
+}
+
+/* Горизонтальные ленты фильтров на телефоне: без полосы прокрутки. */
+.aj-rail {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.aj-rail::-webkit-scrollbar {
+  display: none;
+}
+/*
+  Край ряда тает там, где за ним есть ещё: видно, что его можно листать.
+  Помещается целиком — прокрутки нет, и края остаются чёткими.
+*/
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes aj-rail-fade {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 32px;
+  }
+  12%,
+  88% {
+    --fade-start: 32px;
+    --fade-end: 32px;
+  }
+  100% {
+    --fade-start: 32px;
+    --fade-end: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .aj-rail {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+    animation: aj-rail-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aj-card:hover,
+  .aj-card:active:not(:has(button:active, a[data-press]:active)),
+  .aj-card:hover .aj-zoom,
+  .aj-card:focus-within .aj-zoom {
+    translate: none;
+    scale: none;
+  }
+  .aj-drift,
+  .aj-wave > svg {
+    animation: none;
+  }
+  .aj-burst {
+    display: none;
+  }
 }

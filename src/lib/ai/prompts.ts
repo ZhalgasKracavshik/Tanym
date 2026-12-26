@@ -14,7 +14,6 @@ import type {
   DiagnosticResult,
   Language,
   Profile,
-  RankedTopic,
   SkillMasteryEntry,
   Subject,
   Task,

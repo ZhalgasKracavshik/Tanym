@@ -216,7 +216,7 @@ export function AchievementPublishForm({
           onChange={(event) => setCaption(event.target.value)}
           placeholder={t.captionPlaceholder}
           rows={2}
-          className="mt-2 w-full rounded-xl border border-ink-200 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 w-full rounded-xl border border-transparent bg-surface-2 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         />
       </div>
 
@@ -269,7 +269,7 @@ export function AchievementPublishForm({
           value={videoUrl}
           onChange={(event) => setVideoUrl(event.target.value)}
           placeholder={t.videoPlaceholder}
-          className="mt-2 w-full rounded-xl border border-ink-200 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="mt-2 w-full rounded-xl border border-transparent bg-surface-2 p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         />
       </div>
 

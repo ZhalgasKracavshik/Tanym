@@ -11,8 +11,11 @@
  *
  * Цвет — сохранённый в профиле, а если не выбран, стабильный по имени: у
  * разных людей разные цвета ещё до того, как кто-то дошёл до настроек.
+ *
+ * Фото не открылось (удалено, нет связи): вместо битой картинки те же инициалы.
  */
 
+import { useState } from 'react';
 import { avatarBackground, avatarInitials } from '@/lib/avatar';
 
 export function Avatar({
@@ -29,16 +32,20 @@ export function Avatar({
   size?: number;
   className?: string;
 }) {
-  if (photoUrl) {
+  // Запоминаем сам адрес, а не «сломано»: новое фото снова покажется.
+  const [broken, setBroken] = useState<string | null>(null);
+
+  if (photoUrl && photoUrl !== broken) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- внешний бакет
       <img
+        onError={() => setBroken(photoUrl)}
         src={photoUrl}
-        alt={name || 'Аватар'}
+        alt={name}
         width={size}
         height={size}
         loading="lazy"
-        className={`shrink-0 rounded-full bg-ink-100 object-cover ${className}`}
+        className={`shrink-0 rounded-full bg-surface-2 object-cover ${className}`}
         style={{ width: size, height: size }}
       />
     );

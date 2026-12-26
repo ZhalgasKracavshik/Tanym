@@ -63,11 +63,15 @@ export interface ServerSchoolClass {
 }
 
 export interface ServerProfileResult {
+  /** Кто вошёл. Есть и тогда, когда профиля ещё нет. */
+  userId: string | null;
   profile: ServerProfile | null;
   email: string | null;
   /** Подтверждена ли почта — показывается в настройках. */
   emailConfirmed: boolean;
   schoolClass: ServerSchoolClass | null;
+  /** База не ответила: профиль, возможно, есть, но прочитать его не вышло. */
+  failed: boolean;
 }
 
 /**
@@ -84,7 +88,7 @@ export async function getServerProfile(): Promise<ServerProfileResult> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return { profile: null, email: null, emailConfirmed: false, schoolClass: null };
+  if (!user) return { userId: null, profile: null, email: null, emailConfirmed: false, schoolClass: null, failed: false };
 
   /*
     Свой профиль читается функцией с правами владельца, а не обычным
@@ -93,7 +97,8 @@ export async function getServerProfile(): Promise<ServerProfileResult> {
     Грант выдаётся роли, а не строке, поэтому без этой функции владелец не
     увидел бы и собственный номер.
   */
-  const { data: rawProfile } = await supabase.rpc('get_own_profile').maybeSingle();
+  const { data: rawProfile, error } = await supabase.rpc('get_own_profile').maybeSingle();
+  if (error) console.error('Профиль не прочитан', { code: error.code, message: error.message });
   // rpc не знает формы возвращаемой строки, поэтому тип задаём здесь —
   // ровно тот же, что и раньше отдавал select('*').
   /*
@@ -123,9 +128,11 @@ export async function getServerProfile(): Promise<ServerProfileResult> {
   }
 
   return {
+    userId: user.id,
     profile,
     email: user.email ?? null,
     emailConfirmed: user.email_confirmed_at !== null && user.email_confirmed_at !== undefined,
     schoolClass,
+    failed: Boolean(error),
   };
 }

@@ -1,6 +1,8 @@
 /** The indices match the seven plots in the renderer. Plot 7 is the central tower. */
 export type District = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export const CITY_CATEGORIES = ['academy', 'science', 'tech', 'arts', 'sport', 'eco', 'volunteer'] as const;
+/** Значки по номеру участка, последний — башня. */
+export const SITE_ICONS = ['cap', 'star', 'code', 'palette', 'trophy', 'biology', 'heart', 'building'] as const;
 
 export type CityEntry = {
   title: string;
@@ -53,8 +55,61 @@ export function districtFor(subject: string | null, title: string): District {
   return 0;
 }
 
+const plain = (title: string) => title.toLowerCase().trim().replace(/\s+/g, ' ');
+
 function identity(title: string, date: string) {
-  return date + '/' + title.toLowerCase().trim().replace(/\s+/g, ' ');
+  return date + '/' + plain(title);
+}
+
+/**
+ * Достижение, которое ученик уже отправил за это событие. Название в форме
+ * можно поправить, поэтому подходит и тот же день в том же направлении.
+ */
+export function awardFor<T extends { title: string; category: string; happened_on: string }>(
+  event: { title: string; subjectId?: string; startsAt: string },
+  awards: T[],
+): T | undefined {
+  const title = plain(event.title);
+  return (
+    awards.find((award) => plain(award.title) === title) ??
+    awards.find(
+      (award) => award.happened_on === event.startsAt && districtFor(award.category, award.title) === districtFor(event.subjectId ?? null, event.title),
+    )
+  );
+}
+
+/** Ответ администратора на заявку, каким его видит сам ученик. */
+export type CityDecision = CityAward & {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  review_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+};
+
+/** На новом устройстве помнить нечего, и новость там — ответ за последние две недели. */
+const NEWS_MS = 14 * 86_400_000;
+
+/**
+ * Ответы администратора, которых ученик ещё не видел, новые первыми.
+ *
+ * `seen` — уже показанные заявки, null — на этом устройстве ещё ничего не показывали.
+ * Отклонённая заявка перестаёт быть новостью, когда её исправили и отправили снова.
+ */
+export function cityNews<T extends CityDecision>(rows: T[], seen: ReadonlySet<string> | null, today: string, now = Date.now()) {
+  const answered = (row: T) => row.reviewed_at ?? row.created_at;
+  const fresh = rows
+    .filter((row) => row.status !== 'pending' && (seen ? !seen.has(row.id) : Date.parse(answered(row)) > now - NEWS_MS))
+    .sort((a, b) => answered(b).localeCompare(answered(a)));
+  const resent = (row: T) =>
+    awardFor(
+      { title: row.title, subjectId: row.category, startsAt: row.happened_on },
+      rows.filter((other) => other.status !== 'rejected' && other.created_at > row.created_at),
+    ) !== undefined;
+  return {
+    grown: fresh.filter((row) => row.status === 'approved' && row.happened_on <= today),
+    returned: fresh.find((row) => row.status === 'rejected' && !resent(row)) ?? null,
+  };
 }
 
 /** Inputs are restricted to the current student on the server.
