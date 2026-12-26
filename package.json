@@ -40,15 +40,15 @@
     "test:plan": "node scripts/test-plan.mjs"
   },
   "dependencies": {
-    "@radix-ui/react-dropdown-menu": "2.2.4",
+    "@radix-ui/react-dropdown-menu": "2.3.1",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.112.3",
+    "@supabase/supabase-js": "^2.121.0",
     "@types/canvas-confetti": "^1.9.0",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.39.0",
     "canvas-confetti": "^1.9.4",
-    "framer-motion": "^15.0.2",
-    "next": "16.5.1",
+    "framer-motion": "^15.0.3",
+    "next": "16.5.3",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -63,7 +63,7 @@
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
