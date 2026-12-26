@@ -58,6 +58,11 @@ import { EventForm, eventDraft } from '@/components/EventForm';
 import { CityArt } from '@/components/city/CityArt';
 import { SuccessCheck } from '@/components/motion';
 import { BarNote, DETAIL_COVER as COVER, DETAIL_H2, DETAIL_TITLE, DetailBar, Fact, Facts, Host, LongText, StatusNote } from '@/components/DetailParts';
+import { EventPlanSection, PlanSheet } from '@/components/EventPlan';
+import { QuickCheckCard, QuickCheckSheet } from '@/components/QuickCheck';
+import { planActive } from '@/lib/eventPlan';
+import { hasQuickCheck } from '@/lib/quickCheck';
+import { usePlans } from '@/lib/supabase/plans';
 import { ChildrenStatus } from '@/components/family/ChildrenStatus';
 import { useRecommendToClass } from '@/components/school/RecommendToClass';
 import { OwnerActions } from '@/components/OwnerActions';
@@ -127,6 +132,9 @@ interface PageText {
   save: string;
   saved: string;
   guestSave: string;
+  /** Кнопка плана в карточке срока. */
+  plan: string;
+  planOpen: string;
   remind: string;
   about: string;
   factStart: string;
@@ -208,6 +216,8 @@ const TEXT: Dict<PageText> = {
     save: 'Сохранить',
     saved: 'Сохранено',
     guestSave: 'Войти и сохранить',
+    plan: 'Составить план',
+    planOpen: 'Мой план',
     remind: 'Напомним на почту за неделю и за день до срока',
     about: 'О событии',
     factStart: 'Проведение',
@@ -287,6 +297,8 @@ const TEXT: Dict<PageText> = {
     save: 'Сақтау',
     saved: 'Сақталды',
     guestSave: 'Кіріп, сақтау',
+    plan: 'Жоспар құру',
+    planOpen: 'Менің жоспарым',
     remind: 'Мерзімге бір апта және бір күн қалғанда поштаға еске саламыз',
     about: 'Іс-шара туралы',
     factStart: 'Өтетін күні',
@@ -366,6 +378,8 @@ const TEXT: Dict<PageText> = {
     save: 'Save',
     saved: 'Saved',
     guestSave: 'Log in to save',
+    plan: 'Make a plan',
+    planOpen: 'My plan',
     remind: 'We’ll email you a week and a day before the deadline',
     about: 'About the event',
     factStart: 'Date',
@@ -581,6 +595,10 @@ function EventBody({
   const { profile, isSignedIn, loading } = useSchoolAuth();
   // Сохранение — в базе (event_saves), см. useSavedEvents.
   const { ids: savedIds, statuses, toggle, setStatus } = useSavedEvents();
+  const plans = usePlans();
+  // Ссылка из «Моего пути» открывает нужную шторку сразу.
+  const asked = useSearchParams();
+  const [sheet, setSheet] = useState<'check' | 'plan' | null>(asked.get('check') === '1' ? 'check' : asked.get('plan') === '1' ? 'plan' : null);
   const guest = !loading && !isSignedIn;
   const leave = useLeaveToApply();
   const staff = isStaff(profile?.role);
@@ -654,6 +672,18 @@ function EventBody({
           : step === 1
             ? t.hints.applied
             : t.hints.closed;
+
+  // «Проверь себя» помогает решиться, поэтому стоит, пока ещё можно подать заявку или готовиться.
+  const canCheck = approved && status !== 'past' && hasQuickCheck(event.subjectId);
+  const saveStatus = statuses?.get(row.id) ?? 'saved';
+  const canPlan = student && approved && registered && saveStatus !== 'participated' && plans.plans !== null && planActive(event, saveStatus === 'applied', almatyDateIso());
+  const planned = plans.plans?.has(row.id) ?? false;
+
+  function closeSheet() {
+    setSheet(null);
+    // Перезагрузка не должна открыть шторку снова.
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+  }
 
   const share = () => void shareLink({ url: pageUrl, title: event.title, text: shareText, copied: t.copied });
 
@@ -784,6 +814,16 @@ function EventBody({
             <>
               <StatusPath t={t} step={step} onPick={pickStep} />
               {hint && <p className="mt-3 text-[14px] leading-snug text-ink-3">{hint}</p>}
+              {canPlan && (
+                <Button
+                  variant="soft"
+                  className="mt-4 w-full"
+                  onClick={() => (planned ? document.getElementById('plan')?.scrollIntoView({ behavior: smooth(), block: 'start' }) : setSheet('plan'))}
+                >
+                  <Icon name={planned ? 'list' : 'calendarPlus'} size={18} />
+                  {planned ? t.planOpen : t.plan}
+                </Button>
+              )}
               {held && step === 1 && tookPartButton('mt-4 w-full max-lg:hidden')}
               {resultButton('mt-4 w-full max-lg:hidden')}
             </>
@@ -932,6 +972,12 @@ function EventBody({
             {event.prize && <Fact icon="trophy" label={t.factPrize} value={event.prize} tone="bg-gold-soft text-gold-ink" />}
           </Facts>
 
+          {canPlan && planned && (
+            <EventPlanSection event={event} plans={plans} status={saveStatus} setStatus={setStatus} lang={language} onCheck={() => setSheet('check')} onEdit={() => setSheet('plan')} />
+          )}
+
+          {canCheck && subject && <QuickCheckCard subject={subject} lang={language} onStart={() => setSheet('check')} />}
+
           {event.description && (
             <section className="mt-10">
               <h2 className={DETAIL_H2}>{t.about}</h2>
@@ -986,6 +1032,34 @@ function EventBody({
 
         <aside className="sticky top-[92px] z-10 -mt-28 hidden lg:block">{deadlineCard}</aside>
       </div>
+
+      {canCheck && (
+        <QuickCheckSheet
+          open={sheet === 'check'}
+          onClose={closeSheet}
+          eventId={row.id}
+          lang={language}
+          action={
+            guest ? (
+              <ButtonLink size="lg" href={`/login?next=${encodeURIComponent(`/events/${event.id}`)}`}>
+                <Icon name="bookmark" size={18} />
+                {t.guestSave}
+              </ButtonLink>
+            ) : canSave && !registered ? (
+              <Button size="lg" onClick={() => void toggle(row.id)}>
+                <Icon name="bookmark" size={18} />
+                {t.save}
+              </Button>
+            ) : canPlan && !planned ? (
+              <Button size="lg" onClick={() => setSheet('plan')}>
+                <Icon name="calendarPlus" size={18} />
+                {t.plan}
+              </Button>
+            ) : null
+          }
+        />
+      )}
+      {canPlan && <PlanSheet open={sheet === 'plan'} onClose={closeSheet} event={event} plans={plans} lang={language} />}
 
       {/* Телефон: срок и главная кнопка под пальцем. */}
       <ActionBar className={reviewHref ? '' : 'pl-5'}>

@@ -37,6 +37,7 @@ import { interestLabel } from '@/lib/profileFields';
 import { normalizeSocialUrl } from '@/lib/social';
 import { usePublishedEventsState, useSavedEvents, type SaveStatus } from '@/lib/supabase/events';
 import { useMyCity } from '@/lib/supabase/myCity';
+import { usePlans } from '@/lib/supabase/plans';
 import { useEventResults } from '@/lib/supabase/results';
 import { useSchoolAuth } from '@/lib/supabase/useSchoolAuth';
 import { useLeaveToApply } from './AskApplied';
@@ -47,6 +48,7 @@ import { EventCover } from './EventCover';
 import { EventMini } from './EventMini';
 import { BigDays, DaysCaption, HomeHeader, QuickTiles, SectionHead } from './HomeParts';
 import { CityArt } from './city/CityArt';
+import { TodayStep } from './EventPlan';
 import { Icon, type IconName } from './Icon';
 import { LoadFailed } from './LoadFailed';
 import { MyCityCard } from './MyCityCard';
@@ -286,6 +288,7 @@ export function MyPath() {
   const student = profile?.role === 'student';
   const { events, error: eventsFailed, retry: retryEvents } = usePublishedEventsState();
   const { ids: savedIds, statuses, toggle, setStatus, error: savesFailed, retry: retrySaves } = useSavedEvents();
+  const plans = usePlans();
   const picks = useTeacherPicks(events);
   const { city, returned, settled: cityKnown, markSeen } = useMyCity();
   const today = almatyDateIso();
@@ -433,6 +436,12 @@ export function MyPath() {
             {student && <MyCityCard lang={lang} city={city} settled={cityKnown} onSeen={markSeen} className={grown ? 'max-lg:order-first' : ''} />}
           </div>
           {askBelow && ask}
+
+          {student && (
+            <div className="mt-4 empty:hidden sm:mt-5">
+              <TodayStep saved={saved} statusOf={statusOf} setStatus={setStatus} plans={plans} lang={lang} />
+            </div>
+          )}
 
           <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
             <div className="min-w-0 space-y-12">

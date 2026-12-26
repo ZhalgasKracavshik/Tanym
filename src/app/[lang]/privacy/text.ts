@@ -12,6 +12,8 @@
  *   Согласие     parent_consents, consent_requests
  *   Публикации   published_events, published_listings, archive_materials
  *   Письма       deadline_reminders, weekly_digests
+ *   План         event_plans
+ *   Уведомления  push_subscriptions
  *   Раньше       task_attempts, student_diagnostics, student_progress, chat_messages
  */
 
@@ -64,12 +66,14 @@ export const TEXT: Dict<PrivacyText> = {
       ['Аккаунт', 'Имя, почта и роль. При входе через Google имя и почта приходят оттуда. Пароль хранится в виде хеша, прочитать его нельзя. Служба входа записывает время, IP-адрес и браузер.'],
       ['Профиль', 'Класс и интересы: по ним подбираются события. По желанию фото, рассказ о себе, время на команду, цель, уровень, ссылки на соцсети и телефон.'],
       ['События', 'Какие события сохранены и где отмечены заявка или участие. По ним приходят напоминания о сроках.'],
+      ['План до старта', 'Удобные дни недели и отмеченные шаги. План видит только сам ученик.'],
       ['Достижения', 'Название, уровень, место, дата и файл с подтверждением, например фото грамоты.'],
       ['Школа', 'Школа, класс и дата, когда ученик присоединился.'],
       ['Друзья и семья', 'Список друзей, заявки и связь с аккаунтом родителя.'],
       ['Согласие родителя', 'Имя взрослого, который дал согласие, дата и способ.'],
       ['Публикации', 'События, объявления и материалы, которые человек отправил, вместе с контактом, указанным в объявлении.'],
       ['Письма', 'Какие напоминания уже отправлены, чтобы не прислать их дважды.'],
+      ['Уведомления на телефон', 'Если их включить: адрес, который браузер выдал для уведомлений, язык и день последнего уведомления.'],
       ['Ранняя версия', 'Решённые задания, диагностика и сообщения помощнику у тех, кто пользовался сайтом раньше. Эти разделы закрыты, новое туда не записывается.'],
     ],
     local: 'Что остаётся в браузере',
@@ -93,6 +97,7 @@ export const TEXT: Dict<PrivacyText> = {
       ['Supabase', 'База данных, файлы и вход. Серверы в Сингапуре.'],
       ['Vercel', 'Показывает сам сайт и принимает запросы к нему.'],
       ['Resend', 'Отправляет письма с напоминаниями: получает имя, почту и список событий.'],
+      ['Apple, Google, Mozilla, Microsoft', 'Доставляют уведомления на телефон, если они включены. Текст зашифрован, прочитать его может только браузер.'],
       ['Google', 'Вход через Google, если выбран этот способ.'],
     ],
     mentor: ['Google Gemini', 'Подсказки наставника в архиве: туда уходят задание и текст сообщения, без имени и почты.'],
@@ -121,12 +126,14 @@ export const TEXT: Dict<PrivacyText> = {
       ['Аккаунт', 'Аты, поштасы және рөлі. Google арқылы кіргенде аты мен поштасы сол жақтан келеді. Құпия сөз хеш түрінде сақталады, оны оқу мүмкін емес. Кіру қызметі уақытты, IP мекенжайды және браузерді жазады.'],
       ['Профиль', 'Сынып пен қызығушылықтар: іс-шаралар солар бойынша іріктеледі. Қалауы бойынша фото, өзі туралы әңгіме, командаға уақыты, мақсат, деңгей, әлеуметтік желі сілтемелері және телефон.'],
       ['Іс-шаралар', 'Қай іс-шаралар сақталғаны, өтінім не қатысу қайда белгіленгені. Мерзім туралы еске салулар солар бойынша келеді.'],
+      ['Басталғанға дейінгі жоспар', 'Ыңғайлы апта күндері мен белгіленген қадамдар. Жоспарды тек оқушының өзі көреді.'],
       ['Жетістіктер', 'Атауы, деңгейі, орны, күні және растайтын файл, мысалы грамотаның фотосы.'],
       ['Мектеп', 'Мектеп, сынып және оқушы қосылған күн.'],
       ['Достар мен отбасы', 'Достар тізімі, өтінімдер және ата-ана аккаунтымен байланыс.'],
       ['Ата-ананың келісімі', 'Келісім берген ересек адамның аты, күні және тәсілі.'],
       ['Жарияланымдар', 'Адам жіберген іс-шаралар, хабарландырулар мен материалдар, хабарландыруда көрсетілген байланыспен бірге.'],
       ['Хаттар', 'Қай еске салулар жіберілгені: екі рет жібермеу үшін.'],
+      ['Телефонға хабарландыру', 'Қосылған болса: браузер хабарландыру үшін берген мекенжай, тіл және соңғы хабарландыру күні.'],
       ['Бұрынғы нұсқа', 'Сайтты ертерек қолданғандардың шешкен тапсырмалары, диагностикасы және көмекшіге жазған хабарлары. Бұл бөлімдер жабық, оған жаңа ештеңе жазылмайды.'],
     ],
     local: 'Браузерде не қалады',
@@ -150,6 +157,7 @@ export const TEXT: Dict<PrivacyText> = {
       ['Supabase', 'Дерекқор, файлдар және кіру. Серверлер Сингапурда.'],
       ['Vercel', 'Сайттың өзін көрсетеді және оған келген сұрауларды қабылдайды.'],
       ['Resend', 'Еске салу хаттарын жібереді: атын, поштасын және іс-шаралар тізімін алады.'],
+      ['Apple, Google, Mozilla, Microsoft', 'Қосылған болса, телефонға хабарландыру жеткізеді. Мәтіні шифрланған, оны тек браузер оқи алады.'],
       ['Google', 'Осы тәсіл таңдалса, Google арқылы кіру.'],
     ],
     mentor: ['Google Gemini', 'Мұрағаттағы тәлімгердің кеңестері: оған тапсырма мен хабар мәтіні жіберіледі, аты мен поштасы жіберілмейді.'],
@@ -178,12 +186,14 @@ export const TEXT: Dict<PrivacyText> = {
       ['Account', 'Name, email and role. With Google sign-in the name and email come from Google. The password is stored as a hash and cannot be read. The sign-in service records the time, IP address and browser.'],
       ['Profile', 'Grade and interests: events are matched to them. If you choose to add them: photo, bio, time for a team, goal, level, social links and phone.'],
       ['Events', 'Which events are saved and where an application or participation is marked. Deadline reminders are based on this.'],
+      ['Plan until the start', 'Convenient weekdays and ticked steps. Only the student sees the plan.'],
       ['Achievements', 'Title, level, place, date and a file that proves it, for example a photo of a certificate.'],
       ['School', 'School, class and the date the student joined.'],
       ['Friends and family', 'The friends list, requests and the connection to a parent account.'],
       ['Parent consent', 'The name of the adult who agreed, the date and the way it was given.'],
       ['Posts', 'Events, listings and materials a person has sent, together with the contact written in the listing.'],
       ['Emails', 'Which reminders have already been sent, so that none is sent twice.'],
+      ['Phone notifications', 'If switched on: the address your browser issued for notifications, the language and the day of the last one.'],
       ['Earlier version', 'Solved tasks, diagnostics and messages to the assistant from people who used the site before. These sections are closed and nothing new is written there.'],
     ],
     local: 'What stays in the browser',
@@ -207,6 +217,7 @@ export const TEXT: Dict<PrivacyText> = {
       ['Supabase', 'Database, files and sign-in. The servers are in Singapore.'],
       ['Vercel', 'Serves the site itself and receives requests to it.'],
       ['Resend', 'Sends reminder emails: it gets the name, the email and the list of events.'],
+      ['Apple, Google, Mozilla, Microsoft', 'Deliver phone notifications if they are on. The text is encrypted, only the browser can read it.'],
       ['Google', 'Google sign-in, if you choose it.'],
     ],
     mentor: ['Google Gemini', 'Hints from the archive mentor: it gets the task and the text of the message, without a name or email.'],

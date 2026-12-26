@@ -152,6 +152,19 @@ attack('утечка «x = 5» в конце поймана', leaksAnswer('Зн�
 attack('длинный ответ в тексте пойман', leaksAnswer('получится 12,5 м/с', '12,5 м/с'));
 attack('наводящий вопрос с числом не считается утечкой', !leaksAnswer('Сколько будет 10 разделить на 2? Подумай про 5 шагов.', '5'));
 
+/* ---------- «Проверь себя» и уведомления ---------- */
+const five = Array.from({ length: 5 }, (_, i) => ({ taskId: `t${i}`, answer: '1' }));
+attack('«Проверь себя» принимает пять ответов', parse(schemas.QuickCheckBody, { answers: five }));
+attack('«Проверь себя»: вердикт от клиента', !parse(schemas.QuickCheckBody, { answers: five.map((item) => ({ ...item, correct: true })) }));
+attack('«Проверь себя»: чужой user_id', !parse(schemas.QuickCheckBody, { answers: five, user_id: 'other' }));
+attack('«Проверь себя»: тысяча ответов', !parse(schemas.QuickCheckBody, { answers: Array(1000).fill(five[0]) }));
+const push = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', p256dh: 'A'.repeat(87), auth: 'A'.repeat(22), lang: 'ru' };
+attack('подписка на уведомления принимается', parse(schemas.PushSubscribeBody, push));
+attack('подписка за другого: user_id в теле', !parse(schemas.PushSubscribeBody, { ...push, user_id: 'other' }));
+for (const endpoint of ['https://169.254.169.254/latest', 'http://localhost:3000/', 'https://fcm.googleapis.com.evil.example/x', 'https://fcm.googleapis.com@evil.example/x']) {
+  attack(`SSRF через адрес уведомления: ${endpoint}`, !parse(schemas.PushSubscribeBody, { ...push, endpoint }));
+}
+
 /* ---------- Отчёт ---------- */
 const failed = results.filter((r) => !r.blocked);
 for (const r of results) console.log(`${r.blocked ? 'PASS' : 'FAIL'}  ${r.name}`);
