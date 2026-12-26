@@ -998,6 +998,12 @@ h1 {
 .aj-deck::-webkit-scrollbar {
   display: none;
 }
+/* На широком экране лента уже окна: в движении карточка тает у её края, а не обрывается. */
+@media (min-width: 80rem) {
+  .aj-deck {
+    mask-image: linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent);
+  }
+}
 
 /* Карточка с картинкой: картинка чуть приближается, сама карточка всплывает. */
 .aj-card {

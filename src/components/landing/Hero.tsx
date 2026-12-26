@@ -416,7 +416,8 @@ function DeckCard({ event, index, t, lang, onWatch }: { event: SchoolEvent; inde
   // По-казахски месяц всегда полным словом: со словом «өтінім» строка не поместилась бы.
   const facts = [lang === 'kk' ? kkUntil(date) : t.until(date), gradesLabel(event.grades, t.gradeUnit)].filter(Boolean);
   return (
-    <article className={`${CARD} aj-card aj-pop relative justify-between gap-3.5`} style={{ ['--i' as string]: Math.min(index, 3) }} onPointerEnter={onWatch} onFocus={onWatch}>
+    // Появляется масштабом от левого края: лента прилипает к нему, и от сдвига края она прыгала бы при загрузке.
+    <article className={`${CARD} aj-card aj-pop relative justify-between gap-3.5 sm:origin-left`} style={{ ['--i' as string]: Math.min(index, 3) }} onPointerEnter={onWatch} onFocus={onWatch}>
       <div className="flex gap-3.5 md:gap-5">
         <p className={`w-[60px] shrink-0 text-center md:w-[76px] ${hot ? 'text-hot' : 'text-ink'}`}>
           {days > 0 ? (
