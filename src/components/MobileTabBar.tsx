@@ -18,6 +18,7 @@ import { useStore } from './StoreProvider';
 import { Icon } from './Icon';
 import { NavIcon } from './Loaders';
 import { NavPill } from './NavPill';
+import { BarFade } from './ui/ActionBar';
 import { CountBadge } from './ui/CountBadge';
 import { usePendingPath } from '@/lib/navPending';
 import { useScrolledDown } from '@/lib/useScrollDirection';
@@ -69,54 +70,57 @@ export function MobileTabBar({
   );
 
   return (
-    <nav
-      aria-label={NAV_TEXT[lang].tabs}
-      data-compact={compact && !moreOpen}
-      className="aj-tabbar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[26px] bg-glass px-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl backdrop-saturate-150 md:hidden"
-    >
-      <ul className="flex items-stretch py-1">
-        {tabs.map((tab) => {
-          // Нажатая вкладка подсвечивается сразу, не дожидаясь загрузки страницы.
-          const active = !moreOpen && isActive(tab, pendingPath ?? pathname);
-          const pending = pendingPath !== null && isActive(tab, pendingPath) && !isActive(tab, pathname);
-          return (
-            <li key={tab.href} className="flex-auto">
-              <Link
-                href={tab.href}
-                aria-label={tab.label}
-                aria-current={active ? 'page' : undefined}
-                aria-busy={pending || undefined}
-                data-press
-                className={`${item} ${active ? 'font-bold text-ink' : 'text-ink-3'}`}
-              >
-                <span className={icon(active)}>
-                  {active && <NavPill id="tabbar-pill" className="rounded-full" />}
-                  <NavIcon name={tab.icon} size={21} pending={pending} />
-                  {tab.queue && <CountBadge count={queue} className="absolute -right-0.5 -top-1.5" />}
-                </span>
-                {label(tab.label)}
-              </Link>
-            </li>
-          );
-        })}
-        <li className="flex-auto">
-          <button
-            type="button"
-            onClick={onMore}
-            aria-label={NAV_TEXT[lang].more}
-            aria-expanded={moreOpen}
-            aria-haspopup="dialog"
-            className={`${item} ${moreOpen ? 'font-bold text-ink' : 'text-ink-3'}`}
-          >
-            <span className={icon(moreOpen)}>
-              {moreOpen && <NavPill id="tabbar-pill" className="rounded-full" />}
-              <Icon name="menu" size={21} />
-              <CountBadge count={requests} className="absolute -right-0.5 -top-1.5" />
-            </span>
-            {label(NAV_TEXT[lang].more)}
-          </button>
-        </li>
-      </ul>
-    </nav>
+    <>
+      <BarFade className="z-[39] md:hidden" />
+      <nav
+        aria-label={NAV_TEXT[lang].tabs}
+        data-compact={compact && !moreOpen}
+        className="aj-tabbar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[26px] bg-glass px-1.5 shadow-[var(--shadow-2)] backdrop-blur-xl backdrop-saturate-150 md:hidden"
+      >
+        <ul className="flex items-stretch py-1">
+          {tabs.map((tab) => {
+            // Нажатая вкладка подсвечивается сразу, не дожидаясь загрузки страницы.
+            const active = !moreOpen && isActive(tab, pendingPath ?? pathname);
+            const pending = pendingPath !== null && isActive(tab, pendingPath) && !isActive(tab, pathname);
+            return (
+              <li key={tab.href} className="flex-auto">
+                <Link
+                  href={tab.href}
+                  aria-label={tab.label}
+                  aria-current={active ? 'page' : undefined}
+                  aria-busy={pending || undefined}
+                  data-press
+                  className={`${item} ${active ? 'font-bold text-ink' : 'text-ink-3'}`}
+                >
+                  <span className={icon(active)}>
+                    {active && <NavPill id="tabbar-pill" className="rounded-full" />}
+                    <NavIcon name={tab.icon} size={21} pending={pending} />
+                    {tab.queue && <CountBadge count={queue} className="absolute -right-0.5 -top-1.5" />}
+                  </span>
+                  {label(tab.label)}
+                </Link>
+              </li>
+            );
+          })}
+          <li className="flex-auto">
+            <button
+              type="button"
+              onClick={onMore}
+              aria-label={NAV_TEXT[lang].more}
+              aria-expanded={moreOpen}
+              aria-haspopup="dialog"
+              className={`${item} ${moreOpen ? 'font-bold text-ink' : 'text-ink-3'}`}
+            >
+              <span className={icon(moreOpen)}>
+                {moreOpen && <NavPill id="tabbar-pill" className="rounded-full" />}
+                <Icon name="menu" size={21} />
+                <CountBadge count={requests} className="absolute -right-0.5 -top-1.5" />
+              </span>
+              {label(NAV_TEXT[lang].more)}
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </>
   );
 }
