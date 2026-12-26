@@ -16,6 +16,8 @@
 
 import { z } from 'zod';
 import { CITY_CATEGORIES } from '../city';
+import { isPushEndpoint } from '../pushEndpoint';
+import { QUICK_CHECK_SIZE } from '../quickCheck';
 import { safeExternalUrl } from '../safeUrl';
 
 export const CitySubmissionSchema = z.object({
@@ -39,6 +41,29 @@ export const CitySubmissionSchema = z.object({
 }).strict();
 
 export const LanguageSchema = z.enum(['ru', 'kk', 'en']);
+
+/** POST /api/events/[id]/check — ответы «Проверь себя». Ни баллов, ни вердикта от клиента не принимаем. */
+export const QuickCheckBody = z
+  .object({
+    answers: z
+      .array(z.object({ taskId: z.string().min(1).max(200), answer: z.string().max(300) }).strict())
+      .length(QUICK_CHECK_SIZE),
+  })
+  .strict();
+
+const PushEndpoint = z.string().refine(isPushEndpoint, 'invalid_endpoint');
+
+/** POST /api/push — адрес браузера для уведомлений. Чей он, решает сессия. */
+export const PushSubscribeBody = z
+  .object({
+    endpoint: PushEndpoint,
+    p256dh: z.string().regex(/^[A-Za-z0-9_-]{40,200}$/),
+    auth: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    lang: LanguageSchema,
+  })
+  .strict();
+
+export const PushUnsubscribeBody = z.object({ endpoint: PushEndpoint }).strict();
 
 /** Реплика истории диалога. Вложенные объекты не strict: клиент хранит в них служебные поля (live). */
 const HistoryMessage = z.object({

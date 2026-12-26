@@ -25,6 +25,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from '@/lib/navigation';
+import { disablePush } from '@/lib/push';
 import { createClient } from './client';
 import type { SchoolRole } from '@/lib/roles';
 
@@ -413,6 +414,8 @@ export function SchoolAuthProvider({
         всех устройствах, а без связи не выходит вовсе и молчит об этом:
         на чужом телефоне аккаунт остался бы открытым.
       */
+      // Уведомления этого человека не должны приходить тому, кто войдёт следующим.
+      await disablePush();
       await createClient().auth.signOut({ scope: 'local' });
       setProfile(null);
       setEmail(null);

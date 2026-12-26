@@ -30,6 +30,7 @@ import {
   confirmedEmails,
   cronAuthorized,
   emailEnabled,
+  readAll,
   sendEmailBatches,
   type OutgoingEmail,
 } from '@/lib/notifications/server';
@@ -74,7 +75,7 @@ export async function GET(request: Request) {
     сохранения — тихо пропущенных учеников.
   */
   const [saves, alreadySent] = await Promise.all([
-    readAll<{ user_id: string; event_id: string }>((from, to) =>
+    readAll<{ user_id: string; event_id: string }>('[deadline-reminders]', (from, to) =>
       admin
         .from('event_saves')
         .select('user_id, event_id')
@@ -84,7 +85,7 @@ export async function GET(request: Request) {
         .order('event_id')
         .range(from, to),
     ),
-    readAll<{ user_id: string; event_id: string; kind: string }>((from, to) =>
+    readAll<{ user_id: string; event_id: string; kind: string }>('[deadline-reminders]', (from, to) =>
       admin
         .from('deadline_reminders')
         .select('user_id, event_id, kind')
@@ -158,21 +159,4 @@ export async function GET(request: Request) {
 
   console.log(`[deadline-reminders] ${today}: ${dryRun ? 'dry-run, ' : ''}${sentCount} писем`);
   return NextResponse.json({ date: today, dryRun, sent: sentCount, recipients: pending.size });
-}
-
-/** Все строки по страницам по 1000; null — если хоть одна страница не прочиталась. */
-async function readAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
-): Promise<T[] | null> {
-  const rows: T[] = [];
-  for (let from = 0; from < 50_000; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error) {
-      console.error('[deadline-reminders] сохранения/журнал:', error);
-      return null;
-    }
-    rows.push(...((data ?? []) as T[]));
-    if (!data || data.length < 1000) break;
-  }
-  return rows;
 }

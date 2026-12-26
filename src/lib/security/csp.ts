@@ -53,6 +53,8 @@ export function buildCsp(nonce: string): string {
       .trim(),
     `frame-src 'none'`,
     `frame-ancestors 'none'`,
+    // Service worker уведомлений (public/sw.js).
+    `worker-src 'self'`,
     `form-action 'self'`,
     `base-uri 'self'`,
     `object-src 'none'`,
